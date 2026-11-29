@@ -886,6 +886,7 @@ def main(score='score.json', out='fuga.wav'):
     N = int(total * SR)
     L = np.zeros(N, dtype=np.float32); R = np.zeros(N, dtype=np.float32)
     HL = np.zeros(N, dtype=np.float32); HR = np.zeros(N, dtype=np.float32)   # 鼓動 (ほぼ乾いた音で近くに)
+    SEND = None                                                            # 残響にだけ送る音 (REC の wet_only; 使う時だけ用意する)
     rng = np.random.default_rng(3)
     style = d.get('meta', {}).get('style', 'organ')
     requiem = style in ('requiem', 'heart', 'rock', 'arrhythmia')
@@ -1166,6 +1167,11 @@ def main(score='score.json', out='fuga.wav'):
             if ex.get('dry'):                               # 残響なし: 乾いた声をそのまま前に
                 HL[i0:i1] += y[:i1 - i0] * 0.707; HR[i0:i1] += y[:i1 - i0] * 0.707
                 continue
+            if ex.get('wet_only'):                          # 響きだけ: 乾いた音は出さず、全体の残響にだけ送る (同じ音を別に前へ置いて、その響きの量 = 遠さを、このつまみで決める)
+                if SEND is None: SEND = [np.zeros(N, dtype=np.float32), np.zeros(N, dtype=np.float32)]
+                SEND[0][i0:i1] += y[:i1 - i0] * 0.707
+                j0 = min(i0 + dl, N); j1 = min(j0 + len(y), N); SEND[1][j0:j1] += y[:j1 - j0] * 0.707
+                continue
             L[i0:i1] += y[:i1 - i0] * 0.707
             j0 = min(i0 + dl, N); j1 = min(j0 + len(y), N); R[j0:j1] += y[:j1 - j0] * 0.707
             continue
@@ -1242,7 +1248,7 @@ def main(score='score.json', out='fuga.wav'):
         y[:int(0.012 * SR)] = 0
         return y / np.sqrt((y ** 2).sum())
     irL, irR = make_ir(11), make_ir(12)
-    Lw = fftconvolve(L, irL)[:N].astype(np.float32); Rw = fftconvolve(R, irR)[:N].astype(np.float32)
+    Lw = fftconvolve(L if SEND is None else L + SEND[0], irL)[:N].astype(np.float32); Rw = fftconvolve(R if SEND is None else R + SEND[1], irR)[:N].astype(np.float32)
     mixL = L + wet * Lw * 3.0 + HL; mixR = R + wet * Rw * 3.0 + HR
     st = np.stack([mixL, mixR], axis=1)
     peak = np.abs(st).max()

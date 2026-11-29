@@ -259,6 +259,7 @@ def main(score='score.json', wav='fuga.wav', out='fuga.mp4'):
             nl = max(e.get('lane', 0) for e in recs) + 1; LH = min(100, (ROLL_Y1 - ROLL_Y0 - 50) // nl)
             tagx = {}                                       # 段ごとに、この画面で名前を描いた右端 (同じ段で重なる名前は、先のものだけ描く)
             for e in recs:
+                if e.get('wet_only'): continue              # 響きだけを送る段は描かない (同じ音が、別の段として描かれている)
                 x0 = NOW_X + (e['t'] - now) * PPS; x1 = NOW_X + (e['t'] + e['d'] - now) * PPS
                 if x1 < 0 or x0 > W: continue
                 on = e['t'] <= now < e['t'] + e['d']; c = tuple(e.get('color', COL.get('TB', (110, 210, 250))))
