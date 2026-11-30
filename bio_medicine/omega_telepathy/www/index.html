@@ -80,8 +80,8 @@
     <div class="stat" id="decstat" style="margin-top:6px">キーにカーソルを重ねると意図が蓄積し、満ちると確定します。青枠=エンジン予測。↵ で改行して複数行を書けます (キーボードの Enter / Backspace / 文字キーでも入力可)</div>
   </div>
 
-  <div class="card">
-    <h3>🌡 熱ブロック分析器（温度の変化で選ぶ・声もキーも使わない入力）</h3>
+  <div id="plugins"></div>
+  <template id="tpl-thermal">
     <div class="stat" style="margin-bottom:8px">
       ⚠ <b>思考を読み取るものではありません。</b>皮膚の温度から「何を思っているか」は分かりません。頭頂葉など脳の活動も、頭の外の温度では測れません。<br>
       ここで行うのは、fMRI の解析と同じ考え方 — 選択肢を時間で区切って順に示し、信号の時間変化との対応を統計で調べる — を温度の時系列に当てはめることです。
@@ -115,7 +115,26 @@
     </div>
     <canvas id="tplot" width="600" height="110" style="margin-top:8px"></canvas>
     <div class="stat" id="tresult" style="margin-top:6px;white-space:pre-wrap">選択肢を順に示します。選びたいものが示されている間だけ、温度を変えてください。</div>
-  </div>
+  </template>
+  <template id="tpl-silent">
+    <div class="stat" style="margin-bottom:8px">
+      ⚠ <b>自由な読唇でも、思考の読み取りでもありません。</b>声を出さずに作った<b>口の形の並び</b>（あ・い・う・お・え、「閉じ」で区切る）を、辞書で語に引きます。辞書に無い並びは認識しません。
+    </div>
+    <div class="row">
+      <button class="vis" data-v="A">あ</button><button class="vis" data-v="I">い</button><button class="vis" data-v="U">う</button>
+      <button class="vis" data-v="O">お</button><button class="vis" data-v="E">え</button><button class="vis sec" data-v="C">閉じ（区切り）</button>
+      <canvas id="sframe" width="64" height="64" style="width:64px;height:64px;border:1px solid var(--line);border-radius:8px" aria-label="いまの口の画像"></canvas>
+    </div>
+    <div class="stat" style="margin-top:6px">ボタンは、その口の形の画像（32×32）を合成して認識器に通します。カメラを使うと、映像の中央の暗い部分（開いた口）の縦と横の広がりを測ります。</div>
+    <div class="row" style="margin-top:8px">
+      <button class="sec" id="scam">カメラで口の形を読む</button><button class="sec" id="sstop">カメラを止める</button>
+      <label>暗さのしきい値 <input id="sthr" type="number" min="20" max="200" value="110" style="width:60px" aria-label="暗さのしきい値"></label>
+      <label>試す語: <select id="sdemo" aria-label="合成した口の画像で試す語"></select></label><button class="sec" id="sdemogo">合成した口の画像で試す</button>
+    </div>
+    <video id="svideo" playsinline muted style="display:none"></video>
+    <div class="stat" id="sstat" style="margin-top:6px;white-space:pre-wrap">口の形: — ｜ 並び: —</div>
+    <details style="margin-top:6px"><summary class="stat">辞書（口の形の並び → 意味）</summary><div class="stat" id="slex" style="white-space:pre-wrap"></div></details>
+  </template>
 
   <div class="card">
     <h3>📡 ニューラル・ラスター（意図信号の可視化・アート）</h3>
@@ -134,6 +153,76 @@
 </main>
 <footer>Ω-Telepathy · © 2025 Masaaki Yamaguchi · Bada / bio_medicine · シミュレーション/アート・非医療・非読心 · Neuralink社と無関係</footer>
 
+<script id="plugin-host">
+"use strict";
+/* ===== プラグインの土台 =====
+ * 入力の方法をプラグインとして足せる。プラグインは { id, name, description, mount(root, api), stop() } を登録する。
+ *   api.insert(text)  入力欄の末尾に足す        api.line(text)  1 行として足す (前後で改行)
+ *   api.backspace()   1 文字消す                api.text()      いまの入力
+ * 入 / 切はカードの見出しのチェックで切り替え、端末に保存する。 */
+var OmegaPlugins=(function(){
+ var list=[],KEY="omega_telepathy:plugins_off";
+ function off(){try{return JSON.parse(localStorage.getItem(KEY)||"[]");}catch(e){return [];}}
+ function save(a){try{localStorage.setItem(KEY,JSON.stringify(a));}catch(e){}}
+ function register(p){list.push(p);}
+ function mountAll(container,api){var disabled=off();
+  list.forEach(function(p){var card=document.createElement("div");card.className="card";card.id="plugin-"+p.id;
+   var h=document.createElement("h3"),lab=document.createElement("label"),cb=document.createElement("input");cb.type="checkbox";cb.checked=disabled.indexOf(p.id)<0;cb.setAttribute("data-plugin",p.id);
+   lab.style.cssText="font-size:14px;color:inherit;cursor:pointer";lab.appendChild(cb);lab.appendChild(document.createTextNode(" "+p.name));h.appendChild(lab);
+   var tag=document.createElement("span");tag.className="stat";tag.style.marginLeft="8px";tag.textContent="プラグイン"+(p.description?" — "+p.description:"");h.appendChild(tag);
+   var body=document.createElement("div");card.appendChild(h);card.appendChild(body);container.appendChild(card);
+   var mounted=false;
+   function apply(){body.style.display=cb.checked?"":"none";
+    if(cb.checked&&!mounted){mounted=true;try{p.mount(body,api);}catch(e){body.textContent="このプラグインを始められませんでした: "+e.message;}}
+    if(!cb.checked&&mounted&&p.stop){try{p.stop();}catch(e){}}}
+   cb.onchange=function(){var d=off().filter(function(x){return x!==p.id;});if(!cb.checked)d.push(p.id);save(d);apply();};
+   apply();});}
+ return {register:register,mountAll:mountAll,list:list};
+})();
+</script>
+<script id="silent-core">
+"use strict";
+/* ===== Ω-Silent Talk の中核 (bada_silent_vim/silenttalk の移植。画面に依存しない) =====
+ * 口の画像 (明るい顔の中の暗い部分 = 開いた口) から、縦の開き・横の開き・力を測り、口の形 (viseme) に分ける。
+ * 同じ形が続いたら 1 つにまとめ、「閉じ」で区切った並びを辞書で引く。
+ * 画像は 1 画素 0〜255 の明るさを行ごとに並べたもの (幅 w・高さ h)。 */
+var Silent=(function(){
+ var VISEMES=["C","A","I","U","O","E"],SHAPE={C:[0.04,0.15],A:[0.46,0.62],I:[0.18,0.62],O:[0.46,0.30],U:[0.15,0.24],E:[0.28,0.40]},BANDS=["do","re","mi","fa","sol","la","si"];
+ var r3=function(x){return Math.round(x*1000)/1000;};
+ // 口の形の画像を合成する (暗い楕円。高さ = 縦の開き、幅 = 横の開き)
+ function draw(v,w,h){w=w||32;h=h||32;var a=SHAPE[v][0],sp=SHAPE[v][1],cy=h/2,cx=w/2,ry=Math.max(0.5,a*h/2),rx=Math.max(0.5,sp*w/2),px=new Uint8Array(w*h).fill(255);
+  for(var r=0;r<h;r++)for(var c=0;c<w;c++){var dy=(r-cy)/ry,dx=(c-cx)/rx;if(dx*dx+dy*dy<=1)px[r*w+c]=40;}return {w:w,h:h,px:px};}
+ function features(img,thresh){thresh=thresh===undefined?110:thresh;var w=img.w,h=img.h,minR=h,maxR=-1,minC=w,maxC=-1,dark=0;
+  for(var r=0;r<h;r++)for(var c=0;c<w;c++)if(img.px[r*w+c]<thresh){dark++;if(r<minR)minR=r;if(r>maxR)maxR=r;if(c<minC)minC=c;if(c>maxC)maxC=c;}
+  if(maxR<0)return {aperture:0,spread:0,energy:0};
+  return {aperture:r3((maxR-minR+1)/h),spread:r3((maxC-minC+1)/w),energy:r3(dark/(w*h))};}
+ function classify(f){var a=f.aperture,s=f.spread;
+  if(f.energy<0.02||(a<0.12&&s<0.20))return "C";
+  var tall=a>=0.34,wide=s>=0.45;
+  if(tall&&wide)return "A";if(!tall&&wide)return "I";if(tall&&!wide)return "O";if(a<0.22&&!wide)return "U";return "E";}
+ // 7 段の共鳴スケール (do〜si)。口の形から決まる表示用の値
+ function band(f){var centre=Math.max(0,Math.min(6,f.spread*4+(1-f.aperture)*2)),best=0,bv=-1;
+  for(var b=0;b<7;b++){var act=Math.round(Math.max(0,1-Math.abs(b-centre))*(0.2+f.energy)*1e4)/1e4;if(act>bv){bv=act;best=b;}}return best;}
+ // 辞書。commands と text は元の silenttalk_lexicon.json と同じ。words は Ω-Telepathy 用に足した 3 つの形の語
+ var LEX={commands:{AI:"INSERT",UO:"ESCAPE",AE:"SAVE",UI:"QUIT",OA:"RUN",IO:"UP",UA:"DOWN",OI:"LEFT",EU:"RIGHT",AO:"NEWLINE",IU:"DELETE"},
+  text:{EA:"say ",EI:"print ",OE:"hello",IA:"[",IE:"]",AU:"x",OU:"42",EO:" <- ",UE:"\""},
+  words:{AIU:"yes ",AIO:"no ",AEO:"help ",UAE:"water ",OIA:"please ",EIA:"thank you "}};
+ // 流しながら復号する。push(口の形, 特徴) → 区切りで確定した語 (無ければ null)
+ function Decoder(){this.cur=[];this.last=null;}
+ Decoder.prototype.push=function(v,f){
+  if(v===this.last)return null;this.last=v;
+  if(v!=="C"){this.cur.push({v:v,f:f});return null;}
+  if(!this.cur.length)return null;
+  var word=this.cur.map(function(x){return x.v;}).join(""),n=this.cur.length,avg={aperture:0,spread:0,energy:0};
+  this.cur.forEach(function(x){avg.aperture+=x.f.aperture/n;avg.spread+=x.f.spread/n;avg.energy+=x.f.energy/n;});this.cur=[];
+  return {visemes:word,command:LEX.commands[word]||null,text:LEX.text[word]||LEX.words[word]||null,band:BANDS[band(avg)]};};
+ Decoder.prototype.pending=function(){return this.cur.map(function(x){return x.v;}).join("");};
+ function decodeFrames(frames,thresh){var d=new Decoder(),out=[];frames.forEach(function(fr){var f=features(fr,thresh),t=d.push(classify(f),f);if(t)out.push(t);});var t=d.push("C",{aperture:0,spread:0,energy:0});if(t)out.push(t);return out;}
+ function synth(word,hold){hold=hold||2;var fr=[draw("C")];word.split("").forEach(function(v){for(var i=0;i<hold;i++)fr.push(draw(v));});fr.push(draw("C"));return fr;}
+ return {VISEMES:VISEMES,SHAPE:SHAPE,BANDS:BANDS,LEX:LEX,draw:draw,features:features,classify:classify,band:band,Decoder:Decoder,decodeFrames:decodeFrames,synth:synth};
+})();
+if(typeof module!=="undefined"&&module.exports)module.exports=Silent;
+</script>
 <script id="thermal-core">
 "use strict";
 /* ===== 熱ブロック分析器の中核 (画面に依存しない) =====
@@ -298,8 +387,10 @@ document.getElementById("transmit").onclick=function(){
  document.getElementById("rxstat").innerHTML="符号化→自己復号: 受信「<b style='color:"+(ok?"#48c08a":"#d0506a")+"'>"+best+"</b>」 一致率 "+(bs*100).toFixed(1)+"% "+(ok?"✓":"(近傍語に復号)")+" ｜ 脳間送信ではありません";
 };
 
-/* ===== 熱ブロック分析器 (画面) ===== */
-(function(){
+/* ===== プラグイン: 熱ブロック分析器 ===== */
+OmegaPlugins.register({id:"thermal",name:"🌡 熱ブロック分析器",description:"温度の変化で選ぶ・声もキーも使わない入力",
+ stop:function(){if(this._stop)this._stop();},
+ mount:function(root,api){var self=this;root.appendChild(document.getElementById("tpl-thermal").content.cloneNode(true));
  var $=function(id){return document.getElementById(id);},DT=0.25,REST=3,timer=null,stream=null,sig=[],sched=[],manual=NaN;
  function opts(){return Array.prototype.map.call(document.querySelectorAll(".topt"),function(i){return i.value.trim();}).filter(Boolean);}
  function fillIntend(){var sel=$("tintend"),cur=sel.value;sel.innerHTML='<option value="-1">なし（何もしない）</option>';opts().forEach(function(o,i){var e=document.createElement("option");e.value=i;e.textContent=o;sel.appendChild(e);});sel.value=cur in {"-1":1,"0":1,"1":1,"2":1,"3":1}?cur:"0";}
@@ -312,7 +403,7 @@ document.getElementById("transmit").onclick=function(){
   ctx.fillStyle="#9fb0c8";ctx.font="11px monospace";var seen={};for(i=0;i<sched.length;i++)if(sched[i]>=0&&(i===0||sched[i-1]!==sched[i])){ctx.fillText(o[sched[i]]||"",i/n*W+2,12);}}
  function finish(){var o=opts(),r=Thermal.analyze(sig,sched,o.length,{dt:DT}),lines=[];
   o.forEach(function(w,i){lines.push((i===r.chosen?"▶ ":"  ")+w+"  t = "+(r.t[i]===undefined?"—":r.t[i].toFixed(2))+"  変化 = "+(r.beta[i]===undefined?"—":r.beta[i].toFixed(3)));});
-  if(r.chosen>=0){var s=Thermal.sentence(o[r.chosen]);MSG+=(MSG&&!/\n$/.test(MSG)?"\n":"")+s+"\n";render();
+  if(r.chosen>=0){var s=Thermal.sentence(o[r.chosen]);api.line(s);
    lines.unshift("判定: 「"+o[r.chosen]+"」の時間帯に温度の変化が合っています。生成した文を入力欄に 1 行足しました: "+s);}
   else lines.unshift("判定できません: "+r.reason+"。入力欄には何も足しません。");
   if(r.tau)lines.push("合わせた応答の遅れ: 頂点まで約 "+(2*r.tau).toFixed(1)+" 秒");
@@ -338,8 +429,49 @@ document.getElementById("transmit").onclick=function(){
  $("tmanual").oninput=function(){manual=parseFloat(this.value);};
  $("tsrc").onchange=function(){$("tsimrow").style.display=this.value==="sim"?"":"none";$("tmanrow").style.display=this.value==="manual"?"":"none";};
  Array.prototype.forEach.call(document.querySelectorAll(".topt"),function(i){i.oninput=fillIntend;});
- fillIntend();sched=plan();plot();
-})();
+ fillIntend();sched=plan();plot();self._stop=stop;
+}});
+
+/* ===== プラグイン: Ω-Silent Talk ===== */
+OmegaPlugins.register({id:"silent",name:"🤫 Ω-Silent Talk",description:"声を出さずに、口の形の並びで語を入れる",
+ stop:function(){if(this._stop)this._stop();},
+ mount:function(root,api){var self=this;root.appendChild(document.getElementById("tpl-silent").content.cloneNode(true));
+ var $=function(id){return document.getElementById(id);},JA={A:"あ",I:"い",U:"う",O:"お",E:"え",C:"閉じ"},dec=new Silent.Decoder(),timer=null,stream=null,lastTok="—";
+ var ja=function(w){return w.split("").map(function(v){return JA[v];}).join("→");};
+ function show(img){var cv=$("sframe"),ctx=cv.getContext("2d"),id=ctx.createImageData(img.w,img.h);for(var i=0;i<img.px.length;i++){id.data[i*4]=id.data[i*4+1]=id.data[i*4+2]=img.px[i];id.data[i*4+3]=255;}
+  var tmp=document.createElement("canvas");tmp.width=img.w;tmp.height=img.h;tmp.getContext("2d").putImageData(id,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(tmp,0,0,cv.width,cv.height);}
+ // 1 枚の画像を認識器に通す: 特徴 → 口の形 → 並び → (区切りで) 辞書
+ function feed(img){var f=Silent.features(img,+$("sthr").value),v=Silent.classify(f),t=dec.push(v,f);
+  if(t){if(t.command==="NEWLINE"){api.insert("\n");lastTok=ja(t.visemes)+" = 改行";}
+   else if(t.command==="DELETE"){api.backspace();lastTok=ja(t.visemes)+" = 1 文字消す";}
+   else if(t.text){api.insert(t.text.toUpperCase());lastTok=ja(t.visemes)+" = 「"+t.text.trim()+"」 ("+t.band+")";}
+   else if(t.command)lastTok=ja(t.visemes)+" = "+t.command+"（このアプリでは使わない命令）";
+   else lastTok=ja(t.visemes)+" は辞書にありません";}
+  $("sstat").textContent="口の形: "+JA[v]+"（縦 "+f.aperture.toFixed(2)+"・横 "+f.spread.toFixed(2)+"・力 "+f.energy.toFixed(2)+"） ｜ 並び: "+(ja(dec.pending())||"—")+"\n直前の語: "+lastTok;return v;}
+ Array.prototype.forEach.call(root.querySelectorAll(".vis"),function(b){b.onclick=function(){var img=Silent.draw(b.dataset.v);show(img);feed(img);};});
+ function stop(){clearInterval(timer);timer=null;if(stream){stream.getTracks().forEach(function(t){t.stop();});stream=null;}}
+ $("scam").onclick=async function(){stop();
+  try{stream=await navigator.mediaDevices.getUserMedia({video:true});$("svideo").srcObject=stream;await $("svideo").play();}catch(e){$("sstat").textContent="カメラを使えません: "+e.message;return;}
+  var c=document.createElement("canvas");c.width=32;c.height=32;var x=c.getContext("2d",{willReadFrequently:true});
+  timer=setInterval(function(){var v=$("svideo");if(!v.videoWidth)return;var side=Math.min(v.videoWidth,v.videoHeight)*0.4;
+   x.drawImage(v,(v.videoWidth-side)/2,(v.videoHeight-side)/2,side,side,0,0,32,32);var d=x.getImageData(0,0,32,32).data,px=new Uint8Array(1024);
+   for(var i=0;i<1024;i++)px[i]=Math.round(0.299*d[i*4]+0.587*d[i*4+1]+0.114*d[i*4+2]);var img={w:32,h:32,px:px};show(img);feed(img);},250);};
+ $("sstop").onclick=stop;
+ var all=Object.assign({},Silent.LEX.text,Silent.LEX.words,{AO:"(改行)",IU:"(1 文字消す)"});
+ Object.keys(all).forEach(function(k){var o=document.createElement("option");o.value=k;o.textContent=ja(k)+" = "+all[k].trim();$("sdemo").appendChild(o);});
+ $("sdemogo").onclick=function(){var frames=Silent.synth($("sdemo").value,2),i=0;clearInterval(timer);
+  timer=setInterval(function(){if(i>=frames.length){clearInterval(timer);timer=null;return;}show(frames[i]);feed(frames[i]);i++;},120);};
+ $("slex").textContent=Object.keys(all).map(function(k){return ja(k)+"  =  "+all[k].trim();}).join("\n")+"\n(元の辞書にあるほかの並びは編集用の命令で、このアプリでは使いません)";
+ self._stop=stop;
+}});
+
+/* プラグインに渡す窓口 */
+OmegaPlugins.mountAll(document.getElementById("plugins"),{
+ insert:function(t){MSG+=t;render();},
+ line:function(t){MSG+=(MSG&&!/\n$/.test(MSG)?"\n":"")+t+"\n";render();},
+ backspace:function(){MSG=MSG.slice(0,-1);render();},
+ text:function(){return MSG;}
+});
 
 render();
 </script>
