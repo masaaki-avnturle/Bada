@@ -13,6 +13,9 @@
  *   ・担当は、役割の発言が議事録の続きとして正しいときだけ番号を付ける (同じ役割の二重発言を防ぐ)
  *   ・zone:// のレコード (議事録など) は、URL の鍵に最も近い端末が預かる (PUT / GET)
  *
+ *   ・wire を渡すと、会議の発言を別の形に直して送る (mostik.js の思念波: 文章の代わりに数値だけを送る)。
+ *     受け取る側は、電文の形を見て自動で元に戻す
+ *
  * 通信路には依存しない: attach(chan) に {send(text)} を渡し、届いた文字列を receive(chan, text) に渡す。
  */
 (function (global) {
@@ -25,6 +28,7 @@
     this.minutes = o.minutes; this.onMeeting = o.onMeeting; this.onChange = o.onChange || function () {};
     this.onNeedLink = o.onNeedLink || function () {}; this.onSignal = o.onSignal || function () {};
     this.validate = o.validate || function () { return true; };
+    this.wire = o.wire || null; this.lastWire = null;
     this.random = o.random || Math.random;
     this.links = {}; this.chans = []; this.members = {}; this.members[this.name] = { id: this.id };
     this.seen = {}; this.n = 0; this.dialing = {}; this.store = {}; this.waiting = {}; this.rejects = 0; this.lastRoute = [];
@@ -36,6 +40,14 @@
   P._mid = function () { return this.name + "#" + (++this.n) + "#" + Math.floor(this.random() * 1e9).toString(36); };
   P._seal = function (obj) { return Z.seal(JSON.stringify(obj), this.key, Math.floor(this.random() * 4096)); };
   P._open = function (sealed) { var t = Z.open(sealed, this.key); if (t === null) { this.rejects++; this.onChange(); return null; } try { return JSON.parse(t); } catch (e) { this.rejects++; return null; } };
+  // 会議の発言 ⇄ 電文。wire.pack が null を返す発言 (思念波では送れない自由な文章) は送らない
+  P._out = function (m) {
+    if (!this.wire || !this.wire.on()) return m;
+    var w = this.wire.pack(m); if (!w) throw new Error("思念波では、一覧にある意思だけを送れます (自由な文章は送れません)");
+    if (m.seq !== undefined) w.seq = m.seq;
+    this.lastWire = JSON.stringify(w); return w;
+  };
+  P._in = function (obj) { return obj && obj.w !== undefined && this.wire ? this.wire.unpack(obj) : obj; };
   P._send = function (name, frame) { var c = this.links[name]; if (c) { try { c.send(JSON.stringify(frame)); return true; } catch (e) { } } return false; };
   P._all = function (frame, except) { var self = this; Object.keys(this.links).forEach(function (n) { if (n !== except) self._send(n, frame); }); };
 
@@ -80,7 +92,8 @@
       this.links[f.name] = chan; delete this.dialing[f.name];
       this._learn([f.name].concat(f.members || []));
       this._send(f.name, { t: "members", names: Object.keys(this.members) });
-      this._send(f.name, { t: "sync", body: this._seal({ msgs: this.minutes() }) });
+      var self2 = this, hist; try { hist = this.minutes().map(function (m) { return self2._out(m); }); } catch (e) { hist = this.minutes(); }
+      this._send(f.name, { t: "sync", body: this._seal({ msgs: hist }) });
       this._rebalance(); this.onChange(); return;
     }
     var from = null, self = this; Object.keys(this.links).forEach(function (n) { if (self.links[n] === chan) from = n; });
@@ -96,8 +109,9 @@
   // 相手の議事録を取り込む: 自分が空なら全部、同じ議題なら足りない分
   P._sync = function (msgs) {
     var mine = this.minutes();
-    if (!msgs.length || (mine.length && mine[0].text !== msgs[0].text) || msgs.length <= mine.length) return;
-    for (var i = mine.length ? mine.length : 0; i < msgs.length; i++) this.onMeeting(msgs[i]);
+    if (!msgs.length || msgs.length <= mine.length) return;
+    if (mine.length) { var first = this._in(msgs[0]); if (!first || first.text !== mine[0].text) return; }
+    for (var i = mine.length; i < msgs.length; i++) { var m = this._in(msgs[i]); if (!m) return; this.onMeeting(m); }      // 1 つずつ戻す (役割の発言は、前の発言が入ってからでないと戻せない)
   };
 
   /* ── 全員へ広げる ── */
@@ -106,7 +120,7 @@
     this.seen[f.mid] = true; this._all(f, null);
   };
   P._handleFlood = function (f) {
-    if (f.kind === "msg") { var m = this._open(f.body); if (m) { this.lastRoute = f.path; this.onMeeting(m); this.onChange(); } }
+    if (f.kind === "msg") { var m = this._in(this._open(f.body)); if (m) { this.lastRoute = f.path; this.onMeeting(m); this.onChange(); } }
     else if (f.kind === "gone" && f.body && f.body.name !== this.name && this.members[f.body.name] && (!this.links[f.body.name] || f.path[0] === f.body.name)) {
       delete this.members[f.body.name]; delete this.links[f.body.name]; this._rebalance(); this.onChange();     // 本人からの知らせなら、直結していても外す
     }
@@ -133,7 +147,7 @@
     var from = f.path[0], b = f.body;
     this.lastRoute = f.path;
     if (f.kind === "signal") this.onSignal(from, b);
-    else if (f.kind === "draft") { var d = this._open(b); if (d) this._draft(d); }
+    else if (f.kind === "draft") { var d = this._in(this._open(b)); if (d) this._draft(d); }
     else if (f.kind === "put") { this.store[b.url] = b.sealed; }
     else if (f.kind === "get") this._route(from, "reply", { rid: b.rid, sealed: this.store[b.url] || null });
     else if (f.kind === "reply" && this.waiting[b.rid]) { var cb = this.waiting[b.rid]; delete this.waiting[b.rid]; cb(b.sealed, f.path); }
@@ -144,10 +158,10 @@
   P.send = function (draft) { this._draft(draft); };
   P._draft = function (draft) {
     var owner = this.owner();
-    if (owner !== this.name) return this._route(owner, "draft", this._seal(draft));
+    if (owner !== this.name) return this._route(owner, "draft", this._seal(this._out(draft)));
     if (!this.validate(draft)) return;                                                              // 議事録の続きとして正しくない発言は採らない
     var m = Object.assign({}, draft, { seq: draft.kind === "agenda" ? 0 : this.minutes().length });   // 担当が通し番号を付ける
-    this._flood("msg", this._seal(m)); this.lastRoute = [this.name]; this.onMeeting(m);
+    this._flood("msg", this._seal(this._out(m))); this.lastRoute = [this.name]; this.onMeeting(m);
   };
 
   /* ── zone:// レコード ── */

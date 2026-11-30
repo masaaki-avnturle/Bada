@@ -8,7 +8,7 @@
   var En = req("BadaEntropy", "./entropy.js"), Ag = req("BadaAgents", "./agents.js");
   var ORDER = ["kikaku", "engineer", "planner"];
 
-  function Meeting() { this.msgs = []; this.context = En.bag(""); this.fs = []; }
+  function Meeting() { this.msgs = []; this.context = En.bag(""); this.fs = []; this.build = false; }
   // 番号つきの発言を議事録に加える。議題からのずれ D と門 (E2) の結果を付ける
   Meeting.prototype.add = function (m) {
     if (m.kind === "agenda") { this.msgs = []; this.fs = []; this.context = En.bag(m.text); }      // 新しい議題は議事録を始め直す
@@ -20,10 +20,18 @@
     return rec;
   };
   // 役割 role のエージェントの次の発言 (無ければ null)。人の発言 (comment) は飛ばして考える
-  Meeting.prototype.next = function (role) {
+  // build が真なら、決定のあとに「製作の指示 (プランナー) → 納品 (エンジニア)」まで進める
+  Meeting.prototype.next = function (role, build) {
     var flow = this.msgs.filter(function (m) { return m.kind !== "comment"; });
-    return Ag.AGENTS[role] ? Ag.AGENTS[role](flow) : null;
+    var d = Ag.AGENTS[role] ? Ag.AGENTS[role](flow) : null;
+    if (d || !(build === undefined ? this.build : build) || !this.decided()) return d;
+    var has = function (k) { return flow.some(function (m) { return m.kind === k; }); };
+    if (role === "planner" && !has("order")) return { kind: "order", data: {}, text: "プランナーです。エンジニアさん、決定した内容で製作をお願いします。作るものは、アプリ本体、Android (APK)・Windows 10 / 11 (EXE)・Ubuntu (AppImage / deb) のビルド一式、そして論文です。" };
+    if (role === "engineer" && has("order") && !has("deliver")) return { kind: "deliver", data: {}, text: "エンジニアです。製作しました。アプリ本体、Android・Windows・Ubuntu 向けのビルド一式、論文をまとめて納品します。" };
+    return null;
   };
+  Meeting.prototype.delivered = function () { return this.msgs.some(function (m) { return m.kind === "deliver"; }); };
+  Meeting.prototype.done = function () { return this.build ? this.delivered() : this.decided(); };
   Meeting.prototype.decided = function () { return this.msgs.some(function (m) { return m.kind === "decide"; }); };
   Meeting.prototype.stats = function () {
     var body = this.msgs.filter(function (m) { return m.kind !== "agenda"; });

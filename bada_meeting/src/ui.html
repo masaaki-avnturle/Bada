@@ -74,8 +74,11 @@
     <option value="engineer">アプリケーションエンジニア</option><option value="observer">参加者 (役割なし)</option>
   </select>
   <label class="ctl"><input type="checkbox" id="auto" checked> 役割が自動で発言</label>
+  <label class="ctl"><input type="checkbox" id="thought"> 思念波 (文字を送らない)</label>
+  <label class="ctl"><input type="checkbox" id="autobuild" checked> 決定後に製作まで</label>
   <button class="ctl" id="acoustic" aria-pressed="false">音響電信 <kbd>F4</kbd></button>
   <button class="ctl" id="connect">P2P 網 (zone) <kbd>F8</kbd></button>
+  <button class="ctl" id="aibtn">生成 AI <kbd>F10</kbd></button>
   <button class="ctl" id="plugbtn">プラグイン <kbd>F9</kbd></button>
   <button class="ctl" id="export" disabled>議事録を保存 <kbd>F6</kbd></button>
   <span id="status">1 台で動作中</span>
@@ -109,6 +112,11 @@
       <div id="padacts"></div>
       <div id="grid" style="margin-top:6px"></div>
     </div>
+    <div id="deliv" hidden>
+      <h2>成果物 (エンジニアの納品)</h2>
+      <div class="note" id="delivinfo"></div>
+      <div class="row" id="delivbtns" style="margin-top:6px"></div>
+    </div>
     <div id="stats"></div>
     <div class="note" id="acstate"></div>
   </aside>
@@ -140,6 +148,28 @@
   </div>
   <pre id="zout" class="note" style="white-space:pre-wrap;max-height:120px;overflow:auto;margin:6px 0"></pre>
   <div class="row"><span id="dlgmsg" class="note"></span><button class="ctl" id="close" style="margin-left:auto">閉じる</button></div>
+</dialog>
+<dialog id="ai">
+  <b>生成 AI (外部の API キー) — エンジニアがアプリ本体を作るときに使う</b>
+  <p class="note">設定した AI すべてに同じ依頼を出し、返ってきたアプリを機械的に検査して、合格したものの長所をまとめます (まとめるのは Claude。無ければ、企画とのずれが最も小さい候補を採ります)。キーが無ければ同梱の雛形を使います。<br>
+  キーはあなたのものを使い、送り先は下の接続先だけです。<b>議題と決定した企画の内容が、その接続先に送られます。</b></p>
+  <div class="row"><b>Claude</b>
+    <label class="note">モデル <input id="ai0model" class="ctl" size="16" value="claude-opus-5-5" aria-label="Claude のモデル"></label>
+    <label class="note">キー <input id="ai0key" class="ctl" type="password" size="22" autocomplete="off" placeholder="sk-ant-…" aria-label="Claude の API キー"></label>
+  </div>
+  <div class="row"><b>OpenAI 互換 1</b>
+    <label class="note">接続先 <input id="ai1url" class="ctl" size="22" placeholder="https://…/v1" aria-label="接続先 1 の URL"></label>
+    <label class="note">モデル <input id="ai1model" class="ctl" size="12" aria-label="接続先 1 のモデル"></label>
+    <label class="note">キー <input id="ai1key" class="ctl" type="password" size="14" autocomplete="off" aria-label="接続先 1 の API キー"></label>
+  </div>
+  <div class="row"><b>OpenAI 互換 2</b>
+    <label class="note">接続先 <input id="ai2url" class="ctl" size="22" placeholder="https://…/v1" aria-label="接続先 2 の URL"></label>
+    <label class="note">モデル <input id="ai2model" class="ctl" size="12" aria-label="接続先 2 のモデル"></label>
+    <label class="note">キー <input id="ai2key" class="ctl" type="password" size="14" autocomplete="off" aria-label="接続先 2 の API キー"></label>
+  </div>
+  <p class="note">「OpenAI 互換」は chat/completions 形式の接続先です。URL とモデル名は、使うサービスの案内にあるものを入力してください。キーはこの画面を閉じるまでメモリの中だけにあり、保存しません。</p>
+  <pre id="aireport" class="note" style="white-space:pre-wrap;max-height:140px;overflow:auto;margin:6px 0"></pre>
+  <div class="row"><span id="aimsg" class="note"></span><button class="ctl" id="aiclose" style="margin-left:auto">閉じる</button></div>
 </dialog>
 <dialog id="plug">
   <b>プラグイン (拡張機能)</b>
@@ -184,13 +214,22 @@
     dials = {};
     return new BadaP2P.Node({ name: name, room: $("room").value.trim() || "kaigi", key: zoneCheck.ok ? zoneCheck.jones[knot] : 1, minutes: plainMinutes, onMeeting: onMessage, onChange: showStatus,
       // 担当として番号を付ける前に: 役割の発言は、議事録の続きとして自分のエージェントが作るものと一致するか
-      validate: function (d) { if (d.kind === "agenda" || d.kind === "comment") return true; var x = meeting.next(d.role); return !!x && x.kind === d.kind && x.text === d.text; },
+      validate: function (d) { if (d.kind === "agenda" || d.kind === "comment") return true; var x = meeting.next(d.role, true); return !!x && x.kind === d.kind && x.text === d.text; },
+      // 思念波: 文章の代わりに数値だけを送る (mostik.js)。受け取る側は自動で文章に戻す
+      wire: { on: function () { return $("thought").checked; }, pack: BadaMostik.pack, unpack: function (obj) { return BadaMostik.unpack(obj, meeting); } },
       // リング上の隣へ、網を通した合図の中継で自動的にリンクを張る
-      onNeedLink: function (peer) { var nd = node; BadaNet.Rtc.offer(nd).then(function (o) { dials[peer] = o.pc; nd.signal(peer, { type: "offer", code: o.code }); setTimeout(function () { nd.dialFailed(peer); }, 20000); }).catch(function () { nd.dialFailed(peer); }); },
+      // 申し出には番号を付け、返事はその番号のものだけを受ける (張り直したあとに届いた古い返事を取り違えないように)
+      onNeedLink: function (peer) {
+        var nd = node, id = Math.random().toString(36).slice(2);
+        BadaNet.Rtc.offer(nd).then(function (o) {
+          dials[peer] = { id: id, pc: o.pc }; nd.signal(peer, { type: "offer", id: id, code: o.code });
+          setTimeout(function () { if (dials[peer] && dials[peer].id === id && !nd.links[peer]) { try { o.pc.close(); } catch (e) { } delete dials[peer]; nd.dialFailed(peer); } }, 12000);
+        }).catch(function () { nd.dialFailed(peer); });
+      },
       onSignal: function (from, b) {
         var nd = node;
-        if (b.type === "offer") BadaNet.Rtc.answer(nd, b.code).then(function (a) { nd.signal(from, { type: "answer", code: a.code }); }).catch(function () { });
-        else if (b.type === "answer" && dials[from]) BadaNet.Rtc.accept(dials[from], b.code).catch(function () { });
+        if (b.type === "offer") BadaNet.Rtc.answer(nd, b.code).then(function (a) { nd.signal(from, { type: "answer", id: b.id, code: a.code }); }).catch(function () { });
+        else if (b.type === "answer" && dials[from] && dials[from].id === b.id) BadaNet.Rtc.accept(dials[from].pc, b.code).catch(function () { });
       } });
   }
   var bus = null;                          // 発言の送り先: P2P の端末 (1 台でも同じ) または AcousticLink (音響電信)
@@ -206,6 +245,7 @@
     line("部屋 " + i.url + " (鍵 " + i.key + ") · 担当 = 鍵に最も近い端末");
     i.members.forEach(function (m) { line("　" + String(m.id).padStart(4, " ") + "  " + m.name + (m.self ? " (この端末)" : m.direct ? " — 直結" : " — 中継") + (m.owner ? " ★担当" : "")); });
     if (i.lastRoute.length > 1) line("最後の電文の経路: " + i.lastRoute.join(" → "));
+    if (node.lastWire) line("最後に送った思念波 (文字を含まない数値の列): " + node.lastWire);
     if (i.rejects) line("封印を開けられず捨てた電文: " + i.rejects + " 件 (結び目が違う相手)");
   }
 
@@ -251,21 +291,75 @@
 
   /* ── 発言の受信と、役割の自動発言 ── */
   function onMessage(m) {
+    if (m.kind === "agenda") { delivery = null; $("deliv").hidden = true; }
     var rec = meeting.add(m); if (!rec) return;
+    if (m.kind === "deliver" && !delivery) setDelivery(null);
     var ns = notesOf(rec); if (ns.length) lastPlugText = ns[ns.length - 1].text;       // Alt+9 で発言欄に入れられる
     render(); refreshCands(); schedule(); showStatus();
   }
   function schedule() {
     clearTimeout(pending);
-    if (!$("auto").checked || meeting.decided()) return;
+    if (!$("auto").checked || meeting.done()) return;
     pending = setTimeout(function () {
       var roles = myRoles();
       for (var i = 0; i < roles.length; i++) {
         var d = meeting.next(roles[i]);
+        if (d && d.kind === "deliver") { produce(roles[i], d); return; }      // 納品の前に、成果物を作る
         if (d) { try { bus.send(Object.assign({ role: roles[i] }, d)); } catch (e) { $("status").textContent = e.message; } return; }
       }
     }, acousticOn() ? 1500 : 600);
   }
+  /* ── 製作 (プランナーの指示 → エンジニアの納品) と、生成 AI ── */
+  var delivery = null, producing = false;
+  function providers() {
+    return [{ kind: "anthropic", label: "Claude", model: $("ai0model").value.trim(), key: $("ai0key").value.trim() },
+            { kind: "openai", label: $("ai1model").value.trim() || "接続先 1", baseUrl: $("ai1url").value.trim(), model: $("ai1model").value.trim(), key: $("ai1key").value.trim() },
+            { kind: "openai", label: $("ai2model").value.trim() || "接続先 2", baseUrl: $("ai2url").value.trim(), model: $("ai2model").value.trim(), key: $("ai2key").value.trim() }];
+  }
+  var checkScript = function (src) { try { new Function(src); return null; } catch (e) { return e.message; } };
+  function delivUrl() { return "zone://" + node.room + ".zone.jp/deliverables/kit"; }
+  async function produce(role, draft) {
+    if (producing) return; producing = true;
+    try {
+      var plan = BadaMostik.planOf(meeting), app = null, list = BadaGenAI.usable(providers());
+      if (list.length) {
+        $("status").textContent = "生成 AI " + list.length + " 個にアプリ本体を依頼しています…";
+        var r = await BadaGenAI.buildApp(list, plan, { checkScript: checkScript });
+        app = r.app; $("aireport").textContent = r.report.map(function (x) { return (x.ok ? "○ " : "× ") + x.label + ": " + x.note; }).join("\n") + (app ? "" : "\n→ 同梱の雛形を使います");
+      }
+      var d = meeting.next(role); if (!d || d.kind !== "deliver") return;      // 待っている間に状況が変わった
+      setDelivery(BadaMostik.deliverables(meeting, app));
+      try { node.put(delivUrl(), JSON.stringify({ name: delivery.name, source: delivery.source, files: delivery.files })); } catch (e) { }
+      bus.send(Object.assign({ role: role }, d));
+    } catch (e) { $("status").textContent = "製作に失敗しました: " + e.message; }
+    finally { producing = false; showStatus(); }
+  }
+  function download(name, data, type) {
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type: type })); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  }
+  function setDelivery(d) {
+    delivery = d; $("deliv").hidden = false; var box = $("delivbtns"); box.textContent = "";
+    if (!d) {            // 納品の知らせは届いたが、成果物はまだ手元に無い
+      $("delivinfo").textContent = "エンジニアの端末が成果物を zone:// に置きました。";
+      var g = document.createElement("button"); g.className = "ctl"; g.id = "delivget"; g.textContent = "成果物を受け取る";
+      g.onclick = function () {
+        $("delivinfo").textContent = "取得中…";
+        node.get(delivUrl(), function (status, text) {
+          if (status !== 200) { $("delivinfo").textContent = "受け取れませんでした: " + status + " " + text; return; }
+          var o = JSON.parse(text), z = BadaMostik.zip(o.files);
+          setDelivery({ name: o.name, source: o.source, files: o.files, zip: z, sha256: BadaGPTEngine.hex(BadaGPTEngine.sha256(z)) });
+        });
+      };
+      box.appendChild(g); return;
+    }
+    $("delivinfo").textContent = d.name + " — アプリ本体の作成元: " + d.source + "。ビルド一式を GitHub のリポジトリに置いて Actions を実行すると、APK・EXE・AppImage / deb ができます。ZIP の SHA-256: " + d.sha256.slice(0, 16) + "…";
+    [["ビルド一式 (ZIP)", d.name + "-kit.zip", d.zip, "application/zip"], ["アプリ本体 (HTML)", d.name + ".html", d.files["index.html"], "text/html;charset=utf-8"],
+     ["論文 (Markdown)", d.name + "-paper.md", d.files["paper/paper.md"], "text/markdown;charset=utf-8"], ["論文 (LaTeX)", d.name + "-paper.tex", d.files["paper/paper.tex"], "text/plain;charset=utf-8"]].forEach(function (x) {
+      var b = document.createElement("button"); b.className = "ctl"; b.textContent = "⬇ " + x[0]; b.onclick = function () { download(x[1], x[2], x[3]); }; box.appendChild(b);
+    });
+  }
+  function note(name, cmd, text) { localLog.push({ name: name, cmd: cmd, text: text }); render(); }
+
   function say(kind) {
     var text = $("compose").value.replace(/\s+$/, ""); if (!text.trim()) return;
     if (text.charAt(0) === "/") {                              // プラグインの命令: 会議には送らず、この端末で実行する
@@ -281,6 +375,15 @@
       if (dir && meeting.msgs.length && draft.kind === "comment") {       // 「期限を 8 週間に」→ 議題を更新して話し合い直す
         var base = meeting.msgs[0].text.replace(/[、。]?\s*期限は\s*[\d.]+\s*週間$/, "").replace(/[0-9０-９.]+\s*(週間|週|か月|ヶ月|ヵ月|カ月|ケ月|箇月|月間|日間|日)(で|以内に|までに)?/, "");
         draft = { role: "host", kind: "agenda", text: base + "、期限は " + dir.deadline_weeks + " 週間", data: {} };
+      }
+    }
+    if ($("thought").checked && !acousticOn()) {             // 思念波: 文章は送らず、数値に直せるものだけを送る
+      if (draft.kind === "agenda") {
+        var sp = BadaMostik.agendaSpec(draft.text); draft.text = BadaMostik.agendaText(sp);
+        note("思念波", "議題", "議題を数値にして送ります: 分野 " + sp.domain + " (" + BadaMostik.DOMAIN_NAMES[sp.domain] + ")・対応環境のビット列 " + sp.platforms + "・期限 " + (sp.deadline10 ? sp.deadline10 / 10 + " 週" : "なし") + "\n各端末は、この数値から同じ文章を作ります: 「" + draft.text + "」");
+      } else if (draft.kind === "comment" && !BadaMostik.intentOf(draft.text)) {
+        note("思念波", "発言", "思念波では、一覧にある意思だけを送れます (賛成です / 反対です / 範囲を絞りましょう / 期限を n 週間にしましょう など。候補に出ます)。自由な文章を送るには「思念波」を外してください。");
+        return;
       }
     }
     try { bus.send(draft); $("compose").value = ""; refreshCands(); } catch (e) { $("status").textContent = e.message; }
@@ -299,8 +402,12 @@
     if (draft) add(0, ROLE_JA[draft.role] + "の案: " + draft.d.text.slice(0, 44) + "…", "draft", Math.round(base() * 0.35), function () { $("compose").value = draft.d.text; });
     // プラグインの候補 (Bada Predict など) を先に 4 つまで、残りを定型句と議事録の語句で埋める
     var line = $("compose").value.split("\n").pop(), used = {}, cands = [];
-    plugins.suggest($("compose").value, plugCtx()).slice(0, 4).forEach(function (c) { if (!used[c.insert]) { used[c.insert] = true; c.surprisal = -Math.log(Math.max(c.p, 1e-6)); cands.push(c); } });
-    BadaThought.predict(line, BadaThought.lexicon(meeting.msgs), 8).forEach(function (c) { if (!used[c.insert] && cands.length < 8) { used[c.insert] = true; cands.push(c); } });
+    if ($("thought").checked && meeting.msgs.length) {      // 思念波: 送れる意思の一覧だけを候補にする
+      BadaMostik.INTENTS.forEach(function (it) { var t = it.text.replace("{n}", "12"); if (t.indexOf(line) === 0 && t !== line && cands.length < 8) cands.push({ text: t, insert: t.slice(line.length), p: 0, surprisal: 1 }); });
+    } else {
+      plugins.suggest($("compose").value, plugCtx()).slice(0, 4).forEach(function (c) { if (!used[c.insert]) { used[c.insert] = true; c.surprisal = -Math.log(Math.max(c.p, 1e-6)); cands.push(c); } });
+      BadaThought.predict(line, BadaThought.lexicon(meeting.msgs), 8).forEach(function (c) { if (!used[c.insert] && cands.length < 8) { used[c.insert] = true; cands.push(c); } });
+    }
     cands.forEach(function (c, n) {
       add(n + 1, c.text + (c.p ? "  (" + (c.p * 100).toFixed(0) + "%)" : "") + (c.from ? "  — " + c.from : ""), "", BadaThought.dwellMs(c, cands.length, base()), function () { $("compose").value += c.insert; });
     });
@@ -400,7 +507,7 @@
   $("close").onclick = function () { $("dlg").close(); };
   $("apply").onclick = function () {
     node = makeNode(); if (!acousticOn()) bus = node;
-    meeting = new BadaMeeting.Meeting(); $("zurl").value = "zone://" + node.room + ".zone.jp/minutes";
+    meeting = new BadaMeeting.Meeting(); meeting.build = $("autobuild").checked; delivery = null; $("deliv").hidden = true; $("zurl").value = "zone://" + node.room + ".zone.jp/minutes";
     render(); refreshCands(); showStatus(); $("dlgmsg").textContent = "網を作り直しました (これまでのリンクは使いません)。";
   };
   $("mkinvite").onclick = async function () {
@@ -425,6 +532,13 @@
     $("zout").textContent = "取得中…";
     node.get($("zurl").value.trim(), function (status, text, path) { $("zout").textContent = status + (path.length > 1 ? "  経路 " + path.join(" → ") : "") + "\n" + text; });
   };
+
+  /* ── 生成 AI の設定 (F10) ── */
+  function openAI() { var n = BadaGenAI.usable(providers()).length; $("aimsg").textContent = n ? "使える接続先: " + n + " 個" : "キーが未設定です (同梱の雛形を使います)"; $("ai").showModal(); }
+  $("aibtn").onclick = openAI;
+  $("aiclose").onclick = function () { $("ai").close(); };
+  $("autobuild").onchange = function () { meeting.build = $("autobuild").checked; schedule(); };
+  $("thought").onchange = function () { refreshCands(); };
 
   /* ── プラグインの管理 (F9) ── */
   function renderPlugins() {
@@ -489,6 +603,7 @@
     else if (e.key === "F4") { e.preventDefault(); toggleAcoustic(); }
     else if (e.key === "F6") { e.preventDefault(); exportMinutes(); }
     else if (e.key === "F7") { e.preventDefault(); setPtr(!ptrOn); }
+    else if (e.key === "F10") { e.preventDefault(); if ($("ai").open) $("ai").close(); else openAI(); }
     else if (e.key === "F9") { e.preventDefault(); if ($("plug").open) $("plug").close(); else openPlugins(); }
     else if (e.altKey && e.code === "Digit9" && lastPlugText) { e.preventDefault(); $("compose").value += lastPlugText; refreshCands(); $("compose").focus(); }
     else if (e.key === "F8") { e.preventDefault(); if ($("dlg").open) $("dlg").close(); else openNet(); }
@@ -496,10 +611,12 @@
   });
   $("role").onchange = function () { refreshCands(); schedule(); };
   $("auto").onchange = function () { refreshCands(); schedule(); };
+  if (/[?&]build=0/.test(location.search)) $("autobuild").checked = false;      // 製作の段階を省いて開く
+  meeting.build = $("autobuild").checked;
   $("pname").value = "peer-" + Math.floor(Math.random() * 46656).toString(36);
   node = makeNode(); bus = node; $("zurl").value = "zone://" + node.room + ".zone.jp/minutes";
   window.addEventListener("pagehide", function () { try { node.leave(); } catch (e) { } });      // 閉じるときは網に知らせる
-  window.BadaMeetingApp = { meeting: function () { return meeting; }, bus: function () { return bus; }, node: function () { return node; }, keyer: keyer, zoneCheck: zoneCheck, plugins: plugins, minutes: fullMinutes };
+  window.BadaMeetingApp = { meeting: function () { return meeting; }, bus: function () { return bus; }, node: function () { return node; }, keyer: keyer, zoneCheck: zoneCheck, plugins: plugins, minutes: fullMinutes, delivery: function () { return delivery; }, GenAI: BadaGenAI };
   render(); buildPad(); refreshCands(); showStatus(); $("compose").focus();
 })();
 </script>

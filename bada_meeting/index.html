@@ -74,8 +74,11 @@
     <option value="engineer">アプリケーションエンジニア</option><option value="observer">参加者 (役割なし)</option>
   </select>
   <label class="ctl"><input type="checkbox" id="auto" checked> 役割が自動で発言</label>
+  <label class="ctl"><input type="checkbox" id="thought"> 思念波 (文字を送らない)</label>
+  <label class="ctl"><input type="checkbox" id="autobuild" checked> 決定後に製作まで</label>
   <button class="ctl" id="acoustic" aria-pressed="false">音響電信 <kbd>F4</kbd></button>
   <button class="ctl" id="connect">P2P 網 (zone) <kbd>F8</kbd></button>
+  <button class="ctl" id="aibtn">生成 AI <kbd>F10</kbd></button>
   <button class="ctl" id="plugbtn">プラグイン <kbd>F9</kbd></button>
   <button class="ctl" id="export" disabled>議事録を保存 <kbd>F6</kbd></button>
   <span id="status">1 台で動作中</span>
@@ -109,6 +112,11 @@
       <div id="padacts"></div>
       <div id="grid" style="margin-top:6px"></div>
     </div>
+    <div id="deliv" hidden>
+      <h2>成果物 (エンジニアの納品)</h2>
+      <div class="note" id="delivinfo"></div>
+      <div class="row" id="delivbtns" style="margin-top:6px"></div>
+    </div>
     <div id="stats"></div>
     <div class="note" id="acstate"></div>
   </aside>
@@ -140,6 +148,28 @@
   </div>
   <pre id="zout" class="note" style="white-space:pre-wrap;max-height:120px;overflow:auto;margin:6px 0"></pre>
   <div class="row"><span id="dlgmsg" class="note"></span><button class="ctl" id="close" style="margin-left:auto">閉じる</button></div>
+</dialog>
+<dialog id="ai">
+  <b>生成 AI (外部の API キー) — エンジニアがアプリ本体を作るときに使う</b>
+  <p class="note">設定した AI すべてに同じ依頼を出し、返ってきたアプリを機械的に検査して、合格したものの長所をまとめます (まとめるのは Claude。無ければ、企画とのずれが最も小さい候補を採ります)。キーが無ければ同梱の雛形を使います。<br>
+  キーはあなたのものを使い、送り先は下の接続先だけです。<b>議題と決定した企画の内容が、その接続先に送られます。</b></p>
+  <div class="row"><b>Claude</b>
+    <label class="note">モデル <input id="ai0model" class="ctl" size="16" value="claude-opus-5-5" aria-label="Claude のモデル"></label>
+    <label class="note">キー <input id="ai0key" class="ctl" type="password" size="22" autocomplete="off" placeholder="sk-ant-…" aria-label="Claude の API キー"></label>
+  </div>
+  <div class="row"><b>OpenAI 互換 1</b>
+    <label class="note">接続先 <input id="ai1url" class="ctl" size="22" placeholder="https://…/v1" aria-label="接続先 1 の URL"></label>
+    <label class="note">モデル <input id="ai1model" class="ctl" size="12" aria-label="接続先 1 のモデル"></label>
+    <label class="note">キー <input id="ai1key" class="ctl" type="password" size="14" autocomplete="off" aria-label="接続先 1 の API キー"></label>
+  </div>
+  <div class="row"><b>OpenAI 互換 2</b>
+    <label class="note">接続先 <input id="ai2url" class="ctl" size="22" placeholder="https://…/v1" aria-label="接続先 2 の URL"></label>
+    <label class="note">モデル <input id="ai2model" class="ctl" size="12" aria-label="接続先 2 のモデル"></label>
+    <label class="note">キー <input id="ai2key" class="ctl" type="password" size="14" autocomplete="off" aria-label="接続先 2 の API キー"></label>
+  </div>
+  <p class="note">「OpenAI 互換」は chat/completions 形式の接続先です。URL とモデル名は、使うサービスの案内にあるものを入力してください。キーはこの画面を閉じるまでメモリの中だけにあり、保存しません。</p>
+  <pre id="aireport" class="note" style="white-space:pre-wrap;max-height:140px;overflow:auto;margin:6px 0"></pre>
+  <div class="row"><span id="aimsg" class="note"></span><button class="ctl" id="aiclose" style="margin-left:auto">閉じる</button></div>
 </dialog>
 <dialog id="plug">
   <b>プラグイン (拡張機能)</b>
@@ -3213,7 +3243,7 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
   var En = req("BadaEntropy", "./entropy.js"), Ag = req("BadaAgents", "./agents.js");
   var ORDER = ["kikaku", "engineer", "planner"];
 
-  function Meeting() { this.msgs = []; this.context = En.bag(""); this.fs = []; }
+  function Meeting() { this.msgs = []; this.context = En.bag(""); this.fs = []; this.build = false; }
   // 番号つきの発言を議事録に加える。議題からのずれ D と門 (E2) の結果を付ける
   Meeting.prototype.add = function (m) {
     if (m.kind === "agenda") { this.msgs = []; this.fs = []; this.context = En.bag(m.text); }      // 新しい議題は議事録を始め直す
@@ -3225,10 +3255,18 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
     return rec;
   };
   // 役割 role のエージェントの次の発言 (無ければ null)。人の発言 (comment) は飛ばして考える
-  Meeting.prototype.next = function (role) {
+  // build が真なら、決定のあとに「製作の指示 (プランナー) → 納品 (エンジニア)」まで進める
+  Meeting.prototype.next = function (role, build) {
     var flow = this.msgs.filter(function (m) { return m.kind !== "comment"; });
-    return Ag.AGENTS[role] ? Ag.AGENTS[role](flow) : null;
+    var d = Ag.AGENTS[role] ? Ag.AGENTS[role](flow) : null;
+    if (d || !(build === undefined ? this.build : build) || !this.decided()) return d;
+    var has = function (k) { return flow.some(function (m) { return m.kind === k; }); };
+    if (role === "planner" && !has("order")) return { kind: "order", data: {}, text: "プランナーです。エンジニアさん、決定した内容で製作をお願いします。作るものは、アプリ本体、Android (APK)・Windows 10 / 11 (EXE)・Ubuntu (AppImage / deb) のビルド一式、そして論文です。" };
+    if (role === "engineer" && has("order") && !has("deliver")) return { kind: "deliver", data: {}, text: "エンジニアです。製作しました。アプリ本体、Android・Windows・Ubuntu 向けのビルド一式、論文をまとめて納品します。" };
+    return null;
   };
+  Meeting.prototype.delivered = function () { return this.msgs.some(function (m) { return m.kind === "deliver"; }); };
+  Meeting.prototype.done = function () { return this.build ? this.delivered() : this.decided(); };
   Meeting.prototype.decided = function () { return this.msgs.some(function (m) { return m.kind === "decide"; }); };
   Meeting.prototype.stats = function () {
     var body = this.msgs.filter(function (m) { return m.kind !== "agenda"; });
@@ -3426,7 +3464,12 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
     ch.onmessage = function (ev) { node.receive(chan, ev.data); };
     ch.onclose = close;
     // 相手が急に消えた場合、データチャネルの close は遅れて届く。接続の状態が切れた時点で閉じたものとして扱う
-    pc.addEventListener("connectionstatechange", function () { if (/^(disconnected|failed|closed)$/.test(pc.connectionState)) close(); });
+    // "disconnected" は一時的なこともあるので、5 秒待っても戻らないときだけ閉じる。閉じるときは相手にも伝わるよう接続を切る
+    var shut = function () { try { ch.close(); pc.close(); } catch (e) { } close(); };
+    pc.addEventListener("connectionstatechange", function () {
+      if (/^(failed|closed)$/.test(pc.connectionState)) shut();
+      else if (pc.connectionState === "disconnected") setTimeout(function () { if (pc.connectionState !== "connected") shut(); }, 5000);
+    });
   }
   // WebRTC の接続コード: offer() → 相手が answer(code) → 自分が accept(pc, code)。STUN は使わない (同じ LAN の中)
   var Rtc = {
@@ -3469,7 +3512,7 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
   "use strict";
   var F_SPACE = 1000, F_MARK = 1600, BAUD = 100, SOF = 0x7E, MAX_BODY = 180;
   var ROLE_IDS = ["host", "kikaku", "planner", "engineer", "guest"];
-  var KIND_IDS = ["agenda", "propose", "estimate", "concern", "revise", "schedule", "agree", "decide", "comment"];
+  var KIND_IDS = ["agenda", "propose", "estimate", "concern", "revise", "schedule", "agree", "decide", "comment", "order", "deliver"];
 
   /* ───── 変調 ───── */
   function frameBytes(payload) {
@@ -3648,7 +3691,7 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
     var self = this; this.timers.clear(this.timer);
     this.timer = this.timers.set(function () {
       var mt = self.meeting(), l = self.last;
-      if (!l || l.left <= 0 || mt.decided() || mt.msgs.length !== l.seq + 1 || mt.msgs[l.seq].text !== l.text) return;   // 次の発言が来ていれば送り直さない
+      if (!l || l.left <= 0 || mt.done() || mt.msgs.length !== l.seq + 1 || mt.msgs[l.seq].text !== l.text) return;   // 次の発言が来ていれば送り直さない
       l.left--; self.io.transmit(l.packets); self._arm();
     }, this.retryMs);
   };
@@ -3668,7 +3711,7 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
       if (p.kind === "agenda") { if (!(mt.msgs.length && mt.msgs[0].text === text)) this.onMessage({ seq: 0, role: p.role, kind: "agenda", text: text, data: {} }); }
       else if (p.seq === (mt.msgs.length & 0xFF)) this.onMessage({ seq: mt.msgs.length, role: p.role, kind: p.kind, text: text, data: {} });
     } else if (p.type === 1 && p.seq === (mt.msgs.length & 0xFF)) {
-      var d = mt.next(p.role);                                           // 同じ議事録から、同じ発言を自分で作る
+      var d = mt.next(p.role, true);                                     // 同じ議事録から、同じ発言を自分で作る
       if (d && d.kind === p.kind && same(Array.from(hash4(d.text)), Array.from(p.body))) this.onMessage(Object.assign({ seq: mt.msgs.length, role: p.role }, d));
     }
   };
@@ -3827,6 +3870,9 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
  *   ・担当は、役割の発言が議事録の続きとして正しいときだけ番号を付ける (同じ役割の二重発言を防ぐ)
  *   ・zone:// のレコード (議事録など) は、URL の鍵に最も近い端末が預かる (PUT / GET)
  *
+ *   ・wire を渡すと、会議の発言を別の形に直して送る (mostik.js の思念波: 文章の代わりに数値だけを送る)。
+ *     受け取る側は、電文の形を見て自動で元に戻す
+ *
  * 通信路には依存しない: attach(chan) に {send(text)} を渡し、届いた文字列を receive(chan, text) に渡す。
  */
 (function (global) {
@@ -3839,6 +3885,7 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
     this.minutes = o.minutes; this.onMeeting = o.onMeeting; this.onChange = o.onChange || function () {};
     this.onNeedLink = o.onNeedLink || function () {}; this.onSignal = o.onSignal || function () {};
     this.validate = o.validate || function () { return true; };
+    this.wire = o.wire || null; this.lastWire = null;
     this.random = o.random || Math.random;
     this.links = {}; this.chans = []; this.members = {}; this.members[this.name] = { id: this.id };
     this.seen = {}; this.n = 0; this.dialing = {}; this.store = {}; this.waiting = {}; this.rejects = 0; this.lastRoute = [];
@@ -3850,6 +3897,14 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
   P._mid = function () { return this.name + "#" + (++this.n) + "#" + Math.floor(this.random() * 1e9).toString(36); };
   P._seal = function (obj) { return Z.seal(JSON.stringify(obj), this.key, Math.floor(this.random() * 4096)); };
   P._open = function (sealed) { var t = Z.open(sealed, this.key); if (t === null) { this.rejects++; this.onChange(); return null; } try { return JSON.parse(t); } catch (e) { this.rejects++; return null; } };
+  // 会議の発言 ⇄ 電文。wire.pack が null を返す発言 (思念波では送れない自由な文章) は送らない
+  P._out = function (m) {
+    if (!this.wire || !this.wire.on()) return m;
+    var w = this.wire.pack(m); if (!w) throw new Error("思念波では、一覧にある意思だけを送れます (自由な文章は送れません)");
+    if (m.seq !== undefined) w.seq = m.seq;
+    this.lastWire = JSON.stringify(w); return w;
+  };
+  P._in = function (obj) { return obj && obj.w !== undefined && this.wire ? this.wire.unpack(obj) : obj; };
   P._send = function (name, frame) { var c = this.links[name]; if (c) { try { c.send(JSON.stringify(frame)); return true; } catch (e) { } } return false; };
   P._all = function (frame, except) { var self = this; Object.keys(this.links).forEach(function (n) { if (n !== except) self._send(n, frame); }); };
 
@@ -3894,7 +3949,8 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
       this.links[f.name] = chan; delete this.dialing[f.name];
       this._learn([f.name].concat(f.members || []));
       this._send(f.name, { t: "members", names: Object.keys(this.members) });
-      this._send(f.name, { t: "sync", body: this._seal({ msgs: this.minutes() }) });
+      var self2 = this, hist; try { hist = this.minutes().map(function (m) { return self2._out(m); }); } catch (e) { hist = this.minutes(); }
+      this._send(f.name, { t: "sync", body: this._seal({ msgs: hist }) });
       this._rebalance(); this.onChange(); return;
     }
     var from = null, self = this; Object.keys(this.links).forEach(function (n) { if (self.links[n] === chan) from = n; });
@@ -3910,8 +3966,9 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
   // 相手の議事録を取り込む: 自分が空なら全部、同じ議題なら足りない分
   P._sync = function (msgs) {
     var mine = this.minutes();
-    if (!msgs.length || (mine.length && mine[0].text !== msgs[0].text) || msgs.length <= mine.length) return;
-    for (var i = mine.length ? mine.length : 0; i < msgs.length; i++) this.onMeeting(msgs[i]);
+    if (!msgs.length || msgs.length <= mine.length) return;
+    if (mine.length) { var first = this._in(msgs[0]); if (!first || first.text !== mine[0].text) return; }
+    for (var i = mine.length; i < msgs.length; i++) { var m = this._in(msgs[i]); if (!m) return; this.onMeeting(m); }      // 1 つずつ戻す (役割の発言は、前の発言が入ってからでないと戻せない)
   };
 
   /* ── 全員へ広げる ── */
@@ -3920,7 +3977,7 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
     this.seen[f.mid] = true; this._all(f, null);
   };
   P._handleFlood = function (f) {
-    if (f.kind === "msg") { var m = this._open(f.body); if (m) { this.lastRoute = f.path; this.onMeeting(m); this.onChange(); } }
+    if (f.kind === "msg") { var m = this._in(this._open(f.body)); if (m) { this.lastRoute = f.path; this.onMeeting(m); this.onChange(); } }
     else if (f.kind === "gone" && f.body && f.body.name !== this.name && this.members[f.body.name] && (!this.links[f.body.name] || f.path[0] === f.body.name)) {
       delete this.members[f.body.name]; delete this.links[f.body.name]; this._rebalance(); this.onChange();     // 本人からの知らせなら、直結していても外す
     }
@@ -3947,7 +4004,7 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
     var from = f.path[0], b = f.body;
     this.lastRoute = f.path;
     if (f.kind === "signal") this.onSignal(from, b);
-    else if (f.kind === "draft") { var d = this._open(b); if (d) this._draft(d); }
+    else if (f.kind === "draft") { var d = this._in(this._open(b)); if (d) this._draft(d); }
     else if (f.kind === "put") { this.store[b.url] = b.sealed; }
     else if (f.kind === "get") this._route(from, "reply", { rid: b.rid, sealed: this.store[b.url] || null });
     else if (f.kind === "reply" && this.waiting[b.rid]) { var cb = this.waiting[b.rid]; delete this.waiting[b.rid]; cb(b.sealed, f.path); }
@@ -3958,10 +4015,10 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
   P.send = function (draft) { this._draft(draft); };
   P._draft = function (draft) {
     var owner = this.owner();
-    if (owner !== this.name) return this._route(owner, "draft", this._seal(draft));
+    if (owner !== this.name) return this._route(owner, "draft", this._seal(this._out(draft)));
     if (!this.validate(draft)) return;                                                              // 議事録の続きとして正しくない発言は採らない
     var m = Object.assign({}, draft, { seq: draft.kind === "agenda" ? 0 : this.minutes().length });   // 担当が通し番号を付ける
-    this._flood("msg", this._seal(m)); this.lastRoute = [this.name]; this.onMeeting(m);
+    this._flood("msg", this._seal(this._out(m))); this.lastRoute = [this.name]; this.onMeeting(m);
   };
 
   /* ── zone:// レコード ── */
@@ -4347,6 +4404,370 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
   if (typeof module !== "undefined" && module.exports) module.exports = global.BadaPlugins;
 })(typeof window !== "undefined" ? window : globalThis);
 
+/*
+ * mostik.js — Mostik (橋): 文字を使わない交信と、プランナーからエンジニアへの製作の橋渡し
+ *
+ * 1. 思念波 (文字を使わない交信)
+ *    コンピュータどうしが文章を送り合うのをやめ、数値だけを送る。受け取った側が、自分の中で文章に戻す。
+ *      ・議題     = [分野の番号, 対応環境のビット列, 期限 (0.1 週単位)]
+ *      ・役割の発言 = [役割, 種類, 通し番号, 発言文の SHA-256 の先頭 4 バイト]  (受け取った側が同じ発言を自分で作って照合する)
+ *      ・人の意思  = [意思の番号, 数値]  (賛成・反対・期限を n 週間に、など決まった一覧から選ぶ)
+ *    電文の形は Bada Telegraph の会議パケットと同じ (telegraph.js)。
+ *    これは「思うだけで伝わる」ことの模擬であり、脳波や思考を読み取るものではない。送っているのは数値の列で、
+ *    一覧に無い自由な文章は送れない。
+ *
+ * 2. 製作 (プランナー → エンジニア)
+ *    会議が決定したあと、プランナーが製作を指示し、エンジニアが次を作って納品する。
+ *      ・アプリ本体 (自己完結の HTML。決定した機能を一覧にした記録アプリの雛形)
+ *      ・ビルド一式: Android (APK)・Windows 10 / 11 (EXE)・Ubuntu (AppImage / deb) を GitHub Actions で作るための設定
+ *      ・論文 (Markdown と LaTeX)
+ *    APK や EXE そのものは、このアプリの中ではコンパイルできない。ビルド一式を GitHub のリポジトリに置き、
+ *    Actions を実行すると作られる (このリポジトリのアプリと同じ手順)。
+ */
+(function (global) {
+  "use strict";
+  var req = function (g, f) { return global[g] || (typeof require !== "undefined" ? require(f) : null); };
+  var Tg = req("BadaTelegraph", "./telegraph.js"), Ag = req("BadaAgents", "./agents.js"), E = req("BadaGPTEngine", "../../bada_gpt/src/engine.js");
+  var hash4 = function (text) { return E.sha256(text).slice(0, 4); };
+
+  /* ───────────── 思念波: 議題 ───────────── */
+  // 分野ごとの合い言葉 (agents.js の分野判定が、その分野だけに当たる語)
+  var DOMAIN_WORDS = ["チャット", "通販", "予約", "学習", "健康", "業務", "ゲーム", "道具"];
+  var DOMAIN_NAMES = ["メッセージング", "販売・注文", "予約・日程", "学習", "健康記録", "業務管理", "ゲーム", "一般"];
+  var PLATFORMS = ["Android", "iOS", "Windows", "Linux", "Web"];
+  // 文章の議題 → 数値 (分野・対応環境・期限)
+  function agendaSpec(text) {
+    var d = DOMAIN_NAMES.indexOf(Ag.domainOf(text).name), pf = Ag.platformsOf(text), dl = Ag.deadlineOf(text), bits = 0;
+    PLATFORMS.forEach(function (p, i) { if (pf.indexOf(p) >= 0) bits |= 1 << i; });
+    return { domain: d < 0 ? 7 : d, platforms: bits, deadline10: dl === null ? 0 : Math.max(1, Math.min(65535, Math.round(dl * 10))) };
+  }
+  // 数値 → 文章 (全端末で同じ文章になる)
+  function agendaText(spec) {
+    var pf = PLATFORMS.filter(function (p, i) { return spec.platforms & (1 << i); });
+    return DOMAIN_WORDS[spec.domain] + "のアプリを、" + pf.join("・") + " 向けに" + (spec.deadline10 ? "、" + spec.deadline10 / 10 + " 週間で" : "") + "作る";
+  }
+  function canonicalAgenda(text) { return agendaText(agendaSpec(text)); }
+
+  /* ───────────── 思念波: 人の意思 ───────────── */
+  var INTENTS = [
+    { text: "賛成です" }, { text: "反対です" }, { text: "もう少し詳しくお願いします" }, { text: "範囲を絞りましょう" },
+    { text: "リスクを確認しましょう" }, { text: "了解しました" }, { text: "確認します" }, { text: "ありがとうございます" },
+    { text: "期限を {n} 週間にしましょう", value: true }
+  ];
+  function intentText(code, value) { var it = INTENTS[code]; return it ? it.text.replace("{n}", String(value / 10)) : null; }
+  // 文章 → [意思の番号, 数値]。一覧に無ければ null
+  function intentOf(text) {
+    var t = String(text).trim(), i;
+    for (i = 0; i < INTENTS.length; i++) if (!INTENTS[i].value && INTENTS[i].text === t) return [i, 0];
+    var d = Ag.directive(t);
+    return d ? [8, Math.max(1, Math.min(65535, Math.round(d.deadline_weeks * 10)))] : null;
+  }
+
+  /* ───────────── 思念波: 符号化と復号 ───────────── */
+  var b64 = function (bytes) { var s = ""; for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return btoa(s); };
+  var unb64 = function (str) { var s = atob(str), out = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; };
+  var u16 = function (v) { return [v >> 8 & 255, v & 255]; };
+  // 発言 m → 文字を含まない電文 {w: base64}。送れないもの (一覧に無い自由な文章) は null
+  function pack(m) {
+    var body;
+    if (m.kind === "agenda") { var s = agendaSpec(m.text); body = [0xA0, s.domain, s.platforms].concat(u16(s.deadline10)); }
+    else if (m.kind === "comment") { var it = intentOf(m.text); if (!it) return null; body = [0xA1, it[0]].concat(u16(it[1])); }
+    else body = Array.from(hash4(m.text));
+    return { w: b64(Tg.encodeMessage({ seq: m.seq || 0, role: m.role, kind: m.kind, text: "" }, true, body)[0]) };
+  }
+  // 電文 → 発言。役割の発言は、自分の議事録から同じ発言を作ってハッシュを照合する。合わなければ null
+  function unpack(obj, meeting) {
+    var p; try { p = Tg.decodePacket(unb64(obj.w)); } catch (e) { return null; }
+    if (!p) return null;
+    var b = p.body, m = { role: p.role, kind: p.kind, data: {} };
+    if (obj.seq !== undefined) m.seq = obj.seq;
+    if (p.kind === "agenda") {
+      if (b.length !== 5 || b[0] !== 0xA0 || b[1] >= DOMAIN_WORDS.length) return null;
+      m.text = agendaText({ domain: b[1], platforms: b[2], deadline10: b[3] << 8 | b[4] }); return m;
+    }
+    if (p.kind === "comment") {
+      if (b.length !== 4 || b[0] !== 0xA1) return null;
+      m.text = intentText(b[1], b[2] << 8 | b[3]); return m.text ? m : null;
+    }
+    var d = meeting.next(p.role, true);
+    if (!d || d.kind !== p.kind || b.length !== 4 || !Array.from(hash4(d.text)).every(function (x, i) { return x === b[i]; })) return null;
+    return Object.assign(m, d);
+  }
+
+  /* ───────────── 成果物: ZIP (無圧縮) ───────────── */
+  var CRC = (function () { var t = [], n, k, c; for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t.push(c >>> 0); } return t; })();
+  function crc32(bytes) { var c = 0xFFFFFFFF; for (var i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  // files = {パス: 文字列}。日時は固定 (同じ内容なら同じ ZIP になる)
+  function zip(files) {
+    var enc = new TextEncoder(), parts = [], central = [], offset = 0;
+    var put = function (arr, v, n) { for (var i = 0; i < n; i++) arr.push(v >>> (8 * i) & 255); };
+    Object.keys(files).sort().forEach(function (name) {
+      var nb = enc.encode(name), data = enc.encode(files[name]), crc = crc32(data), h = [], c = [];
+      put(h, 0x04034b50, 4); put(h, 20, 2); put(h, 0x0800, 2); put(h, 0, 2); put(h, 0, 2); put(h, 0x21, 2); put(h, crc, 4); put(h, data.length, 4); put(h, data.length, 4); put(h, nb.length, 2); put(h, 0, 2);
+      put(c, 0x02014b50, 4); put(c, 20, 2); put(c, 20, 2); put(c, 0x0800, 2); put(c, 0, 2); put(c, 0, 2); put(c, 0x21, 2); put(c, crc, 4); put(c, data.length, 4); put(c, data.length, 4);
+      put(c, nb.length, 2); put(c, 0, 2); put(c, 0, 2); put(c, 0, 2); put(c, 0, 2); put(c, 0, 4); put(c, offset, 4);
+      parts.push(Uint8Array.from(h), nb, data); central.push(Uint8Array.from(c), nb);
+      offset += h.length + nb.length + data.length;
+    });
+    var csize = central.reduce(function (s, x) { return s + x.length; }, 0), end = [];
+    put(end, 0x06054b50, 4); put(end, 0, 2); put(end, 0, 2); put(end, central.length / 2, 2); put(end, central.length / 2, 2); put(end, csize, 4); put(end, offset, 4); put(end, 0, 2);
+    var all = parts.concat(central, [Uint8Array.from(end)]), out = new Uint8Array(all.reduce(function (s, x) { return s + x.length; }, 0)), o = 0;
+    all.forEach(function (x) { out.set(x, o); o += x.length; });
+    return out;
+  }
+
+  /* ───────────── 成果物: アプリ本体 (雛形) ───────────── */
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  function planOf(meeting) {
+    var find = function (kinds) { for (var i = meeting.msgs.length - 1; i >= 0; i--) if (kinds.indexOf(meeting.msgs[i].kind) >= 0) return meeting.msgs[i]; return null; };
+    var p = find(["propose", "revise"]), e = find(["estimate"]), s = find(["schedule"]);
+    if (!p || !e || !s || !meeting.decided()) return null;
+    return { agenda: meeting.msgs[0].text, domain: p.data.domain, target: p.data.target, value: p.data.value, kpi: p.data.kpi, platforms: p.data.platforms,
+             features: p.data.features, later: p.data.later, stack: e.data.stack, entities: e.data.entities, estimate: e.data.estimate, team: e.data.team,
+             milestones: s.data.milestones, total_weeks: s.data.total_weeks, risks: s.data.risks };
+  }
+  function slug(plan) { return "bada-" + ["messaging", "shop", "booking", "learning", "health", "office", "game", "tool"][Math.max(0, DOMAIN_NAMES.indexOf(plan.domain))]; }
+  function appHtml(plan) {
+    var title = plan.domain + "アプリ", data = JSON.stringify({ features: plan.features.map(function (f) { return f.name; }), later: plan.later.map(function (f) { return f.name; }), entity: plan.entities[0] || "Item" }).replace(/</g, "\\u003c");
+    return ["<!doctype html>", '<html lang="ja">', "<head>", '<meta charset="utf-8">', '<meta name="viewport" content="width=device-width, initial-scale=1">', "<title>" + esc(title) + "</title>", "<style>",
+      "  :root { --bg:#0f1218; --panel:#171c27; --line:#2a3348; --fg:#e8ebf2; --mut:#93a0b8; --acc:#7ab0ff; }",
+      "  * { box-sizing: border-box; } body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.6 system-ui, sans-serif; }",
+      "  main { max-width: 760px; margin: 0 auto; padding: 16px; } h1 { font-size: 20px; margin: 8px 0; } h2 { font-size: 15px; color: var(--mut); margin: 20px 0 8px; }",
+      "  input, select, button, textarea { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }",
+      "  form { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } form > * { min-width: 0; width: 100%; } form .wide { grid-column: 1 / -1; } button.primary { background: var(--acc); color: #071224; border: 0; font-weight: 600; }",
+      "  ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; } li { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }",
+      "  li .t { font-weight: 600; } li .m { color: var(--mut); font-size: 13px; flex: 1 1 200px; } .note { color: var(--mut); font-size: 12px; }",
+      "</style>", "</head>", "<body>", "<main>", "<h1>" + esc(title) + "</h1>",
+      '<p class="note">' + esc(plan.value) + "。会議の決定から作った雛形です: 記録の追加・検索・状態の変更・保存 (この端末の中) ができます。下の一覧にある機能そのものは、まだ実装されていません。</p>",
+      "<h2>記録を追加</h2>", '<form id="f">', '<input id="title" placeholder="名前" required aria-label="名前">', '<select id="feature" aria-label="関係する機能"></select>',
+      '<textarea id="memo" class="wide" rows="2" placeholder="メモ" aria-label="メモ"></textarea>', '<button class="primary wide">追加</button>', "</form>",
+      "<h2>記録</h2>", '<input id="q" type="search" placeholder="検索" aria-label="検索" style="width:100%;margin-bottom:8px">', '<ul id="list"></ul>', '<p class="note" id="count"></p>',
+      "<h2>初版の機能 (会議の決定)</h2>", '<ul id="features"></ul>', "<h2>次期に回した機能</h2>", '<ul id="later"></ul>', "</main>", "<script>", '"use strict";',
+      "var PLAN = " + data + ', KEY = "' + slug(plan) + ':records", items = [];',
+      "try { items = JSON.parse(localStorage.getItem(KEY) || \"[]\"); } catch (e) { items = []; }",
+      "function $(id) { return document.getElementById(id); }",
+      "function save() { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) { } }",
+      "function row(text, cls) { var s = document.createElement(\"span\"); s.className = cls; s.textContent = text; return s; }",
+      "function render() {",
+      "  var q = $(\"q\").value.trim().toLowerCase(), list = $(\"list\"), shown = 0; list.textContent = \"\";",
+      "  items.forEach(function (it, i) {",
+      "    if (q && (it.title + \" \" + it.memo + \" \" + it.feature).toLowerCase().indexOf(q) < 0) return;",
+      "    var li = document.createElement(\"li\"); shown++;",
+      "    li.appendChild(row(it.title, \"t\")); li.appendChild(row(it.feature + (it.memo ? \" — \" + it.memo : \"\"), \"m\"));",
+      "    var done = document.createElement(\"button\"); done.textContent = it.done ? \"済み\" : \"未了\"; done.onclick = function () { it.done = !it.done; save(); render(); }; li.appendChild(done);",
+      "    var del = document.createElement(\"button\"); del.textContent = \"削除\"; del.onclick = function () { items.splice(i, 1); save(); render(); }; li.appendChild(del);",
+      "    list.appendChild(li);",
+      "  });",
+      "  $(\"count\").textContent = shown + \" 件 (全 \" + items.length + \" 件)\";",
+      "}",
+      "function fill(id, names) { names.forEach(function (n) { var li = document.createElement(\"li\"); li.textContent = n; $(id).appendChild(li); }); if (!names.length) { var li = document.createElement(\"li\"); li.textContent = \"なし\"; $(id).appendChild(li); } }",
+      "PLAN.features.forEach(function (n) { var o = document.createElement(\"option\"); o.textContent = n; $(\"feature\").appendChild(o); });",
+      "fill(\"features\", PLAN.features); fill(\"later\", PLAN.later);",
+      "$(\"f\").addEventListener(\"submit\", function (e) { e.preventDefault(); items.unshift({ title: $(\"title\").value.trim(), feature: $(\"feature\").value, memo: $(\"memo\").value.trim(), done: false }); $(\"title\").value = \"\"; $(\"memo\").value = \"\"; save(); render(); });",
+      "$(\"q\").addEventListener(\"input\", render); render();", "</" + "script>", "</body>", "</html>", ""].join("\n");
+  }
+  // 生成 AI などが作った HTML が、アプリ本体として使えるかの検査。{ok, problems[]}
+  function verifyApp(html, plan, checkScript) {
+    var problems = [], t = String(html || "");
+    if (t.length < 300 || t.length > 400000) problems.push("大きさが範囲外 (" + t.length + " 文字)");
+    if (!/<!doctype html>/i.test(t) || !/<\/html>\s*$/i.test(t)) problems.push("完結した HTML 文書ではない");
+    if (/(src|href)\s*=\s*["']?\s*(https?:)?\/\//i.test(t) || /@import|\bimport\s*\(|\bfetch\s*\(|XMLHttpRequest|WebSocket/i.test(t)) problems.push("外部の資源や通信を使っている (自己完結でない)");
+    var missing = plan.features.filter(function (f) { return t.indexOf(f.name) < 0; });
+    if (missing.length) problems.push("決定した機能の名前が無い: " + missing.map(function (f) { return f.name; }).join("、"));
+    var scripts = t.match(/<script[^>]*>([\s\S]*?)<\/script>/gi) || [];
+    if (!scripts.length) problems.push("スクリプトが無い");
+    if (checkScript) scripts.forEach(function (s) { var err = checkScript(s.replace(/^<script[^>]*>/i, "").replace(/<\/script>$/i, "")); if (err) problems.push("スクリプトの構文エラー: " + err); });
+    return { ok: !problems.length, problems: problems };
+  }
+
+  /* ───────────── 成果物: ビルド一式 ───────────── */
+  function kitFiles(plan, html) {
+    var id = slug(plan), name = id.replace(/(^|-)([a-z])/g, function (m, a, b) { return b.toUpperCase(); }), pkg = "io.github.badameeting." + id.replace(/-/g, "");
+    var workflow = ["name: Build " + name + " (Android APK + Windows EXE + Ubuntu)", "", "on:", "  workflow_dispatch:", "  push:", "    branches: ['**']", "", "permissions:", "  contents: read", "", "jobs:",
+      "  android-apk:", "    runs-on: ubuntu-latest", "    steps:", "      - uses: actions/checkout@v4", "      - uses: actions/setup-java@v4", "        with:", "          distribution: temurin", "          java-version: '17'",
+      "      - uses: actions/setup-node@v4", "        with:", "          node-version: 20", "      - name: Set up Android SDK", "        uses: android-actions/setup-android@v3", "        with:", "          packages: ''",
+      "      - name: Install Android SDK packages (+ accept licenses)", "        run: |", "          yes | sdkmanager --licenses > /dev/null 2>&1 || true", '          sdkmanager "platform-tools" "platforms;android-33" "build-tools;33.0.2"',
+      "      - name: Pin Gradle 7.6.4 (cordova-android 12 requires Gradle 7.x)", "        run: |", '          curl -sSL https://services.gradle.org/distributions/gradle-7.6.4-bin.zip -o "$HOME/gradle.zip"', '          unzip -q "$HOME/gradle.zip" -d "$HOME/gradle-dist"',
+      '          echo "$HOME/gradle-dist/gradle-7.6.4/bin" >> "$GITHUB_PATH"', '          echo "CORDOVA_ANDROID_GRADLE_DISTRIBUTION_URL=https://services.gradle.org/distributions/gradle-7.6.4-bin.zip" >> "$GITHUB_ENV"',
+      "      - name: Build debug APK (Cordova, pinned versions)", "        run: |", "          set -e", "          npm install -g cordova@12.0.0", "          cordova create cordova-build " + pkg + " " + name, "          rm -rf cordova-build/www && mkdir cordova-build/www",
+      "          cp index.html cordova-build/www/index.html", "          cp app/cordova/config.xml cordova-build/config.xml", "          cd cordova-build", "          cordova platform add android@12.0.1", "          cordova build android",
+      "      - uses: actions/upload-artifact@v4", "        with:", "          name: " + id + "-android", "          path: cordova-build/platforms/android/app/build/outputs/apk/debug/*.apk", "",
+      "  windows-exe:", "    runs-on: windows-latest", "    steps:", "      - uses: actions/checkout@v4", "      - uses: actions/setup-node@v4", "        with:", "          node-version: 20",
+      "      - name: Prepare www", "        shell: bash", "        run: mkdir -p app/www && cp index.html app/www/index.html", "      - name: Build Windows EXE (Electron)", "        working-directory: app/electron", "        run: |", "          npm install", "          npm run dist",
+      "      - uses: actions/upload-artifact@v4", "        with:", "          name: " + id + "-windows", "          path: app/electron/dist/*.exe", "",
+      "  linux-app:", "    runs-on: ubuntu-latest", "    steps:", "      - uses: actions/checkout@v4", "      - uses: actions/setup-node@v4", "        with:", "          node-version: 20",
+      "      - name: Prepare www", "        run: mkdir -p app/www && cp index.html app/www/index.html", "      - name: Build Ubuntu AppImage + deb (Electron)", "        working-directory: app/electron", "        run: |", "          npm install", "          npm run dist:linux",
+      "      - uses: actions/upload-artifact@v4", "        with:", "          name: " + id + "-linux", "          path: |", "            app/electron/dist/*.AppImage", "            app/electron/dist/*.deb", ""].join("\n");
+    var config = ["<?xml version='1.0' encoding='utf-8'?>", '<widget id="' + pkg + '" version="1.0.0" xmlns="http://www.w3.org/ns/widgets">', "  <name>" + name + "</name>", "  <description>" + esc(plan.domain + "アプリ — " + plan.value) + "</description>",
+      '  <content src="index.html" />', '  <preference name="android-minSdkVersion" value="24" />', '  <preference name="BackgroundColor" value="0xff0f1218" />', "</widget>", ""].join("\n");
+    var pkgJson = JSON.stringify({ name: id, productName: name, version: "1.0.0", description: plan.domain + " app generated by a Bada Meeting", author: "Bada Meeting", license: "MIT", main: "main.js",
+      scripts: { start: "electron .", dist: "electron-builder --win --x64", "dist:linux": "electron-builder --linux --x64" }, devDependencies: { electron: "^31.0.0", "electron-builder": "^24.13.3" },
+      build: { appId: pkg, productName: name, publish: null, files: ["main.js", "preload.js", "package.json"], extraResources: [{ from: "../www", to: "www" }], directories: { output: "dist" },
+        win: { target: ["nsis", "portable"], artifactName: name + "-${version}-${arch}.${ext}" }, nsis: { oneClick: false, allowToChangeInstallationDirectory: true }, portable: { artifactName: name + "-${version}-portable.${ext}" },
+        linux: { target: ["AppImage", "deb"], category: "Utility", artifactName: name + "-${version}-${arch}.${ext}", maintainer: "bada-meeting" } } }, null, 2) + "\n";
+    var main = ['const { app, BrowserWindow } = require("electron");', 'const path = require("path");', "", "function indexPath() {", '  return app.isPackaged ? path.join(process.resourcesPath, "www", "index.html") : path.join(__dirname, "..", "www", "index.html");', "}", "",
+      "function createWindow() {", "  const win = new BrowserWindow({", '    width: 900, height: 760, backgroundColor: "#0f1218", title: "' + name + '",', '    webPreferences: { contextIsolation: true, nodeIntegration: false, preload: path.join(__dirname, "preload.js") }', "  });",
+      "  win.setMenuBarVisibility(false);", '  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));', '  win.webContents.on("will-navigate", (e, url) => { if (!url.startsWith("file://")) e.preventDefault(); });', "  win.loadFile(indexPath());", "}", "",
+      "app.whenReady().then(createWindow);", 'app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });', ""].join("\n");
+    var readme = ["# " + name, "", plan.domain + "アプリ。Bada 思念会議の決定から作られたビルド一式です。", "", "## 作り方", "", "1. このフォルダの中身を GitHub のリポジトリに置く", "2. Actions タブで **Build " + name + "** を実行する (push でも走る)",
+      "3. 実行結果の Artifacts から受け取る: `" + id + "-android` (APK) / `" + id + "-windows` (EXE) / `" + id + "-linux` (AppImage・deb)", "", "ブラウザで試すだけなら `index.html` を開きます。", "",
+      "APK はデバッグ署名、EXE はコード署名なしです。", ""].join("\n");
+    return { "index.html": html, "app/cordova/config.xml": config, "app/electron/package.json": pkgJson, "app/electron/main.js": main, "app/electron/preload.js": "/* 何も公開しない (contextIsolation の境界を保つための空のファイル) */\n",
+             ".github/workflows/build.yml": workflow, ".gitignore": "app/www/\napp/electron/node_modules/\napp/electron/dist/\n", "README.md": readme };
+  }
+
+  /* ───────────── 成果物: 論文 ───────────── */
+  function paper(plan, meeting, source) {
+    var st = meeting.stats(), tex = function (s) { return String(s).replace(/([#$%&_{}])/g, "\\$1").replace(/→/g, "$\\to$"); };
+    var title = plan.domain + "アプリの企画・設計・日程 — コンピュータ間の会議による決定の報告";
+    var md = ["# " + title, "", "**作成**: Bada 思念会議 (企画・プランナー・アプリケーションエンジニアの 3 役) · **アプリ本体の作成元**: " + source, "",
+      "## 要旨", "", "3 つの役割を持つコンピュータが、議題「" + plan.agenda.replace(/\n/g, " / ") + "」について会議を行い、初版の範囲・見積り・日程を決定した。本稿はその決定と根拠、会議の計測値、成果物を記録する。" +
+      "見積りと日程は分野ごとの知識表と決まった計算式によるもので、実測にもとづく評価ではない。", "",
+      "## 1. 企画", "", "- 分野: " + plan.domain, "- 対象: " + plan.target, "- 提供する価値: " + plan.value, "- 成功の指標: " + plan.kpi, "- 対応環境: " + plan.platforms.join("・"), "",
+      "| 初版の機能 | 優先度 | 実装工数 (人週) |", "|:--|:--|:--|"].concat(plan.features.map(function (f) { return "| " + f.name + " | " + f.priority + " | " + f.weeks + " |"; }),
+      ["", plan.later.length ? "次期に回した機能: " + plan.later.map(function (f) { return f.name; }).join("、") + "。" : "次期に回した機能は無い。", "",
+       "## 2. 設計", "", "- クライアント: " + plan.stack.client, "- サーバー: " + plan.stack.server, "- 保存: " + plan.stack.db, "- 主なデータ: " + plan.entities.join("、"), "",
+       "## 3. 見積りと日程", "", "実装 " + plan.estimate.impl + " 人週に、要件定義 15%・設計 15%・試験 25%・公開準備 5% を加えて合計 " + plan.estimate.person_weeks + " 人週。" + plan.team + " 人で " + plan.total_weeks + " 週間。", "",
+       "| 工程 | 期間 (週) | 終了 (第 n 週) |", "|:--|:--|:--|"], plan.milestones.map(function (m) { return "| " + m.phase + " | " + m.weeks + " | " + m.end_week + " |"; }),
+      ["", "## 4. リスクと対策", ""], plan.risks.map(function (r) { return "- " + r[0] + " → " + r[1]; }),
+      ["", "## 5. 会議の計測", "", "発言 " + st.count + " 件。全体の情報量 H = " + st.H.toFixed(3) + " nat、議題とのずれの平均 D = " + st.mean_D.toFixed(3) + "、流れ F = " + st.flow.toFixed(4) + "、門を通らなかった発言 " + st.off_topic + " 件。", "",
+       "## 6. 成果物", "", "- アプリ本体 (自己完結の HTML)", "- Android (APK)・Windows 10 / 11 (EXE)・Ubuntu (AppImage / deb) のビルド一式 (GitHub Actions で作る)", "- 本稿 (Markdown と LaTeX)", "",
+       "## 7. 限界", "", "- アプリ本体は雛形であり、上の機能そのものの実装は含まない場合がある。", "- 見積りと日程は目安で、担当者による確認が必要である。", "- 会議の計測は語の分布の統計であり、発言の内容の正しさを評価するものではない。", ""]).join("\n");
+    var texDoc = ["\\documentclass[11pt]{article}", "% 日本語の本文は LuaLaTeX + luatexja でコンパイルしてください", "\\usepackage{luatexja}", "\\usepackage{booktabs}", "\\title{" + tex(title) + "}", "\\author{Bada 思念会議}", "\\date{}", "\\begin{document}", "\\maketitle",
+      "\\begin{abstract}", "3 つの役割を持つコンピュータが会議を行い、" + tex(plan.domain) + "アプリの初版の範囲・見積り・日程を決定した。見積りと日程は知識表と計算式によるもので、実測にもとづく評価ではない。", "\\end{abstract}",
+      "\\section{企画}", "対象: " + tex(plan.target) + "。提供する価値: " + tex(plan.value) + "。成功の指標: " + tex(plan.kpi) + "。対応環境: " + tex(plan.platforms.join("・")) + "。",
+      "\\begin{tabular}{lrr}", "\\toprule", "初版の機能 & 優先度 & 実装工数 (人週) \\\\", "\\midrule"].concat(plan.features.map(function (f) { return tex(f.name) + " & " + f.priority + " & " + f.weeks + " \\\\"; }),
+      ["\\bottomrule", "\\end{tabular}", "\\section{設計}", tex(plan.stack.client) + "。サーバーは " + tex(plan.stack.server) + "、保存は" + tex(plan.stack.db) + "。",
+       "\\section{見積りと日程}", "合計 " + plan.estimate.person_weeks + " 人週、" + plan.team + " 人で " + plan.total_weeks + " 週間。", "\\begin{tabular}{lrr}", "\\toprule", "工程 & 期間 (週) & 終了 (第 $n$ 週) \\\\", "\\midrule"],
+      plan.milestones.map(function (m) { return tex(m.phase) + " & " + m.weeks + " & " + m.end_week + " \\\\"; }),
+      ["\\bottomrule", "\\end{tabular}", "\\section{リスクと対策}", "\\begin{itemize}"], plan.risks.map(function (r) { return "\\item " + tex(r[0] + " → " + r[1]); }),
+      ["\\end{itemize}", "\\section{会議の計測}", "発言 " + st.count + " 件、$H = " + st.H.toFixed(3) + "$ nat、$D = " + st.mean_D.toFixed(3) + "$、$F = " + st.flow.toFixed(4) + "$。",
+       "\\section{限界}", "アプリ本体は雛形であり、見積りと日程は目安である。会議の計測は語の分布の統計であって、内容の正しさの評価ではない。", "\\end{document}", ""]).join("\n");
+    return { md: md, tex: texDoc };
+  }
+
+  // 納品物をまとめる。appSource = {html, source} を渡すと、生成 AI が作ったアプリ本体を使う (検査は呼ぶ側で済ませる)
+  function deliverables(meeting, appSource) {
+    var plan = planOf(meeting); if (!plan) return null;
+    var html = appSource ? appSource.html : appHtml(plan), source = appSource ? appSource.source : "同梱の雛形 (決まった規則で生成)";
+    var p = paper(plan, meeting, source), files = kitFiles(plan, html);
+    files["paper/paper.md"] = p.md; files["paper/paper.tex"] = p.tex;
+    var z = zip(files);
+    return { plan: plan, name: slug(plan), source: source, files: files, zip: z, sha256: E.hex(E.sha256(z)) };
+  }
+
+  global.BadaMostik = { DOMAIN_WORDS: DOMAIN_WORDS, DOMAIN_NAMES: DOMAIN_NAMES, PLATFORMS: PLATFORMS, INTENTS: INTENTS, agendaSpec: agendaSpec, agendaText: agendaText, canonicalAgenda: canonicalAgenda,
+    intentOf: intentOf, intentText: intentText, pack: pack, unpack: unpack, b64: b64, unb64: unb64, crc32: crc32, zip: zip, planOf: planOf, appHtml: appHtml, verifyApp: verifyApp, kitFiles: kitFiles, paper: paper, deliverables: deliverables };
+  if (typeof module !== "undefined" && module.exports) module.exports = global.BadaMostik;
+})(typeof window !== "undefined" ? window : globalThis);
+
+/*
+ * genai.js — 外部の生成 AI (利用者の API キーで呼ぶ) と、複数の AI の答えの取りまとめ
+ *
+ * エンジニア役がアプリ本体を作るときに使う (任意)。キーが 1 つも無ければ、同梱の雛形だけで動く。
+ *   1. 設定した AI すべてに、同じ依頼 (決定した企画から、自己完結の HTML アプリを作る) を同時に出す
+ *   2. 返ってきた HTML を機械的に検査する (完結した文書か・外部の資源や通信を使っていないか・
+ *      決定した機能の名前があるか・スクリプトの構文) — mostik.js の verifyApp
+ *   3. 検査を通った候補が 2 つ以上あり、Claude が設定されていれば、各候補の長所を 1 つにまとめさせて、もう一度検査する
+ *   4. まとめが検査を通らなければ、通った候補のうち企画とのずれ D (エントロピー) が最も小さいものを採る。
+ *      どれも通らなければ同梱の雛形を使う
+ *
+ * 対応する呼び出し方:
+ *   ・anthropic — Claude の Messages API (https://api.anthropic.com/v1/messages)
+ *   ・openai    — 「OpenAI 互換」の chat/completions 形式。接続先の URL とモデル名は利用者が入力する
+ *     (特定の会社やモデル名を、このアプリは決め打ちしない)
+ * このアプリは単一の HTML で、ビルド工程も依存パッケージも持たないため、SDK ではなく fetch で直接呼ぶ。
+ * キーは利用者のもので、送り先は設定した接続先だけ。議題と決定した企画の内容が、その接続先に送られる。
+ */
+(function (global) {
+  "use strict";
+  var req = function (g, f) { return global[g] || (typeof require !== "undefined" ? require(f) : null); };
+  var En = req("BadaEntropy", "./entropy.js"), K = req("BadaMostik", "./mostik.js");
+  var CLAUDE_DEFAULT = "claude-opus-5-5";
+
+  // 1 つの AI に依頼する。→ {ok: true, text} / {ok: false, error}
+  async function ask(p, system, prompt, fetchFn) {
+    fetchFn = fetchFn || global.fetch;
+    try {
+      var res, j;
+      if (p.kind === "anthropic") {
+        var model = p.model || CLAUDE_DEFAULT, headers = { "content-type": "application/json", "x-api-key": p.key, "anthropic-version": "2026-10-21", "anthropic-dangerous-direct-browser-access": "true" };
+        var body = { model: model, max_tokens: 16000, system: system, messages: [{ role: "user", content: prompt }] };
+        if (/^claude-(opus-5|sonnet-5|fable-5|haiku-5-5|opus-4-[678]|sonnet-4-6)/.test(model)) body.output_config = { effort: "high" };
+        if (/^claude-(opus-5|sonnet-5-5|fable-5-[12])/.test(model)) {      // 安全上の理由で断られたとき、サーバー側で代わりのモデルに回す
+          headers["anthropic-beta"] = "server-side-fallback-2026-07-01"; body.fallbacks = "default";
+        }
+        res = await fetchFn("https://api.anthropic.com/v1/messages", { method: "POST", headers: headers, body: JSON.stringify(body) });
+        j = await res.json().catch(function () { return null; });
+        if (!res.ok) return { ok: false, error: "Claude API " + res.status + (j && j.error && j.error.message ? ": " + j.error.message : "") };
+        if (!j || j.stop_reason === "refusal") return { ok: false, error: "Claude が依頼を断りました" };
+        var text = (j.content || []).filter(function (b) { return b.type === "text"; }).map(function (b) { return b.text; }).join("");
+        return text ? { ok: true, text: text, truncated: j.stop_reason === "max_tokens" } : { ok: false, error: "Claude の応答に本文がありません" };
+      }
+      if (p.kind === "openai") {
+        if (!p.baseUrl || !p.model) return { ok: false, error: "接続先の URL とモデル名を入力してください" };
+        res = await fetchFn(String(p.baseUrl).replace(/\/+$/, "") + "/chat/completions", { method: "POST",
+          headers: { "content-type": "application/json", authorization: "Bearer " + p.key },
+          body: JSON.stringify({ model: p.model, messages: [{ role: "system", content: system }, { role: "user", content: prompt }] }) });
+        j = await res.json().catch(function () { return null; });
+        if (!res.ok) return { ok: false, error: "API " + res.status + (j && j.error && j.error.message ? ": " + j.error.message : "") };
+        var c = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+        return typeof c === "string" && c ? { ok: true, text: c, truncated: j.choices[0].finish_reason === "length" } : { ok: false, error: "応答に本文がありません" };
+      }
+      return { ok: false, error: "知らない種類の接続先です: " + p.kind };
+    } catch (e) { return { ok: false, error: "通信できませんでした: " + (e && e.message ? e.message : e) }; }
+  }
+  var usable = function (list) { return (list || []).filter(function (p) { return p && p.key && (p.kind === "anthropic" || (p.kind === "openai" && p.baseUrl && p.model)); }); };
+
+  // 応答から HTML 文書を取り出す (```html … ``` で囲まれていても、前後に説明があってもよい)
+  function extractHtml(text) {
+    var t = String(text || ""), a = t.search(/<!doctype html>/i), b = t.toLowerCase().lastIndexOf("</html>");
+    return a >= 0 && b > a ? t.slice(a, b + 7) + "\n" : "";
+  }
+  var SYSTEM = "あなたはアプリケーションエンジニアです。会議で決まった企画から、自己完結の HTML アプリを 1 つ作ります。" +
+    "条件: (1) <!doctype html> で始まり </html> で終わる 1 つの HTML 文書だけを返す。説明文は書かない。 (2) 外部の資源 (CDN・画像・フォント・スクリプト) を読み込まず、通信もしない。" +
+    "(3) CSS と JavaScript は文書の中に書く。 (4) 画面の言葉は日本語。 (5) 「初版の機能」の名前を、そのままの文字列で画面に表示する。 (6) データは localStorage に保存してよい。" +
+    "(7) スマートフォンの幅でも使えるようにする。";
+  function appPrompt(plan) {
+    return ["企画", "- 分野: " + plan.domain, "- 対象: " + plan.target, "- 提供する価値: " + plan.value, "- 対応環境: " + plan.platforms.join("・"),
+      "- 初版の機能 (優先度順): " + plan.features.map(function (f) { return f.name; }).join("、"), "- 次期に回す機能 (初版では作らない): " + (plan.later.map(function (f) { return f.name; }).join("、") || "なし"),
+      "- 主なデータ: " + plan.entities.join("、"), "", "初版の機能を、実際に操作できる形で実装してください。サーバーが要る機能は、端末の中だけで動く形に置き換えてください。"].join("\n");
+  }
+
+  // 複数の AI にアプリ本体を作らせ、検査して 1 つを選ぶ。→ {app: {html, source} | null, report: [...]}
+  async function buildApp(providers, plan, opts) {
+    opts = opts || {};
+    var list = usable(providers), report = [], context = En.bag(plan.agenda + " " + plan.features.map(function (f) { return f.name; }).join(" ") + " " + plan.value);
+    if (!list.length) return { app: null, report: report };
+    var answers = await Promise.all(list.map(function (p) { return ask(p, SYSTEM, appPrompt(plan), opts.fetch); }));
+    var passed = [];
+    answers.forEach(function (a, i) {
+      var label = list[i].label || list[i].model || list[i].kind, row = { label: label, ok: false, note: "" };
+      if (!a.ok) row.note = a.error;
+      else {
+        var html = extractHtml(a.text), v = html ? K.verifyApp(html, plan, opts.checkScript) : { ok: false, problems: ["HTML 文書が見つからない" + (a.truncated ? " (応答が途中で切れた)" : "")] };
+        if (v.ok) { row.ok = true; row.D = En.measure(html.replace(/<[^>]+>/g, " "), context).D; row.note = "検査に合格 (企画とのずれ D = " + row.D.toFixed(3) + ")"; passed.push({ html: html, label: label, D: row.D }); }
+        else row.note = "検査で不合格: " + v.problems.join(" / ");
+      }
+      report.push(row);
+    });
+    if (!passed.length) return { app: null, report: report };
+    passed.sort(function (a, b) { return a.D - b.D; });
+    var claude = list.filter(function (p) { return p.kind === "anthropic"; })[0];
+    if (passed.length >= 2 && claude) {                    // 複数の候補の長所を 1 つにまとめる
+      var merge = await ask(claude, SYSTEM + " いくつかの候補が与えられます。各候補の良い点 (操作のしやすさ、機能の網羅、見やすさ、堅牢さ) を取り入れて、1 つのアプリにまとめてください。",
+        appPrompt(plan) + "\n\n" + passed.map(function (c, i) { return "候補 " + (i + 1) + " (" + c.label + "):\n" + c.html; }).join("\n\n"), opts.fetch);
+      var mh = merge.ok ? extractHtml(merge.text) : "", mv = mh ? K.verifyApp(mh, plan, opts.checkScript) : { ok: false, problems: [merge.ok ? "HTML 文書が見つからない" : merge.error] };
+      report.push({ label: "まとめ (" + (claude.label || "Claude") + ")", ok: mv.ok, note: mv.ok ? "検査に合格。これを採用" : "不採用: " + mv.problems.join(" / ") });
+      if (mv.ok) return { app: { html: mh, source: "生成 AI " + passed.length + " 個の候補を " + (claude.label || "Claude") + " がまとめたもの (" + passed.map(function (c) { return c.label; }).join("、") + ")" }, report: report };
+    }
+    return { app: { html: passed[0].html, source: "生成 AI: " + passed[0].label + (passed.length > 1 ? " (検査に通った " + passed.length + " 個のうち、企画とのずれが最も小さいもの)" : "") }, report: report };
+  }
+
+  global.BadaGenAI = { ask: ask, usable: usable, extractHtml: extractHtml, buildApp: buildApp, appPrompt: appPrompt, SYSTEM: SYSTEM, CLAUDE_DEFAULT: CLAUDE_DEFAULT };
+  if (typeof module !== "undefined" && module.exports) module.exports = global.BadaGenAI;
+})(typeof window !== "undefined" ? window : globalThis);
+
 </script>
 <script>
 (function () {
@@ -4374,13 +4795,22 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
     dials = {};
     return new BadaP2P.Node({ name: name, room: $("room").value.trim() || "kaigi", key: zoneCheck.ok ? zoneCheck.jones[knot] : 1, minutes: plainMinutes, onMeeting: onMessage, onChange: showStatus,
       // 担当として番号を付ける前に: 役割の発言は、議事録の続きとして自分のエージェントが作るものと一致するか
-      validate: function (d) { if (d.kind === "agenda" || d.kind === "comment") return true; var x = meeting.next(d.role); return !!x && x.kind === d.kind && x.text === d.text; },
+      validate: function (d) { if (d.kind === "agenda" || d.kind === "comment") return true; var x = meeting.next(d.role, true); return !!x && x.kind === d.kind && x.text === d.text; },
+      // 思念波: 文章の代わりに数値だけを送る (mostik.js)。受け取る側は自動で文章に戻す
+      wire: { on: function () { return $("thought").checked; }, pack: BadaMostik.pack, unpack: function (obj) { return BadaMostik.unpack(obj, meeting); } },
       // リング上の隣へ、網を通した合図の中継で自動的にリンクを張る
-      onNeedLink: function (peer) { var nd = node; BadaNet.Rtc.offer(nd).then(function (o) { dials[peer] = o.pc; nd.signal(peer, { type: "offer", code: o.code }); setTimeout(function () { nd.dialFailed(peer); }, 20000); }).catch(function () { nd.dialFailed(peer); }); },
+      // 申し出には番号を付け、返事はその番号のものだけを受ける (張り直したあとに届いた古い返事を取り違えないように)
+      onNeedLink: function (peer) {
+        var nd = node, id = Math.random().toString(36).slice(2);
+        BadaNet.Rtc.offer(nd).then(function (o) {
+          dials[peer] = { id: id, pc: o.pc }; nd.signal(peer, { type: "offer", id: id, code: o.code });
+          setTimeout(function () { if (dials[peer] && dials[peer].id === id && !nd.links[peer]) { try { o.pc.close(); } catch (e) { } delete dials[peer]; nd.dialFailed(peer); } }, 12000);
+        }).catch(function () { nd.dialFailed(peer); });
+      },
       onSignal: function (from, b) {
         var nd = node;
-        if (b.type === "offer") BadaNet.Rtc.answer(nd, b.code).then(function (a) { nd.signal(from, { type: "answer", code: a.code }); }).catch(function () { });
-        else if (b.type === "answer" && dials[from]) BadaNet.Rtc.accept(dials[from], b.code).catch(function () { });
+        if (b.type === "offer") BadaNet.Rtc.answer(nd, b.code).then(function (a) { nd.signal(from, { type: "answer", id: b.id, code: a.code }); }).catch(function () { });
+        else if (b.type === "answer" && dials[from] && dials[from].id === b.id) BadaNet.Rtc.accept(dials[from].pc, b.code).catch(function () { });
       } });
   }
   var bus = null;                          // 発言の送り先: P2P の端末 (1 台でも同じ) または AcousticLink (音響電信)
@@ -4396,6 +4826,7 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
     line("部屋 " + i.url + " (鍵 " + i.key + ") · 担当 = 鍵に最も近い端末");
     i.members.forEach(function (m) { line("　" + String(m.id).padStart(4, " ") + "  " + m.name + (m.self ? " (この端末)" : m.direct ? " — 直結" : " — 中継") + (m.owner ? " ★担当" : "")); });
     if (i.lastRoute.length > 1) line("最後の電文の経路: " + i.lastRoute.join(" → "));
+    if (node.lastWire) line("最後に送った思念波 (文字を含まない数値の列): " + node.lastWire);
     if (i.rejects) line("封印を開けられず捨てた電文: " + i.rejects + " 件 (結び目が違う相手)");
   }
 
@@ -4441,21 +4872,75 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
 
   /* ── 発言の受信と、役割の自動発言 ── */
   function onMessage(m) {
+    if (m.kind === "agenda") { delivery = null; $("deliv").hidden = true; }
     var rec = meeting.add(m); if (!rec) return;
+    if (m.kind === "deliver" && !delivery) setDelivery(null);
     var ns = notesOf(rec); if (ns.length) lastPlugText = ns[ns.length - 1].text;       // Alt+9 で発言欄に入れられる
     render(); refreshCands(); schedule(); showStatus();
   }
   function schedule() {
     clearTimeout(pending);
-    if (!$("auto").checked || meeting.decided()) return;
+    if (!$("auto").checked || meeting.done()) return;
     pending = setTimeout(function () {
       var roles = myRoles();
       for (var i = 0; i < roles.length; i++) {
         var d = meeting.next(roles[i]);
+        if (d && d.kind === "deliver") { produce(roles[i], d); return; }      // 納品の前に、成果物を作る
         if (d) { try { bus.send(Object.assign({ role: roles[i] }, d)); } catch (e) { $("status").textContent = e.message; } return; }
       }
     }, acousticOn() ? 1500 : 600);
   }
+  /* ── 製作 (プランナーの指示 → エンジニアの納品) と、生成 AI ── */
+  var delivery = null, producing = false;
+  function providers() {
+    return [{ kind: "anthropic", label: "Claude", model: $("ai0model").value.trim(), key: $("ai0key").value.trim() },
+            { kind: "openai", label: $("ai1model").value.trim() || "接続先 1", baseUrl: $("ai1url").value.trim(), model: $("ai1model").value.trim(), key: $("ai1key").value.trim() },
+            { kind: "openai", label: $("ai2model").value.trim() || "接続先 2", baseUrl: $("ai2url").value.trim(), model: $("ai2model").value.trim(), key: $("ai2key").value.trim() }];
+  }
+  var checkScript = function (src) { try { new Function(src); return null; } catch (e) { return e.message; } };
+  function delivUrl() { return "zone://" + node.room + ".zone.jp/deliverables/kit"; }
+  async function produce(role, draft) {
+    if (producing) return; producing = true;
+    try {
+      var plan = BadaMostik.planOf(meeting), app = null, list = BadaGenAI.usable(providers());
+      if (list.length) {
+        $("status").textContent = "生成 AI " + list.length + " 個にアプリ本体を依頼しています…";
+        var r = await BadaGenAI.buildApp(list, plan, { checkScript: checkScript });
+        app = r.app; $("aireport").textContent = r.report.map(function (x) { return (x.ok ? "○ " : "× ") + x.label + ": " + x.note; }).join("\n") + (app ? "" : "\n→ 同梱の雛形を使います");
+      }
+      var d = meeting.next(role); if (!d || d.kind !== "deliver") return;      // 待っている間に状況が変わった
+      setDelivery(BadaMostik.deliverables(meeting, app));
+      try { node.put(delivUrl(), JSON.stringify({ name: delivery.name, source: delivery.source, files: delivery.files })); } catch (e) { }
+      bus.send(Object.assign({ role: role }, d));
+    } catch (e) { $("status").textContent = "製作に失敗しました: " + e.message; }
+    finally { producing = false; showStatus(); }
+  }
+  function download(name, data, type) {
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type: type })); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  }
+  function setDelivery(d) {
+    delivery = d; $("deliv").hidden = false; var box = $("delivbtns"); box.textContent = "";
+    if (!d) {            // 納品の知らせは届いたが、成果物はまだ手元に無い
+      $("delivinfo").textContent = "エンジニアの端末が成果物を zone:// に置きました。";
+      var g = document.createElement("button"); g.className = "ctl"; g.id = "delivget"; g.textContent = "成果物を受け取る";
+      g.onclick = function () {
+        $("delivinfo").textContent = "取得中…";
+        node.get(delivUrl(), function (status, text) {
+          if (status !== 200) { $("delivinfo").textContent = "受け取れませんでした: " + status + " " + text; return; }
+          var o = JSON.parse(text), z = BadaMostik.zip(o.files);
+          setDelivery({ name: o.name, source: o.source, files: o.files, zip: z, sha256: BadaGPTEngine.hex(BadaGPTEngine.sha256(z)) });
+        });
+      };
+      box.appendChild(g); return;
+    }
+    $("delivinfo").textContent = d.name + " — アプリ本体の作成元: " + d.source + "。ビルド一式を GitHub のリポジトリに置いて Actions を実行すると、APK・EXE・AppImage / deb ができます。ZIP の SHA-256: " + d.sha256.slice(0, 16) + "…";
+    [["ビルド一式 (ZIP)", d.name + "-kit.zip", d.zip, "application/zip"], ["アプリ本体 (HTML)", d.name + ".html", d.files["index.html"], "text/html;charset=utf-8"],
+     ["論文 (Markdown)", d.name + "-paper.md", d.files["paper/paper.md"], "text/markdown;charset=utf-8"], ["論文 (LaTeX)", d.name + "-paper.tex", d.files["paper/paper.tex"], "text/plain;charset=utf-8"]].forEach(function (x) {
+      var b = document.createElement("button"); b.className = "ctl"; b.textContent = "⬇ " + x[0]; b.onclick = function () { download(x[1], x[2], x[3]); }; box.appendChild(b);
+    });
+  }
+  function note(name, cmd, text) { localLog.push({ name: name, cmd: cmd, text: text }); render(); }
+
   function say(kind) {
     var text = $("compose").value.replace(/\s+$/, ""); if (!text.trim()) return;
     if (text.charAt(0) === "/") {                              // プラグインの命令: 会議には送らず、この端末で実行する
@@ -4471,6 +4956,15 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
       if (dir && meeting.msgs.length && draft.kind === "comment") {       // 「期限を 8 週間に」→ 議題を更新して話し合い直す
         var base = meeting.msgs[0].text.replace(/[、。]?\s*期限は\s*[\d.]+\s*週間$/, "").replace(/[0-9０-９.]+\s*(週間|週|か月|ヶ月|ヵ月|カ月|ケ月|箇月|月間|日間|日)(で|以内に|までに)?/, "");
         draft = { role: "host", kind: "agenda", text: base + "、期限は " + dir.deadline_weeks + " 週間", data: {} };
+      }
+    }
+    if ($("thought").checked && !acousticOn()) {             // 思念波: 文章は送らず、数値に直せるものだけを送る
+      if (draft.kind === "agenda") {
+        var sp = BadaMostik.agendaSpec(draft.text); draft.text = BadaMostik.agendaText(sp);
+        note("思念波", "議題", "議題を数値にして送ります: 分野 " + sp.domain + " (" + BadaMostik.DOMAIN_NAMES[sp.domain] + ")・対応環境のビット列 " + sp.platforms + "・期限 " + (sp.deadline10 ? sp.deadline10 / 10 + " 週" : "なし") + "\n各端末は、この数値から同じ文章を作ります: 「" + draft.text + "」");
+      } else if (draft.kind === "comment" && !BadaMostik.intentOf(draft.text)) {
+        note("思念波", "発言", "思念波では、一覧にある意思だけを送れます (賛成です / 反対です / 範囲を絞りましょう / 期限を n 週間にしましょう など。候補に出ます)。自由な文章を送るには「思念波」を外してください。");
+        return;
       }
     }
     try { bus.send(draft); $("compose").value = ""; refreshCands(); } catch (e) { $("status").textContent = e.message; }
@@ -4489,8 +4983,12 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
     if (draft) add(0, ROLE_JA[draft.role] + "の案: " + draft.d.text.slice(0, 44) + "…", "draft", Math.round(base() * 0.35), function () { $("compose").value = draft.d.text; });
     // プラグインの候補 (Bada Predict など) を先に 4 つまで、残りを定型句と議事録の語句で埋める
     var line = $("compose").value.split("\n").pop(), used = {}, cands = [];
-    plugins.suggest($("compose").value, plugCtx()).slice(0, 4).forEach(function (c) { if (!used[c.insert]) { used[c.insert] = true; c.surprisal = -Math.log(Math.max(c.p, 1e-6)); cands.push(c); } });
-    BadaThought.predict(line, BadaThought.lexicon(meeting.msgs), 8).forEach(function (c) { if (!used[c.insert] && cands.length < 8) { used[c.insert] = true; cands.push(c); } });
+    if ($("thought").checked && meeting.msgs.length) {      // 思念波: 送れる意思の一覧だけを候補にする
+      BadaMostik.INTENTS.forEach(function (it) { var t = it.text.replace("{n}", "12"); if (t.indexOf(line) === 0 && t !== line && cands.length < 8) cands.push({ text: t, insert: t.slice(line.length), p: 0, surprisal: 1 }); });
+    } else {
+      plugins.suggest($("compose").value, plugCtx()).slice(0, 4).forEach(function (c) { if (!used[c.insert]) { used[c.insert] = true; c.surprisal = -Math.log(Math.max(c.p, 1e-6)); cands.push(c); } });
+      BadaThought.predict(line, BadaThought.lexicon(meeting.msgs), 8).forEach(function (c) { if (!used[c.insert] && cands.length < 8) { used[c.insert] = true; cands.push(c); } });
+    }
     cands.forEach(function (c, n) {
       add(n + 1, c.text + (c.p ? "  (" + (c.p * 100).toFixed(0) + "%)" : "") + (c.from ? "  — " + c.from : ""), "", BadaThought.dwellMs(c, cands.length, base()), function () { $("compose").value += c.insert; });
     });
@@ -4590,7 +5088,7 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
   $("close").onclick = function () { $("dlg").close(); };
   $("apply").onclick = function () {
     node = makeNode(); if (!acousticOn()) bus = node;
-    meeting = new BadaMeeting.Meeting(); $("zurl").value = "zone://" + node.room + ".zone.jp/minutes";
+    meeting = new BadaMeeting.Meeting(); meeting.build = $("autobuild").checked; delivery = null; $("deliv").hidden = true; $("zurl").value = "zone://" + node.room + ".zone.jp/minutes";
     render(); refreshCands(); showStatus(); $("dlgmsg").textContent = "網を作り直しました (これまでのリンクは使いません)。";
   };
   $("mkinvite").onclick = async function () {
@@ -4615,6 +5113,13 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
     $("zout").textContent = "取得中…";
     node.get($("zurl").value.trim(), function (status, text, path) { $("zout").textContent = status + (path.length > 1 ? "  経路 " + path.join(" → ") : "") + "\n" + text; });
   };
+
+  /* ── 生成 AI の設定 (F10) ── */
+  function openAI() { var n = BadaGenAI.usable(providers()).length; $("aimsg").textContent = n ? "使える接続先: " + n + " 個" : "キーが未設定です (同梱の雛形を使います)"; $("ai").showModal(); }
+  $("aibtn").onclick = openAI;
+  $("aiclose").onclick = function () { $("ai").close(); };
+  $("autobuild").onchange = function () { meeting.build = $("autobuild").checked; schedule(); };
+  $("thought").onchange = function () { refreshCands(); };
 
   /* ── プラグインの管理 (F9) ── */
   function renderPlugins() {
@@ -4679,6 +5184,7 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
     else if (e.key === "F4") { e.preventDefault(); toggleAcoustic(); }
     else if (e.key === "F6") { e.preventDefault(); exportMinutes(); }
     else if (e.key === "F7") { e.preventDefault(); setPtr(!ptrOn); }
+    else if (e.key === "F10") { e.preventDefault(); if ($("ai").open) $("ai").close(); else openAI(); }
     else if (e.key === "F9") { e.preventDefault(); if ($("plug").open) $("plug").close(); else openPlugins(); }
     else if (e.altKey && e.code === "Digit9" && lastPlugText) { e.preventDefault(); $("compose").value += lastPlugText; refreshCands(); $("compose").focus(); }
     else if (e.key === "F8") { e.preventDefault(); if ($("dlg").open) $("dlg").close(); else openNet(); }
@@ -4686,10 +5192,12 @@ var BADA_PREDICT_SEED = ["The global differential manifold entropy invariant is 
   });
   $("role").onchange = function () { refreshCands(); schedule(); };
   $("auto").onchange = function () { refreshCands(); schedule(); };
+  if (/[?&]build=0/.test(location.search)) $("autobuild").checked = false;      // 製作の段階を省いて開く
+  meeting.build = $("autobuild").checked;
   $("pname").value = "peer-" + Math.floor(Math.random() * 46656).toString(36);
   node = makeNode(); bus = node; $("zurl").value = "zone://" + node.room + ".zone.jp/minutes";
   window.addEventListener("pagehide", function () { try { node.leave(); } catch (e) { } });      // 閉じるときは網に知らせる
-  window.BadaMeetingApp = { meeting: function () { return meeting; }, bus: function () { return bus; }, node: function () { return node; }, keyer: keyer, zoneCheck: zoneCheck, plugins: plugins, minutes: fullMinutes };
+  window.BadaMeetingApp = { meeting: function () { return meeting; }, bus: function () { return bus; }, node: function () { return node; }, keyer: keyer, zoneCheck: zoneCheck, plugins: plugins, minutes: fullMinutes, delivery: function () { return delivery; }, GenAI: BadaGenAI };
   render(); buildPad(); refreshCands(); showStatus(); $("compose").focus();
 })();
 </script>

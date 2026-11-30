@@ -18,7 +18,7 @@
   "use strict";
   var F_SPACE = 1000, F_MARK = 1600, BAUD = 100, SOF = 0x7E, MAX_BODY = 180;
   var ROLE_IDS = ["host", "kikaku", "planner", "engineer", "guest"];
-  var KIND_IDS = ["agenda", "propose", "estimate", "concern", "revise", "schedule", "agree", "decide", "comment"];
+  var KIND_IDS = ["agenda", "propose", "estimate", "concern", "revise", "schedule", "agree", "decide", "comment", "order", "deliver"];
 
   /* ───── 変調 ───── */
   function frameBytes(payload) {

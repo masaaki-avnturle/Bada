@@ -36,7 +36,7 @@
     var self = this; this.timers.clear(this.timer);
     this.timer = this.timers.set(function () {
       var mt = self.meeting(), l = self.last;
-      if (!l || l.left <= 0 || mt.decided() || mt.msgs.length !== l.seq + 1 || mt.msgs[l.seq].text !== l.text) return;   // 次の発言が来ていれば送り直さない
+      if (!l || l.left <= 0 || mt.done() || mt.msgs.length !== l.seq + 1 || mt.msgs[l.seq].text !== l.text) return;   // 次の発言が来ていれば送り直さない
       l.left--; self.io.transmit(l.packets); self._arm();
     }, this.retryMs);
   };
@@ -56,7 +56,7 @@
       if (p.kind === "agenda") { if (!(mt.msgs.length && mt.msgs[0].text === text)) this.onMessage({ seq: 0, role: p.role, kind: "agenda", text: text, data: {} }); }
       else if (p.seq === (mt.msgs.length & 0xFF)) this.onMessage({ seq: mt.msgs.length, role: p.role, kind: p.kind, text: text, data: {} });
     } else if (p.type === 1 && p.seq === (mt.msgs.length & 0xFF)) {
-      var d = mt.next(p.role);                                           // 同じ議事録から、同じ発言を自分で作る
+      var d = mt.next(p.role, true);                                     // 同じ議事録から、同じ発言を自分で作る
       if (d && d.kind === p.kind && same(Array.from(hash4(d.text)), Array.from(p.body))) this.onMessage(Object.assign({ seq: mt.msgs.length, role: p.role }, d));
     }
   };

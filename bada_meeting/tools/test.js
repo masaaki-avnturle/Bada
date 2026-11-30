@@ -326,6 +326,111 @@ ok(host2.addBada(sugBada, false).ok && host2.suggest("期限", pctx).filter(c =>
 host2.setEnabled("predict", false);
 ok(!host2.suggest("the man", pctx).some(c => c.from === "Bada Predict"), "切にすると候補を出さない");
 
+console.log("Mostik: 思念波 (文字を使わない交信)");
+const Mo = require("../src/mostik.js"), GA = require("../src/genai.js");
+ok(Mo.DOMAIN_WORDS.every((w, i) => Ag.domainOf(w + "のアプリを作る").name === Mo.DOMAIN_NAMES[i]), "分野の合い言葉は、その分野だけに当たる");
+const canon = Mo.canonicalAgenda("スマホ向けの予約アプリを\n3か月で作りたい");
+ok(canon === "予約のアプリを、Android・iOS 向けに、13 週間で作る" && Mo.canonicalAgenda(canon) === canon && JSON.stringify(Mo.agendaSpec(canon)) === '{"domain":2,"platforms":3,"deadline10":130}', "議題 ⇄ 数値 (分野・対応環境・期限)。数値から作った文章は、もう一度数値にしても変わらない", canon);
+ok(["社内の勤怠管理をWebで", "パズルゲームを Linux で 6.5 週間", "何か便利なもの", "AndroidとWindows向けチャットアプリを4週間で"].every(t => { const c = Mo.canonicalAgenda(t); return Mo.canonicalAgenda(c) === c && M.runLocal(c).decided(); }), "どの議題も数値にでき、その文章で会議が成り立つ");
+ok(JSON.stringify(Mo.intentOf("賛成です")) === "[0,0]" && JSON.stringify(Mo.intentOf("期限を 12.5 週間にしましょう")) === "[8,125]" && Mo.intentText(8, 125) === "期限を 12.5 週間にしましょう" && Mo.intentOf("今日は暑いですね") === null, "人の意思は一覧の番号と数値にする。一覧に無い文章は数値にできない");
+// 文章を一切送らずに、会議から納品までを別の端末で再現する
+const tx = new M.Meeting(), rx = new M.Meeting(); tx.build = rx.build = true; let tseq = 0; const wireLog = [];
+const beam = m => { m.seq = tseq++; const w = Mo.pack(m); wireLog.push(JSON.stringify(w)); tx.add(m); const r = Mo.unpack(Object.assign({ seq: m.seq }, w), rx); if (r) rx.add(r); return !!r; };
+let beamed = beam({ role: "host", kind: "agenda", text: canon });
+for (let g = 0; g < 40 && !tx.done(); g++) for (const role of M.ORDER) { const d = tx.next(role); if (d) { beamed = beam(Object.assign({ role }, d)) && beamed; break; } }
+beamed = beam({ role: "guest", kind: "comment", text: "賛成です" }) && beam({ role: "guest", kind: "comment", text: "期限を 12.5 週間にしましょう" }) && beamed;
+const flat = mt => JSON.stringify(mt.msgs.map(m => [m.seq, m.role, m.kind, m.text]));
+ok(beamed && flat(tx) === flat(rx) && tx.msgs.map(m => m.kind).join(" ") === "agenda propose estimate concern revise estimate schedule agree agree decide order deliver comment comment", "数値だけで、議題 → … → 決定 → 製作の指示 → 納品 を別の端末で再現できる");
+const wireAll = wireLog.join("");
+ok(!/[぀-ヿ一-鿿]/.test(wireAll) && wireLog.every(w => /^\{"w":"[A-Za-z0-9+\/=]+"\}$/.test(w)) && wireAll.length < 500, "電文に日本語の文字は 1 つも無い (14 発言で計 " + wireAll.length + " バイト。文章なら " + tx.msgs.reduce((a, m) => a + m.text.length, 0) + " 文字)");
+ok(Mo.pack({ role: "guest", kind: "comment", text: "今日は暑いですね" }) === null, "一覧に無い自由な文章は、思念波では送れない");
+const lone = new M.Meeting(); lone.build = true;
+ok(Mo.unpack(Mo.pack(Object.assign({ seq: 1 }, tx.msgs[1])), lone) === null, "議事録が揃っていない端末は、役割の発言を再現できない (取り込まない)");
+const forged = Mo.pack(Object.assign({}, tx.msgs[1])), fb2 = Mo.unb64(forged.w); fb2[10] ^= 1;
+const rx2 = new M.Meeting(); rx2.add(Mo.unpack(Object.assign({ seq: 0 }, Mo.pack(tx.msgs[0])), rx2));
+ok(Mo.unpack({ w: Mo.b64(fb2) }, rx2) === null && Mo.unpack({ w: "!!" }, rx2) === null && Mo.unpack(Mo.pack(Object.assign({}, tx.msgs[1])), rx2).text === tx.msgs[1].text, "書き換えられた電文・壊れた電文は取り込まない");
+// P2P 網の上で: 思念波の端末と、文章の端末が混ざっても会議が成り立つ
+const Wt = World(), sentFrames = [];
+["a", "b", "c", "d"].forEach((n, i) => { const nd = Wt.add(n, [null, "kikaku", "engineer", "planner"][i]); nd.mt.build = true; nd.p.wire = { on: () => n !== "d", pack: Mo.pack, unpack: o => Mo.unpack(o, nd.mt) }; nd.p.validate = d => { if (d.kind === "agenda" || d.kind === "comment") return true; const x = nd.mt.next(d.role, true); return !!x && x.kind === d.kind && x.text === d.text; };
+  const seal = nd.p._seal.bind(nd.p); nd.p._seal = o => { if (n !== "d" && !o.hello) sentFrames.push(JSON.stringify(o)); return seal(o); }; });
+Wt.connect("a", "b"); Wt.connect("b", "c"); Wt.connect("c", "d"); Wt.pump(false);
+Wt.nodes.a.p.send({ role: "host", kind: "agenda", text: canon });
+for (let g = 0; g < 200000; g++) { Wt.pump(false); let acted = false; for (const nd of Object.values(Wt.nodes)) if (nd.dirty) { nd.dirty = false; if (nd.role && !nd.mt.done()) { const d = nd.mt.next(nd.role); if (d) { nd.p.send(Object.assign({ role: nd.role }, d)); acted = true; break; } } } if (!acted) break; }
+ok(Wt.same() && Wt.all(nd => nd.mt.delivered()) && Wt.nodes.a.mt.msgs.length === 12, "P2P 網で、思念波の 3 台と文章の 1 台が混ざっても、納品まで進んで議事録が一致する", Wt.nodes.a.mt.msgs.map(m => m.kind).join(">"));
+ok(sentFrames.length > 10 && !/[぀-ヿ一-鿿]/.test(sentFrames.join("")), "思念波の端末が送った会議の電文に、日本語の文字は無い (" + sentFrames.length + " 個)");
+let refused = false; try { Wt.nodes.b.p.send({ role: "guest", kind: "comment", text: "自由な文章です" }); } catch (e) { refused = /思念波/.test(e.message); }
+const beforeN = Wt.nodes.a.mt.msgs.length; Wt.nodes.b.p.send({ role: "guest", kind: "comment", text: "賛成です" }); Wt.pump(false);
+ok(refused && Wt.same() && Wt.nodes.d.mt.msgs.length === beforeN + 1 && Wt.nodes.d.mt.msgs[beforeN].text === "賛成です", "思念波の端末は自由な文章を送れず、一覧の意思は全台に届く");
+const lateT = Wt.add("late"); lateT.mt.build = true; lateT.p.wire = { on: () => true, pack: Mo.pack, unpack: o => Mo.unpack(o, lateT.mt) }; Wt.connect("late", "a"); Wt.pump(false);
+ok(Wt.same() && lateT.mt.delivered(), "遅れて加わった端末は、数値の列から議事録を順に再現する");
+
+console.log("Mostik: 製作 (プランナー → エンジニア)");
+ok(M.runLocal("社内の勤怠管理をWebで").msgs.length === 7 && tx.msgs[10].role === "planner" && tx.msgs[10].kind === "order" && /APK/.test(tx.msgs[10].text) && /EXE/.test(tx.msgs[10].text) && /AppImage/.test(tx.msgs[10].text) && /論文/.test(tx.msgs[10].text) && tx.msgs[11].role === "engineer", "決定のあと、プランナーが製作を指示し、エンジニアが納品する (build を入れたときだけ)");
+const dl1 = Mo.deliverables(tx), dl2 = Mo.deliverables(rx);
+ok(dl1 && Object.keys(dl1.files).sort().join() === ".github/workflows/build.yml,.gitignore,README.md,app/cordova/config.xml,app/electron/main.js,app/electron/package.json,app/electron/preload.js,index.html,paper/paper.md,paper/paper.tex", "成果物: アプリ本体・ビルド一式・論文");
+ok(dl1.sha256 === dl2.sha256 && dl1.sha256.length === 64 && Mo.deliverables(new M.Meeting()) === null, "同じ議事録からは、どの端末でも同じ ZIP ができる。決定前には作らない");
+const tmpz = fs.mkdtempSync(path.join(require("os").tmpdir(), "kit-")), zpath = path.join(tmpz, "kit.zip"); fs.writeFileSync(zpath, dl1.zip);
+const { spawnSync } = require("child_process"), hasUnzip = spawnSync("sh", ["-c", "command -v unzip"]).status === 0;
+if (hasUnzip) {
+  ok(spawnSync("unzip", ["-tq", zpath]).status === 0, "ZIP は unzip の検査を通る");
+  spawnSync("unzip", ["-qo", zpath, "-d", path.join(tmpz, "out")]);
+  ok(Object.keys(dl1.files).every(f => fs.readFileSync(path.join(tmpz, "out", f), "utf8") === dl1.files[f]), "展開した中身が元と一致する (日本語を含む)");
+} else console.log("  - skip unzip の検査 (unzip なし)");
+ok(Mo.crc32(new TextEncoder().encode("123456789")) === 0xCBF43926, "CRC-32 の検査値");
+const wf = dl1.files[".github/workflows/build.yml"], pj = JSON.parse(dl1.files["app/electron/package.json"]);
+ok(/cordova@12\.0\.0/.test(wf) && /android@12\.0\.1/.test(wf) && /gradle-7\.6\.4/.test(wf) && /npm run dist\b/.test(wf) && /npm run dist:linux/.test(wf) && /\*\.apk/.test(wf) && /\*\.exe/.test(wf) && /\*\.AppImage/.test(wf) && /\*\.deb/.test(wf), "ビルドの手順は、このリポジトリで実績のあるものと同じ (Cordova 12 / Electron)");
+ok(pj.build.win.target.join() === "nsis,portable" && pj.build.linux.target.join() === "AppImage,deb" && pj.name === "bada-booking" && /<widget id="io\.github\.badameeting\.badabooking"/.test(dl1.files["app/cordova/config.xml"]), "Electron と Cordova の設定");
+const syntax = src => { try { new vm.Script(src); return null; } catch (e) { return e.message; } };
+ok(syntax(dl1.files["app/electron/main.js"]) === null && Mo.verifyApp(dl1.files["index.html"], dl1.plan, syntax).ok, "生成したアプリ本体と main.js は検査を通る");
+ok(dl1.plan.features.every(f => dl1.files["index.html"].includes(f.name)) && /雛形/.test(dl1.files["index.html"]) && /まだ実装されていません/.test(dl1.files["index.html"]), "アプリ本体は決定した機能を一覧にし、雛形であることを画面に明記する");
+ok(/^# 予約・日程アプリの企画・設計・日程/.test(dl1.files["paper/paper.md"]) && /## 7\. 限界/.test(dl1.files["paper/paper.md"]) && /\\begin\{document\}/.test(dl1.files["paper/paper.tex"]) && /\\end\{document\}/.test(dl1.files["paper/paper.tex"]) && /実測にもとづく評価ではない/.test(dl1.files["paper/paper.md"]), "論文 (Markdown と LaTeX)。限界を明記する");
+const vbad = Mo.verifyApp('<!doctype html><html><body>' + dl1.plan.features.map(f => f.name).join(" ") + "x".repeat(300) + '<script src="https://cdn.example/x.js"></script><script>fetch("/a"); (</script></body></html>', dl1.plan, syntax);
+ok(!vbad.ok && vbad.problems.some(x => /外部の資源や通信/.test(x)) && vbad.problems.some(x => /構文エラー/.test(x)) && Mo.verifyApp("<p>断片</p>", dl1.plan, syntax).problems.some(x => /完結した HTML/.test(x)), "検査: 外部の資源・通信、構文エラー、断片を見つける", JSON.stringify(vbad.problems));
+fs.rmSync(tmpz, { recursive: true, force: true });
+
+console.log("生成 AI (外部の API。通信は模擬)");
+const goodHtml = tag => '<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>' + tag + '</title></head><body><h1>' + tag + '</h1><ul>' + dl1.plan.features.map(f => "<li>" + f.name + "</li>").join("") + '</ul><p>' + (tag === "A" ? "予約 " : "天気 ").repeat(60) + '</p><script>var x = 1;</script></body></html>';
+const calls = [];
+const fakeFetch = answers => async (u, init) => {
+  const body = JSON.parse(init.body); calls.push({ u, headers: init.headers, body });
+  const a = answers(u, body); if (a.status) return { ok: false, status: a.status, json: async () => ({ error: { message: a.message } }) };
+  return { ok: true, status: 200, json: async () => u.includes("anthropic") ? { stop_reason: a.stop || "end_turn", content: [{ type: "thinking", thinking: "" }, { type: "text", text: a.text }] } : { choices: [{ message: { content: a.text }, finish_reason: "stop" }] } };
+};
+(async () => {
+  const P1 = { kind: "anthropic", label: "Claude", key: "k1", model: "claude-opus-5-5" }, P2 = { kind: "openai", label: "B", key: "k2", baseUrl: "https://b.example/v1/", model: "model-b" }, P3 = { kind: "openai", label: "C", key: "k3", baseUrl: "https://c.example/v1", model: "model-c" };
+  let r = await GA.ask(P1, "sys", "hello", fakeFetch(() => ({ text: "こんにちは" })));
+  const c0 = calls[0];
+  ok(r.ok && r.text === "こんにちは" && c0.u === "https://api.anthropic.com/v1/messages" && c0.headers["x-api-key"] === "k1" && c0.headers["anthropic-version"] === "2026-10-21" && c0.body.model === "claude-opus-5-5" && c0.body.max_tokens === 16000 && c0.body.system === "sys" && c0.body.messages[0].role === "user", "Claude: Messages API の形で依頼し、text ブロックだけを読む");
+  ok(c0.body.fallbacks === "default" && c0.headers["anthropic-beta"] === "server-side-fallback-2026-07-01" && c0.body.output_config.effort === "high" && !("temperature" in c0.body) && !("thinking" in c0.body), "Claude: 断られたときの代替を有効にし、effort を明示する (temperature は送らない)");
+  calls.length = 0; await GA.ask({ kind: "anthropic", key: "k", model: "claude-haiku-4-5" }, "s", "p", fakeFetch(() => ({ text: "x" })));
+  ok(!("fallbacks" in calls[0].body) && !("output_config" in calls[0].body) && !("anthropic-beta" in calls[0].headers), "その指定に対応しないモデルには、fallbacks と effort を付けない");
+  ok(!(await GA.ask(P1, "s", "p", fakeFetch(() => ({ text: "", stop: "refusal" })))).ok && /401/.test((await GA.ask(P1, "s", "p", fakeFetch(() => ({ status: 401, message: "invalid x-api-key" })))).error) && /通信できません/.test((await GA.ask(P1, "s", "p", async () => { throw new Error("offline"); })).error), "Claude: 拒否・エラー・通信失敗を、例外でなく結果として返す");
+  calls.length = 0; r = await GA.ask(P2, "sys", "hello", fakeFetch(() => ({ text: "hi" })));
+  ok(r.ok && r.text === "hi" && calls[0].u === "https://b.example/v1/chat/completions" && calls[0].headers.authorization === "Bearer k2" && calls[0].body.model === "model-b" && calls[0].body.messages.map(m => m.role).join() === "system,user", "OpenAI 互換: chat/completions の形で依頼する");
+  ok(!(await GA.ask({ kind: "openai", key: "k" }, "s", "p", fakeFetch(() => ({ text: "x" })))).ok && GA.usable([P1, { kind: "openai", key: "k" }, { kind: "anthropic", key: "" }, P2]).length === 2, "接続先やキーが足りない設定は使わない");
+  ok(GA.extractHtml("説明です。\n```html\n<!DOCTYPE html><html><body>x</body></html>\n```\n以上。") === "<!DOCTYPE html><html><body>x</body></html>\n" && GA.extractHtml("HTML はありません") === "", "応答から HTML 文書だけを取り出す");
+  // 3 つの AI: 1 つは検査に落ち、2 つが通る → Claude がまとめる
+  calls.length = 0;
+  let b = await GA.buildApp([P1, P2, P3], dl1.plan, { checkScript: syntax, fetch: fakeFetch((u, body) => {
+    if (u.includes("anthropic")) return { text: /候補 1/.test(body.messages[0].content) ? goodHtml("MERGED") : goodHtml("A") };
+    return u.includes("b.example") ? { text: goodHtml("B") } : { text: '<!doctype html><html><body><script src="https://cdn.example/x.js"></script></body></html>' }; }) });
+  ok(b.app && /<title>MERGED<\/title>/.test(b.app.html) && /2 個の候補を Claude がまとめたもの/.test(b.app.source) && calls.length === 4 && b.report.length === 4 && b.report.filter(x => x.ok).length === 3 && /不合格/.test(b.report[2].note), "3 つの AI に同時に依頼 → 検査 → 合格した 2 つの長所を Claude がまとめる", JSON.stringify(b.report));
+  const mergeCall = calls[3].body.messages[0].content;
+  ok(/候補 1 \(/.test(mergeCall) && /候補 2 \(/.test(mergeCall) && /<title>A<\/title>/.test(mergeCall) && /<title>B<\/title>/.test(mergeCall) && !/cdn\.example/.test(mergeCall), "まとめの依頼には、検査に通った候補だけを渡す");
+  // まとめが検査に落ちたら、企画とのずれが小さい候補を採る
+  b = await GA.buildApp([P1, P2], dl1.plan, { checkScript: syntax, fetch: fakeFetch((u, body) => u.includes("anthropic") ? { text: /候補 1/.test(body.messages[0].content) ? "<p>壊れた</p>" : goodHtml("A") } : { text: goodHtml("B") }) });
+  ok(b.app && /<title>A<\/title>/.test(b.app.html) && /企画とのずれが最も小さいもの/.test(b.app.source) && /不採用/.test(b.report[2].note), "まとめが検査に落ちたら、合格した候補のうち企画とのずれ D が最も小さいものを採る", b.app && b.app.source);
+  b = await GA.buildApp([P2, P3], dl1.plan, { checkScript: syntax, fetch: fakeFetch(u => ({ text: goodHtml(u.includes("b.example") ? "B" : "A") })) });
+  ok(b.app && /<title>A<\/title>/.test(b.app.html) && b.report.length === 2, "Claude が無ければ、まとめずに選ぶ");
+  b = await GA.buildApp([P1, P2], dl1.plan, { checkScript: syntax, fetch: fakeFetch(u => u.includes("anthropic") ? { status: 529, message: "overloaded" } : { text: "すみません、作れません" }) });
+  ok(b.app === null && b.report.every(x => !x.ok) && (await GA.buildApp([], dl1.plan, {})).app === null, "どれも使えなければ null (同梱の雛形に戻る)");
+  const withAI = Mo.deliverables(tx, { html: goodHtml("AI"), source: "生成 AI: テスト" });
+  ok(/<title>AI<\/title>/.test(withAI.files["index.html"]) && /アプリ本体の作成元\*\*: 生成 AI: テスト/.test(withAI.files["paper/paper.md"]) && withAI.sha256 !== dl1.sha256, "生成 AI のアプリ本体を成果物に組み込み、論文に作成元を記す");
+  ok(/外部の資源/.test(GA.SYSTEM) && dl1.plan.features.every(f => GA.appPrompt(dl1.plan).includes(f.name)), "依頼文には、自己完結の条件と決定した機能が入る");
+  finish();
+})();
+
+function finish() {
 console.log("配布 HTML");
 const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 ok(!/(src|href)\s*=\s*["']https?:/.test(html) && !/stun:/.test(html), "外部の資源も STUN サーバーも参照しない");
@@ -334,9 +439,10 @@ const multiMt = M.runLocal("スマホ向けの予約アプリを\n3か月で作�
 ok(multiMt.decided() && /\*\*議題\*\*: スマホ向けの予約アプリを \/ 3か月で作りたい/.test(multiMt.minutes()), "複数行の議題でも会議が成り立ち、議事録に収まる");
 const scripts = Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g), m => m[1]);
 const sb = { console, TextEncoder, TextDecoder }; sb.window = sb; vm.createContext(sb);
-try { vm.runInContext(scripts[0], sb); ok(["BadaEntropy", "BadaAgents", "BadaMeeting", "BadaThought", "BadaNet", "BadaTelegraph", "BadaAcoustic", "BadaZone", "BadaP2P", "BadaLang", "BADA_ZONE_LIB", "BadaXP", "BadaPlugins", "BADA_PLUGINS", "BadaPredict", "BADA_PREDICT_SEED"].every(k => sb[k]), "埋め込んだライブラリが読み込める"); }
+try { vm.runInContext(scripts[0], sb); ok(["BadaEntropy", "BadaAgents", "BadaMeeting", "BadaThought", "BadaNet", "BadaTelegraph", "BadaAcoustic", "BadaZone", "BadaP2P", "BadaLang", "BADA_ZONE_LIB", "BadaXP", "BadaPlugins", "BADA_PLUGINS", "BadaPredict", "BADA_PREDICT_SEED", "BadaMostik", "BadaGenAI"].every(k => sb[k]), "埋め込んだライブラリが読み込める"); }
 catch (e) { ok(false, "埋め込んだライブラリが読み込める", e.message); }
 try { new vm.Script(scripts[1]); ok(true, "画面のスクリプトの構文"); } catch (e) { ok(false, "画面のスクリプトの構文", e.message); }
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
+}

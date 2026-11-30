@@ -36,7 +36,12 @@
     ch.onmessage = function (ev) { node.receive(chan, ev.data); };
     ch.onclose = close;
     // 相手が急に消えた場合、データチャネルの close は遅れて届く。接続の状態が切れた時点で閉じたものとして扱う
-    pc.addEventListener("connectionstatechange", function () { if (/^(disconnected|failed|closed)$/.test(pc.connectionState)) close(); });
+    // "disconnected" は一時的なこともあるので、5 秒待っても戻らないときだけ閉じる。閉じるときは相手にも伝わるよう接続を切る
+    var shut = function () { try { ch.close(); pc.close(); } catch (e) { } close(); };
+    pc.addEventListener("connectionstatechange", function () {
+      if (/^(failed|closed)$/.test(pc.connectionState)) shut();
+      else if (pc.connectionState === "disconnected") setTimeout(function () { if (pc.connectionState !== "connected") shut(); }, 5000);
+    });
   }
   // WebRTC の接続コード: offer() → 相手が answer(code) → 自分が accept(pc, code)。STUN は使わない (同じ LAN の中)
   var Rtc = {
