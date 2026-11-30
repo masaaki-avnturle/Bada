@@ -379,7 +379,7 @@ if (hasUnzip) {
 ok(Mo.crc32(new TextEncoder().encode("123456789")) === 0xCBF43926, "CRC-32 の検査値");
 const wf = dl1.files[".github/workflows/build.yml"], pj = JSON.parse(dl1.files["app/electron/package.json"]);
 ok(/cordova@12\.0\.0/.test(wf) && /android@12\.0\.1/.test(wf) && /gradle-7\.6\.4/.test(wf) && /npm run dist\b/.test(wf) && /npm run dist:linux/.test(wf) && /\*\.apk/.test(wf) && /\*\.exe/.test(wf) && /\*\.AppImage/.test(wf) && /\*\.deb/.test(wf), "ビルドの手順は、このリポジトリで実績のあるものと同じ (Cordova 12 / Electron)");
-ok(pj.build.win.target.join() === "nsis,portable" && pj.build.linux.target.join() === "AppImage,deb" && pj.name === "bada-booking" && /<widget id="io\.github\.badameeting\.badabooking"/.test(dl1.files["app/cordova/config.xml"]), "Electron と Cordova の設定");
+ok(/^https:\/\//.test(pj.homepage) && pj.author.email && pj.build.win.target.join() === "nsis,portable" && pj.build.linux.target.join() === "AppImage,deb" && pj.name === "bada-booking" && /<widget id="io\.github\.badameeting\.badabooking"/.test(dl1.files["app/cordova/config.xml"]), "Electron と Cordova の設定");
 const syntax = src => { try { new vm.Script(src); return null; } catch (e) { return e.message; } };
 ok(syntax(dl1.files["app/electron/main.js"]) === null && Mo.verifyApp(dl1.files["index.html"], dl1.plan, syntax).ok, "生成したアプリ本体と main.js は検査を通る");
 ok(dl1.plan.features.every(f => dl1.files["index.html"].includes(f.name)) && /雛形/.test(dl1.files["index.html"]) && /まだ実装されていません/.test(dl1.files["index.html"]), "アプリ本体は決定した機能を一覧にし、雛形であることを画面に明記する");
