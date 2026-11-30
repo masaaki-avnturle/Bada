@@ -1248,8 +1248,17 @@ def main(score='score.json', out='fuga.wav'):
         y[:int(0.012 * SR)] = 0
         return y / np.sqrt((y ** 2).sum())
     irL, irR = make_ir(11), make_ir(12)
-    Lw = fftconvolve(L if SEND is None else L + SEND[0], irL)[:N].astype(np.float32); Rw = fftconvolve(R if SEND is None else R + SEND[1], irR)[:N].astype(np.float32)
-    mixL = L + wet * Lw * 3.0 + HL; mixR = R + wet * Rw * 3.0 + HR
+    BOND = d.get('meta', {}).get('bond')                          # 声と曲を結ぶ (meta の bond; bond.py): 曲 (残響も入れて) の言葉の帯域を、声 (faithful の段) と決まった比より大きくならない所に保つ
+    if BOND:
+        import bond
+        Lw = fftconvolve(L, irL)[:N].astype(np.float32); Rw = fftconvolve(R, irR)[:N].astype(np.float32)
+        mus = bond.carve(np.stack([L + wet * Lw * 3.0, R + wet * Rw * 3.0], axis=1), (HL + HR) * 0.5, SR, BOND)
+        mixL = mus[:, 0] + HL; mixR = mus[:, 1] + HR
+        if SEND is not None:                                      # 響きにだけ送った音 (声の広間の響き) は、結んだ後に足す
+            mixL = mixL + wet * 3.0 * fftconvolve(SEND[0], irL)[:N].astype(np.float32); mixR = mixR + wet * 3.0 * fftconvolve(SEND[1], irR)[:N].astype(np.float32)
+    else:
+        Lw = fftconvolve(L if SEND is None else L + SEND[0], irL)[:N].astype(np.float32); Rw = fftconvolve(R if SEND is None else R + SEND[1], irR)[:N].astype(np.float32)
+        mixL = L + wet * Lw * 3.0 + HL; mixR = R + wet * Rw * 3.0 + HR
     st = np.stack([mixL, mixR], axis=1)
     peak = np.abs(st).max()
     norm = float(d.get('meta', {}).get('fixed_peak') or peak)     # 長い曲を分割して合成するときは、同じ基準で正規化する
