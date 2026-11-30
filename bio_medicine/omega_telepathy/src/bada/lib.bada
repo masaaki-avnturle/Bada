@@ -1,0 +1,243 @@
+# ============================================================
+# lib.bada -- Ω-Telepathy の土台 (純 Bada)
+#
+# Bada の処理系には floor / cos / 文字列の整形 / JSON が無いので、
+# ここで Bada 自身で書く。状態は配列の箱 ( X := [値] ) に入れる
+# ( := は関数の中では局所の束縛になるため )。
+# 真偽は 1 / 0 の数で持つ ( bool どうしの == は型しか見ないため )。
+# ============================================================
+
+PI := 3.141592653589793
+P2 := [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536]
+
+def floor(x) {
+    r := x - x % 1
+    if (r > x) { r := r - 1 }
+    return r
+}
+def ceil(x) { return 0 - floor(0 - x) }
+def round(x) { return floor(x + 0.5) }
+def min2(a, b) { if (a < b) { return a } return b }
+def max2(a, b) { if (a > b) { return a } return b }
+def ipow(b, e) {
+    r := 1
+    k := 0
+    while (k < e) { r := r * b; k := k + 1 }
+    return r
+}
+# x^y。y が 0 以上の整数なら掛け算、そうでなければ exp(y log x)
+def powf(x, y) {
+    if (y >= 0 && y == floor(y)) { return ipow(x, y) }
+    if (x <= 0) { return 0 }
+    return exp(y * log(x))
+}
+# cos: 2π で折りたたんでからテイラー級数
+def cos(x) {
+    v := x % (2 * PI)
+    if (v < 0) { v := v + 2 * PI }
+    sign := 1
+    if (v > PI) { v := 2 * PI - v }
+    if (v > PI / 2) { v := PI - v; sign := 0 - 1 }
+    v2 := v * v
+    term := 1
+    sum := 1
+    k := 1
+    while (k < 14) {
+        term := 0 - term * v2 / ((2 * k - 1) * (2 * k))
+        sum := sum + term
+        k := k + 1
+    }
+    return sign * sum
+}
+# ビット演算 (Bada の数は実数なので、割り算と余りで書く)
+def bit(x, k) { return floor(x / P2[k]) % 2 }
+def xor_bits(a, b, n) {
+    r := 0
+    k := 0
+    while (k < n) {
+        if (bit(a, k) != bit(b, k)) { r := r + P2[k] }
+        k := k + 1
+    }
+    return r
+}
+
+# ---- 型の見分け ( == は型が違えば偽、配列どうし・nil どうしは真 ) ----
+def is_arr(v) { if (v == []) { return 1 } return 0 }
+def is_nil(v) { if (v == nil) { return 1 } return 0 }
+def is_str(v) {
+    if (v == []) { return 0 }
+    if (v == nil) { return 0 }
+    if ((v + "") == v) { return 1 }
+    return 0
+}
+
+# ---- 文字列 ----
+def char_at(s, i) { return substr(s, i, 1) }
+def upper(s) {
+    r := ""
+    i := 0
+    n := len(s)
+    while (i < n) {
+        c := ord(s, i)
+        if (c >= 97 && c <= 122) { r := r + chr(c - 32) } else { r := r + char_at(s, i) }
+        i := i + 1
+    }
+    return r
+}
+def lower(s) {
+    r := ""
+    i := 0
+    n := len(s)
+    while (i < n) {
+        c := ord(s, i)
+        if (c >= 65 && c <= 90) { r := r + chr(c + 32) } else { r := r + char_at(s, i) }
+        i := i + 1
+    }
+    return r
+}
+# ( この Bada には || が無いので、「または」は if を並べて書く )
+def is_space(c) {
+    if (c == 32) { return 1 }
+    if (c == 10) { return 1 }
+    if (c == 9) { return 1 }
+    if (c == 13) { return 1 }
+    return 0
+}
+def is_letter(c) {
+    if (c >= 65 && c <= 90) { return 1 }
+    if (c >= 97 && c <= 122) { return 1 }
+    return 0
+}
+def trim(s) {
+    a := 0
+    b := len(s)
+    while (a < b && is_space(ord(s, a)) == 1) { a := a + 1 }
+    while (b > a && is_space(ord(s, b - 1)) == 1) { b := b - 1 }
+    return substr(s, a, b - a)
+}
+def last_index_of(s, ch) {
+    i := len(s) - 1
+    while (i >= 0) {
+        if (char_at(s, i) == ch) { return i }
+        i := i - 1
+    }
+    return 0 - 1
+}
+def join(a, sep) {
+    r := ""
+    i := 0
+    n := len(a)
+    while (i < n) {
+        if (i > 0) { r := r + sep }
+        r := r + a[i]
+        i := i + 1
+    }
+    return r
+}
+def count_char(s, ch) {
+    n := 0
+    i := 0
+    m := len(s)
+    while (i < m) {
+        if (char_at(s, i) == ch) { n := n + 1 }
+        i := i + 1
+    }
+    return n
+}
+# 数 → 小数 d 桁の文字列
+def fixed(x, d) {
+    neg := 0
+    v := x
+    if (v < 0) { neg := 1; v := 0 - v }
+    sc := ipow(10, d)
+    r := floor(v * sc + 0.5)
+    ip := floor(r / sc)
+    fp := r - ip * sc
+    s := "" + ip
+    if (d > 0) {
+        f := "" + fp
+        while (len(f) < d) { f := "0" + f }
+        s := s + "." + f
+    }
+    if (neg == 1 && r > 0) { s := "-" + s }
+    return s
+}
+# 文字列 → 数 ( "34.6" "-1" など。読めなければ nil )
+def to_num(s) {
+    t := trim(s)
+    n := len(t)
+    if (n == 0) { return nil }
+    i := 0
+    sign := 1
+    if (char_at(t, 0) == "-") { sign := 0 - 1; i := 1 }
+    v := 0
+    seen := 0
+    frac := 0
+    div := 1
+    while (i < n) {
+        c := ord(t, i)
+        if (c >= 48 && c <= 57) {
+            seen := 1
+            if (frac == 1) { div := div * 10; v := v + (c - 48) / div } else { v := v * 10 + (c - 48) }
+        } else if (c == 46 && frac == 0) { frac := 1 } else { return nil }
+        i := i + 1
+    }
+    if (seen == 0) { return nil }
+    return sign * v
+}
+
+# ---- 配列 ----
+def index_of(a, v) {
+    i := 0
+    n := len(a)
+    while (i < n) {
+        if (a[i] == v) { return i }
+        i := i + 1
+    }
+    return 0 - 1
+}
+def zeros(n) {
+    r := []
+    i := 0
+    while (i < n) { r <- 0; i := i + 1 }
+    return r
+}
+def copy_arr(a) {
+    r := []
+    i := 0
+    n := len(a)
+    while (i < n) { r <- a[i]; i := i + 1 }
+    return r
+}
+
+# ---- JSON (Bada の値 → 文字列)。画面への指示をホストに渡すのに使う ----
+HEX := "0123456789abcdef"
+def json_str(s) {
+    r := "\""
+    i := 0
+    n := len(s)
+    while (i < n) {
+        c := ord(s, i)
+        if (c == 34) { r := r + "\\\"" } else if (c == 92) { r := r + "\\\\" } else if (c == 10) { r := r + "\\n" } else if (c < 32) {
+            r := r + "\\u00" + char_at(HEX, floor(c / 16)) + char_at(HEX, c % 16)
+        } else { r := r + char_at(s, i) }
+        i := i + 1
+    }
+    return r + "\""
+}
+def json(v) {
+    if (is_arr(v) == 1) {
+        r := "["
+        i := 0
+        n := len(v)
+        while (i < n) {
+            if (i > 0) { r := r + "," }
+            r := r + json(v[i])
+            i := i + 1
+        }
+        return r + "]"
+    }
+    if (is_nil(v) == 1) { return "null" }
+    if (is_str(v) == 1) { return json_str(v) }
+    return "" + v
+}

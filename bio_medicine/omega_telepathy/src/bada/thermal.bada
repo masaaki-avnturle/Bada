@@ -1,0 +1,254 @@
+# ============================================================
+# thermal.bada -- 熱ブロック分析器の中核 (純 Bada)
+#
+# fMRI のブロックデザイン解析と同じ手順を、温度の時系列に当てはめる。
+#   1. 選択肢 k を示している時間帯を 1、それ以外を 0 とする箱形の系列を作る
+#   2. それに、遅れて立ち上がりゆっくり戻る応答の形 (ガンマ関数で表した核) を畳み込む
+#        h(t) = (t/τ)^(a−1) · e^(−t/τ) / (τ · Γ(a))
+#   3. 温度 = Σ β_k · (選択肢 k の系列) + 基線 + 直線的なずれ + 残差 を最小二乗で解く
+#   4. 応答の遅れ τ をいくつか試し、残差が最も小さいものを使う
+#   5. 各 β_k の t 値を求め、最大のものが十分大きく、2 番目との差もあるときだけ判定する
+# 判定しているのは「温度の変化が、どの選択肢の時間帯に合っているか」で、思考の内容ではない。
+# ============================================================
+
+LANCZOS := [0.99999999999980993, 676.5203681218851, 0 - 1259.1392167224028, 771.32342877765313, 0 - 176.61502916214059, 12.507343278686905, 0 - 0.13857109526572012, 0.0000099843695780195716, 0.00000015056327351493116]
+# ガンマ関数 (ランチョス近似)。x < 0.5 は Γ(x) = Γ(x+1) / x で上げる
+def gamma_fn(x) {
+    if (x < 0.5) { return gamma_fn(x + 1) / x }
+    y := x - 1
+    a := LANCZOS[0]
+    t := y + 7.5
+    i := 1
+    while (i < 9) { a := a + LANCZOS[i] / (y + i); i := i + 1 }
+    return sqrt(2 * PI) * powf(t, y + 0.5) * exp(0 - t) * a
+}
+# 応答の形 (ガンマ核)。頂点は t = (a−1)·τ
+def th_kernel(dt, a, tau) {
+    n := ceil(8 * a * tau / dt)
+    g := gamma_fn(a)
+    h := []
+    i := 0
+    while (i < n) {
+        t := i * dt
+        h <- powf(t / tau, a - 1) * exp(0 - t / tau) / (tau * g) * dt
+        i := i + 1
+    }
+    return h
+}
+# 提示の予定: 1 サンプルごとの選択肢の番号 (休みは −1)
+def th_schedule(n_opt, cycles, block_sec, rest_sec, dt) {
+    s := []
+    per := round(block_sec / dt)
+    rest := round(rest_sec / dt)
+    i := 0
+    while (i < rest) { s <- 0 - 1; i := i + 1 }
+    c := 0
+    while (c < cycles) {
+        k := 0
+        while (k < n_opt) {
+            i := 0
+            while (i < per) { s <- k; i := i + 1 }
+            i := 0
+            while (i < rest) { s <- 0 - 1; i := i + 1 }
+            k := k + 1
+        }
+        c := c + 1
+    }
+    return s
+}
+def th_regressors(sched, n_opt, h) {
+    out := []
+    n := len(sched)
+    m := len(h)
+    k := 0
+    while (k < n_opt) {
+        r := zeros(n)
+        i := 0
+        while (i < n) {
+            if (sched[i] == k) {
+                j := 0
+                lim := min2(m, n - i)
+                while (j < lim) { r[i + j] = r[i + j] + h[j]; j := j + 1 }
+            }
+            i := i + 1
+        }
+        out <- r
+        k := k + 1
+    }
+    return out
+}
+# 連立一次方程式 A x = b (部分ピボットつきの消去法)。解けなければ nil
+def th_solve(A, b) {
+    n := len(b)
+    M := []
+    i := 0
+    while (i < n) {
+        row := copy_arr(A[i])
+        row <- b[i]
+        M <- row
+        i := i + 1
+    }
+    i := 0
+    while (i < n) {
+        p := i
+        j := i + 1
+        while (j < n) {
+            if (abs(M[j][i]) > abs(M[p][i])) { p := j }
+            j := j + 1
+        }
+        if (abs(M[p][i]) < 0.000000000001) { return nil }
+        tmp := M[i]
+        M[i] = M[p]
+        M[p] = tmp
+        j := i + 1
+        while (j < n) {
+            f := M[j][i] / M[i][i]
+            k := i
+            while (k <= n) { M[j][k] = M[j][k] - f * M[i][k]; k := k + 1 }
+            j := j + 1
+        }
+        i := i + 1
+    }
+    x := zeros(n)
+    i := n - 1
+    while (i >= 0) {
+        s := M[i][n]
+        j := i + 1
+        while (j < n) { s := s - M[i][j] * x[j]; j := j + 1 }
+        x[i] = s / M[i][i]
+        i := i - 1
+    }
+    return x
+}
+# 一般線形モデルを解く (τ が決まっているとき) → [β, t, 残差平方和, σ, τ] 、解けなければ nil
+def th_fit(signal, sched, n_opt, dt, a, tau) {
+    R := th_regressors(sched, n_opt, th_kernel(dt, a, tau))
+    n := min2(len(signal), len(sched))
+    p := n_opt + 2
+    XtX := []
+    Xty := zeros(p)
+    j := 0
+    while (j < p) { XtX <- zeros(p); j := j + 1 }
+    row := zeros(p)
+    i := 0
+    while (i < n) {
+        k := 0
+        while (k < n_opt) { row[k] = R[k][i]; k := k + 1 }
+        row[n_opt] = 1
+        row[n_opt + 1] = i / n - 0.5
+        y := signal[i]
+        j := 0
+        while (j < p) {
+            xj := row[j]
+            Xty[j] = Xty[j] + xj * y
+            xr := XtX[j]
+            k := 0
+            while (k < p) { xr[k] = xr[k] + xj * row[k]; k := k + 1 }
+            j := j + 1
+        }
+        i := i + 1
+    }
+    beta := th_solve(XtX, Xty)
+    if (beta == nil) { return nil }
+    rss := 0
+    i := 0
+    while (i < n) {
+        f := beta[n_opt] + beta[n_opt + 1] * (i / n - 0.5)
+        k := 0
+        while (k < n_opt) { f := f + R[k][i] * beta[k]; k := k + 1 }
+        rss := rss + (signal[i] - f) * (signal[i] - f)
+        i := i + 1
+    }
+    s2 := rss / (n - p)
+    tv := []
+    bv := []
+    k := 0
+    while (k < n_opt) {
+        e := zeros(p)
+        e[k] = 1
+        col := th_solve(XtX, e)
+        tv <- beta[k] / sqrt(max2(0.000000000000000001, s2 * col[k]))
+        bv <- beta[k]
+        k := k + 1
+    }
+    return [bv, tv, rss, sqrt(s2), tau]
+}
+TAUS := [0.15, 0.5, 1, 1.5, 2.5]
+TH_THRESHOLD := 6
+TH_MARGIN := 2.5
+# 判定する → [選ばれた番号 (−1 = 判定できない), β, t, τ, 理由, 最大の番号, 2 番目の番号]
+def th_analyze(signal, sched, n_opt, dt) {
+    n := min2(len(signal), len(sched))
+    if (n < n_opt + 6) { return [0 - 1, [], [], 0, "データが足りません", 0 - 1, 0 - 1] }
+    best := nil
+    i := 0
+    while (i < len(TAUS)) {
+        f := th_fit(signal, sched, n_opt, dt, 3, TAUS[i])
+        if (f != nil) {
+            if (best == nil) { best := f } else if (f[2] < best[2]) { best := f }
+        }
+        i := i + 1
+    }
+    if (best == nil) { return [0 - 1, [], [], 0, "解けません (選択肢の時間帯が区別できない)", 0 - 1, 0 - 1] }
+    tv := best[1]
+    # 温度が上がる向きの変化だけを数える: t が最大のものと 2 番目
+    b1 := 0
+    i := 1
+    while (i < n_opt) {
+        if (tv[i] > tv[b1]) { b1 := i }
+        i := i + 1
+    }
+    b2 := 0 - 1
+    i := 0
+    while (i < n_opt) {
+        if (i != b1) {
+            if (b2 < 0) { b2 := i } else if (tv[i] > tv[b2]) { b2 := i }
+        }
+        i := i + 1
+    }
+    ok := 0
+    reason := "どの選択肢にも、はっきりした対応がありません"
+    if (tv[b1] >= TH_THRESHOLD) {
+        ok := 1
+        reason := ""
+        if (b2 >= 0 && tv[b1] - tv[b2] < TH_MARGIN) { ok := 0; reason := "上位 2 つの差が小さく、決められません" }
+    }
+    chosen := 0 - 1
+    if (ok == 1) { chosen := b1 }
+    return [chosen, best[0], tv, best[4], reason, b1, b2]
+}
+# 合成した温度: 基線 + ゆっくりしたずれ + 意図した選択肢の時間帯での応答 + 雑音 (隣どうしが似る)
+def th_simulate(sched, n_opt, intend, dt, noise, seed0) {
+    amp := 0.3
+    seed := seed0
+    prev := 0
+    out := []
+    R := nil
+    if (intend >= 0) {
+        regs := th_regressors(sched, n_opt, th_kernel(dt, 3, 1.5))
+        R := regs[intend]
+    }
+    n := len(sched)
+    i := 0
+    while (i < n) {
+        seed := (seed * 1664525 + 1013904223) % 4294967296
+        u1 := seed / 4294967296
+        seed := (seed * 1664525 + 1013904223) % 4294967296
+        u2 := seed / 4294967296
+        prev := 0.6 * prev + 0.8 * noise * sqrt(0 - 2 * log(u1 + 0.000000000001)) * cos(2 * PI * u2)
+        v := 34 + 0.2 * (i / n) + prev
+        if (intend >= 0) { v := v + amp * R[i] }
+        out <- v
+        i := i + 1
+    }
+    return out
+}
+# 選んだ語から文を作る (決まった型)
+SENT_KEYS := ["yes", "no", "help", "water", "stop", "start", "hello", "please"]
+SENT_VALS := ["Yes, I agree.", "No, I do not agree.", "Please help me.", "I would like some water.", "Please stop.", "Please start.", "Hello.", "Please."]
+def th_sentence(word) {
+    w := lower(word)
+    i := index_of(SENT_KEYS, w)
+    if (i >= 0) { return upper(SENT_VALS[i]) }
+    return upper("I want to say: " + w + ".")
+}

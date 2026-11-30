@@ -1,0 +1,99 @@
+// bada-core-test.js — 純 Bada で書いたアプリの中核を、画面なしで検査する
+//   node tools/bada-core-test.js
+// Bada のコード (src/bada/*.bada) を Bada の処理系で動かし、1.3.0 の JavaScript 実装 (tools/reference/) の結果と比べる。
+const fs = require("fs"), path = require("path"), cp = require("child_process");
+const root = path.join(__dirname, ".."), rd = p => fs.readFileSync(path.join(root, p), "utf8");
+const B = require("../src/bada.js"), E = require("./reference/engine.js"), S = require("./reference/silent.js"), T = require("./reference/thermal.js");
+const { MODULES } = require("./build.js");
+let pass = 0, fail = 0; const ok = (c, n, x) => { c ? pass++ : fail++; console.log((c ? "✓ " : "✗ ") + n + (c || x === undefined ? "" : " → " + JSON.stringify(x))); };
+const neg = a => JSON.stringify(a).replace(/-/g, "0-");
+const src = MODULES.map(m => rd("src/bada/" + m + ".bada")).join("\n");
+
+// ---- 作り ----
+ok(rd("src/bada.js") === rd("../../bada_gui_ide/www/bada.js"), "Bada の処理系は bada_gui_ide のものと 1 文字も違わない (アプリ用に手を入れていない)");
+const html = rd("www/index.html");
+ok(html.includes(src) && html.includes(rd("src/host.js")), "www/index.html は src/ から組み立てた最新のもの");
+const scripts = [...html.matchAll(/<script([^>]*)>/g)].map(m => m[1].trim());
+ok(scripts.length === 3 && scripts.join("|") === 'id="bada-runtime"|type="text/bada" id="app-bada"|id="bada-host"', "スクリプトは 処理系・Bada のアプリ・ホスト の 3 つだけ", scripts);
+const host = rd("src/host.js");
+ok(!/VOCAB|viseme|LEXICON|kernel|gamma|fnv|infer|yes|water|hello/i.test(host.replace(/\/\*[\s\S]*?\*\//g, "")), "ホストにアプリの中身 (語彙・辞書・判定) が入っていない");
+// 未定義の名前が無いか (Bada は未定義の名前を文字列として扱うので、打ち間違いが黙って通ってしまう)
+const toks = B.tokenize(src), defined = new Set(["Omega"]);
+(rd("src/bada.js").match(/nat\("(\w+)"/g) || []).forEach(m => defined.add(m.slice(5, -1)));
+toks.forEach((t, i) => {
+  if (t.type !== "IDENT") return;
+  const nx = toks[i + 1], pv = toks[i - 1];
+  if (nx && nx.lexeme === ":=") defined.add(t.lexeme);
+  if (pv && pv.type === "DEF") { defined.add(t.lexeme); for (let j = i + 2; toks[j] && toks[j].type !== "RPAREN"; j++) if (toks[j].type === "IDENT") defined.add(toks[j].lexeme); }
+});
+const unknown = [...new Set(toks.filter(t => t.type === "IDENT" && !defined.has(t.lexeme)).map(t => t.lexeme + "@" + t.line))];
+ok(unknown.length === 0, "Bada のコードに未定義の名前が無い", unknown.slice(0, 10));
+
+const s = B.createSession({ maxSteps: 1e300 }), r0 = s.eval(src);
+ok(r0.ok, "Bada のコード全体が構文エラーなしで読み込める", r0.errors.slice(0, 3));
+const q = x => { const r = s.eval(x); if (!r.ok) throw new Error(r.errors.join(" / ")); return r.value; }, J = x => JSON.parse(q("json(" + x + ")"));
+
+// ---- 土台 ----
+ok(J('["a\\"b\\n\\\\", 1.5, [nil, 0-2], "日本語", chr(7)]').join("|") === ['a"b\n\\', 1.5, [null, -2], "日本語", "\u0007"].join("|"), "json: 文字列の逃がし・入れ子・nil");
+ok(q('fixed(0-0.2249,2)+"|"+fixed(3,1)+"|"+fixed(0.05,3)+"|"+fixed(99.96,1)') === "-0.22|3.0|0.050|100.0", "fixed: 小数の整形");
+ok([0, 0.3, 1, 2.5, 4, 100, -7.3].every(x => q("abs(cos(" + neg(x) + ") - (" + neg(Math.cos(x).toFixed(15)).replace(/"/g, "") + ")) < 0.000000000001") === "true"), "cos がテイラー級数で合う (誤差 1e-12 未満)");
+ok(q('"" + to_num("34.6") + "|" + to_num("-1") + "|" + json(to_num("x")) + "|" + floor(0-1.5) + "|" + ceil(1.2)') === "34.6|-1|null|-2|2", "to_num / floor / ceil");
+
+// ---- 未知事前エンジン ----
+let bad = 0; for (let x = 0; x < 64; x++) if (+q("infer(" + x + ")") !== E.infer(x)) bad++;
+ok(bad === 0, "infer: 64 通りの入力すべてが元の実装と一致");
+ok(["hello", "the", "Ωあ", "telepathy", "", "A long sentence, with punctuation!"].every(w => +q('fnv("' + w + '")') === E.fnv(w)), "fnv: 32 ビットのハッシュが一致 (実数の計算で桁あふれなし)");
+ok(["t", "th", "W", "he", "s", "zz", "the"].every(p => JSON.stringify(J('predict_words("' + p + '")').map(o => o[0])) === JSON.stringify(E.predictWords(p).map(o => o.w)) &&
+  JSON.stringify(J('predict_letters("' + p + '")')) === JSON.stringify(Object.keys(E.predictLetters(p)))), "語と文字の予測が一致 (順位も)");
+ok(["yes", "go", "omega", "Ωmega", "water"].every(w => q('join(spike_train("' + w + '"),"")') === E.spikeTrain(w).map(r => r.join("")).join("")), "スパイク列が一致");
+ok(["yes", "go", "think", "zzz"].every(w => { const a = J('decode_word("' + w + '")'), b = E.decode(w); return a[0] === b.best && Math.abs(a[1] - b.score) < 1e-5; }), "符号化 → 復号 の結果が一致");
+ok(+q('predict_entropy(predict_words("th"))') > 0 && +q('predict_entropy(predict_words("the"))') === 0, "予測の迷いは Bada の softmax / entropy で求める");
+
+// ---- Ω-Silent Talk ----
+ok(S.VISEMES.every(v => { const img = S.draw(v), f = S.features(img), g = 'lip_features(vis_draw("' + v + '",32,32),32,32,110)';
+  return q('json(vis_draw("' + v + '",32,32))') === JSON.stringify(Array.from(img.px)) && JSON.stringify(J(g)) === JSON.stringify([f.aperture, f.spread, f.energy]) && q("classify_viseme(" + g + ")") === v && +q("dominant_band(" + g + ")") === S.band(f); }),
+  "口の形 6 つ: 合成した画像・特徴・分類・帯が元の実装と一致");
+ok(q("classify_viseme(lip_features(" + JSON.stringify(new Array(1024).fill(255)) + ",32,32,110))") === "C", "暗い部分が無ければ「閉じ」");
+const lex = J("LEXICON"), all = Object.assign({}, S.LEX.commands, S.LEX.text, S.LEX.words);
+ok(lex.length === Object.keys(all).length && lex.every(e => all[e[0]] === e[2]) && new Set(lex.map(e => e[0])).size === lex.length, "辞書 " + lex.length + " 語が元の辞書と同じ・並びに重なりが無い");
+ok(lex.every(e => { const t = J('decode_frames(synth_frames("' + e[0] + '",2),110)'), u = S.decodeFrames(S.synth(e[0], 2)); return t.length === 1 && t[0][0] === e[0] && t[0][2] === e[2] && t[0][3] === u[0].band; }), "辞書の全語が、合成した画像の列から復号できる (帯も一致)");
+const none = J('decode_frames(synth_frames("AEI",3),110)'); ok(none.length === 1 && none[0][1] === "none", "辞書に無い並びは語にしない");
+// 元の Python 実装とも照合する
+try {
+  const py = "import sys,json\nsys.path.insert(0," + JSON.stringify(path.join(root, "../../bada_silent_vim")) + ")\nfrom silenttalk.synth import draw_viseme\nfrom silenttalk.lipfeatures import lip_features,classify_viseme\nout={}\nfor v in 'CAIUOE':\n    f=lip_features(draw_viseme(v));out[v]=[[f.aperture,f.spread,f.energy],classify_viseme(f)]\nprint(json.dumps(out))";
+  const r = JSON.parse(cp.execFileSync("python3", ["-c", py], { encoding: "utf8" }));
+  ok(S.VISEMES.every(v => JSON.stringify(J('lip_features(vis_draw("' + v + '",32,32),32,32,110)')) === JSON.stringify(r[v][0]) && r[v][1] === v), "Python の silenttalk とも特徴・分類が一致");
+} catch (e) { ok(false, "Python との照合を実行できない", String(e.message).slice(0, 200)); }
+
+// ---- 熱ブロック分析器 ----
+ok(Math.abs(+q("gamma_fn(3) * 1000000") - 2e6) < 1e-3 && Math.abs(+q("gamma_fn(0.25) * 1000000") - T.gamma(0.25) * 1e6) < 1e-3, "ガンマ関数 Γ(3) = 2、Γ(0.25) も一致");
+const sched = T.schedule(4, 3, 6, 3, 0.25); ok(q("json(th_schedule(4,3,6,3,0.25))") === JSON.stringify(sched), "提示の予定が一致");
+s.eval("SC := th_schedule(4,3,6,3,0.25)");
+let same = 0, right = 0, n = 0, falsePos = 0;
+for (let k = 0; k < 12; k++) {
+  const intend = k % 5 - 1, seed = 101 + k * 37, sig = T.simulate(sched, 4, intend, { dt: 0.25, noise: 0.05, seed }), a = T.analyze(sig, sched, 4, { dt: 0.25 });
+  s.eval("SIG := th_simulate(SC,4," + (intend < 0 ? "0-1" : intend) + ",0.25,0.05," + seed + ")\nREF := " + neg(sig));
+  const md = +q("md := 0\ni := 0\nwhile (i < len(SIG)) { md := max2(md, abs(SIG[i]-REF[i])); i := i + 1 }\nmd * 1000000000");
+  const out = J("th_analyze(SIG,SC,4,0.25)"); n++;
+  if (md < 1e-3 && out[0] === a.chosen && out[3] === a.tau && out[2].every((t, i) => Math.abs(t - a.t[i]) < 1e-3)) same++;
+  if (out[0] === intend) right++; else if (intend < 0) falsePos++;
+}
+ok(same === n, "合成した温度と判定 (t 値・遅れ τ・選ばれた番号) が元の実装と一致: " + same + "/" + n);
+ok(right === n && falsePos === 0, "意図した選択肢を当て、何もしないときは判定しない: " + right + "/" + n);
+s.eval("SIG := th_simulate(SC,4,2,0.25,0.3,5)");
+const noisy = J("th_analyze(SIG,SC,4,0.25)"), nref = T.analyze(T.simulate(sched, 4, 2, { dt: 0.25, noise: 0.3, seed: 5 }), sched, 4, { dt: 0.25 });
+ok(noisy[0] === nref.chosen && noisy[4] === nref.reason, "雑音が大きいときの判定と理由も一致", [noisy[0], noisy[4]]);
+ok(q('th_sentence("water") + "|" + th_sentence("tea")') === "I WOULD LIKE SOME WATER.|I WANT TO SAY: TEA.", "選んだ語から文を作る");
+
+// ---- アプリ (画面なしで出来事を流す) ----
+const ev = (h, a, v) => JSON.parse(q("dispatch(" + JSON.stringify(h) + "," + JSON.stringify(a) + "," + JSON.stringify(v) + ",1700000000000)"));
+const init = JSON.parse(q('dispatch("host.init",[],"",1700000000000)'));
+ok(init[0][0] === "children" && init[0][1] === "root" && init[0][2].length === 5, "host.init で画面の部品 (5 枚) を返す");
+"HI".split("").forEach(c => ev("core.keydown", c, "BODY")); ev("core.keydown", "Enter", "BODY"); ev("core.key", "0", "");
+ok(q("MSG[0]") === "HI\nA" && +q("len(Omega)") === 1, "キーの出来事で複数行を書け、確定した語が台帳に 1 件入る", q("MSG[0]"));
+ok(ev("core.keydown", "Enter", "BUTTON").length === 0 && ev("core.keydown", "x", "INPUT").length === 0, "ボタンの上の Enter・入力欄の中の文字は、入力として扱わない");
+"OEC".split("").forEach(v => ev("silent.vis", v, ""));
+ok(q("MSG[0]") === "HI\nAHELLO" && +q("len(Omega)") === 2, "Silent Talk の出来事 (お→え→閉じ) で hello が入り、台帳に書かれる", q("MSG[0]"));
+ev("core.plugin", "silent", "0"); "OEC".split("").forEach(v => ev("silent.vis", v, ""));
+ok(q("MSG[0]") === "HI\nAHELLO", "切ったプラグインには出来事が届かない");
+console.log(pass + " passed, " + fail + " failed"); process.exit(fail ? 1 : 0);

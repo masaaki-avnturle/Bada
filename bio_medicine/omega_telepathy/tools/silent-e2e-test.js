@@ -8,7 +8,7 @@ const { chromium } = require("playwright"), path = require("path");
   for (const vp of [{ width: 1100, height: 900 }, { width: 390, height: 800 }]) {
     const ctx = await b.newContext({ viewport: vp, deviceScaleFactor: 1 }), p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message));
     await p.goto(url);
-    const msg = () => p.evaluate(() => MSG), stat = () => p.locator("#sstat").innerText(), vis = async s => { for (const v of s) await p.click('.vis[data-v="' + v + '"]'); };
+    const msg = () => p.evaluate(() => OmegaBada.eval("MSG[0]").value), stat = () => p.locator("#sstat").innerText(), vis = async s => { for (const v of s) await p.click('.vis[data-v="' + v + '"]'); };
     ok((await p.locator("#plugins .card").count()) === 2 && (await p.locator("#plugin-thermal").count()) === 1 && (await p.locator("#plugin-silent").count()) === 1, vp.width + "px: プラグインが 2 つ (熱ブロック分析器・Ω-Silent Talk) 並ぶ");
     ok(/自由な読唇でも、思考の読み取りでもありません/.test(await p.locator("#plugin-silent").innerText()), "読唇でも思考の読み取りでもないと画面に明記");
     await vis("OEC");

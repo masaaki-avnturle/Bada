@@ -1,0 +1,421 @@
+# ============================================================
+# app.bada -- Ω-Telepathy 本体 (純 Bada)
+#
+# 画面の組み立て・入力の処理・プラグインの管理を Bada で行う。
+# ホスト (ブラウザ側の小さな土台) は、出来事を dispatch(...) に渡し、
+# 返ってきた指示 (画面の書き換え・タイマー・カメラなど) を実行するだけで、
+# このアプリが何をするかは知らない。
+#
+#   出来事:  dispatch(名前, 引数, 値, 時刻)   名前は "core.key" "silent.vis" など
+#   指示:    emit([...])   → dispatch の戻り値 (JSON) としてホストに渡る
+#
+# 画面の部品は [タグ, [属性, 値, …], [子, …]] の配列、文字はそのまま文字列で書く。
+# ============================================================
+
+OUTBOX := [[]]
+NOW := [0]
+def emit(c) {
+    o := OUTBOX[0]
+    o <- c
+}
+def set_text(id, s) { emit(["text", id, s]) }
+def set_children(id, kids) { emit(["children", id, kids]) }
+def set_style(id, k, v) { emit(["style", id, k, v]) }
+def set_prop(id, k, v) { emit(["prop", id, k, v]) }
+def el(tag, attrs, kids) { return [tag, attrs, kids] }
+
+# ---- 追記専用の台帳 (Bada の tuplespace)。確定した入力を順に書き足す。消せない ----
+LEDGER_TAIL := [[]]
+def commit(kind, text) {
+    n := [kind, text] >> len(Omega)
+    tail := LEDGER_TAIL[0]
+    tail <- kind + ": " + text
+    ledger_show()
+}
+def ledger_show() {
+    tail := LEDGER_TAIL[0]
+    lines := []
+    i := max2(0, len(tail) - 5)
+    while (i < len(tail)) { lines <- "  " + (i + 1) + ". " + tail[i]; i := i + 1 }
+    s := "確定した入力を、消せない台帳に順に書き足しています: " + len(Omega) + " 件"
+    if (len(lines) > 0) { s := s + "\n" + join(lines, "\n") }
+    set_text("ledger", s)
+}
+
+# ---- 入力欄 (複数行) ----
+MSG := [""]
+KEYS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "␣", "↵", "⌫", "行⌫"]
+PRED := [zeros(30)]
+DWELL := [800]
+HOVER := [0 - 1]
+RASTER_WORD := [""]
+
+# 末尾の英字の並び (いま打っている語)
+def cur_prefix() {
+    m := MSG[0]
+    i := len(m)
+    while (i > 0 && is_letter(ord(m, i - 1)) == 1) { i := i - 1 }
+    return substr(m, i, len(m) - i)
+}
+# 末尾の語 (空白で区切った最後のもの)
+def last_token() {
+    m := trim(MSG[0])
+    i := len(m)
+    while (i > 0 && is_space(ord(m, i - 1)) == 0) { i := i - 1 }
+    return substr(m, i, len(m) - i)
+}
+def msg_insert(text) {
+    MSG[0] = MSG[0] + text
+    render()
+}
+def msg_line(text) {
+    m := MSG[0]
+    if (len(m) > 0 && char_at(m, len(m) - 1) != "\n") { m := m + "\n" }
+    MSG[0] = m + text + "\n"
+    render()
+}
+def msg_backspace() {
+    m := MSG[0]
+    MSG[0] = substr(m, 0, max2(0, len(m) - 1))
+    render()
+}
+def msg_text() { return MSG[0] }
+
+def on_key(ch) {
+    m := MSG[0]
+    if (ch == "␣") {
+        w := cur_prefix()
+        if (len(w) > 0) { commit("key", w) }
+        MSG[0] = m + " "
+    } else if (ch == "↵") {
+        w := cur_prefix()
+        if (len(w) > 0) { commit("key", w) }
+        MSG[0] = m + "\n"
+    } else if (ch == "⌫") {
+        MSG[0] = substr(m, 0, max2(0, len(m) - 1))
+    } else if (ch == "行⌫") {
+        # 今の行を消す (空行なら行ごと)
+        cut := last_index_of(m, "\n")
+        if (cut < 0) { MSG[0] = "" } else if (len(m) - cut > 1) { MSG[0] = substr(m, 0, cut + 1) } else { MSG[0] = substr(m, 0, cut) }
+    } else {
+        MSG[0] = m + ch
+    }
+    render()
+}
+
+def render() {
+    m := MSG[0]
+    set_children("msg", [m, el("span", ["class", "caret"], [])])
+    emit(["scroll", "msg"])
+    nl := count_char(m, "\n")
+    set_text("lines", "" + (nl + 1) + " 行 · " + (len(m) - nl) + " 文字")
+    pre := cur_prefix()
+    letters := predict_letters(pre)
+    words := predict_words(pre)
+    # 予測した文字のキーに青枠 (変わったキーだけ指示を出す)
+    old := PRED[0]
+    i := 0
+    while (i < 30) {
+        on := 0
+        if (index_of(letters, KEYS[i]) >= 0) { on := 1 }
+        if (on != old[i]) { emit(["class", "key-" + i, "pred", on]); old[i] = on }
+        i := i + 1
+    }
+    chips := []
+    names := []
+    i := 0
+    while (i < len(words)) {
+        w := words[i][0]
+        chips <- el("span", ["class", "chip", "data-w", w, "on:click", "core.chip|" + w], [w])
+        names <- w
+        i := i + 1
+    }
+    set_children("sugg", chips)
+    shown := "—"
+    if (len(names) > 0) { shown := join(names, ", ") }
+    stat := "意図デコード信頼度 ≈ " + confidence(pre) + "%  ｜ 予測語: " + shown
+    if (len(words) > 1) { stat := stat + "  ｜ 予測の迷い H = " + fixed(predict_entropy(words), 2) }
+    set_text("decstat", stat)
+    word := pre
+    if (len(word) == 0) { word := last_token() }
+    if (len(word) == 0) { set_text("txword", "—") } else { set_text("txword", word) }
+    if (len(word) == 0) { word := "omega" }
+    if (word != RASTER_WORD[0]) {
+        RASTER_WORD[0] = word
+        draw_raster(word)
+    }
+}
+# 意図語 → スパイク列の絵 (脳波ではない)
+def draw_raster(word) {
+    g := spike_train(word)
+    ops := [["clear", "#05070d"]]
+    dw := 600 / 64
+    dh := 90 / 8
+    c := 0
+    while (c < 8) {
+        color := "hsla(" + (190 + c * 10) + ",70%,60%,0.9)"
+        s := 0
+        while (s < 64) {
+            if (g[c * 64 + s] == 1) { ops <- ["rect", color, s * dw, c * dh + 2, max2(1, dw - 1), dh - 4] }
+            s := s + 1
+        }
+        c := c + 1
+    }
+    emit(["draw", "raster", ops])
+}
+
+# ---- ドウェル (キーの上にとどまると満ちて確定する) ----
+def fill_reset(i) {
+    set_style("fill-" + i, "transition", "none")
+    set_style("fill-" + i, "height", "0%")
+}
+def key_enter(i) {
+    if (HOVER[0] >= 0) { fill_reset(HOVER[0]) }
+    HOVER[0] = i
+    fill_reset(i)
+    emit(["reflow", "fill-" + i])
+    set_style("fill-" + i, "transition", "height " + DWELL[0] + "ms linear")
+    set_style("fill-" + i, "height", "100%")
+    emit(["timer", "core.dwell", "" + i, DWELL[0], 0])
+}
+def key_leave(i) {
+    if (HOVER[0] == i) {
+        HOVER[0] = 0 - 1
+        fill_reset(i)
+        emit(["timer", "core.dwell", "", 0 - 1, 0])
+    }
+}
+
+# ---- 画面 ----
+def key_view(i) {
+    ch := KEYS[i]
+    cls := "key"
+    label := ch
+    if (ch == "␣") { cls := "key wide" }
+    if (ch == "↵") { cls := "key wide fn"; label := "↵ 改行" }
+    if (ch == "⌫") { cls := "key" }
+    if (ch == "行⌫") { cls := "key fn" }
+    return el("div", ["class", cls, "id", "key-" + i, "data-ch", ch, "on:pointerenter", "core.enter|" + i, "on:pointerleave", "core.leave|" + i, "on:click", "core.key|" + i],
+        [el("span", [], [label]), el("span", ["class", "fill", "id", "fill-" + i], [])])
+}
+def core_view() {
+    keys := []
+    i := 0
+    while (i < 30) { keys <- key_view(i); i := i + 1 }
+    return el("div", ["class", "card"], [
+        el("h3", [], ["🧠 意図デコード（思考タイピング）"]),
+        el("div", ["id", "msg"], []),
+        el("div", ["class", "sugg", "id", "sugg"], []),
+        el("div", ["class", "kbd", "id", "kbd"], keys),
+        el("div", ["class", "row", "style", "margin-top:10px"], [
+            el("label", [], ["ドウェル時間: ", el("span", ["class", "val", "id", "dwell_v"], ["0.8"]), "秒"]),
+            el("input", ["type", "range", "id", "dwell", "min", "3", "max", "20", "value", "8", "style", "flex:1", "aria-label", "ドウェル時間", "on:input", "core.dwellset"], []),
+            el("button", ["class", "sec", "id", "clear", "on:click", "core.clear"], ["クリア"])]),
+        el("div", ["class", "row", "style", "margin-top:8px"], [
+            el("span", ["class", "stat", "id", "lines"], ["1 行 · 0 文字"]),
+            el("button", ["class", "sec", "id", "copy", "style", "margin-left:auto", "on:click", "core.copy"], ["コピー"]),
+            el("button", ["class", "sec", "id", "save", "on:click", "core.save"], ["保存 (.txt)"])]),
+        el("div", ["class", "stat", "id", "decstat", "style", "margin-top:6px"], [""]),
+        el("div", ["class", "stat", "style", "margin-top:4px"], ["キーにカーソルを重ねると意図が蓄積し、満ちると確定します。青枠=エンジン予測。↵ で改行して複数行を書けます (キーボードの Enter / Backspace / 文字キーでも入力可)"])])
+}
+def tail_view() {
+    return [
+        el("div", ["class", "card"], [
+            el("h3", [], ["📡 ニューラル・ラスター（意図信号の可視化・アート）"]),
+            el("canvas", ["id", "raster", "width", "600", "height", "90"], []),
+            el("div", ["class", "stat"], ["現在の意図語をエンジンが決定論的にスパイク列へ符号化した可視化です（実際の脳波ではありません）。"])]),
+        el("div", ["class", "card"], [
+            el("h3", [], ["🔁 思考コーデック（符号化→復号 の同一端末デモ）"]),
+            el("div", ["class", "row"], [
+                el("label", [], ["送信語:"]), " ", el("span", ["class", "val", "id", "txword"], ["—"]),
+                el("button", ["id", "transmit", "on:click", "core.transmit"], ["符号化して送信(自己受信)"])]),
+            el("div", ["class", "stat", "id", "rxstat", "style", "margin-top:6px"], ["現在の入力語を符号化し、同じ端末で復号して一致率を表示します（脳間送信ではありません）。"])]),
+        el("div", ["class", "card"], [
+            el("h3", [], ["📒 追記専用の台帳（Bada の tuplespace）"]),
+            el("div", ["class", "stat", "id", "ledger", "style", "white-space:pre-wrap"], [""]),
+            el("div", ["class", "stat", "style", "margin-top:4px"], ["このアプリの中身（符号化・入力・プラグイン・画面の組み立て）は、量子プログラミング言語 Bada で書かれ、Bada の処理系の上で動いています。量子計算機は使っていません。"])])]
+}
+
+# ---- プラグイン ----
+# [id, 名前, ひとこと, 画面を返す関数, 画面ができた後に呼ぶ関数, 出来事を受ける関数, 止める関数]
+PLUGINS := []
+PLUGINS_OFF := [[]]
+def plugin_register(id, name, desc, view_fn, mount_fn, event_fn, stop_fn) {
+    PLUGINS <- [id, name, desc, view_fn, mount_fn, event_fn, stop_fn]
+}
+def plugin_find(id) {
+    i := 0
+    while (i < len(PLUGINS)) {
+        if (PLUGINS[i][0] == id) { return PLUGINS[i] }
+        i := i + 1
+    }
+    return nil
+}
+def plugin_on(id) {
+    if (index_of(PLUGINS_OFF[0], id) >= 0) { return 0 }
+    return 1
+}
+def plugin_card(p) {
+    body := []
+    if (plugin_on(p[0]) == 1) {
+        view := p[3]
+        body := view()
+    }
+    return el("div", ["class", "card", "id", "plugin-" + p[0]], [
+        el("h3", [], [
+            el("label", ["style", "font-size:14px;color:inherit;cursor:pointer"], [
+                el("input", ["type", "checkbox", "data-plugin", p[0], "checked", plugin_on(p[0]), "on:change", "core.plugin|" + p[0]], []), " " + p[1]]),
+            el("span", ["class", "stat", "style", "margin-left:8px"], ["プラグイン — " + p[2]])]),
+        el("div", ["id", "plugin-body-" + p[0]], body)])
+}
+def plugin_toggle(id, on) {
+    p := plugin_find(id)
+    if (p == nil) { return 0 }
+    off := []
+    i := 0
+    while (i < len(PLUGINS_OFF[0])) {
+        if (PLUGINS_OFF[0][i] != id) { off <- PLUGINS_OFF[0][i] }
+        i := i + 1
+    }
+    if (on == 0) { off <- id }
+    PLUGINS_OFF[0] = off
+    emit(["store", "plugins_off", join(off, ",")])
+    if (on == 1) {
+        view := p[3]
+        mount := p[4]
+        set_children("plugin-body-" + id, view())
+        mount()
+    } else {
+        stop := p[6]
+        stop()
+        set_children("plugin-body-" + id, [])
+    }
+    return 1
+}
+
+# ---- 出来事 ----
+def host_init(stored) {
+    i := 0
+    while (i < len(stored)) {
+        if (stored[i][0] == "plugins_off") { PLUGINS_OFF[0] = split(stored[i][1], ",") }
+        i := i + 1
+    }
+    plug := []
+    i := 0
+    while (i < len(PLUGINS)) { plug <- plugin_card(PLUGINS[i]); i := i + 1 }
+    cards := [core_view(), el("div", ["id", "plugins"], plug)]
+    tail := tail_view()
+    i := 0
+    while (i < len(tail)) { cards <- tail[i]; i := i + 1 }
+    set_children("root", cards)
+    i := 0
+    while (i < len(PLUGINS)) {
+        if (plugin_on(PLUGINS[i][0]) == 1) {
+            mount := PLUGINS[i][4]
+            mount()
+        }
+        i := i + 1
+    }
+    render()
+    ledger_show()
+}
+def core_keydown(key, tag) {
+    if (tag == "INPUT") { return 0 }
+    if (tag == "TEXTAREA") { return 0 }
+    if (tag == "SELECT") { return 0 }
+    btn := 0
+    if (tag == "BUTTON") { btn := 1 }
+    # ボタンの上では Enter / Space はボタンを押す操作のまま
+    if (key == "Enter" && btn == 0) {
+        emit(["prevent"])
+        on_key("↵")
+    } else if (key == "Backspace") {
+        emit(["prevent"])
+        on_key("⌫")
+    } else if (key == " " && btn == 0) {
+        emit(["prevent"])
+        on_key("␣")
+    } else if (len(key) == 1 && is_letter(ord(key, 0)) == 1) {
+        on_key(upper(key))
+    }
+    return 1
+}
+def core_transmit() {
+    word := cur_prefix()
+    if (len(word) == 0) { word := last_token() }
+    if (len(word) == 0) {
+        set_text("rxstat", "送信語がありません。まず入力してください。")
+        return 0
+    }
+    r := decode_word(word)
+    color := "#d0506a"
+    mark := "(近傍語に復号)"
+    if (r[0] == word) { color := "#48c08a"; mark := "✓" }
+    set_children("rxstat", ["符号化→自己復号: 受信「", el("b", ["style", "color:" + color], [r[0]]), "」 一致率 " + fixed(r[1] * 100, 1) + "% " + mark + " ｜ 脳間送信ではありません"])
+    commit("codec", word + " → " + r[0])
+    return 1
+}
+def core_event(name, a, v) {
+    if (name == "key") { on_key(KEYS[to_num(a)]) }
+    else if (name == "enter") { key_enter(to_num(a)) }
+    else if (name == "leave") { key_leave(to_num(a)) }
+    else if (name == "dwell") {
+        i := to_num(a)
+        if (HOVER[0] == i) {
+            HOVER[0] = 0 - 1
+            fill_reset(i)
+            on_key(KEYS[i])
+        }
+    }
+    else if (name == "dwellset") {
+        d := to_num(v)
+        if (d != nil) {
+            DWELL[0] = d * 100
+            set_text("dwell_v", fixed(d / 10, 1))
+        }
+    }
+    else if (name == "chip") {
+        pre := cur_prefix()
+        m := MSG[0]
+        MSG[0] = substr(m, 0, len(m) - len(pre)) + a + " "
+        commit("chip", a)
+        render()
+    }
+    else if (name == "clear") {
+        MSG[0] = ""
+        render()
+    }
+    else if (name == "copy") { emit(["copy", MSG[0], "core.copied"]) }
+    else if (name == "copied") {
+        if (a == "ok") {
+            set_text("copy", "コピーしました")
+            emit(["timer", "core.copyreset", "", 1200, 0])
+        } else { set_text("copy", "コピーできません") }
+    }
+    else if (name == "copyreset") { set_text("copy", "コピー") }
+    else if (name == "save") { emit(["download", "omega-telepathy.txt", MSG[0]]) }
+    else if (name == "keydown") { core_keydown(a, v) }
+    else if (name == "transmit") { core_transmit() }
+    else if (name == "plugin") { plugin_toggle(a, to_num(v)) }
+}
+def dispatch(h, a, v, now) {
+    OUTBOX[0] = []
+    NOW[0] = now
+    dot := str_find(h, ".")
+    ns := substr(h, 0, dot)
+    name := substr(h, dot + 1, len(h))
+    if (ns == "host") {
+        if (name == "init") { host_init(a) }
+    } else if (ns == "core") {
+        core_event(name, a, v)
+    } else {
+        p := plugin_find(ns)
+        if (p != nil) {
+            if (plugin_on(ns) == 1) {
+                handler := p[5]
+                handler(name, a, v)
+            }
+        }
+    }
+    return json(OUTBOX[0])
+}

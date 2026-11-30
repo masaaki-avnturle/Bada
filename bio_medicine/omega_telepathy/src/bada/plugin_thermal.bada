@@ -1,0 +1,267 @@
+# ============================================================
+# plugin_thermal.bada -- プラグイン: 熱ブロック分析器 (純 Bada)
+# 温度の変化がどの選択肢の時間帯に合うかを判定して、文を 1 行足す。
+# ============================================================
+
+TH_DT := 0.25
+TH_REST := 3
+TH_OPTS := [["yes", "no", "help", "water"]]
+TH_SRC := ["sim"]
+TH_BLOCK := [6]
+TH_CYCLES := [3]
+TH_INTEND := [0]
+TH_NOISE := [0.05]
+TH_MANUAL := [nil]
+TH_CAMVAL := [nil]
+TH_SIG := [[]]
+TH_SCHED := [[]]
+TH_SIM := [[]]
+TH_I := [0]
+
+def th_opts() {
+    r := []
+    i := 0
+    while (i < 4) {
+        w := trim(TH_OPTS[0][i])
+        if (len(w) > 0) { r <- w }
+        i := i + 1
+    }
+    return r
+}
+def th_plan() { return th_schedule(len(th_opts()), TH_CYCLES[0], TH_BLOCK[0], TH_REST, TH_DT) }
+def th_intend_options() {
+    o := th_opts()
+    if (TH_INTEND[0] >= len(o)) { TH_INTEND[0] = 0 }
+    kids := [el("option", ["value", "-1", "selected", is_eq(TH_INTEND[0], 0 - 1)], ["なし（何もしない）"])]
+    i := 0
+    while (i < len(o)) {
+        kids <- el("option", ["value", "" + i, "selected", is_eq(TH_INTEND[0], i)], [o[i]])
+        i := i + 1
+    }
+    return kids
+}
+def is_eq(a, b) { if (a == b) { return 1 } return 0 }
+def th_rows() {
+    if (TH_SRC[0] == "sim") { set_style("tsimrow", "display", "") } else { set_style("tsimrow", "display", "none") }
+    if (TH_SRC[0] == "manual") { set_style("tmanrow", "display", "") } else { set_style("tmanrow", "display", "none") }
+}
+def th_view() {
+    o := TH_OPTS[0]
+    return [
+        el("div", ["class", "stat", "style", "margin-bottom:8px"], [
+            "⚠ ", el("b", [], ["思考を読み取るものではありません。"]), "皮膚の温度から「何を思っているか」は分かりません。頭頂葉など脳の活動も、頭の外の温度では測れません。", el("br", [], []),
+            "ここで行うのは、fMRI の解析と同じ考え方 — 選択肢を時間で区切って順に示し、信号の時間変化との対応を統計で調べる — を温度の時系列に当てはめることです。選びたい選択肢が示されている間だけ、",
+            el("b", [], ["本人が意図して温度を変えます"]), "（温度計の先に指を当てる・息を吹きかける など）。分析器は、その変化がどの選択肢の時間帯に合うかを判定します。"]),
+        el("div", ["class", "row"], [
+            el("label", [], ["選択肢:"]),
+            el("input", ["class", "topt", "value", o[0], "size", "7", "aria-label", "選択肢 1", "on:input", "thermal.opt|0"], []),
+            el("input", ["class", "topt", "value", o[1], "size", "7", "aria-label", "選択肢 2", "on:input", "thermal.opt|1"], []),
+            el("input", ["class", "topt", "value", o[2], "size", "7", "aria-label", "選択肢 3", "on:input", "thermal.opt|2"], []),
+            el("input", ["class", "topt", "value", o[3], "size", "7", "aria-label", "選択肢 4", "on:input", "thermal.opt|3"], [])]),
+        el("div", ["class", "row", "style", "margin-top:8px"], [
+            el("label", [], ["信号源: ", el("select", ["id", "tsrc", "aria-label", "信号源", "on:change", "thermal.src"], [
+                el("option", ["value", "sim", "selected", is_eq(TH_SRC[0], "sim")], ["シミュレーション（合成した温度）"]),
+                el("option", ["value", "cam", "selected", is_eq(TH_SRC[0], "cam")], ["カメラの中央の明るさ（温度ではない相対値）"]),
+                el("option", ["value", "manual", "selected", is_eq(TH_SRC[0], "manual")], ["温度計の値を手で入力"])])]),
+            el("label", [], ["1 区間 ", el("input", ["id", "tblock", "type", "number", "min", "3", "max", "20", "value", "" + TH_BLOCK[0], "style", "width:52px", "aria-label", "1 区間の秒数", "on:input", "thermal.block"], []), " 秒"]),
+            el("label", [], ["くり返し ", el("input", ["id", "tcycles", "type", "number", "min", "1", "max", "6", "value", "" + TH_CYCLES[0], "style", "width:46px", "aria-label", "くり返しの回数", "on:input", "thermal.cycles"], []), " 回"])]),
+        el("div", ["class", "row", "id", "tsimrow", "style", "margin-top:8px"], [
+            el("label", [], ["シミュレーションで意図する選択肢: ", el("select", ["id", "tintend", "aria-label", "シミュレーションで意図する選択肢", "on:change", "thermal.intend"], th_intend_options())]),
+            el("label", [], ["雑音 ", el("input", ["id", "tnoise", "type", "number", "min", "0", "max", "1", "step", "0.01", "value", "" + TH_NOISE[0], "style", "width:60px", "aria-label", "雑音の大きさ", "on:input", "thermal.noise"], []), " ℃"])]),
+        el("div", ["class", "row", "id", "tmanrow", "style", "margin-top:8px;display:none"], [
+            el("label", [], ["温度計の値 (℃): ", el("input", ["id", "tmanual", "type", "number", "step", "0.1", "style", "width:80px", "aria-label", "温度計の値", "on:input", "thermal.manual"], [])]),
+            el("span", ["class", "stat"], ["値が変わるたびに入力してください（入力した値が次の入力まで続くものとして扱います）"])]),
+        el("div", ["class", "row", "style", "margin-top:8px"], [
+            el("button", ["id", "tstart", "on:click", "thermal.start"], ["測定して判定"]),
+            el("button", ["class", "sec", "id", "tfast", "on:click", "thermal.fast"], ["シミュレーションを一瞬で実行"]),
+            el("button", ["class", "sec", "id", "tstop", "on:click", "thermal.stop"], ["中止"]),
+            el("span", ["class", "stat", "id", "tnow"], [""])]),
+        el("canvas", ["id", "tplot", "width", "600", "height", "110", "style", "margin-top:8px"], []),
+        el("div", ["class", "stat", "id", "tresult", "style", "margin-top:6px;white-space:pre-wrap"], ["選択肢を順に示します。選びたいものが示されている間だけ、温度を変えてください。"])]
+}
+def th_plot() {
+    sched := TH_SCHED[0]
+    sig := TH_SIG[0]
+    o := th_opts()
+    W := 600
+    Hh := 110
+    n := max2(1, len(sched))
+    ops := [["clear", "#05070d"]]
+    labels := []
+    # 選択肢を示す時間帯に色を付ける (続いている区間をまとめて 1 つの帯にする)
+    i := 0
+    while (i < len(sched)) {
+        k := sched[i]
+        j := i
+        while (j < len(sched) && sched[j] == k) { j := j + 1 }
+        if (k >= 0) {
+            ops <- ["rect", "hsla(" + (190 + k * 45) + ",60%,45%,0.22)", i / n * W, 0, (j - i) / n * W, Hh]
+            labels <- ["label", "#9fb0c8", "11px monospace", o[k], i / n * W + 2, 12]
+        }
+        i := j
+    }
+    if (len(sig) > 1) {
+        lo := sig[0]
+        hi := sig[0]
+        i := 1
+        while (i < len(sig)) { lo := min2(lo, sig[i]); hi := max2(hi, sig[i]); i := i + 1 }
+        sp := hi - lo
+        if (sp == 0) { sp := 1 }
+        pts := []
+        i := 0
+        while (i < len(sig)) {
+            pts <- i / n * W
+            pts <- Hh - 6 - (sig[i] - lo) / sp * (Hh - 12)
+            i := i + 1
+        }
+        ops <- ["path", "#7fe0ff", 1.5, pts]
+    }
+    i := 0
+    while (i < len(labels)) { ops <- labels[i]; i := i + 1 }
+    emit(["draw", "tplot", ops])
+}
+def th_stop() {
+    emit(["timer", "thermal.tick", "", 0 - 1, 0])
+    emit(["camera", "thermal.cam", "stop"])
+}
+def th_mount() {
+    TH_SIG[0] = []
+    TH_SCHED[0] = th_plan()
+    th_rows()
+    th_plot()
+}
+def th_prepare() {
+    th_stop()
+    TH_SIG[0] = []
+    TH_I[0] = 0
+    TH_CAMVAL[0] = nil
+    TH_SCHED[0] = th_plan()
+    o := th_opts()
+    if (len(o) < 2) {
+        set_text("tresult", "選択肢を 2 つ以上入れてください。")
+        return 0
+    }
+    TH_SIM[0] = th_simulate(TH_SCHED[0], len(o), TH_INTEND[0], TH_DT, TH_NOISE[0], NOW[0] % 65536 + 1)
+    return 1
+}
+def th_finish() {
+    o := th_opts()
+    r := th_analyze(TH_SIG[0], TH_SCHED[0], len(o), TH_DT)
+    lines := []
+    if (r[0] >= 0) {
+        s := th_sentence(o[r[0]])
+        msg_line(s)
+        commit("thermal", o[r[0]] + " (t = " + fixed(r[2][r[0]], 2) + ")")
+        lines <- "判定: 「" + o[r[0]] + "」の時間帯に温度の変化が合っています。生成した文を入力欄に 1 行足しました: " + s
+    } else {
+        lines <- "判定できません: " + r[4] + "。入力欄には何も足しません。"
+    }
+    i := 0
+    while (i < len(o)) {
+        mark := "  "
+        if (i == r[0]) { mark := "▶ " }
+        tv := "—"
+        bv := "—"
+        if (i < len(r[2])) { tv := fixed(r[2][i], 2); bv := fixed(r[1][i], 3) }
+        lines <- mark + o[i] + "  t = " + tv + "  変化 = " + bv
+        i := i + 1
+    }
+    if (r[3] > 0) { lines <- "合わせた応答の遅れ: 頂点まで約 " + fixed(2 * r[3], 1) + " 秒" }
+    lines <- "※ 判定しているのは温度の変化の時間帯で、思考の内容ではありません。"
+    set_text("tresult", join(lines, "\n"))
+    set_text("tnow", "")
+    th_plot()
+}
+def th_last() {
+    sig := TH_SIG[0]
+    if (len(sig) > 0) { return sig[len(sig) - 1] }
+    return 0
+}
+def th_sample(i) {
+    if (TH_SRC[0] == "manual") {
+        if (TH_MANUAL[0] == nil) { return th_last() }
+        return TH_MANUAL[0]
+    }
+    if (TH_SRC[0] == "cam") {
+        if (TH_CAMVAL[0] == nil) { return th_last() }
+        return TH_CAMVAL[0]
+    }
+    return TH_SIM[0][i]
+}
+def th_tick() {
+    sched := TH_SCHED[0]
+    i := TH_I[0]
+    if (i >= len(sched)) {
+        th_stop()
+        th_finish()
+        return 0
+    }
+    sig := TH_SIG[0]
+    sig <- th_sample(i)
+    k := sched[i]
+    if (k < 0) { set_text("tnow", "（休み）") } else {
+        oo := th_opts()
+        set_text("tnow", "いま示している選択肢: " + oo[k] + " — これを選ぶなら、いま温度を変えてください") }
+    TH_I[0] = i + 1
+    if ((i + 1) % 2 == 0) { th_plot() }
+    return 1
+}
+def th_set_num(cell, v, lo, hi) {
+    x := to_num(v)
+    if (x != nil) {
+        if (x >= lo && x <= hi) { cell[0] = x }
+    }
+}
+def th_event(name, a, v) {
+    if (name == "opt") {
+        TH_OPTS[0][to_num(a)] = v
+        set_children("tintend", th_intend_options())
+    }
+    else if (name == "src") {
+        TH_SRC[0] = v
+        th_rows()
+    }
+    else if (name == "block") { th_set_num(TH_BLOCK, v, 1, 60) }
+    else if (name == "cycles") { th_set_num(TH_CYCLES, v, 1, 12) }
+    else if (name == "noise") { th_set_num(TH_NOISE, v, 0, 5) }
+    else if (name == "intend") { th_set_num(TH_INTEND, v, 0 - 1, 3) }
+    else if (name == "manual") { TH_MANUAL[0] = to_num(v) }
+    else if (name == "fast") {
+        if (th_prepare() == 1) {
+            TH_SRC[0] = "sim"
+            set_prop("tsrc", "value", "sim")
+            th_rows()
+            TH_SIG[0] = copy_arr(TH_SIM[0])
+            th_finish()
+        }
+    }
+    else if (name == "start") {
+        if (th_prepare() == 1) {
+            set_text("tresult", "測定中…")
+            if (TH_SRC[0] == "cam") {
+                # 中央 80×80 画素の明るさ。準備ができたら (cam / ready) 測定を始める
+                emit(["camera", "thermal.cam", "start", 250, "px", 80, 0.5, 0.4, 0.1])
+            } else {
+                emit(["timer", "thermal.tick", "", TH_DT * 1000, 1])
+            }
+        }
+    }
+    else if (name == "cam") {
+        if (a == "ready") { emit(["timer", "thermal.tick", "", TH_DT * 1000, 1]) }
+        else if (a == "error") { set_text("tresult", "カメラを使えません: " + v) }
+        else if (a == "frame") {
+            s := 0
+            i := 0
+            n := len(v)
+            while (i < n) { s := s + v[i]; i := i + 1 }
+            if (n > 0) { TH_CAMVAL[0] = s / n / 255 * 10 }
+        }
+    }
+    else if (name == "tick") { th_tick() }
+    else if (name == "stop") {
+        th_stop()
+        set_text("tnow", "")
+        set_text("tresult", "中止しました。")
+    }
+}
+plugin_register("thermal", "🌡 熱ブロック分析器", "温度の変化で選ぶ・声もキーも使わない入力", th_view, th_mount, th_event, th_stop)

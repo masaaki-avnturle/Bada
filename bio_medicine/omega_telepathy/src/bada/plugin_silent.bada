@@ -1,0 +1,139 @@
+# ============================================================
+# plugin_silent.bada -- プラグイン: Ω-Silent Talk (純 Bada)
+# 声を出さずに作った口の形の並びを、辞書で語に引いて入力欄に入れる。
+# ============================================================
+
+SL_DEC := [decoder_new()]
+SL_THRESH := [110]
+SL_LAST := ["—"]
+SL_DEMO := ["EA"]
+SL_FRAMES := [[]]
+SL_I := [0]
+JA_KEYS := ["A", "I", "U", "O", "E", "C"]
+JA_VALS := ["あ", "い", "う", "お", "え", "閉じ"]
+
+def ja(v) { return JA_VALS[index_of(JA_KEYS, v)] }
+def ja_seq(seq) {
+    r := []
+    i := 0
+    while (i < len(seq)) { r <- ja(char_at(seq, i)); i := i + 1 }
+    return join(r, "→")
+}
+# このアプリで使える並び: [並び, 表示する意味]
+def sl_usable() {
+    r := []
+    i := 0
+    while (i < len(LEXICON)) {
+        if (LEXICON[i][1] != "cmd") { r <- [LEXICON[i][0], trim(LEXICON[i][2])] }
+        i := i + 1
+    }
+    r <- ["AO", "(改行)"]
+    r <- ["IU", "(1 文字消す)"]
+    return r
+}
+def sl_vis_button(v, cls) {
+    label := ja(v)
+    if (v == "C") { label := "閉じ（区切り）" }
+    return el("button", ["class", cls, "data-v", v, "on:click", "silent.vis|" + v], [label])
+}
+def sl_view() {
+    use := sl_usable()
+    opts := []
+    lex := []
+    i := 0
+    while (i < len(use)) {
+        opts <- el("option", ["value", use[i][0], "selected", is_eq(use[i][0], SL_DEMO[0])], [ja_seq(use[i][0]) + " = " + use[i][1]])
+        lex <- ja_seq(use[i][0]) + "  =  " + use[i][1]
+        i := i + 1
+    }
+    lex <- "(元の辞書にあるほかの並びは編集用の命令で、このアプリでは使いません)"
+    return [
+        el("div", ["class", "stat", "style", "margin-bottom:8px"], [
+            "⚠ ", el("b", [], ["自由な読唇でも、思考の読み取りでもありません。"]), "声を出さずに作った", el("b", [], ["口の形の並び"]),
+            "（あ・い・う・お・え、「閉じ」で区切る）を、辞書で語に引きます。辞書に無い並びは認識しません。"]),
+        el("div", ["class", "row"], [
+            sl_vis_button("A", "vis"), sl_vis_button("I", "vis"), sl_vis_button("U", "vis"), sl_vis_button("O", "vis"), sl_vis_button("E", "vis"), sl_vis_button("C", "vis sec"),
+            el("canvas", ["id", "sframe", "width", "64", "height", "64", "style", "width:64px;height:64px;border:1px solid var(--line);border-radius:8px", "aria-label", "いまの口の画像"], [])]),
+        el("div", ["class", "stat", "style", "margin-top:6px"], ["ボタンは、その口の形の画像（32×32）を合成して認識器に通します。カメラを使うと、映像の中央の暗い部分（開いた口）の縦と横の広がりを測ります。"]),
+        el("div", ["class", "row", "style", "margin-top:8px"], [
+            el("button", ["class", "sec", "id", "scam", "on:click", "silent.cam"], ["カメラで口の形を読む"]),
+            el("button", ["class", "sec", "id", "sstop", "on:click", "silent.stop"], ["カメラを止める"]),
+            el("label", [], ["暗さのしきい値 ", el("input", ["id", "sthr", "type", "number", "min", "20", "max", "200", "value", "" + SL_THRESH[0], "style", "width:60px", "aria-label", "暗さのしきい値", "on:input", "silent.thr"], [])]),
+            el("label", [], ["試す語: ", el("select", ["id", "sdemo", "aria-label", "合成した口の画像で試す語", "on:change", "silent.demo"], opts)]),
+            el("button", ["class", "sec", "id", "sdemogo", "on:click", "silent.demogo"], ["合成した口の画像で試す"])]),
+        el("div", ["class", "stat", "id", "sstat", "style", "margin-top:6px;white-space:pre-wrap"], ["口の形: — ｜ 並び: —"]),
+        el("details", ["style", "margin-top:6px"], [
+            el("summary", ["class", "stat"], ["辞書（口の形の並び → 意味）"]),
+            el("div", ["class", "stat", "id", "slex", "style", "white-space:pre-wrap"], [join(lex, "\n")])])]
+}
+def sl_mount() {
+    SL_DEC[0] = decoder_new()
+    SL_LAST[0] = "—"
+}
+# 1 枚の画像を認識器に通す: 特徴 → 口の形 → 並び → (区切りで) 辞書
+def sl_feed(px) {
+    f := lip_features(px, 32, 32, SL_THRESH[0])
+    v := classify_viseme(f)
+    t := decoder_push(SL_DEC[0], v, f)
+    if (t != nil) {
+        seq := ja_seq(t[0])
+        if (t[2] == "NEWLINE") {
+            msg_insert("\n")
+            SL_LAST[0] = seq + " = 改行"
+        } else if (t[2] == "DELETE") {
+            msg_backspace()
+            SL_LAST[0] = seq + " = 1 文字消す"
+        } else if (t[1] == "cmd") {
+            SL_LAST[0] = seq + " = " + t[2] + "（このアプリでは使わない命令）"
+        } else if (t[1] == "none") {
+            SL_LAST[0] = seq + " は辞書にありません"
+        } else {
+            msg_insert(upper(t[2]))
+            commit("silent", seq + " = " + trim(t[2]))
+            SL_LAST[0] = seq + " = 「" + trim(t[2]) + "」 (" + t[3] + ")"
+        }
+    }
+    pend := ja_seq(decoder_pending(SL_DEC[0]))
+    if (len(pend) == 0) { pend := "—" }
+    set_text("sstat", "口の形: " + ja(v) + "（縦 " + fixed(f[0], 2) + "・横 " + fixed(f[1], 2) + "・力 " + fixed(f[2], 2) + "） ｜ 並び: " + pend + "\n直前の語: " + SL_LAST[0])
+    emit(["draw", "sframe", [["gray", 32, 32, px, 0, 0, 64, 64]]])
+}
+def sl_stop() {
+    emit(["timer", "silent.demotick", "", 0 - 1, 0])
+    emit(["camera", "silent.frame", "stop"])
+}
+def sl_event(name, a, v) {
+    if (name == "vis") { sl_feed(vis_draw(a, 32, 32)) }
+    else if (name == "thr") {
+        x := to_num(v)
+        if (x != nil) { SL_THRESH[0] = x }
+    }
+    else if (name == "demo") { SL_DEMO[0] = v }
+    else if (name == "demogo") {
+        sl_stop()
+        SL_FRAMES[0] = synth_frames(SL_DEMO[0], 2)
+        SL_I[0] = 0
+        emit(["timer", "silent.demotick", "", 120, 1])
+    }
+    else if (name == "demotick") {
+        fr := SL_FRAMES[0]
+        i := SL_I[0]
+        if (i >= len(fr)) {
+            emit(["timer", "silent.demotick", "", 0 - 1, 0])
+        } else {
+            sl_feed(fr[i])
+            SL_I[0] = i + 1
+        }
+    }
+    else if (name == "cam") {
+        sl_stop()
+        # 映像の中央 (短い辺の 40%) を 32×32 の明るさにして、0.25 秒ごとに受け取る
+        emit(["camera", "silent.frame", "start", 250, "frac", 0.4, 0.299, 0.587, 0.114])
+    }
+    else if (name == "frame") {
+        if (a == "frame") { sl_feed(v) }
+        else if (a == "error") { set_text("sstat", "カメラを使えません: " + v) }
+    }
+    else if (name == "stop") { sl_stop() }
+}
+plugin_register("silent", "🤫 Ω-Silent Talk", "声を出さずに、口の形の並びで語を入れる", sl_view, sl_mount, sl_event, sl_stop)

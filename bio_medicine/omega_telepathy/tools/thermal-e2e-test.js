@@ -7,7 +7,7 @@ const { chromium } = require("playwright"), path = require("path");
   for (const vp of [{ width: 1100, height: 900 }, { width: 390, height: 800 }]) {
     const p = await b.newPage({ viewport: vp, deviceScaleFactor: 1 }); p.on("pageerror", e => errors.push(e.message));
     await p.goto("file://" + path.join(__dirname, "..", "www", "index.html"));
-    const msg = () => p.evaluate(() => MSG), res = () => p.locator("#tresult").innerText();
+    const msg = () => p.evaluate(() => OmegaBada.eval("MSG[0]").value), res = () => p.locator("#tresult").innerText();
     ok(/思考を読み取るものではありません/.test(await p.locator("main").innerText()), vp.width + "px: 思考を読むものではないと画面に明記");
     await p.selectOption("#tintend", "3"); await p.click("#tfast");
     ok(/判定: 「water」/.test(await res()) && (await msg()) === "I WOULD LIKE SOME WATER.\n" && /▶ water/.test(await res()), "合成した温度で「water」の時間帯に変化 → 判定して、文を 1 行生成", await res());

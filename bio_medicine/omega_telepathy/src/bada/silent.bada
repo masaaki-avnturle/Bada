@@ -1,0 +1,164 @@
+# ============================================================
+# silent.bada -- Ω-Silent Talk の中核 (純 Bada)
+#
+# bada_silent_vim/silenttalk (Python) と同じ手順。
+# 口の画像 (明るい顔の中の暗い部分 = 開いた口) から 縦の開き・横の開き・力 を測り、
+# 口の形 (C=閉じ A I U O E) に分ける。同じ形が続いたら 1 つにまとめ、
+# 「閉じ」で区切った並びを辞書で引く。
+# 画像は 0〜255 の明るさを行ごとに並べた配列 (幅 w・高さ h)。
+# 自由な読唇でも、思考の読み取りでもない。
+# ============================================================
+
+VIS_NAMES := ["C", "A", "I", "U", "O", "E"]
+VIS_SHAPE := [[0.04, 0.15], [0.46, 0.62], [0.18, 0.62], [0.15, 0.24], [0.46, 0.30], [0.28, 0.40]]
+BANDS := ["do", "re", "mi", "fa", "sol", "la", "si"]
+
+def r3(x) { return round(x * 1000) / 1000 }
+
+# 口の形の画像を合成する (暗い楕円)
+def vis_draw(v, w, h) {
+    sh := VIS_SHAPE[index_of(VIS_NAMES, v)]
+    cy := h / 2
+    cx := w / 2
+    ry := max2(0.5, sh[0] * h / 2)
+    rx := max2(0.5, sh[1] * w / 2)
+    px := []
+    r := 0
+    while (r < h) {
+        c := 0
+        while (c < w) {
+            dy := (r - cy) / ry
+            dx := (c - cx) / rx
+            if (dx * dx + dy * dy <= 1) { px <- 40 } else { px <- 255 }
+            c := c + 1
+        }
+        r := r + 1
+    }
+    return px
+}
+# 特徴 → [縦の開き, 横の開き, 力]
+def lip_features(px, w, h, thresh) {
+    min_r := h
+    max_r := 0 - 1
+    min_c := w
+    max_c := 0 - 1
+    dark := 0
+    r := 0
+    while (r < h) {
+        c := 0
+        base := r * w
+        while (c < w) {
+            if (px[base + c] < thresh) {
+                dark := dark + 1
+                if (r < min_r) { min_r := r }
+                if (r > max_r) { max_r := r }
+                if (c < min_c) { min_c := c }
+                if (c > max_c) { max_c := c }
+            }
+            c := c + 1
+        }
+        r := r + 1
+    }
+    if (max_r < 0) { return [0, 0, 0] }
+    return [r3((max_r - min_r + 1) / h), r3((max_c - min_c + 1) / w), r3(dark / (w * h))]
+}
+def classify_viseme(f) {
+    a := f[0]
+    s := f[1]
+    if (f[2] < 0.02) { return "C" }
+    if (a < 0.12 && s < 0.20) { return "C" }
+    tall := 0
+    wide := 0
+    if (a >= 0.34) { tall := 1 }
+    if (s >= 0.45) { wide := 1 }
+    if (tall == 1 && wide == 1) { return "A" }
+    if (tall == 0 && wide == 1) { return "I" }
+    if (tall == 1 && wide == 0) { return "O" }
+    if (a < 0.22) { return "U" }
+    return "E"
+}
+# 7 段の共鳴スケール (do〜si)。口の形から決まる表示用の値
+def dominant_band(f) {
+    centre := max2(0, min2(6, f[1] * 4 + (1 - f[0]) * 2))
+    best := 0
+    bv := 0 - 1
+    b := 0
+    while (b < 7) {
+        act := round(max2(0, 1 - abs(b - centre)) * (0.2 + f[2]) * 10000) / 10000
+        if (act > bv) { bv := act; best := b }
+        b := b + 1
+    }
+    return best
+}
+
+# 辞書。 [並び, 種類, 意味]  種類: cmd = 元の辞書の命令 / text = 元の辞書の語 / word = Ω-Telepathy 用に足した語
+LEXICON := [
+    ["AI", "cmd", "INSERT"], ["UO", "cmd", "ESCAPE"], ["AE", "cmd", "SAVE"], ["UI", "cmd", "QUIT"], ["OA", "cmd", "RUN"],
+    ["IO", "cmd", "UP"], ["UA", "cmd", "DOWN"], ["OI", "cmd", "LEFT"], ["EU", "cmd", "RIGHT"], ["AO", "cmd", "NEWLINE"], ["IU", "cmd", "DELETE"],
+    ["EA", "text", "say "], ["EI", "text", "print "], ["OE", "text", "hello"], ["IA", "text", "["], ["IE", "text", "]"],
+    ["AU", "text", "x"], ["OU", "text", "42"], ["EO", "text", " <- "], ["UE", "text", "\""],
+    ["AIU", "word", "yes "], ["AIO", "word", "no "], ["AEO", "word", "help "], ["UAE", "word", "water "], ["OIA", "word", "please "], ["EIA", "word", "thank you "]
+]
+def lex_find(seq) {
+    i := 0
+    while (i < len(LEXICON)) {
+        if (LEXICON[i][0] == seq) { return LEXICON[i] }
+        i := i + 1
+    }
+    return nil
+}
+
+# 流しながら復号する。状態 = [いまの並び, 直前の形, 特徴の和 [a,s,e], 数]
+def decoder_new() { return ["", "", [0, 0, 0], 0] }
+def decoder_pending(d) { return d[0] }
+# 口の形を 1 つ入れる → 区切りで確定したら [並び, 種類, 意味, 帯] 、まだなら nil
+# (種類は cmd / text / word。辞書に無い並びは none で、意味は空)
+def decoder_push(d, v, f) {
+    if (v == d[1]) { return nil }
+    d[1] = v
+    if (v != "C") {
+        d[0] = d[0] + v
+        d[2] = [d[2][0] + f[0], d[2][1] + f[1], d[2][2] + f[2]]
+        d[3] = d[3] + 1
+        return nil
+    }
+    if (d[3] == 0) { return nil }
+    seq := d[0]
+    n := d[3]
+    avg := [d[2][0] / n, d[2][1] / n, d[2][2] / n]
+    d[0] = ""
+    d[2] = [0, 0, 0]
+    d[3] = 0
+    e := lex_find(seq)
+    band := BANDS[dominant_band(avg)]
+    if (e == nil) { return [seq, "none", "", band] }
+    return [seq, e[1], e[2], band]
+}
+# 口の形の並びから、画像の列を合成する ( 閉じ・各形を hold 枚ずつ・閉じ )
+def synth_frames(seq, hold) {
+    fr := [vis_draw("C", 32, 32)]
+    i := 0
+    while (i < len(seq)) {
+        k := 0
+        img := vis_draw(char_at(seq, i), 32, 32)
+        while (k < hold) { fr <- img; k := k + 1 }
+        i := i + 1
+    }
+    fr <- vis_draw("C", 32, 32)
+    return fr
+}
+# 画像の列をまとめて復号する (検査用) → 確定した語の配列
+def decode_frames(frames, thresh) {
+    d := decoder_new()
+    out := []
+    i := 0
+    while (i < len(frames)) {
+        f := lip_features(frames[i], 32, 32, thresh)
+        t := decoder_push(d, classify_viseme(f), f)
+        if (t != nil) { out <- t }
+        i := i + 1
+    }
+    t := decoder_push(d, "C", [0, 0, 0])
+    if (t != nil) { out <- t }
+    return out
+}

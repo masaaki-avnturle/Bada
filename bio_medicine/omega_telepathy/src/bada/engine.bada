@@ -1,0 +1,192 @@
+# ============================================================
+# engine.bada -- 未知事前エンジン (純 Bada)
+#
+# 決まった表 (ゲノム) を引く小さな論理回路。入力 6 ビット → 出力 3 ビット。
+# 語の予測の順位づけ、スパイク列の符号化、同じ端末での復号に使う。
+# 脳の信号は扱わない。すべて決定論的な計算である。
+# ============================================================
+
+GENOME := "a3b77311438a66c00cbbae927e1ca5ea6061348e00fe47f075f2e1bdd444c082000a5287d5b76843d76f21afcfb2af3b6d7c5e325c8600ad63b36df86724dc9f950461b3cd15bf114b60be96a3f7704aa105b5d3e85ba2c72d74c845e3c01e47d0a79a8659a44375b56919af8b4d545bf54243c677820cbce313b79716de80e68ddb055c7804e4294017664276afb05e"
+
+def genome_bytes(h) {
+    r := []
+    i := 0
+    n := len(h) / 2
+    while (i < n) {
+        r <- str_find(HEX, char_at(h, i * 2)) * 16 + str_find(HEX, char_at(h, i * 2 + 1))
+        i := i + 1
+    }
+    return r
+}
+G := genome_bytes(GENOME)
+
+# 3 層 × 幅 8 の回路を 1 回たどる
+def infer_raw(x) {
+    prev := x % 64
+    src := 6
+    cur := 0
+    L := 0
+    while (L < 3) {
+        cur := 0
+        w := 0
+        while (w < 8) {
+            p := (L * 8 + w) * 6
+            a := 0
+            k := 0
+            while (k < 4) {
+                m := 8
+                if (L == 0) { m := 6 }
+                se := G[p + k] % m
+                if (se >= src) { se := se % src }
+                a := a + bit(prev, se) * P2[k]
+                k := k + 1
+            }
+            cur := cur + bit(G[p + 4] + G[p + 5] * 256, a) * P2[w]
+            w := w + 1
+        }
+        prev := cur
+        src := 8
+        L := L + 1
+    }
+    return cur % 8
+}
+# 入力は 64 通りしかないので、始めに表にしておく
+def infer_table() {
+    r := []
+    x := 0
+    while (x < 64) { r <- infer_raw(x); x := x + 1 }
+    return r
+}
+INFER := infer_table()
+def infer(x) { return INFER[x % 64] }
+
+# FNV-1a (32 ビット)。排他的論理和と 2^32 を法とする掛け算を、実数の計算で正確に行う
+def fnv(s) {
+    h := 2166136261
+    i := 0
+    n := len(s)
+    while (i < n) {
+        lo := h % 65536
+        h := h - lo + xor_bits(lo, ord(s, i), 16)
+        lo := h % 65536
+        hi := floor(h / 65536)
+        h := (lo * 16777619 + ((hi * 16777619) % 65536) * 65536) % 4294967296
+        i := i + 1
+    }
+    return h
+}
+
+# ---- 語彙と予測 ----
+VOCAB := ["the", "think", "thought", "telepathy", "brain", "signal", "intent", "hello", "help", "idea", "mind", "message", "yes", "no", "please", "water", "gamma", "manifold", "omega", "apriori", "engine", "word", "world", "work", "write", "read", "move", "cursor", "select", "link", "neural", "future", "light", "time", "open", "close", "start", "stop"]
+def vocab_bias() {
+    r := []
+    i := 0
+    while (i < len(VOCAB)) { r <- infer(fnv(VOCAB[i])) / 7; i := i + 1 }
+    return r
+}
+BIAS := vocab_bias()
+
+# 接頭辞から語の候補を最大 4 つ。 [[語, 点], …] を点の高い順に
+def predict_words(prefix) {
+    pre := lower(prefix)
+    out := []
+    if (len(pre) == 0) { return out }
+    i := 0
+    while (i < len(VOCAB)) {
+        w := VOCAB[i]
+        if (str_find(w, pre) == 0 && w != pre) {
+            sc := len(pre) / len(w) * 2 + BIAS[i] * 0.8
+            # 点の高い順に差し込む (同点は先に出た語が先)
+            j := len(out)
+            out <- [w, sc]
+            while (j > 0 && out[j - 1][1] < sc) {
+                out[j] = out[j - 1]
+                j := j - 1
+            }
+            out[j] = [w, sc]
+        }
+        i := i + 1
+    }
+    top := []
+    i := 0
+    while (i < len(out) && i < 4) { top <- out[i]; i := i + 1 }
+    return top
+}
+# 次に来やすい文字 (大文字) の並び
+def predict_letters(prefix) {
+    pre := lower(prefix)
+    out := []
+    i := 0
+    while (i < len(VOCAB)) {
+        w := VOCAB[i]
+        if (str_find(w, pre) == 0 && len(w) > len(pre)) {
+            c := upper(char_at(w, len(pre)))
+            if (index_of(out, c) < 0) { out <- c }
+        }
+        i := i + 1
+    }
+    return out
+}
+# 候補の点を確率に直し、その迷い (エントロピー) を返す。Bada の dist と entropy を使う
+def predict_entropy(words) {
+    if (len(words) < 2) { return 0 }
+    z := []
+    i := 0
+    while (i < len(words)) { z <- words[i][1] * 4; i := i + 1 }
+    return entropy(softmax(z))
+}
+def confidence(prefix) {
+    if (len(prefix) == 0) { return 0 }
+    return min2(99, 60 + infer(fnv(lower(prefix))) * 5)
+}
+
+# ---- スパイク列 (8 チャンネル × 64 刻み を 1 列に並べたもの) ----
+def spike_train(word) {
+    x := fnv(word) % 64
+    g := []
+    c := 0
+    while (c < 8) {
+        s := 0
+        while (s < 64) {
+            y := infer(x)
+            v := 0
+            if (bit(y, c % 3) == 1) { v := 1 } else if ((x + s + c) % 5 == 0) { v := 1 }
+            g <- v
+            x := xor_bits(xor_bits((x * 2) % 64, y, 6), (s * 7 + c) % 64, 6)
+            s := s + 1
+        }
+        c := c + 1
+    }
+    return g
+}
+# 符号化した語を、語彙 + その語 の中から最もよく合うものに復号する → [語, 一致率]
+TRAINS := []
+def vocab_trains() {
+    if (len(TRAINS) == 0) {
+        i := 0
+        while (i < len(VOCAB)) { TRAINS <- spike_train(VOCAB[i]); i := i + 1 }
+    }
+    return TRAINS
+}
+def decode_word(word) {
+    tx := spike_train(word)
+    trains := vocab_trains()
+    best := ""
+    bs := 0 - 1
+    i := 0
+    n := len(VOCAB)
+    while (i <= n) {
+        cand := word
+        g := tx
+        if (i < n) { cand := VOCAB[i]; g := trains[i] }
+        m := 0
+        k := 0
+        while (k < 512) {
+            if (g[k] == tx[k]) { m := m + 1 }
+            k := k + 1
+        }
+        if (m / 512 > bs) { bs := m / 512; best := cand }
+        i := i + 1
+    }
+    return [best, bs]
+}

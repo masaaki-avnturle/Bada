@@ -7,8 +7,8 @@ const { chromium } = require("playwright"), fs = require("fs"), path = require("
   for (const vp of [{ width: 1100, height: 900 }, { width: 390, height: 800 }]) {
     const p = await b.newPage({ viewport: vp, deviceScaleFactor: 1 }); p.on("pageerror", e => errors.push(e.message));
     await p.goto("file://" + path.join(__dirname, "..", "www", "index.html"));
-    const msg = () => p.evaluate(() => MSG), key = ch => p.locator('.key[data-ch="' + ch + '"]');
-    const dwell = async ch => { const before = await msg(); await key(ch).hover(); await p.waitForFunction(v => MSG !== v, before, { timeout: 5000 }); await p.mouse.move(2, 2); };
+    const msg = () => p.evaluate(() => OmegaBada.eval("MSG[0]").value), key = ch => p.locator('.key[data-ch="' + ch + '"]');
+    const dwell = async ch => { const before = await msg(); await key(ch).hover(); await p.waitForFunction(v => OmegaBada.eval("MSG[0]").value !== v, before, { timeout: 5000 }); await p.mouse.move(2, 2); };
     for (const ch of ["H", "I"]) await dwell(ch);
     await dwell("↵"); for (const ch of ["Y", "E", "S"]) await dwell(ch);
     ok((await msg()) === "HI\nYES", vp.width + "px: ドウェルだけで 2 行を入力 (↵ で改行)", await msg());
