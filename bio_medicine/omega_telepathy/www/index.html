@@ -27,12 +27,15 @@
   main{max-width:640px;margin:0 auto;padding:12px}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
   .card h3{margin:0 0 8px;font-size:13px;color:var(--gold)}
-  #msg{width:100%;min-height:46px;background:#06090f;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:20px;font-family:var(--mono);color:var(--cyan);word-break:break-all}
+  #msg{width:100%;min-height:46px;background:#06090f;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:20px;font-family:var(--mono);color:var(--cyan);word-break:break-all;white-space:pre-wrap;min-height:4.6em;max-height:13em;overflow-y:auto;line-height:1.45}
+  #msg .caret{display:inline-block;width:.55em;height:1.05em;vertical-align:text-bottom;background:var(--cyan);opacity:.75;animation:blink 1s steps(2) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .key.fn{font-size:13px}
   .kbd{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:10px}
   .key{position:relative;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;background:#0d1320;border:1px solid var(--line);border-radius:8px;font-size:16px;font-family:var(--mono);cursor:pointer;user-select:none;overflow:hidden}
   .key.pred{border-color:var(--cyan);color:var(--cyan)}
   .key .fill{position:absolute;left:0;bottom:0;width:100%;background:rgba(200,164,74,.35);height:0%}
-  .key.wide{grid-column:span 2}
+  .key.wide{grid-column:span 2;aspect-ratio:auto}
   .sugg{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
   .chip{background:#0e1626;border:1px solid var(--line);border-radius:14px;padding:5px 12px;cursor:pointer;font-family:var(--mono);font-size:14px}
   .chip:hover{border-color:var(--cyan);color:var(--cyan)}
@@ -68,7 +71,12 @@
       <input type="range" id="dwell" min="3" max="20" value="8" style="flex:1"/>
       <button class="sec" id="clear">クリア</button>
     </div>
-    <div class="stat" id="decstat" style="margin-top:6px">キーにカーソルを重ねると意図が蓄積し、満ちると確定します。青枠=エンジン予測</div>
+    <div class="row" style="margin-top:8px">
+      <span class="stat" id="lines">1 行 · 0 文字</span>
+      <button class="sec" id="copy" style="margin-left:auto">コピー</button>
+      <button class="sec" id="save">保存 (.txt)</button>
+    </div>
+    <div class="stat" id="decstat" style="margin-top:6px">キーにカーソルを重ねると意図が蓄積し、満ちると確定します。青枠=エンジン予測。↵ で改行して複数行を書けます (キーボードの Enter / Backspace / 文字キーでも入力可)</div>
   </div>
 
   <div class="card">
@@ -113,17 +121,20 @@ var MSG="",curWord="";
 function curPrefix(){var m=MSG.match(/[A-Za-z]+$/);return m?m[0]:"";}
 
 /* ===== キーボード生成 ===== */
-var KEYS="ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").concat(["␣","⌫"]);
+var KEYS="ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").concat(["␣","↵","⌫","行⌫"]);   // ↵ = 改行、行⌫ = 今の行を消す
+var WIDE={"␣":1,"↵":1},LABEL={"↵":"↵ 改行","行⌫":"行⌫"};
 var kbd=document.getElementById("kbd");
-KEYS.forEach(function(ch){var d=document.createElement("div");d.className="key"+(ch==="␣"?" wide":"");
- d.dataset.ch=ch;d.innerHTML='<span>'+ch+'</span><span class="fill"></span>';kbd.appendChild(d);});
+KEYS.forEach(function(ch){var d=document.createElement("div");d.className="key"+(WIDE[ch]?" wide":"")+(ch.length>1||ch==="↵"?" fn":"");
+ d.dataset.ch=ch;d.innerHTML='<span>'+(LABEL[ch]||ch)+'</span><span class="fill"></span>';kbd.appendChild(d);});
 
 /* ===== ドウェル選択 (神経意図の代理) ===== */
 var hoverKey=null,hoverStart=0,rafD=0;
 function dwellMs(){return +document.getElementById("dwell").value*100;}
 function onKey(ch){
  if(ch==="␣"){MSG+=" ";}
- else if(ch==="⌫"){MSG=MSG.slice(0,-1);}
+ else if(ch==="↵"){MSG+="\n";}                                   // 改行: 次の行へ
+ else if(ch==="⌫"){MSG=MSG.slice(0,-1);}                         // 行頭では前の行の末尾に戻る
+ else if(ch==="行⌫"){var cut=MSG.lastIndexOf("\n");MSG=cut<0?"":(MSG.length-cut>1?MSG.slice(0,cut+1):MSG.slice(0,cut));}  // 今の行を消す (空行なら行ごと)
  else {MSG+=ch;}
  render();
 }
@@ -142,7 +153,9 @@ dwellLoop();
 
 /* ===== 予測ハイライト & 候補 & 復号信頼度 ===== */
 function render(){
- document.getElementById("msg").textContent=MSG||"　";
+ var box=document.getElementById("msg");box.textContent=MSG;
+ var caret=document.createElement("span");caret.className="caret";box.appendChild(caret);box.scrollTop=box.scrollHeight;
+ document.getElementById("lines").textContent=MSG.split("\n").length+" 行 · "+MSG.replace(/\n/g,"").length+" 文字";
  var pre=curPrefix(),letters=predictLetters(pre),words=predictWords(pre);
  kbd.querySelectorAll(".key").forEach(function(k){k.classList.toggle("pred",!!letters[k.dataset.ch]);});
  var sg=document.getElementById("sugg");sg.innerHTML=words.map(function(o){return '<span class="chip" data-w="'+o.w+'">'+o.w+'</span>';}).join("");
@@ -154,6 +167,17 @@ function render(){
 }
 document.getElementById("dwell").oninput=function(e){document.getElementById("dwell_v").textContent=(e.target.value/10).toFixed(1);};
 document.getElementById("clear").onclick=function(){MSG="";render();};
+document.getElementById("copy").onclick=function(){var b=this;try{navigator.clipboard.writeText(MSG).then(function(){b.textContent="コピーしました";setTimeout(function(){b.textContent="コピー";},1200);});}catch(e){b.textContent="コピーできません";}};
+document.getElementById("save").onclick=function(){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([MSG],{type:"text/plain;charset=utf-8"}));a.download="omega-telepathy.txt";document.body.appendChild(a);a.click();a.remove();};
+/* 物理キーボードでも入力できる (Enter = 改行) */
+document.addEventListener("keydown",function(e){
+ if(e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA)$/.test(e.target.tagName))return;
+ var onButton=e.target.tagName==="BUTTON";                       // ボタンの上では Enter / Space はボタンを押す操作のまま
+ if(e.key==="Enter"&&!onButton){e.preventDefault();onKey("↵");}
+ else if(e.key==="Backspace"){e.preventDefault();onKey("⌫");}
+ else if(e.key===" "&&!onButton){e.preventDefault();onKey("␣");}
+ else if(/^[a-zA-Z]$/.test(e.key)){onKey(e.key.toUpperCase());}
+});
 
 /* ===== ニューラル・ラスター (意図語→スパイク列) ===== */
 function spikeTrain(word){var x=fnv(word)&63,ch=8,steps=64,grid=[];
