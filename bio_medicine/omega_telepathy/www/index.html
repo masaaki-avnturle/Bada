@@ -31,6 +31,7 @@
   #msg .caret{display:inline-block;width:.55em;height:1.05em;vertical-align:text-bottom;background:var(--cyan);opacity:.75;animation:blink 1s steps(2) infinite}
   @keyframes blink{50%{opacity:0}}
   .key.fn{font-size:13px}
+  .card input:not([type=range]),.card select{background:#06090f;color:var(--cyan);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font:inherit;font-size:13px;max-width:100%}
   .kbd{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:10px}
   .key{position:relative;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;background:#0d1320;border:1px solid var(--line);border-radius:8px;font-size:16px;font-family:var(--mono);cursor:pointer;user-select:none;overflow:hidden}
   .key.pred{border-color:var(--cyan);color:var(--cyan)}
@@ -80,6 +81,43 @@
   </div>
 
   <div class="card">
+    <h3>🌡 熱ブロック分析器（温度の変化で選ぶ・声もキーも使わない入力）</h3>
+    <div class="stat" style="margin-bottom:8px">
+      ⚠ <b>思考を読み取るものではありません。</b>皮膚の温度から「何を思っているか」は分かりません。頭頂葉など脳の活動も、頭の外の温度では測れません。<br>
+      ここで行うのは、fMRI の解析と同じ考え方 — 選択肢を時間で区切って順に示し、信号の時間変化との対応を統計で調べる — を温度の時系列に当てはめることです。
+      選びたい選択肢が示されている間だけ、<b>本人が意図して温度を変えます</b>（温度計の先に指を当てる・息を吹きかける など）。分析器は、その変化がどの選択肢の時間帯に合うかを判定します。
+    </div>
+    <div class="row">
+      <label>選択肢:</label>
+      <input class="topt" value="yes" size="7" aria-label="選択肢 1"><input class="topt" value="no" size="7" aria-label="選択肢 2">
+      <input class="topt" value="help" size="7" aria-label="選択肢 3"><input class="topt" value="water" size="7" aria-label="選択肢 4">
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label>信号源: <select id="tsrc" aria-label="信号源">
+        <option value="sim">シミュレーション（合成した温度）</option>
+        <option value="cam">カメラの中央の明るさ（温度ではない相対値）</option>
+        <option value="manual">温度計の値を手で入力</option></select></label>
+      <label>1 区間 <input id="tblock" type="number" min="3" max="20" value="6" style="width:52px" aria-label="1 区間の秒数"> 秒</label>
+      <label>くり返し <input id="tcycles" type="number" min="1" max="6" value="3" style="width:46px" aria-label="くり返しの回数"> 回</label>
+    </div>
+    <div class="row" id="tsimrow" style="margin-top:8px">
+      <label>シミュレーションで意図する選択肢: <select id="tintend" aria-label="シミュレーションで意図する選択肢"><option value="-1">なし（何もしない）</option></select></label>
+      <label>雑音 <input id="tnoise" type="number" min="0" max="1" step="0.01" value="0.05" style="width:60px" aria-label="雑音の大きさ"> ℃</label>
+    </div>
+    <div class="row" id="tmanrow" style="margin-top:8px;display:none">
+      <label>温度計の値 (℃): <input id="tmanual" type="number" step="0.1" style="width:80px" aria-label="温度計の値"></label>
+      <span class="stat">値が変わるたびに入力してください（入力した値が次の入力まで続くものとして扱います）</span>
+    </div>
+    <video id="tvideo" playsinline muted style="display:none"></video>
+    <div class="row" style="margin-top:8px">
+      <button id="tstart">測定して判定</button><button class="sec" id="tfast">シミュレーションを一瞬で実行</button><button class="sec" id="tstop">中止</button>
+      <span class="stat" id="tnow"></span>
+    </div>
+    <canvas id="tplot" width="600" height="110" style="margin-top:8px"></canvas>
+    <div class="stat" id="tresult" style="margin-top:6px;white-space:pre-wrap">選択肢を順に示します。選びたいものが示されている間だけ、温度を変えてください。</div>
+  </div>
+
+  <div class="card">
     <h3>📡 ニューラル・ラスター（意図信号の可視化・アート）</h3>
     <canvas id="raster" width="600" height="90"></canvas>
     <div class="stat">現在の意図語をエンジンが決定論的にスパイク列へ符号化した可視化です（実際の脳波ではありません）。</div>
@@ -96,6 +134,67 @@
 </main>
 <footer>Ω-Telepathy · © 2025 Masaaki Yamaguchi · Bada / bio_medicine · シミュレーション/アート・非医療・非読心 · Neuralink社と無関係</footer>
 
+<script id="thermal-core">
+"use strict";
+/* ===== 熱ブロック分析器の中核 (画面に依存しない) =====
+ * fMRI のブロックデザイン解析と同じ手順を、温度の時系列に当てはめる。
+ *   1. 選択肢 k を示している時間帯を 1、それ以外を 0 とする箱形の系列を作る
+ *   2. それに、遅れて立ち上がりゆっくり戻る応答の形 (ガンマ関数で表した核) を畳み込む
+ *        h(t) = (t/τ)^(a−1) · e^(−t/τ) / (τ · Γ(a))        … fMRI の血行動態応答関数と同じ形の式
+ *   3. 温度 = Σ β_k · (選択肢 k の系列) + 基線 + 直線的なずれ + 残差  を最小二乗で解く (一般線形モデル)
+ *   4. 応答の遅れ τ は機器によって違うので、いくつか試して残差が最も小さいものを使う
+ *   5. 各 β_k の t 値を求め、最大のものが十分大きく、2 番目との差もあるときだけ「選ばれた」と判定する (温度が上がる向きの変化だけ)
+ * 判定しているのは「温度の変化が、どの選択肢の時間帯に合っているか」であり、思考の内容ではない。 */
+var Thermal=(function(){
+ var LG=7,LC=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+ function gamma(x){if(x<0.5)return Math.PI/(Math.sin(Math.PI*x)*gamma(1-x));x-=1;var a=LC[0],t=x+LG+0.5;for(var i=1;i<LG+2;i++)a+=LC[i]/(x+i);return Math.sqrt(2*Math.PI)*Math.pow(t,x+0.5)*Math.exp(-t)*a;}
+ // 応答の形 (ガンマ核)。頂点は t = (a−1)·τ
+ function kernel(dt,a,tau){var n=Math.ceil(8*a*tau/dt),h=[],g=gamma(a);for(var i=0;i<n;i++){var t=i*dt;h.push(Math.pow(t/tau,a-1)*Math.exp(-t/tau)/(tau*g)*dt);}return h;}
+ // 提示の予定: [選択肢の番号 (休みは −1), …] を 1 サンプルごとに
+ function schedule(nOpt,cycles,blockSec,restSec,dt){var s=[],per=Math.round(blockSec/dt),rest=Math.round(restSec/dt),i,c,k;
+  for(i=0;i<rest;i++)s.push(-1);
+  for(c=0;c<cycles;c++)for(k=0;k<nOpt;k++){for(i=0;i<per;i++)s.push(k);for(i=0;i<rest;i++)s.push(-1);}
+  return s;}
+ function regressors(sched,nOpt,h){var out=[],k,i,j;for(k=0;k<nOpt;k++){var r=new Array(sched.length).fill(0);
+   for(i=0;i<sched.length;i++)if(sched[i]===k)for(j=0;j<h.length&&i+j<sched.length;j++)r[i+j]+=h[j];out.push(r);}return out;}
+ function solve(A,b){var n=b.length,i,j,k,M=A.map(function(r,i){return r.concat([b[i]]);});
+  for(i=0;i<n;i++){var p=i;for(j=i+1;j<n;j++)if(Math.abs(M[j][i])>Math.abs(M[p][i]))p=j;if(Math.abs(M[p][i])<1e-12)return null;var t=M[i];M[i]=M[p];M[p]=t;
+   for(j=i+1;j<n;j++){var f=M[j][i]/M[i][i];for(k=i;k<=n;k++)M[j][k]-=f*M[i][k];}}
+  var x=new Array(n);for(i=n-1;i>=0;i--){var s=M[i][n];for(j=i+1;j<n;j++)s-=M[i][j]*x[j];x[i]=s/M[i][i];}return x;}
+ // 一般線形モデルを解く (応答の遅れ τ が決まっているとき)
+ function fit(signal,sched,nOpt,dt,a,tau){var h=kernel(dt,a,tau),R=regressors(sched,nOpt,h),n=Math.min(signal.length,sched.length),p=nOpt+2,i,j,k;
+  var X=[];for(i=0;i<n;i++){var row=[];for(k=0;k<nOpt;k++)row.push(R[k][i]);row.push(1);row.push(i/n-0.5);X.push(row);}
+  var XtX=[],Xty=[];for(j=0;j<p;j++){XtX.push(new Array(p).fill(0));Xty.push(0);}
+  for(i=0;i<n;i++)for(j=0;j<p;j++){Xty[j]+=X[i][j]*signal[i];for(k=0;k<p;k++)XtX[j][k]+=X[i][j]*X[i][k];}
+  var beta=solve(XtX,Xty);if(!beta)return null;
+  var rss=0;for(i=0;i<n;i++){var f=0;for(j=0;j<p;j++)f+=X[i][j]*beta[j];rss+=(signal[i]-f)*(signal[i]-f);}
+  var s2=rss/(n-p),t=[];
+  for(k=0;k<nOpt;k++){var e=new Array(p).fill(0);e[k]=1;var col=solve(XtX,e);t.push(beta[k]/Math.sqrt(Math.max(1e-18,s2*col[k])));}
+  return {beta:beta.slice(0,nOpt),t:t,rss:rss,sigma:Math.sqrt(s2),tau:tau};}
+ // 判定する。温度計やカメラによって応答の遅れが違うので、遅れ τ をいくつか試して、残差が最も小さいものを使う。
+ // → {beta, t, chosen (−1 = 判定できない), best, second, tau}
+ var TAUS=[0.15,0.5,1,1.5,2.5];
+ function analyze(signal,sched,nOpt,opt){opt=opt||{};var dt=opt.dt||0.25,n=Math.min(signal.length,sched.length),best=null;
+  if(n<nOpt+6)return {chosen:-1,t:[],beta:[],reason:"データが足りません"};
+  (opt.tau?[opt.tau]:TAUS).forEach(function(tau){var f=fit(signal,sched,nOpt,dt,opt.a||3,tau);if(f&&(!best||f.rss<best.rss))best=f;});
+  if(!best)return {chosen:-1,t:[],beta:[],reason:"解けません (選択肢の時間帯が区別できない)"};
+  var t=best.t,order=t.map(function(v,i){return [v,i];}).sort(function(x,y){return y[0]-x[0];});      // 温度が上がる向きの変化だけを数える
+  var thr=opt.threshold||6,margin=opt.margin||2.5,ok=order[0][0]>=thr&&(nOpt<2||order[0][0]-order[1][0]>=margin);
+  return {beta:best.beta,t:t,tau:best.tau,best:order[0][1],second:nOpt>1?order[1][1]:-1,chosen:ok?order[0][1]:-1,sigma:best.sigma,
+          reason:ok?"":(order[0][0]<thr?"どの選択肢にも、はっきりした対応がありません":"上位 2 つの差が小さく、決められません")};}
+ // 合成した温度: 基線 + ゆっくりしたずれ + 意図した選択肢の時間帯での応答 + 雑音 (隣どうしが似る)
+ function simulate(sched,nOpt,intend,opt){opt=opt||{};var dt=opt.dt||0.25,h=kernel(dt,opt.a||3,opt.tau||1.5),amp=opt.amp===undefined?0.3:opt.amp,noise=opt.noise===undefined?0.05:opt.noise,seed=opt.seed||1,prev=0,out=[];
+  var rnd=function(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;},gauss=function(){return Math.sqrt(-2*Math.log(rnd()+1e-12))*Math.cos(2*Math.PI*rnd());};
+  var R=intend>=0?regressors(sched,nOpt,h)[intend]:null;
+  for(var i=0;i<sched.length;i++){prev=0.6*prev+0.8*noise*gauss();out.push(34+0.2*(i/sched.length)+(R?amp*R[i]:0)+prev);}
+  return out;}
+ // 選んだ語から文を作る (決まった型)
+ var SENTENCES={yes:"Yes, I agree.",no:"No, I do not agree.",help:"Please help me.",water:"I would like some water.",stop:"Please stop.",start:"Please start.",hello:"Hello.",please:"Please."};
+ function sentence(word){var w=String(word).toLowerCase();return (SENTENCES[w]||("I want to say: "+w+".")).toUpperCase();}
+ return {gamma:gamma,kernel:kernel,schedule:schedule,regressors:regressors,analyze:analyze,simulate:simulate,sentence:sentence};
+})();
+if(typeof module!=="undefined"&&module.exports)module.exports=Thermal;
+</script>
 <script>
 "use strict";
 /* ===== 未知事前エンジン ===== */
@@ -198,6 +297,49 @@ document.getElementById("transmit").onclick=function(){
  var ok=best===word;
  document.getElementById("rxstat").innerHTML="符号化→自己復号: 受信「<b style='color:"+(ok?"#48c08a":"#d0506a")+"'>"+best+"</b>」 一致率 "+(bs*100).toFixed(1)+"% "+(ok?"✓":"(近傍語に復号)")+" ｜ 脳間送信ではありません";
 };
+
+/* ===== 熱ブロック分析器 (画面) ===== */
+(function(){
+ var $=function(id){return document.getElementById(id);},DT=0.25,REST=3,timer=null,stream=null,sig=[],sched=[],manual=NaN;
+ function opts(){return Array.prototype.map.call(document.querySelectorAll(".topt"),function(i){return i.value.trim();}).filter(Boolean);}
+ function fillIntend(){var sel=$("tintend"),cur=sel.value;sel.innerHTML='<option value="-1">なし（何もしない）</option>';opts().forEach(function(o,i){var e=document.createElement("option");e.value=i;e.textContent=o;sel.appendChild(e);});sel.value=cur in {"-1":1,"0":1,"1":1,"2":1,"3":1}?cur:"0";}
+ function plan(){return Thermal.schedule(opts().length,+$("tcycles").value,+$("tblock").value,REST,DT);}
+ function plot(){var cv=$("tplot"),ctx=cv.getContext("2d"),W=cv.width,H=cv.height,n=sched.length||1,o=opts(),i;
+  ctx.fillStyle="#05070d";ctx.fillRect(0,0,W,H);
+  for(i=0;i<sched.length;i++)if(sched[i]>=0){ctx.fillStyle="hsla("+(190+sched[i]*45)+",60%,45%,0.22)";ctx.fillRect(i/n*W,0,W/n+1,H);}
+  if(sig.length>1){var lo=Math.min.apply(null,sig),hi=Math.max.apply(null,sig),sp=hi-lo||1;ctx.strokeStyle="#7fe0ff";ctx.lineWidth=1.5;ctx.beginPath();
+   for(i=0;i<sig.length;i++){var x=i/n*W,y=H-6-(sig[i]-lo)/sp*(H-12);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);}ctx.stroke();}
+  ctx.fillStyle="#9fb0c8";ctx.font="11px monospace";var seen={};for(i=0;i<sched.length;i++)if(sched[i]>=0&&(i===0||sched[i-1]!==sched[i])){ctx.fillText(o[sched[i]]||"",i/n*W+2,12);}}
+ function finish(){var o=opts(),r=Thermal.analyze(sig,sched,o.length,{dt:DT}),lines=[];
+  o.forEach(function(w,i){lines.push((i===r.chosen?"▶ ":"  ")+w+"  t = "+(r.t[i]===undefined?"—":r.t[i].toFixed(2))+"  変化 = "+(r.beta[i]===undefined?"—":r.beta[i].toFixed(3)));});
+  if(r.chosen>=0){var s=Thermal.sentence(o[r.chosen]);MSG+=(MSG&&!/\n$/.test(MSG)?"\n":"")+s+"\n";render();
+   lines.unshift("判定: 「"+o[r.chosen]+"」の時間帯に温度の変化が合っています。生成した文を入力欄に 1 行足しました: "+s);}
+  else lines.unshift("判定できません: "+r.reason+"。入力欄には何も足しません。");
+  if(r.tau)lines.push("合わせた応答の遅れ: 頂点まで約 "+(2*r.tau).toFixed(1)+" 秒");
+  lines.push("※ 判定しているのは温度の変化の時間帯で、思考の内容ではありません。");
+  $("tresult").textContent=lines.join("\n");$("tnow").textContent="";plot();}
+ function stop(){clearInterval(timer);timer=null;if(stream){stream.getTracks().forEach(function(t){t.stop();});stream=null;}}
+ function sample(i){var src=$("tsrc").value;
+  if(src==="manual")return isNaN(manual)?(sig.length?sig[sig.length-1]:0):manual;
+  if(src==="cam"){var v=$("tvideo"),c=document.createElement("canvas");c.width=32;c.height=32;var x=c.getContext("2d");
+   try{x.drawImage(v,v.videoWidth/2-40,v.videoHeight/2-40,80,80,0,0,32,32);var d=x.getImageData(0,0,32,32).data,s=0;for(var k=0;k<d.length;k+=4)s+=0.5*d[k]+0.4*d[k+1]+0.1*d[k+2];return s/(d.length/4)/255*10;}catch(e){return sig.length?sig[sig.length-1]:0;}}
+  return simSig[i];}
+ var simSig=[];
+ function prepare(){stop();sig=[];sched=plan();var o=opts();
+  if(o.length<2){$("tresult").textContent="選択肢を 2 つ以上入れてください。";return false;}
+  simSig=Thermal.simulate(sched,o.length,+$("tintend").value,{dt:DT,noise:+$("tnoise").value,seed:(Date.now()&0xffff)+1});return true;}
+ $("tfast").onclick=function(){if(!prepare())return;$("tsrc").value="sim";sig=simSig.slice();finish();};
+ $("tstart").onclick=async function(){if(!prepare())return;
+  if($("tsrc").value==="cam"){try{stream=await navigator.mediaDevices.getUserMedia({video:true});$("tvideo").srcObject=stream;await $("tvideo").play();}catch(e){$("tresult").textContent="カメラを使えません: "+e.message;return;}}
+  var i=0,o=opts();$("tresult").textContent="測定中…";
+  timer=setInterval(function(){if(i>=sched.length){stop();finish();return;}
+   sig.push(sample(i));var k=sched[i];$("tnow").textContent=k<0?"（休み）":"いま示している選択肢: "+o[k]+" — これを選ぶなら、いま温度を変えてください";i++;if(i%2===0)plot();},DT*1000);};
+ $("tstop").onclick=function(){stop();$("tnow").textContent="";$("tresult").textContent="中止しました。";};
+ $("tmanual").oninput=function(){manual=parseFloat(this.value);};
+ $("tsrc").onchange=function(){$("tsimrow").style.display=this.value==="sim"?"":"none";$("tmanrow").style.display=this.value==="manual"?"":"none";};
+ Array.prototype.forEach.call(document.querySelectorAll(".topt"),function(i){i.oninput=fillIntend;});
+ fillIntend();sched=plan();plot();
+})();
 
 render();
 </script>
