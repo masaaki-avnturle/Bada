@@ -1,0 +1,189 @@
+/*
+ * BadaClaude エンジンの単体テスト (Node で実行)
+ *
+ *   node bada_claude/tools/engine-test.js
+ */
+"use strict";
+const path = require("path");
+const B = require(path.join(__dirname, "..", "engine.js"));
+
+let passed = 0, failed = 0;
+function ok(cond, name) {
+  if (cond) { passed++; console.log("ok - " + name); }
+  else { failed++; console.log("NOT OK - " + name); }
+}
+function near(a, b, tol) { return Math.abs(a - b) <= tol; }
+const st = (c) => B.verify(c).status;
+
+/* ── 多項式の構文解析 ── */
+ok(B.pstr(B.parsePoly("(x+1)^2", "x"), "x") === "x^2 + 2 x + 1", "展開 (x+1)^2");
+ok(B.pstr(B.parsePoly("4/3n^3 + 3n^2 + 17/3n", "n"), "n") === "4/3 n^3 + 3 n^2 + 17/3 n", "有理係数と暗黙の積");
+ok(B.pstr(B.parsePoly("n(n+1)/2", "n"), "n") === "1/2 n^2 + 1/2 n", "n(n+1)/2");
+ok(B.pstr(B.parsePoly("−x² + ３x", "x"), "x") === "-x^2 + 3 x", "全角・上付き・マイナス記号の正規化");
+ok(B.pstr(B.parsePoly("x - x", "x"), "x") === "0", "零多項式");
+let threw = false;
+try { B.parsePoly("x/(x+1)", "x"); } catch (e) { threw = true; }
+ok(threw, "多項式での割り算は拒否する");
+threw = false;
+try { B.parsePoly("x^999", "x"); } catch (e) { threw = true; }
+ok(threw, "大きすぎる指数は拒否する");
+
+/* ── 和の恒等式 ── */
+ok(st("sum(k=1..n, 2k-1) = n^2") === "proved", "奇数の和 = n^2 を証明");
+ok(st("sum(k=1..n, k) = n(n+1)/2") === "proved", "1+…+n を証明");
+ok(st("sum(k=1..n, k^2) = n(n+1)(2n+1)/6") === "proved", "平方和を証明");
+ok(st("sum(k=1..n, k^3) = (n(n+1)/2)^2") === "proved", "立方和を証明");
+ok(st("sum(k=1..n, 4k^2+2k+4) = 4/3n^3 + 3n^2 + 17/3n") === "proved", "Ruby 版と同じ命題を証明");
+ok(st("sum(k=0..n, 1) = n + 1") === "proved", "下限 0 の和");
+ok(st("sum(k=3..n, 1) = n - 2") === "proved", "下限 3 の和");
+const bad = B.verify("sum(k=1..n, 4k+3) = 2n^2 + 6n");
+ok(bad.status === "disproved" && bad.counterexample.n === 1 && bad.counterexample.lhs === "7" && bad.counterexample.rhs === "8", "偽の和を反例 n=1 (7≠8) で反証");
+ok(bad.corrected === "2 n^2 + 5 n", "正しい閉形式を示す");
+ok(st("sum(k=1..n, k) = n(n+1)/2 + (n-1)(n-2)(n-3)") === "disproved", "小さい n で一致しても反証する");
+ok(st("Σ(k=1..n, k) = n(n+1)/2") === "proved", "Σ 記号でも読める");
+
+/* ── 整除性 ── */
+ok(st("5 | n^5 - n") === "proved", "5 | n^5 - n を証明");
+ok(st("6 | n^3 - n") === "proved", "6 | n^3 - n を証明");
+ok(st("30 | n^5 - n") === "proved", "30 | n^5 - n を証明");
+const d7 = B.verify("7 | n^2 - n");
+ok(d7.status === "disproved" && d7.counterexample.n === 2 && d7.counterexample.remainder === 2, "7 | n^2 - n を反例 n=2 で反証");
+ok(st("2 | n(n+1)") === "proved", "連続する二数の積は偶数");
+ok(st("3 | n^3/3") === "unknown", "係数が整数でない場合は判定しない");
+ok(st("4 | n^2 - m") === "unknown", "二変数は判定しない");
+
+/* ── 多項式恒等式 ── */
+ok(st("(x+1)^2 = x^2 + 2x + 1") === "proved", "恒等式を証明");
+ok(st("(a-b)(a+b) = a^2 - b^2") === "unknown", "二変数の恒等式は判定しない");
+const id = B.verify("(x+1)^3 = x^3 + 1");
+ok(id.status === "disproved" && id.counterexample.x === 1, "偽の恒等式を反例で反証");
+ok(st("2 + 2 = 4") === "proved" && st("2 + 2 = 5") === "disproved", "定数の等式");
+
+/* ── 未知を未知と答える ── */
+ok(st("リーマン予想は正しい") === "unknown", "自然文の主張は unknown");
+ok(st("コラッツ予想はすべての n で成り立つ") === "unknown", "範囲を限らないコラッツは unknown");
+ok(st("x^2 >= 0") === "unknown", "不等式は unknown");
+ok(st("") === "unknown" && st(null) === "unknown", "空入力は unknown");
+ok(st("sum(k=1..n, k") === "unknown", "壊れた入力でも例外を投げない");
+const cz = B.verify("collatz(1..300)");
+ok(cz.status === "proved" && cz.evidence.checked === 300 && /未解決/.test(cz.note), "有限範囲のコラッツは全数検査し、一般の予想は未解決と明記");
+ok(st("collatz(1..99999999)") === "unknown", "大きすぎる範囲は unknown");
+
+/* ── 無作為な検査: 生成した真の和は必ず証明され、ずらすと必ず反証される ── */
+{
+  const r = B.rng(12345);
+  let allTrue = true, allFalse = true;
+  for (let t = 0; t < 200; t++) {
+    const coef = [0, 1, 2, 3].map(() => Math.floor(r() * 11) - 5);
+    const body = coef.map((c, i) => c + (i ? " k^" + i : "")).join(" + ");
+    const S = B.sumClosedForm(B.parsePoly(body, "k"), 1);
+    if (B.verify("sum(k=1..n, " + body + ") = " + B.pstr(S, "n")).status !== "proved") allTrue = false;
+    if (B.verify("sum(k=1..n, " + body + ") = " + B.pstr(S, "n") + " + n").status !== "disproved") allFalse = false;
+  }
+  ok(allTrue, "無作為な真の和 200 個をすべて証明");
+  ok(allFalse, "それをずらした偽の和 200 個をすべて反証");
+}
+/* 判定を総当たりと突き合わせる(健全性の確認) */
+{
+  let sound = true;
+  for (let m = 2; m <= 12; m++) for (let e = 1; e <= 6; e++) {
+    const v = B.verify(m + " | n^" + e + " - n");
+    let truth = true;
+    for (let n = 0; n < 200; n++) if ((BigInt(n) ** BigInt(e) - BigInt(n)) % BigInt(m) !== 0n) { truth = false; break; }
+    if ((v.status === "proved") !== truth) sound = false;
+  }
+  ok(sound, "整除性の判定が総当たりと一致 (66 通り)");
+}
+
+/* ── 生成器と対話 ── */
+const im = B.imagine("深リーマン予想", 5);
+ok(im.length === 5 && JSON.stringify(im) === JSON.stringify(B.imagine("深リーマン予想", 5)), "想像は同じ種から同じ結果");
+const stats = im.map((c) => B.verify(c.claim).status);
+ok(stats.includes("proved") && stats.includes("disproved"), "想像には真と偽が混ざり、検証器が振り分ける");
+ok(stats.every((s) => s !== "unknown"), "想像した命題はすべて検証器の型に収まる");
+ok(B.respondLocal("こんにちは").type === "help", "判定できない入力には help を返す");
+ok(B.respondLocal("6 | n^3 - n").items[0].verdict.status === "proved", "対話で命題を判定");
+ok(B.respondLocal("命題を想像して").type === "imagine", "対話で想像を依頼");
+
+/* ── 命題の抽出 ── */
+const reply = "奇数の和は平方数です。\n\n```claims\nsum(k=1..n, 2k-1) = n^2\n7 | n^2 - n\n```\nCLAIM: (x+1)^2 = x^2 + 2x + 1";
+const rv = B.review(reply);
+ok(rv.length === 3 && rv[0].verdict.status === "proved" && rv[1].verdict.status === "disproved" && rv[2].verdict.status === "proved", "LLM の返答から命題を取り出して判定");
+ok(B.extractClaims("命題なしの文章").length === 0, "命題のない文章からは何も取り出さない");
+
+/* ── LLM 接続 ── */
+const req = B.buildRequest("sk-test", [{ role: "user", content: "hi" }]);
+ok(req.url === "https://api.anthropic.com/v1/messages", "要求先");
+ok(req.headers["x-api-key"] === "sk-test" && req.headers["anthropic-version"] === "2026-10-21", "必須ヘッダ");
+ok(req.headers["anthropic-dangerous-direct-browser-access"] === "true", "ブラウザ直接呼び出しの同意ヘッダ");
+ok(req.body.model === "claude-opus-5-5" && req.body.max_tokens === 16000, "既定のモデルと max_tokens");
+ok(req.body.fallbacks === "default" && req.headers["anthropic-beta"] === "server-side-fallback-2026-07-01", "見合わせ時の代替モデル設定");
+ok(!("temperature" in req.body) && !("thinking" in req.body), "廃止された項目を送らない");
+threw = false;
+try { B.buildRequest("", []); } catch (e) { threw = true; }
+ok(threw, "鍵なしでは要求を作らない");
+ok(B.parseResponse({ content: [{ type: "thinking", thinking: "" }, { type: "text", text: "a" }, { type: "text", text: "b" }], stop_reason: "end_turn" }).text === "a\nb", "text ブロックだけを連結");
+const rf = B.parseResponse({ stop_reason: "refusal", stop_details: { category: "cyber" }, content: [] });
+ok(rf.ok === false && rf.refusal === true, "refusal を成功として扱わない");
+ok(B.parseResponse({ type: "error", error: { message: "bad" } }).error === "bad", "API のエラーを伝える");
+ok(B.parseResponse({ content: [{ type: "text", text: "x" }], stop_reason: "max_tokens" }).truncated === true, "打ち切りを検出");
+(async () => {
+  const fake = (status, json) => async () => ({ ok: status < 400, status, json: async () => json });
+  const a = await B.callClaude("k", [{ role: "user", content: "x" }], { fetch: fake(200, { content: [{ type: "text", text: "yo" }], stop_reason: "end_turn" }) });
+  ok(a.ok && a.text === "yo", "callClaude 成功");
+  const b = await B.callClaude("k", [], { fetch: fake(401, { type: "error", error: { message: "invalid x-api-key" } }) });
+  ok(!b.ok && /キー/.test(b.error), "401 を分かる文言にする");
+  const c = await B.callClaude("k", [], { fetch: fake(429, { type: "error", error: { message: "rate" } }) });
+  ok(!c.ok && /制限/.test(c.error), "429 を分かる文言にする");
+
+  /* ── マルコフ連鎖 ── */
+  ok(B.tokenize("Hello, world! 量子化 test").join("|") === "hello|world|量|子|化|test", "英語は単語、日本語は 1 文字に分ける");
+  const text = "the cat sat on the mat . the dog sat on the log . ".repeat(40) + "the cat sat on the log . the dog sat on the mat .";
+  const ev = B.evaluateText(text, 0.9);
+  ok(ev.ok && ev.testPerplexity < ev.testUnigramPerplexity, "文脈を使うと未知データのパープレキシティが下がる");
+  const mdl = new B.Bigram(0.1).train(B.tokenize("a b a b a c"));
+  let sum = 0;
+  for (const w of ["a", "b", "c", "<unk>"]) sum += mdl.prob("a", w);
+  ok(near(sum, 1, 1e-12), "遷移確率の行の和は 1(未知語を含めて)");
+  ok(mdl.prob("zzz", "a") > 0, "未知の文脈でも確率は 0 にならない");
+  const gen = mdl.generate("a", 20, B.rng(3));
+  ok(gen.length === 20 && gen.every((w) => w in mdl.uni), "生成は語彙の中から行う");
+  ok(B.evaluateText("short").ok === false, "短すぎる文章は断る");
+
+  /* ── 形態作用素 ── */
+  ok(B.erode([1, 5, 1, 1], 1).join() === "1,1,1,1" && B.dilate([1, 5, 1, 1], 1).join() === "5,5,5,1", "収縮と膨張");
+  ok(B.opening([1, 1, 9, 1, 1], 1).join() === "1,1,1,1,1", "開放は細い山を削る");
+  ok(B.closing([5, 5, 0, 5, 5], 1).join() === "5,5,5,5,5", "閉鎖は細い谷を埋める");
+  const ex = B.morphExhaustive(7, 3, 1);
+  ok(ex.ok && ex.proved && ex.checked === 2187, "長さ 7・3 値の全 2187 信号で冪等性などを証明");
+  ok(B.morphExhaustive(30, 3, 1).ok === false, "総数が多すぎる全数検査は断る");
+
+  /* ── EEG ── */
+  const base = B.synthEEG(0.2, 1024, 256, 1), strong = B.synthEEG(1.0, 1024, 256, 1);
+  const bp = B.bandPowers(base, 256), bs = B.bandPowers(strong, 256);
+  ok(near(Object.values(bp.share).reduce((a, b) => a + b, 0), 1, 1e-9), "帯域の割合の和は 1");
+  ok(near(bp.share.gamma, 0.019, 0.004) && near(bs.share.gamma, 0.308, 0.01), "ガンマの割合は約 1.9% と約 30.8%");
+  ok(near(bs.power.gamma / bp.power.gamma, 25, 1.5), "振幅 5 倍でガンマのパワーは約 25 倍");
+  ok(near(bs.power.alpha / bp.power.alpha, 1, 0.01), "ガンマを変えてもアルファのパワーは変わらない");
+  ok(near(B.spectralEntropy(bp.share), 1.913, 0.02) && near(B.spectralEntropy(bs.share), 2.143, 0.02), "スペクトルエントロピー");
+  const spiky = B.addSpikes(base, 12, 6, 7), cleaned = B.opening(spiky, 1);
+  ok(B.rmse(cleaned, base) < B.rmse(spiky, base) / 4, "開放でスパイクの誤差が 1/4 未満になる");
+  ok(B.bandPowers(spiky, 256).share.gamma > 2 * bp.share.gamma, "スパイクはガンマの割合を過大に見せる");
+
+  /* ── 探索 ── */
+  ok(B.simplexGrid(40).length === 861, "候補は 861 個");
+  let ucb = 0, rnd = 0, hitU = 0, hitR = 0;
+  for (let s = 1; s <= 20; s++) {
+    const u = B.gpUcbSearch({ strategy: "ucb", seed: s }), q = B.gpUcbSearch({ strategy: "random", seed: s });
+    ucb += u.ratio; rnd += q.ratio; hitU += u.ratio >= 0.95; hitR += q.ratio >= 0.95;
+  }
+  ok(ucb / 20 > rnd / 20 + 0.05, "UCB はランダムより平均で良い (" + (ucb / 20).toFixed(3) + " 対 " + (rnd / 20).toFixed(3) + ")");
+  ok(hitU > hitR, "最適値の 95% への到達回数も多い (" + hitU + "/20 対 " + hitR + "/20)");
+  const one = B.gpUcbSearch({ seed: 3 });
+  ok(one.history.length === 40 && one.history.every((h, i, a) => !i || h.best >= a[i - 1].best), "最良値の履歴は単調");
+  ok(new Set(one.history.map((h) => h.point.join())).size === 40, "同じ候補を二度測らない");
+
+  console.log("\n" + passed + " 件成功 / " + failed + " 件失敗");
+  if (failed) { console.log("FAILED"); process.exit(1); }
+  console.log("ALL ENGINE TESTS PASSED");
+})();
