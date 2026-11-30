@@ -1,0 +1,154 @@
+# ============================================================
+# plugin_qdisk.bada -- プラグイン: 量子キャッシュ・ディスク (純 Bada)
+# 端末の記憶媒体に 16 ブロックの語を保存し、番地を 4 量子ビットのレジスタの模擬で扱う。
+# ============================================================
+
+QD_BLOCKS := [["hello", "help", "water", "yes", "no", "please", "thank you", "stop", "", "", "", "", "", "", "", ""]]
+QD_ADDR := [0]
+QD_PROBS := [qd_basis(0)]
+QD_SEED := [0]
+QD_STAT := ["ブロックを選ぶか、命令のボタンを押してください。"]
+QD_SEP := chr(31)
+QD_LOADED := [0]
+
+def qd_rand() {
+    if (QD_SEED[0] == 0) { QD_SEED[0] = NOW[0] % 4294967296 + 1 }
+    QD_SEED[0] = (QD_SEED[0] * 1664525 + 1013904223) % 4294967296
+    return QD_SEED[0] / 4294967296
+}
+def qd_save() { emit(["store", "qdisk", join(QD_BLOCKS[0], QD_SEP)]) }
+def qd_block_view(i) {
+    b := QD_BLOCKS[0]
+    word := b[i]
+    cls := "qblk"
+    if (i == QD_ADDR[0]) { cls := "qblk sel" }
+    if (len(word) == 0) { word := "(空)" }
+    pct := QD_PROBS[0][i] * 100
+    return el("div", ["class", cls, "id", "qblk-" + i, "data-addr", "" + i, "on:click", "qdisk.sel|" + i], [
+        el("div", ["class", "qket"], [qd_ket(i)]),
+        el("div", ["class", "qword"], [word]),
+        el("div", ["class", "qbits"], [qd_bits(qd_pattern(b[i])) + " · " + fixed(pct, 1) + "%"]),
+        el("div", ["class", "qbar"], [el("div", ["style", "width:" + fixed(pct, 1) + "%"], [])])])
+}
+def qd_show() {
+    kids := []
+    i := 0
+    while (i < QD_N) { kids <- qd_block_view(i); i := i + 1 }
+    set_children("qgrid", kids)
+    set_text("qstat", QD_STAT[0])
+    # 元のアプリにある指標 (表示だけ)
+    pats := []
+    i := 0
+    while (i < QD_N) { pats <- qd_pattern(QD_BLOCKS[0][i]); i := i + 1 }
+    st := disk_state(pats, 8)
+    set_text("qinfo", "ビット列を振幅に見立てたときの、選んだブロックの重み |a|² = " + fixed(cache_hit_prob(st, QD_ADDR[0]), 3)
+        + "\nJones 多項式 (三葉結び目) の熱の重み |V(e^−β)|, β = 1: " + fixed(jones_thermal(1), 4)
+        + "\nガンマ関数の部分積分 Γ(5+1) = 5·Γ(5) = " + gamma_ibp(5)
+        + "\n不確定性の下限 Δデータ ≥ ħ / (2·Δ番地), Δ番地 = 2, ħ = 1: " + fixed(uncertainty_bound(2, 1), 2)
+        + "\n(これらは元のアプリの式の値を出しているだけで、動作には使っていません)")
+    ledger_show()
+}
+def qd_op(op, detail) {
+    QD_STAT[0] = "ノイマン型の命令 " + op + " → 量子ゲート " + revise_op(op) + "\n" + detail
+}
+# いまの行 (最後の改行より後ろ) を、前後の空白を除いて返す
+def qd_current_line() {
+    m := MSG[0]
+    cut := last_index_of(m, "\n")
+    return trim(substr(m, cut + 1, len(m)))
+}
+def qd_view() {
+    return [
+        el("div", ["class", "stat", "style", "margin-bottom:8px"], [
+            "⚠ ", el("b", [], ["本物の量子計算機ではありません。"]), "量子状態（振幅）を数として計算する、ふつうの計算機の上での模擬です。電子の量子状態は使っていません。記憶媒体は、この端末のふつうの保存領域（ハードディスクや SSD、スマートフォンの内蔵記憶）です。", el("br", [], []),
+            "16 個のブロックに語を保存し、番地を 4 量子ビットのレジスタの模擬で扱います。ノイマン型の命令は、リバイザが量子ゲートに書き換えます。"]),
+        el("div", ["class", "qgrid", "id", "qgrid"], []),
+        el("div", ["class", "row", "style", "margin-top:8px"], [
+            el("button", ["id", "qwrite", "on:click", "qdisk.write"], ["WRITE → NOT（いまの行を書き込む）"]),
+            el("button", ["class", "sec", "id", "qfetch", "on:click", "qdisk.fetch"], ["FETCH → HADAMARD（重ね合わせ）"]),
+            el("button", ["class", "sec", "id", "qsearch", "on:click", "qdisk.search"], ["SEARCH → GROVER（打ちかけの語で探す）"]),
+            el("button", ["id", "qread", "on:click", "qdisk.read"], ["READ → MEASURE（測定して入力欄へ）"]),
+            el("button", ["class", "sec", "id", "qevict", "on:click", "qdisk.evict"], ["EVICT → RESET（選んだブロックを消す）"])]),
+        el("div", ["class", "stat", "id", "qstat", "style", "margin-top:6px;white-space:pre-wrap"], [""]),
+        el("details", ["style", "margin-top:6px"], [
+            el("summary", ["class", "stat"], ["元のアプリ（量子キャッシュ・ディスク）の指標"]),
+            el("div", ["class", "stat", "id", "qinfo", "style", "white-space:pre-wrap"], [""])])]
+}
+def qd_mount() {
+    # 記憶媒体からの読み込みは起動のときの 1 回だけ (入れ直したときに古い内容へ戻さない)
+    saved := nil
+    if (QD_LOADED[0] == 0) { saved := stored_get("qdisk") }
+    QD_LOADED[0] = 1
+    if (saved != nil) {
+        parts := split(saved, QD_SEP)
+        if (len(parts) == QD_N) { QD_BLOCKS[0] = parts }
+    }
+    qd_show()
+}
+def qd_stop() { return 0 }
+def qd_event(name, a, v) {
+    b := QD_BLOCKS[0]
+    if (name == "sel") {
+        QD_ADDR[0] = to_num(a)
+        QD_PROBS[0] = qd_address(QD_ADDR[0])
+        QD_STAT[0] = "番地 " + qd_ket(QD_ADDR[0]) + " を選びました (|0000⟩ から、1 のビットに NOT をかけて作ります)。"
+    }
+    else if (name == "write") {
+        line := qd_current_line()
+        if (len(line) == 0) {
+            qd_op("WRITE", "書き込む語がありません。入力欄のいまの行に何か書いてください。")
+        } else {
+            b[QD_ADDR[0]] = line
+            QD_PROBS[0] = qd_address(QD_ADDR[0])
+            qd_save()
+            qd_op("WRITE", "番地 " + qd_ket(QD_ADDR[0]) + " に「" + line + "」を書き込み、記憶媒体に保存しました。")
+        }
+    }
+    else if (name == "fetch") {
+        QD_PROBS[0] = qd_fetch()
+        qd_op("FETCH", "4 つの量子ビットすべてに H をかけ、16 ブロックを同じ確率 (" + fixed(100 / QD_N, 2) + "%) の重ね合わせにしました。")
+    }
+    else if (name == "search") {
+        needle := cur_prefix()
+        mark := qd_mark(b, needle)
+        if (len(needle) == 0) {
+            qd_op("SEARCH", "探す手がかりがありません。入力欄に語の頭の文字を打ってください。")
+        } else if (mark < 0) {
+            qd_op("SEARCH", "「" + needle + "」で始まるブロックがありません。状態は変えません。")
+        } else {
+            amp := grover(QD_NQ, mark)
+            p := []
+            i := 0
+            while (i < QD_N) { p <- amp[i] * amp[i]; i := i + 1 }
+            QD_PROBS[0] = p
+            qd_op("SEARCH", "「" + needle + "」で始まるブロック " + qd_ket(mark) + " に印を付け、振幅の増幅を " + grover_iters(QD_NQ) + " 回行いました。このブロックが測定で出る確率は " + fixed(p[mark] * 100, 1) + "% です。\n(印は探す前に、ふつうの比較で決めています。量子計算による速さの得はありません)")
+        }
+    }
+    else if (name == "read") {
+        idx := qd_sample(QD_PROBS[0], qd_rand())
+        was := QD_PROBS[0][idx]
+        QD_ADDR[0] = idx
+        QD_PROBS[0] = qd_basis(idx)
+        if (len(b[idx]) == 0) {
+            qd_op("READ", "測定の結果は " + qd_ket(idx) + " (確率 " + fixed(was * 100, 1) + "%) でした。空のブロックなので、入力欄には何も足しません。")
+        } else {
+            pre := cur_prefix()
+            m := MSG[0]
+            MSG[0] = substr(m, 0, len(m) - len(pre)) + upper(b[idx]) + " "
+            commit("qdisk", qd_ket(idx) + " = " + b[idx])
+            render()
+            qd_op("READ", "測定の結果は " + qd_ket(idx) + " (確率 " + fixed(was * 100, 1) + "%) でした。「" + b[idx] + "」を入力欄に入れました。測定したので、状態はこの番地に確定しました。")
+        }
+    }
+    else if (name == "evict") {
+        old := b[QD_ADDR[0]]
+        b[QD_ADDR[0]] = ""
+        qd_save()
+        gone := qd_ket(QD_ADDR[0])
+        QD_ADDR[0] = 0
+        QD_PROBS[0] = qd_basis(0)
+        if (len(old) == 0) { qd_op("EVICT", gone + " はもともと空でした。レジスタを |0000⟩ に戻しました。") } else { qd_op("EVICT", gone + " の「" + old + "」を消し、レジスタを |0000⟩ に戻しました。") }
+    }
+    qd_show()
+}
+plugin_register("qdisk", "💽 量子キャッシュ・ディスク", "記憶媒体のブロックを、量子レジスタの模擬で読み書きする", qd_view, qd_mount, qd_event, qd_stop)

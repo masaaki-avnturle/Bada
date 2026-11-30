@@ -50,6 +50,14 @@
   label{font-size:12px;color:var(--dim)}
   .val{color:var(--cyan);font-family:var(--mono)}
   .stat{font-family:var(--mono);font-size:12px;color:var(--dim)}
+  .qgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .qblk{background:#0c1a2e;border:1px solid var(--line);border-radius:8px;padding:6px;cursor:pointer;min-width:0}
+  .qblk.sel{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+  .qket{font-family:var(--mono);font-size:11px;color:var(--dim)}
+  .qword{font-family:var(--mono);font-size:13px;color:var(--cyan);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .qbits{font-family:var(--mono);font-size:9.5px;color:var(--dim);overflow:hidden;white-space:nowrap}
+  .qbar{height:5px;border-radius:3px;background:#06090f;margin-top:4px;overflow:hidden}
+  .qbar>div{height:100%;background:linear-gradient(90deg,var(--cyan),var(--gold))}
   footer{color:var(--dim);font-size:11px;padding:12px;text-align:center;border-top:1px solid var(--line)}
 </style>
 </head>
@@ -2970,6 +2978,174 @@ def th_sentence(word) {
 }
 
 # ============================================================
+# qdisk.bada -- 量子キャッシュ・ディスクの中核 (純 Bada)
+#
+# bada_webos/apps/hologram/lib/qcache.bada (別の方言の Bada) を、この処理系の Bada に移したもの。
+#   - 記憶媒体のブロックのビット列を、量子状態の振幅に見立てる (disk_state)
+#   - ノイマン型の命令を量子ゲートに書き換える (revise_op):
+#       READ→MEASURE  WRITE→NOT  FETCH→HADAMARD  EVICT→RESET  SEARCH→GROVER
+#   - グローバーの振幅増幅で、印を付けたブロックの確率を上げる (grover)
+#   - 三葉結び目の Jones 多項式の熱の重み・ガンマ関数の部分積分・不確定性の下限 (表示用の値)
+# 番地のレジスタ (4 量子ビット = 16 ブロック) は、Bada の量子の命令 qubit / H / X / Measure で動かす。
+#
+# すべて、ふつうの計算機の上での数の計算による模擬である。本物の量子計算機ではなく、
+# 電子の量子状態も使っていない。
+# ============================================================
+
+QD_NQ := 4
+QD_N := 16
+
+def popcount(p, nbits) {
+    c := 0
+    i := 0
+    while (i < nbits) {
+        if (floor(p / ipow(2, i)) % 2 == 1) { c := c + 1 }
+        i := i + 1
+    }
+    return c
+}
+# ブロックのビット列 → 正規化した振幅 (二乗の和 = 1)
+def disk_state(patterns, nbits) {
+    n := len(patterns)
+    raw := []
+    ssum := 0
+    i := 0
+    while (i < n) {
+        w := 1 + popcount(patterns[i], nbits)
+        raw <- w
+        ssum := ssum + w * w
+        i := i + 1
+    }
+    norm := sqrt(ssum)
+    if (norm == 0) { norm := 1 }
+    out := []
+    i := 0
+    while (i < n) { out <- raw[i] / norm; i := i + 1 }
+    return out
+}
+def cache_hit_prob(state, idx) { return state[idx] * state[idx] }
+
+# リバイザ: ノイマン型の命令 → 量子ゲート
+def revise_op(op) {
+    if (op == "READ") { return "MEASURE" }
+    if (op == "WRITE") { return "NOT" }
+    if (op == "FETCH") { return "HADAMARD" }
+    if (op == "EVICT") { return "RESET" }
+    if (op == "SEARCH") { return "GROVER" }
+    return op
+}
+def grover_iters(nq) { return floor(PI / 4 * sqrt(ipow(2, nq))) }
+# グローバーの振幅増幅 (2^nq 個の状態)。印を付けた番号の振幅を返す配列
+def grover(nq, marked) {
+    bign := ipow(2, nq)
+    amp := []
+    a0 := 1 / sqrt(bign)
+    i := 0
+    while (i < bign) { amp <- a0; i := i + 1 }
+    iters := grover_iters(nq)
+    k := 0
+    while (k < iters) {
+        amp[marked] = 0 - amp[marked]
+        s := 0
+        i := 0
+        while (i < bign) { s := s + amp[i]; i := i + 1 }
+        mean := s / bign
+        i := 0
+        while (i < bign) { amp[i] = 2 * mean - amp[i]; i := i + 1 }
+        k := k + 1
+    }
+    return amp
+}
+# 三葉結び目の Jones 多項式 V(t) = t + t^3 − t^4 の、t = e^(−β) での絶対値
+def jones_thermal(beta) {
+    t := exp(0 - beta)
+    return abs(t + t * t * t - t * t * t * t)
+}
+# ガンマ関数の部分積分の関係 Γ(z+1) = z·Γ(z) (整数)
+def gamma_ibp(z) {
+    r := 1
+    k := 2
+    while (k <= z - 1) { r := r * k; k := k + 1 }
+    return z * r
+}
+# 不確定性の下限 Δ番地 · Δデータ ≥ ħ/2
+def uncertainty_bound(d_addr, hbar) {
+    d := d_addr
+    if (d <= 0) { d := 0.0001 }
+    return hbar / (2 * d)
+}
+
+# ---- 番地のレジスタ (Bada の量子の命令で動かす) ----
+def probs_of(reg) {
+    m := Measure(reg)
+    out := []
+    i := 0
+    while (i < len(m)) { out <- m[i]; i := i + 1 }
+    return out
+}
+# FETCH → HADAMARD: 全ブロックの重ね合わせ
+def qd_fetch() {
+    reg := qubit(QD_NQ)
+    q := 0
+    while (q < QD_NQ) { reg := H(reg, q); q := q + 1 }
+    return probs_of(reg)
+}
+# WRITE → NOT: |0000⟩ から、番地の 1 のビットに X (NOT) をかけて番地を作る
+def qd_address(addr) {
+    reg := qubit(QD_NQ)
+    q := 0
+    while (q < QD_NQ) {
+        if (bit(addr, q) == 1) { reg := X(reg, q) }
+        q := q + 1
+    }
+    return probs_of(reg)
+}
+def qd_basis(addr) {
+    p := zeros(QD_N)
+    p[addr] = 1
+    return p
+}
+def qd_ket(addr) {
+    s := ""
+    q := QD_NQ - 1
+    while (q >= 0) { s := s + bit(addr, q); q := q - 1 }
+    return "|" + s + "⟩"
+}
+# READ → MEASURE: 確率に従って 1 つ選ぶ (u は 0 以上 1 未満の乱数)
+def qd_sample(probs, u) {
+    acc := 0
+    i := 0
+    while (i < len(probs)) {
+        acc := acc + probs[i]
+        if (u < acc) { return i }
+        i := i + 1
+    }
+    return len(probs) - 1
+}
+# ブロックの文字列 → 8 ビットのビット列 (空なら 0)
+def qd_pattern(text) {
+    if (len(text) == 0) { return 0 }
+    return fnv(text) % 256
+}
+def qd_bits(p) {
+    s := ""
+    q := 7
+    while (q >= 0) { s := s + bit(p, q); q := q - 1 }
+    return s
+}
+# SEARCH の印: 接頭辞で始まる最初のブロック (無ければ −1)。印は探す前に古典的に決まる
+def qd_mark(blocks, needle) {
+    pre := lower(needle)
+    if (len(pre) == 0) { return 0 - 1 }
+    i := 0
+    while (i < len(blocks)) {
+        if (len(blocks[i]) > 0 && str_find(lower(blocks[i]), pre) == 0) { return i }
+        i := i + 1
+    }
+    return 0 - 1
+}
+
+# ============================================================
 # app.bada -- Ω-Telepathy 本体 (純 Bada)
 #
 # 画面の組み立て・入力の処理・プラグインの管理を Bada で行う。
@@ -3008,7 +3184,7 @@ def ledger_show() {
     lines := []
     i := max2(0, len(tail) - 5)
     while (i < len(tail)) { lines <- "  " + (i + 1) + ". " + tail[i]; i := i + 1 }
-    s := "確定した入力を、消せない台帳に順に書き足しています: " + len(Omega) + " 件"
+    s := "確定した入力と量子レジスタの測定を、消せない台帳に順に書き足しています: " + len(Omega) + " 件"
     if (len(lines) > 0) { s := s + "\n" + join(lines, "\n") }
     set_text("ledger", s)
 }
@@ -3204,13 +3380,24 @@ def tail_view() {
         el("div", ["class", "card"], [
             el("h3", [], ["📒 追記専用の台帳（Bada の tuplespace）"]),
             el("div", ["class", "stat", "id", "ledger", "style", "white-space:pre-wrap"], [""]),
-            el("div", ["class", "stat", "style", "margin-top:4px"], ["このアプリの中身（符号化・入力・プラグイン・画面の組み立て）は、量子プログラミング言語 Bada で書かれ、Bada の処理系の上で動いています。量子計算機は使っていません。"])])]
+            el("div", ["class", "stat", "style", "margin-top:4px"], ["このアプリの中身（符号化・入力・プラグイン・画面の組み立て）は、量子プログラミング言語 Bada で書かれ、Bada の処理系の上で動いています。量子計算機は使っていません（量子レジスタは数の計算による模擬です）。"])])]
 }
 
 # ---- プラグイン ----
 # [id, 名前, ひとこと, 画面を返す関数, 画面ができた後に呼ぶ関数, 出来事を受ける関数, 止める関数]
 PLUGINS := []
 PLUGINS_OFF := [[]]
+# 記憶媒体から読み出した値 [[キー, 値], …] (起動のときにホストから渡される)
+STORED := [[]]
+def stored_get(key) {
+    st := STORED[0]
+    i := 0
+    while (i < len(st)) {
+        if (st[i][0] == key) { return st[i][1] }
+        i := i + 1
+    }
+    return nil
+}
 def plugin_register(id, name, desc, view_fn, mount_fn, event_fn, stop_fn) {
     PLUGINS <- [id, name, desc, view_fn, mount_fn, event_fn, stop_fn]
 }
@@ -3266,6 +3453,7 @@ def plugin_toggle(id, on) {
 
 # ---- 出来事 ----
 def host_init(stored) {
+    STORED[0] = stored
     i := 0
     while (i < len(stored)) {
         if (stored[i][0] == "plugins_off") { PLUGINS_OFF[0] = split(stored[i][1], ",") }
@@ -3798,6 +3986,161 @@ def sl_event(name, a, v) {
     else if (name == "stop") { sl_stop() }
 }
 plugin_register("silent", "🤫 Ω-Silent Talk", "声を出さずに、口の形の並びで語を入れる", sl_view, sl_mount, sl_event, sl_stop)
+
+# ============================================================
+# plugin_qdisk.bada -- プラグイン: 量子キャッシュ・ディスク (純 Bada)
+# 端末の記憶媒体に 16 ブロックの語を保存し、番地を 4 量子ビットのレジスタの模擬で扱う。
+# ============================================================
+
+QD_BLOCKS := [["hello", "help", "water", "yes", "no", "please", "thank you", "stop", "", "", "", "", "", "", "", ""]]
+QD_ADDR := [0]
+QD_PROBS := [qd_basis(0)]
+QD_SEED := [0]
+QD_STAT := ["ブロックを選ぶか、命令のボタンを押してください。"]
+QD_SEP := chr(31)
+QD_LOADED := [0]
+
+def qd_rand() {
+    if (QD_SEED[0] == 0) { QD_SEED[0] = NOW[0] % 4294967296 + 1 }
+    QD_SEED[0] = (QD_SEED[0] * 1664525 + 1013904223) % 4294967296
+    return QD_SEED[0] / 4294967296
+}
+def qd_save() { emit(["store", "qdisk", join(QD_BLOCKS[0], QD_SEP)]) }
+def qd_block_view(i) {
+    b := QD_BLOCKS[0]
+    word := b[i]
+    cls := "qblk"
+    if (i == QD_ADDR[0]) { cls := "qblk sel" }
+    if (len(word) == 0) { word := "(空)" }
+    pct := QD_PROBS[0][i] * 100
+    return el("div", ["class", cls, "id", "qblk-" + i, "data-addr", "" + i, "on:click", "qdisk.sel|" + i], [
+        el("div", ["class", "qket"], [qd_ket(i)]),
+        el("div", ["class", "qword"], [word]),
+        el("div", ["class", "qbits"], [qd_bits(qd_pattern(b[i])) + " · " + fixed(pct, 1) + "%"]),
+        el("div", ["class", "qbar"], [el("div", ["style", "width:" + fixed(pct, 1) + "%"], [])])])
+}
+def qd_show() {
+    kids := []
+    i := 0
+    while (i < QD_N) { kids <- qd_block_view(i); i := i + 1 }
+    set_children("qgrid", kids)
+    set_text("qstat", QD_STAT[0])
+    # 元のアプリにある指標 (表示だけ)
+    pats := []
+    i := 0
+    while (i < QD_N) { pats <- qd_pattern(QD_BLOCKS[0][i]); i := i + 1 }
+    st := disk_state(pats, 8)
+    set_text("qinfo", "ビット列を振幅に見立てたときの、選んだブロックの重み |a|² = " + fixed(cache_hit_prob(st, QD_ADDR[0]), 3)
+        + "\nJones 多項式 (三葉結び目) の熱の重み |V(e^−β)|, β = 1: " + fixed(jones_thermal(1), 4)
+        + "\nガンマ関数の部分積分 Γ(5+1) = 5·Γ(5) = " + gamma_ibp(5)
+        + "\n不確定性の下限 Δデータ ≥ ħ / (2·Δ番地), Δ番地 = 2, ħ = 1: " + fixed(uncertainty_bound(2, 1), 2)
+        + "\n(これらは元のアプリの式の値を出しているだけで、動作には使っていません)")
+    ledger_show()
+}
+def qd_op(op, detail) {
+    QD_STAT[0] = "ノイマン型の命令 " + op + " → 量子ゲート " + revise_op(op) + "\n" + detail
+}
+# いまの行 (最後の改行より後ろ) を、前後の空白を除いて返す
+def qd_current_line() {
+    m := MSG[0]
+    cut := last_index_of(m, "\n")
+    return trim(substr(m, cut + 1, len(m)))
+}
+def qd_view() {
+    return [
+        el("div", ["class", "stat", "style", "margin-bottom:8px"], [
+            "⚠ ", el("b", [], ["本物の量子計算機ではありません。"]), "量子状態（振幅）を数として計算する、ふつうの計算機の上での模擬です。電子の量子状態は使っていません。記憶媒体は、この端末のふつうの保存領域（ハードディスクや SSD、スマートフォンの内蔵記憶）です。", el("br", [], []),
+            "16 個のブロックに語を保存し、番地を 4 量子ビットのレジスタの模擬で扱います。ノイマン型の命令は、リバイザが量子ゲートに書き換えます。"]),
+        el("div", ["class", "qgrid", "id", "qgrid"], []),
+        el("div", ["class", "row", "style", "margin-top:8px"], [
+            el("button", ["id", "qwrite", "on:click", "qdisk.write"], ["WRITE → NOT（いまの行を書き込む）"]),
+            el("button", ["class", "sec", "id", "qfetch", "on:click", "qdisk.fetch"], ["FETCH → HADAMARD（重ね合わせ）"]),
+            el("button", ["class", "sec", "id", "qsearch", "on:click", "qdisk.search"], ["SEARCH → GROVER（打ちかけの語で探す）"]),
+            el("button", ["id", "qread", "on:click", "qdisk.read"], ["READ → MEASURE（測定して入力欄へ）"]),
+            el("button", ["class", "sec", "id", "qevict", "on:click", "qdisk.evict"], ["EVICT → RESET（選んだブロックを消す）"])]),
+        el("div", ["class", "stat", "id", "qstat", "style", "margin-top:6px;white-space:pre-wrap"], [""]),
+        el("details", ["style", "margin-top:6px"], [
+            el("summary", ["class", "stat"], ["元のアプリ（量子キャッシュ・ディスク）の指標"]),
+            el("div", ["class", "stat", "id", "qinfo", "style", "white-space:pre-wrap"], [""])])]
+}
+def qd_mount() {
+    # 記憶媒体からの読み込みは起動のときの 1 回だけ (入れ直したときに古い内容へ戻さない)
+    saved := nil
+    if (QD_LOADED[0] == 0) { saved := stored_get("qdisk") }
+    QD_LOADED[0] = 1
+    if (saved != nil) {
+        parts := split(saved, QD_SEP)
+        if (len(parts) == QD_N) { QD_BLOCKS[0] = parts }
+    }
+    qd_show()
+}
+def qd_stop() { return 0 }
+def qd_event(name, a, v) {
+    b := QD_BLOCKS[0]
+    if (name == "sel") {
+        QD_ADDR[0] = to_num(a)
+        QD_PROBS[0] = qd_address(QD_ADDR[0])
+        QD_STAT[0] = "番地 " + qd_ket(QD_ADDR[0]) + " を選びました (|0000⟩ から、1 のビットに NOT をかけて作ります)。"
+    }
+    else if (name == "write") {
+        line := qd_current_line()
+        if (len(line) == 0) {
+            qd_op("WRITE", "書き込む語がありません。入力欄のいまの行に何か書いてください。")
+        } else {
+            b[QD_ADDR[0]] = line
+            QD_PROBS[0] = qd_address(QD_ADDR[0])
+            qd_save()
+            qd_op("WRITE", "番地 " + qd_ket(QD_ADDR[0]) + " に「" + line + "」を書き込み、記憶媒体に保存しました。")
+        }
+    }
+    else if (name == "fetch") {
+        QD_PROBS[0] = qd_fetch()
+        qd_op("FETCH", "4 つの量子ビットすべてに H をかけ、16 ブロックを同じ確率 (" + fixed(100 / QD_N, 2) + "%) の重ね合わせにしました。")
+    }
+    else if (name == "search") {
+        needle := cur_prefix()
+        mark := qd_mark(b, needle)
+        if (len(needle) == 0) {
+            qd_op("SEARCH", "探す手がかりがありません。入力欄に語の頭の文字を打ってください。")
+        } else if (mark < 0) {
+            qd_op("SEARCH", "「" + needle + "」で始まるブロックがありません。状態は変えません。")
+        } else {
+            amp := grover(QD_NQ, mark)
+            p := []
+            i := 0
+            while (i < QD_N) { p <- amp[i] * amp[i]; i := i + 1 }
+            QD_PROBS[0] = p
+            qd_op("SEARCH", "「" + needle + "」で始まるブロック " + qd_ket(mark) + " に印を付け、振幅の増幅を " + grover_iters(QD_NQ) + " 回行いました。このブロックが測定で出る確率は " + fixed(p[mark] * 100, 1) + "% です。\n(印は探す前に、ふつうの比較で決めています。量子計算による速さの得はありません)")
+        }
+    }
+    else if (name == "read") {
+        idx := qd_sample(QD_PROBS[0], qd_rand())
+        was := QD_PROBS[0][idx]
+        QD_ADDR[0] = idx
+        QD_PROBS[0] = qd_basis(idx)
+        if (len(b[idx]) == 0) {
+            qd_op("READ", "測定の結果は " + qd_ket(idx) + " (確率 " + fixed(was * 100, 1) + "%) でした。空のブロックなので、入力欄には何も足しません。")
+        } else {
+            pre := cur_prefix()
+            m := MSG[0]
+            MSG[0] = substr(m, 0, len(m) - len(pre)) + upper(b[idx]) + " "
+            commit("qdisk", qd_ket(idx) + " = " + b[idx])
+            render()
+            qd_op("READ", "測定の結果は " + qd_ket(idx) + " (確率 " + fixed(was * 100, 1) + "%) でした。「" + b[idx] + "」を入力欄に入れました。測定したので、状態はこの番地に確定しました。")
+        }
+    }
+    else if (name == "evict") {
+        old := b[QD_ADDR[0]]
+        b[QD_ADDR[0]] = ""
+        qd_save()
+        gone := qd_ket(QD_ADDR[0])
+        QD_ADDR[0] = 0
+        QD_PROBS[0] = qd_basis(0)
+        if (len(old) == 0) { qd_op("EVICT", gone + " はもともと空でした。レジスタを |0000⟩ に戻しました。") } else { qd_op("EVICT", gone + " の「" + old + "」を消し、レジスタを |0000⟩ に戻しました。") }
+    }
+    qd_show()
+}
+plugin_register("qdisk", "💽 量子キャッシュ・ディスク", "記憶媒体のブロックを、量子レジスタの模擬で読み書きする", qd_view, qd_mount, qd_event, qd_stop)
 
 </script>
 <!-- ホスト: ブラウザの機能への取り次ぎだけ -->

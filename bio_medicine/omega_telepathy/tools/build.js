@@ -4,7 +4,7 @@
 const fs = require("fs"), path = require("path");
 const root = path.join(__dirname, ".."), src = p => fs.readFileSync(path.join(root, "src", p), "utf8");
 // つなげる順 (後のものが前のものを使う)
-const MODULES = ["lib", "engine", "silent", "thermal", "app", "plugin_thermal", "plugin_silent"];
+const MODULES = ["lib", "engine", "silent", "thermal", "qdisk", "app", "plugin_thermal", "plugin_silent", "plugin_qdisk"];
 const bada = MODULES.map(m => src("bada/" + m + ".bada")).join("\n");
 const parts = { RUNTIME: src("bada.js"), APP: bada, HOST: src("host.js") };
 let html = src("shell.html");

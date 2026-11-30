@@ -1,7 +1,7 @@
 {
   "name": "omega-telepathy",
   "productName": "Omega-Telepathy",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Ω-Telepathy — conceptual BCI thought-typing simulator (sim/art; NOT a real BCI, reads no thoughts, unaffiliated with Neuralink)",
   "author": "Masaaki Yamaguchi",
   "license": "MIT",

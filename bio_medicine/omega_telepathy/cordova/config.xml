@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <!-- Cordova config for the Android APK of Ω-Telepathy. 非医療・非読心・シミュレーション。
      ワークフローが cordova プロジェクトを作成し、この config.xml と ../www を差し込みます。 -->
-<widget id="io.github.masaaki_avnturle.omega_telepathy" version="2.0.0"
+<widget id="io.github.masaaki_avnturle.omega_telepathy" version="2.1.0"
         xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0">
   <name>Omega-Telepathy</name>
   <description>概念BCI「思考タイピング」シミュレータ (シミュレーション/アート・非医療・非読心)</description>

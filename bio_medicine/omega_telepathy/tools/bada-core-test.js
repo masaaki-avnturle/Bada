@@ -85,15 +85,35 @@ const noisy = J("th_analyze(SIG,SC,4,0.25)"), nref = T.analyze(T.simulate(sched,
 ok(noisy[0] === nref.chosen && noisy[4] === nref.reason, "雑音が大きいときの判定と理由も一致", [noisy[0], noisy[4]]);
 ok(q('th_sentence("water") + "|" + th_sentence("tea")') === "I WOULD LIKE SOME WATER.|I WANT TO SAY: TEA.", "選んだ語から文を作る");
 
+// ---- 量子キャッシュ・ディスク (元の bada_webos の qcache.bada と照合) ----
+try {
+  const ref = JSON.parse(cp.execFileSync("python3", [path.join(__dirname, "reference", "qcache_ref.py")], { encoding: "utf8" }).trim().split("\n").pop());
+  const arr = x => JSON.parse(x), close = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-5);
+  ok(close(J("disk_state([0, 3, 255, 16, 7, 1, 0, 128], 8)"), arr(ref[0])), "disk_state: ビット列 → 振幅 が元のアプリと一致");
+  ok(close(J("grover(4, 5)"), arr(ref[1])) && close(J("grover(3, 6)"), arr(ref[2])), "grover: 振幅の増幅が元のアプリと一致");
+  ok(Math.abs(+q("jones_thermal(0.5)") - +ref[3]) < 1e-4 && Math.abs(+q("jones_thermal(1)") - +ref[4]) < 1e-4 && +q("uncertainty_bound(2, 1)") === +ref[5] && +q("gamma_ibp(5)") === +ref[6], "Jones の熱の重み・不確定性の下限・ガンマの部分積分が一致");
+  ok(q('revise_op("READ") + " " + revise_op("WRITE") + " " + revise_op("FETCH") + " " + revise_op("EVICT") + " " + revise_op("SEARCH")') === ref[7], "リバイザの書き換え表が一致 (" + ref[7] + ")");
+} catch (e) { ok(false, "元の qcache.bada との照合を実行できない", String(e.message).slice(0, 300)); }
+const before = +q("len(Omega)"), fetch = J("qd_fetch()"), addr = J("qd_address(11)");
+ok(fetch.length === 16 && fetch.every(p => Math.abs(p - 1 / 16) < 1e-6), "FETCH: Bada の qubit と H で、16 状態が等確率になる");
+ok(addr.every((p, i) => Math.abs(p - (i === 11 ? 1 : 0)) < 1e-9) && q("qd_ket(11)") === "|1011⟩", "番地: Bada の X (NOT) で |1011⟩ = 11 番だけが確率 1 になる");
+ok(+q("len(Omega)") === before + 2, "レジスタの測定は、Bada の台帳に 1 件ずつ追記される");
+const g = J("grover(4, 9)"); ok(Math.abs(g.reduce((a, v) => a + v * v, 0) - 1) < 1e-5 && g[9] * g[9] > 0.95, "増幅しても確率の和は 1 のまま、印のブロックは 95% を超える", g[9] * g[9]);
+ok(+q("qd_sample([0.1, 0.2, 0.7], 0.05)") === 0 && +q("qd_sample([0.1, 0.2, 0.7], 0.25)") === 1 && +q("qd_sample([0.1, 0.2, 0.7], 0.999)") === 2, "測定: 確率に従って 1 つ選ぶ");
+ok(+q('qd_mark(["hello", "", "Water"], "wa")') === 2 && +q('qd_mark(["hello", ""], "x")') === -1 && +q('qd_mark(["hello"], "")') === -1, "SEARCH の印: 接頭辞で始まる最初のブロック");
+
 // ---- アプリ (画面なしで出来事を流す) ----
 const ev = (h, a, v) => JSON.parse(q("dispatch(" + JSON.stringify(h) + "," + JSON.stringify(a) + "," + JSON.stringify(v) + ",1700000000000)"));
 const init = JSON.parse(q('dispatch("host.init",[],"",1700000000000)'));
 ok(init[0][0] === "children" && init[0][1] === "root" && init[0][2].length === 5, "host.init で画面の部品 (5 枚) を返す");
+const led0 = +q("len(Omega)");
 "HI".split("").forEach(c => ev("core.keydown", c, "BODY")); ev("core.keydown", "Enter", "BODY"); ev("core.key", "0", "");
-ok(q("MSG[0]") === "HI\nA" && +q("len(Omega)") === 1, "キーの出来事で複数行を書け、確定した語が台帳に 1 件入る", q("MSG[0]"));
+ok(q("MSG[0]") === "HI\nA" && +q("len(Omega)") === led0 + 1, "キーの出来事で複数行を書け、確定した語が台帳に 1 件入る", q("MSG[0]"));
 ok(ev("core.keydown", "Enter", "BUTTON").length === 0 && ev("core.keydown", "x", "INPUT").length === 0, "ボタンの上の Enter・入力欄の中の文字は、入力として扱わない");
 "OEC".split("").forEach(v => ev("silent.vis", v, ""));
-ok(q("MSG[0]") === "HI\nAHELLO" && +q("len(Omega)") === 2, "Silent Talk の出来事 (お→え→閉じ) で hello が入り、台帳に書かれる", q("MSG[0]"));
+ok(q("MSG[0]") === "HI\nAHELLO" && +q("len(Omega)") === led0 + 2, "Silent Talk の出来事 (お→え→閉じ) で hello が入り、台帳に書かれる", q("MSG[0]"));
 ev("core.plugin", "silent", "0"); "OEC".split("").forEach(v => ev("silent.vis", v, ""));
 ok(q("MSG[0]") === "HI\nAHELLO", "切ったプラグインには出来事が届かない");
+ev("core.clear", "", ""); "he".split("").forEach(c => ev("core.keydown", c, "BODY")); ev("qdisk.search", "", ""); ev("qdisk.read", "", "");
+ok(/^(HELLO|HELP|WATER|YES|NO|PLEASE|THANK YOU|STOP) $|^HE$/.test(q("MSG[0]")), "量子キャッシュ・ディスク: SEARCH → READ で、測定されたブロックの語が入力欄に入る (空のブロックなら何も足さない)", q("MSG[0]"));
 console.log(pass + " passed, " + fail + " failed"); process.exit(fail ? 1 : 0);

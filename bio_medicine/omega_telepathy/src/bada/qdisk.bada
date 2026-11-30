@@ -1,0 +1,167 @@
+# ============================================================
+# qdisk.bada -- 量子キャッシュ・ディスクの中核 (純 Bada)
+#
+# bada_webos/apps/hologram/lib/qcache.bada (別の方言の Bada) を、この処理系の Bada に移したもの。
+#   - 記憶媒体のブロックのビット列を、量子状態の振幅に見立てる (disk_state)
+#   - ノイマン型の命令を量子ゲートに書き換える (revise_op):
+#       READ→MEASURE  WRITE→NOT  FETCH→HADAMARD  EVICT→RESET  SEARCH→GROVER
+#   - グローバーの振幅増幅で、印を付けたブロックの確率を上げる (grover)
+#   - 三葉結び目の Jones 多項式の熱の重み・ガンマ関数の部分積分・不確定性の下限 (表示用の値)
+# 番地のレジスタ (4 量子ビット = 16 ブロック) は、Bada の量子の命令 qubit / H / X / Measure で動かす。
+#
+# すべて、ふつうの計算機の上での数の計算による模擬である。本物の量子計算機ではなく、
+# 電子の量子状態も使っていない。
+# ============================================================
+
+QD_NQ := 4
+QD_N := 16
+
+def popcount(p, nbits) {
+    c := 0
+    i := 0
+    while (i < nbits) {
+        if (floor(p / ipow(2, i)) % 2 == 1) { c := c + 1 }
+        i := i + 1
+    }
+    return c
+}
+# ブロックのビット列 → 正規化した振幅 (二乗の和 = 1)
+def disk_state(patterns, nbits) {
+    n := len(patterns)
+    raw := []
+    ssum := 0
+    i := 0
+    while (i < n) {
+        w := 1 + popcount(patterns[i], nbits)
+        raw <- w
+        ssum := ssum + w * w
+        i := i + 1
+    }
+    norm := sqrt(ssum)
+    if (norm == 0) { norm := 1 }
+    out := []
+    i := 0
+    while (i < n) { out <- raw[i] / norm; i := i + 1 }
+    return out
+}
+def cache_hit_prob(state, idx) { return state[idx] * state[idx] }
+
+# リバイザ: ノイマン型の命令 → 量子ゲート
+def revise_op(op) {
+    if (op == "READ") { return "MEASURE" }
+    if (op == "WRITE") { return "NOT" }
+    if (op == "FETCH") { return "HADAMARD" }
+    if (op == "EVICT") { return "RESET" }
+    if (op == "SEARCH") { return "GROVER" }
+    return op
+}
+def grover_iters(nq) { return floor(PI / 4 * sqrt(ipow(2, nq))) }
+# グローバーの振幅増幅 (2^nq 個の状態)。印を付けた番号の振幅を返す配列
+def grover(nq, marked) {
+    bign := ipow(2, nq)
+    amp := []
+    a0 := 1 / sqrt(bign)
+    i := 0
+    while (i < bign) { amp <- a0; i := i + 1 }
+    iters := grover_iters(nq)
+    k := 0
+    while (k < iters) {
+        amp[marked] = 0 - amp[marked]
+        s := 0
+        i := 0
+        while (i < bign) { s := s + amp[i]; i := i + 1 }
+        mean := s / bign
+        i := 0
+        while (i < bign) { amp[i] = 2 * mean - amp[i]; i := i + 1 }
+        k := k + 1
+    }
+    return amp
+}
+# 三葉結び目の Jones 多項式 V(t) = t + t^3 − t^4 の、t = e^(−β) での絶対値
+def jones_thermal(beta) {
+    t := exp(0 - beta)
+    return abs(t + t * t * t - t * t * t * t)
+}
+# ガンマ関数の部分積分の関係 Γ(z+1) = z·Γ(z) (整数)
+def gamma_ibp(z) {
+    r := 1
+    k := 2
+    while (k <= z - 1) { r := r * k; k := k + 1 }
+    return z * r
+}
+# 不確定性の下限 Δ番地 · Δデータ ≥ ħ/2
+def uncertainty_bound(d_addr, hbar) {
+    d := d_addr
+    if (d <= 0) { d := 0.0001 }
+    return hbar / (2 * d)
+}
+
+# ---- 番地のレジスタ (Bada の量子の命令で動かす) ----
+def probs_of(reg) {
+    m := Measure(reg)
+    out := []
+    i := 0
+    while (i < len(m)) { out <- m[i]; i := i + 1 }
+    return out
+}
+# FETCH → HADAMARD: 全ブロックの重ね合わせ
+def qd_fetch() {
+    reg := qubit(QD_NQ)
+    q := 0
+    while (q < QD_NQ) { reg := H(reg, q); q := q + 1 }
+    return probs_of(reg)
+}
+# WRITE → NOT: |0000⟩ から、番地の 1 のビットに X (NOT) をかけて番地を作る
+def qd_address(addr) {
+    reg := qubit(QD_NQ)
+    q := 0
+    while (q < QD_NQ) {
+        if (bit(addr, q) == 1) { reg := X(reg, q) }
+        q := q + 1
+    }
+    return probs_of(reg)
+}
+def qd_basis(addr) {
+    p := zeros(QD_N)
+    p[addr] = 1
+    return p
+}
+def qd_ket(addr) {
+    s := ""
+    q := QD_NQ - 1
+    while (q >= 0) { s := s + bit(addr, q); q := q - 1 }
+    return "|" + s + "⟩"
+}
+# READ → MEASURE: 確率に従って 1 つ選ぶ (u は 0 以上 1 未満の乱数)
+def qd_sample(probs, u) {
+    acc := 0
+    i := 0
+    while (i < len(probs)) {
+        acc := acc + probs[i]
+        if (u < acc) { return i }
+        i := i + 1
+    }
+    return len(probs) - 1
+}
+# ブロックの文字列 → 8 ビットのビット列 (空なら 0)
+def qd_pattern(text) {
+    if (len(text) == 0) { return 0 }
+    return fnv(text) % 256
+}
+def qd_bits(p) {
+    s := ""
+    q := 7
+    while (q >= 0) { s := s + bit(p, q); q := q - 1 }
+    return s
+}
+# SEARCH の印: 接頭辞で始まる最初のブロック (無ければ −1)。印は探す前に古典的に決まる
+def qd_mark(blocks, needle) {
+    pre := lower(needle)
+    if (len(pre) == 0) { return 0 - 1 }
+    i := 0
+    while (i < len(blocks)) {
+        if (len(blocks[i]) > 0 && str_find(lower(blocks[i]), pre) == 0) { return i }
+        i := i + 1
+    }
+    return 0 - 1
+}

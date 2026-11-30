@@ -37,7 +37,7 @@ def ledger_show() {
     lines := []
     i := max2(0, len(tail) - 5)
     while (i < len(tail)) { lines <- "  " + (i + 1) + ". " + tail[i]; i := i + 1 }
-    s := "確定した入力を、消せない台帳に順に書き足しています: " + len(Omega) + " 件"
+    s := "確定した入力と量子レジスタの測定を、消せない台帳に順に書き足しています: " + len(Omega) + " 件"
     if (len(lines) > 0) { s := s + "\n" + join(lines, "\n") }
     set_text("ledger", s)
 }
@@ -233,13 +233,24 @@ def tail_view() {
         el("div", ["class", "card"], [
             el("h3", [], ["📒 追記専用の台帳（Bada の tuplespace）"]),
             el("div", ["class", "stat", "id", "ledger", "style", "white-space:pre-wrap"], [""]),
-            el("div", ["class", "stat", "style", "margin-top:4px"], ["このアプリの中身（符号化・入力・プラグイン・画面の組み立て）は、量子プログラミング言語 Bada で書かれ、Bada の処理系の上で動いています。量子計算機は使っていません。"])])]
+            el("div", ["class", "stat", "style", "margin-top:4px"], ["このアプリの中身（符号化・入力・プラグイン・画面の組み立て）は、量子プログラミング言語 Bada で書かれ、Bada の処理系の上で動いています。量子計算機は使っていません（量子レジスタは数の計算による模擬です）。"])])]
 }
 
 # ---- プラグイン ----
 # [id, 名前, ひとこと, 画面を返す関数, 画面ができた後に呼ぶ関数, 出来事を受ける関数, 止める関数]
 PLUGINS := []
 PLUGINS_OFF := [[]]
+# 記憶媒体から読み出した値 [[キー, 値], …] (起動のときにホストから渡される)
+STORED := [[]]
+def stored_get(key) {
+    st := STORED[0]
+    i := 0
+    while (i < len(st)) {
+        if (st[i][0] == key) { return st[i][1] }
+        i := i + 1
+    }
+    return nil
+}
 def plugin_register(id, name, desc, view_fn, mount_fn, event_fn, stop_fn) {
     PLUGINS <- [id, name, desc, view_fn, mount_fn, event_fn, stop_fn]
 }
@@ -295,6 +306,7 @@ def plugin_toggle(id, on) {
 
 # ---- 出来事 ----
 def host_init(stored) {
+    STORED[0] = stored
     i := 0
     while (i < len(stored)) {
         if (stored[i][0] == "plugins_off") { PLUGINS_OFF[0] = split(stored[i][1], ",") }
