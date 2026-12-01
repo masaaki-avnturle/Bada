@@ -28,10 +28,34 @@ const { chromium } = require("playwright"), path = require("path");
     ok(/書き込む語がありません/.test(await stat()), "書き込む語が無ければ、何もしない");
     await p.keyboard.type("zz"); await p.click("#qsearch");
     ok(/で始まるブロックがありません/.test(await stat()), "当てはまるブロックが無ければ、状態を変えない");
+    // ---- 量子回路の配線 (逆リバイザ) ----
+    const cstat = () => p.locator("#qcstat").innerText(), ink = () => p.evaluate(() => { const c = document.getElementById("qcirc"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i + 2] < 120) n++; return n; });
+    await p.click("#qcclear"); const ink0 = await ink();
+    await p.click("#qcrun"); ok(/配線が空です/.test(await cstat()), "配線が空なら実行しない");
+    await p.selectOption("#qgate", "H"); await p.selectOption("#qq", "0"); await p.click("#qcadd");
+    await p.selectOption("#qgate", "CNOT"); await p.selectOption("#qtq", "0"); await p.click("#qcadd");
+    ok(/制御と的を別の量子ビットに/.test(await cstat()), "CNOT の制御と的が同じなら足さない");
+    await p.selectOption("#qtq", "1"); await p.click("#qcadd");
+    ok(/配線: H0 C01 +\(2 個\)/.test(await cstat()) && (await ink()) > ink0 + 100, "ゲートを足すと配線図に描かれる (H q0, CNOT q0→q1)", await cstat());
+    await p.click("#qcrun"); let cs = await cstat();
+    ok(/逆リバイザ/.test(cs) && /H q0 → 2 つのブロックを読んで混ぜ、2 つとも書く × 8 組 +\(READ 16 · WRITE 16\)/.test(cs) && /CNOT q0→q1 → .*\(READ 8 · WRITE 8\)/.test(cs) && /合計: READ 24 · WRITE 40/.test(cs), "実行: ゲートごとに、記憶媒体の読み書きの回数を報告する", cs);
+    ok(/測定で出る状態: \|0000⟩ 50\.0% +\|0011⟩ 50\.0%/.test(cs) && (await pct(0)) === 50 && (await pct(3)) === 50 && (await pct(1)) === 0, "ベル対: |0000⟩ と |0011⟩ が 50% ずつ (ブロックの表示も同じ)", cs);
+    ok(/Bada の量子レジスタ .*最大 0\.00\d\d% です/.test(cs) && /丸める前の確率の和: (1\.0000\d|0\.9999\d)/.test(cs), "検算: Bada の量子レジスタとの差と、丸めの誤差を表示する", cs);
+    ok(/^[0-9a-f]{4} [0-9a-f]{4} · 50\.0%$/.test(await p.locator("#qblk-3 .qbits").innerText()), "ブロックには、保存している振幅のビット列 (16 進) を表示する", await p.locator("#qblk-3 .qbits").innerText());
+    await p.reload(); await p.waitForSelector("#qblk-3");
+    ok((await pct(0)) === 50 && (await pct(3)) === 50 && (await bada("circ_encode(QD_CIRC[0])")) === "H0 C01", "振幅と配線は記憶媒体に残り、読み込み直しても同じ状態から続けられる");
+    let reads = []; for (let k = 0; k < 8; k++) { await p.click("#clear"); await p.click("#qcrun"); await p.click("#qread"); reads.push(await bada("MSG[0]")); }
+    ok(reads.every(r => r === "HELLO " || r === "YES ") && (await pct(0)) + (await pct(3)) === 100, "ベル対を測定すると、|0000⟩ (hello) か |0011⟩ (yes) の語だけが出る", reads);
+    await p.click("#qcundo"); ok((await bada("circ_encode(QD_CIRC[0])")) === "H0", "1 つ戻す");
+    await p.selectOption("#qpreset", "interf"); await p.click("#qcload"); await p.click("#qcrun"); cs = await cstat();
+    ok(/\|0000⟩ 85\.4% +\|0001⟩ 14\.6%/.test(cs), "見本「位相の干渉 (H·T·H)」: 85.4% と 14.6%", cs);
+    await p.selectOption("#qpreset", "ghz"); await p.click("#qcload"); await p.click("#qcrun"); cs = await cstat();
+    ok(/\|0000⟩ 50\.0% +\|1111⟩ 50\.0%/.test(cs), "見本「GHZ」: |0000⟩ と |1111⟩ が 50% ずつ", cs);
+    await p.click("#clear");
     await p.uncheck('[data-plugin="qdisk"]'); ok((await p.locator(".qblk").count()) === 0 && (await p.locator("#tresult").isVisible()), "プラグインを切ると畳まれ、ほかのプラグインは残る");
     await p.check('[data-plugin="qdisk"]'); ok((await p.locator(".qblk").count()) === 16 && (await p.locator("#qblk-11 .qword").innerText()) === "(空)", "入れ直すとその場で使え、消したブロックは消えたまま");
     ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), "横スクロールが出ない");
-    if (process.argv[2]) { await p.click("#qfetch"); await p.locator("#plugin-qdisk").scrollIntoViewIfNeeded(); await p.locator("#plugin-qdisk").screenshot({ path: path.join(process.argv[2], "qdisk-" + vp.width + ".png") }); }
+    if (process.argv[2]) { await p.click("#qcrun"); await p.locator("#plugin-qdisk").scrollIntoViewIfNeeded(); await p.locator("#plugin-qdisk").screenshot({ path: path.join(process.argv[2], "qdisk-" + vp.width + ".png") }); }
     await ctx.close();
   }
   ok(errors.length === 0, "ページのエラーが無い", errors);

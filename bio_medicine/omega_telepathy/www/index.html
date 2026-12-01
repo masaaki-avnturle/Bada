@@ -3146,6 +3146,231 @@ def qd_mark(blocks, needle) {
 }
 
 # ============================================================
+# 記憶媒体の上の量子回路 (逆リバイザ)
+#
+# これまでとは逆向きに、量子ゲートを「記憶媒体のブロックの読み書き」に書き換えて実行する。
+# 16 個の状態の振幅 (実部・虚部) を、符号つき 16 ビットの整数として 16 ブロックに置く。
+# ゲートは、計算のための状態を別に持たず、毎回ブロックを読み、計算し、書き戻す:
+#     H     2 つのブロックを読んで混ぜ、2 つとも書く (8 組)
+#     X     2 つのブロックを入れ替える (8 組)
+#     Z S T ビットが 1 のブロックだけ位相を書き直す (8 ブロック)
+#     CNOT  制御のビットが 1 の組だけ入れ替える (4 組)
+# 16 ビットに丸めて書くので、ゲートを重ねると小さな誤差がたまる (記憶媒体の精度の限界)。
+# 同じ回路を Bada の量子レジスタ (qubit / H / X / S / T / CNOT) でも計算して、差を確かめる。
+# ============================================================
+
+QD_SCALE := 32767
+QD_DISK := [zeros(32)]
+# [読んだ回数, 書いた回数]
+QD_IO := [0, 0]
+RT2 := sqrt(0.5)
+
+def dk_quant(x) {
+    v := round(x * QD_SCALE)
+    if (v > QD_SCALE) { v := QD_SCALE }
+    if (v < 0 - QD_SCALE) { v := 0 - QD_SCALE }
+    return v
+}
+def dk_read(i) {
+    QD_IO[0] = QD_IO[0] + 1
+    d := QD_DISK[0]
+    return [d[2 * i] / QD_SCALE, d[2 * i + 1] / QD_SCALE]
+}
+def dk_write(i, re, im) {
+    QD_IO[1] = QD_IO[1] + 1
+    d := QD_DISK[0]
+    d[2 * i] = dk_quant(re)
+    d[2 * i + 1] = dk_quant(im)
+}
+# 全ブロックを書いて、状態を 1 つの番地に確定させる (RESET / 測定のあと)
+def dk_set_basis(addr) {
+    i := 0
+    while (i < QD_N) {
+        if (i == addr) { dk_write(i, 1, 0) } else { dk_write(i, 0, 0) }
+        i := i + 1
+    }
+}
+def dk_reset() { dk_set_basis(0) }
+# 表示と測定のための確率 (読み書きの回数には数えない)。和が 1 になるように整える
+def dk_probs() {
+    d := QD_DISK[0]
+    p := []
+    s := 0
+    i := 0
+    while (i < QD_N) {
+        v := (d[2 * i] * d[2 * i] + d[2 * i + 1] * d[2 * i + 1]) / (QD_SCALE * QD_SCALE)
+        p <- v
+        s := s + v
+        i := i + 1
+    }
+    if (s > 0) {
+        i := 0
+        while (i < QD_N) { p[i] = p[i] / s; i := i + 1 }
+    }
+    return p
+}
+# 丸める前の確率の和 (1 からのずれ = 記憶媒体の丸めの誤差)
+def dk_norm() {
+    d := QD_DISK[0]
+    s := 0
+    i := 0
+    while (i < 32) { s := s + d[i] * d[i]; i := i + 1 }
+    return s / (QD_SCALE * QD_SCALE)
+}
+def dk_swap(i, j) {
+    a := dk_read(i)
+    b := dk_read(j)
+    dk_write(i, b[0], b[1])
+    dk_write(j, a[0], a[1])
+}
+# ゲートを 1 つ、ブロックの読み書きで実行する。知らないゲートなら 0
+def dk_gate(name, q, tq) {
+    step := ipow(2, q)
+    i := 0
+    if (name == "CNOT") {
+        if (q == tq) { return 0 }
+        ts := ipow(2, tq)
+        while (i < QD_N) {
+            if (bit(i, q) == 1 && bit(i, tq) == 0) { dk_swap(i, i + ts) }
+            i := i + 1
+        }
+        return 1
+    }
+    while (i < QD_N) {
+        if (bit(i, q) == 0) {
+            j := i + step
+            if (name == "H") {
+                a := dk_read(i)
+                b := dk_read(j)
+                dk_write(i, RT2 * (a[0] + b[0]), RT2 * (a[1] + b[1]))
+                dk_write(j, RT2 * (a[0] - b[0]), RT2 * (a[1] - b[1]))
+            } else if (name == "X") {
+                dk_swap(i, j)
+            } else if (name == "Z") {
+                b := dk_read(j)
+                dk_write(j, 0 - b[0], 0 - b[1])
+            } else if (name == "S") {
+                b := dk_read(j)
+                dk_write(j, 0 - b[1], b[0])
+            } else if (name == "T") {
+                b := dk_read(j)
+                dk_write(j, RT2 * (b[0] - b[1]), RT2 * (b[0] + b[1]))
+            } else { return 0 }
+        }
+        i := i + 1
+    }
+    return 1
+}
+# グローバーの部品。印を付けるのは 1 ブロックの書き直しで済む (記憶媒体では番地を直接指せるため)
+def dk_oracle(marked) {
+    a := dk_read(marked)
+    dk_write(marked, 0 - a[0], 0 - a[1])
+}
+def dk_diffuse() {
+    vals := []
+    sr := 0
+    si := 0
+    i := 0
+    while (i < QD_N) {
+        a := dk_read(i)
+        vals <- a
+        sr := sr + a[0]
+        si := si + a[1]
+        i := i + 1
+    }
+    i := 0
+    while (i < QD_N) {
+        dk_write(i, 2 * sr / QD_N - vals[i][0], 2 * si / QD_N - vals[i][1])
+        i := i + 1
+    }
+}
+# 回路 = [[ゲート名, 量子ビット, 相手 (CNOT の的)], …] を |0000⟩ から実行する
+def dk_run(circ) {
+    dk_reset()
+    k := 0
+    while (k < len(circ)) {
+        dk_gate(circ[k][0], circ[k][1], circ[k][2])
+        k := k + 1
+    }
+}
+# 同じ回路を Bada の量子レジスタで計算した確率 (Z は S を 2 回)
+def native_probs(circ) {
+    reg := qubit(QD_NQ)
+    k := 0
+    while (k < len(circ)) {
+        g := circ[k][0]
+        q := circ[k][1]
+        if (g == "H") { reg := H(reg, q) }
+        else if (g == "X") { reg := X(reg, q) }
+        else if (g == "S") { reg := S(reg, q) }
+        else if (g == "T") { reg := T(reg, q) }
+        else if (g == "Z") {
+            reg := S(reg, q)
+            reg := S(reg, q)
+        }
+        else if (g == "CNOT") { reg := CNOT(reg, q, circ[k][2]) }
+        k := k + 1
+    }
+    return probs_of(reg)
+}
+def probs_maxdiff(a, b) {
+    m := 0
+    i := 0
+    while (i < len(a)) { m := max2(m, abs(a[i] - b[i])); i := i + 1 }
+    return m
+}
+# 逆リバイザ: 量子ゲート → 記憶媒体の読み書き
+def inv_revise(name) {
+    if (name == "H") { return "2 つのブロックを読んで混ぜ、2 つとも書く × 8 組" }
+    if (name == "X") { return "2 つのブロックを入れ替える × 8 組" }
+    if (name == "Z") { return "ビットが 1 の 8 ブロックの符号を書き直す" }
+    if (name == "S") { return "ビットが 1 の 8 ブロックの位相を 90° 回して書く" }
+    if (name == "T") { return "ビットが 1 の 8 ブロックの位相を 45° 回して書く" }
+    if (name == "CNOT") { return "制御のビットが 1 の組だけ入れ替える × 4 組" }
+    if (name == "MEASURE") { return "確率に従って 1 つ選び、全ブロックを書いて確定させる" }
+    if (name == "RESET") { return "全ブロックを書いて |0000⟩ にする" }
+    return name
+}
+# 16 ビットの整数 → 16 進 4 桁 (負の数は 2 の補数)
+def hex4(v) {
+    u := v
+    if (u < 0) { u := u + 65536 }
+    return char_at(HEX, floor(u / 4096) % 16) + char_at(HEX, floor(u / 256) % 16) + char_at(HEX, floor(u / 16) % 16) + char_at(HEX, u % 16)
+}
+# 回路 ⇄ 文字列 ("H0 C01 T2" の形。保存用)
+def circ_encode(circ) {
+    parts := []
+    k := 0
+    while (k < len(circ)) {
+        if (circ[k][0] == "CNOT") { parts <- "C" + circ[k][1] + circ[k][2] } else { parts <- circ[k][0] + circ[k][1] }
+        k := k + 1
+    }
+    return join(parts, " ")
+}
+def circ_decode(s) {
+    out := []
+    parts := split(trim(s), " ")
+    k := 0
+    while (k < len(parts)) {
+        w := parts[k]
+        g := char_at(w, 0)
+        q := to_num(char_at(w, 1))
+        if (q != nil) {
+            if (q >= 0 && q < QD_NQ) {
+                if (g == "C") {
+                    tq := to_num(char_at(w, 2))
+                    if (tq != nil) {
+                        if (tq >= 0 && tq < QD_NQ && tq != q) { out <- ["CNOT", q, tq] }
+                    }
+                } else if (str_find("HXZST", g) >= 0 && len(g) == 1) { out <- [g, q, 0] }
+            }
+        }
+        k := k + 1
+    }
+    return out
+}
+
+# ============================================================
 # app.bada -- Ω-Telepathy 本体 (純 Bada)
 #
 # 画面の組み立て・入力の処理・プラグインの管理を Bada で行う。
@@ -3989,12 +4214,19 @@ plugin_register("silent", "🤫 Ω-Silent Talk", "声を出さずに、口の形
 
 # ============================================================
 # plugin_qdisk.bada -- プラグイン: 量子キャッシュ・ディスク (純 Bada)
-# 端末の記憶媒体に 16 ブロックの語を保存し、番地を 4 量子ビットのレジスタの模擬で扱う。
+# 端末の記憶媒体に 16 ブロックの語と、16 個の状態の振幅 (16 ビットの整数) を保存する。
+# 量子回路 (配線) のゲートは、逆リバイザがブロックの読み書きに書き換えて実行する。
 # ============================================================
 
 QD_BLOCKS := [["hello", "help", "water", "yes", "no", "please", "thank you", "stop", "", "", "", "", "", "", "", ""]]
 QD_ADDR := [0]
-QD_PROBS := [qd_basis(0)]
+QD_CIRC := [[]]
+QD_GATE := ["H"]
+QD_Q := [0]
+QD_TQ := [1]
+QD_PRESET := ["bell"]
+QD_CSTAT := ["配線にゲートを足して、「回路を実行」を押してください。"]
+QD_MAXGATES := 14
 QD_SEED := [0]
 QD_STAT := ["ブロックを選ぶか、命令のボタンを押してください。"]
 QD_SEP := chr(31)
@@ -4006,20 +4238,78 @@ def qd_rand() {
     return QD_SEED[0] / 4294967296
 }
 def qd_save() { emit(["store", "qdisk", join(QD_BLOCKS[0], QD_SEP)]) }
+# 振幅のブロックを記憶媒体に書き出す
+def qd_save_amp() {
+    d := QD_DISK[0]
+    parts := []
+    i := 0
+    while (i < 32) { parts <- "" + d[i]; i := i + 1 }
+    emit(["store", "qamp", join(parts, ",")])
+}
+# 命令の前後での読み書きの回数の差を文にする
+def qd_io_text(before) { return "記憶媒体の読み書き: READ " + (QD_IO[0] - before[0]) + " · WRITE " + (QD_IO[1] - before[1]) }
+def qd_io_mark() { return [QD_IO[0], QD_IO[1]] }
+# 番地を作る: |0000⟩ から、1 のビットに X (ブロックの入れ替え)
+def qd_goto(addr) {
+    dk_reset()
+    q := 0
+    while (q < QD_NQ) {
+        if (bit(addr, q) == 1) { dk_gate("X", q, 0) }
+        q := q + 1
+    }
+}
 def qd_block_view(i) {
     b := QD_BLOCKS[0]
     word := b[i]
     cls := "qblk"
     if (i == QD_ADDR[0]) { cls := "qblk sel" }
     if (len(word) == 0) { word := "(空)" }
-    pct := QD_PROBS[0][i] * 100
+    pct := QD_PCT[0][i]
+    d := QD_DISK[0]
     return el("div", ["class", cls, "id", "qblk-" + i, "data-addr", "" + i, "on:click", "qdisk.sel|" + i], [
         el("div", ["class", "qket"], [qd_ket(i)]),
         el("div", ["class", "qword"], [word]),
-        el("div", ["class", "qbits"], [qd_bits(qd_pattern(b[i])) + " · " + fixed(pct, 1) + "%"]),
+        el("div", ["class", "qbits"], [hex4(d[2 * i]) + " " + hex4(d[2 * i + 1]) + " · " + fixed(pct, 1) + "%"]),
         el("div", ["class", "qbar"], [el("div", ["style", "width:" + fixed(pct, 1) + "%"], [])])])
 }
+QD_PCT := [zeros(16)]
+# 配線図を描く (横線 = 量子ビット、箱 = ゲート、縦線 = CNOT)
+def qd_draw_circuit() {
+    circ := QD_CIRC[0]
+    ops := [["clear", "#05070d"]]
+    q := 0
+    while (q < QD_NQ) {
+        y := 22 + 32 * q
+        ops <- ["path", "#40b8c0", 1.5, [40, y, 592, y]]
+        ops <- ["label", "#9fb0c8", "12px monospace", "q" + q, 6, y + 4]
+        q := q + 1
+    }
+    k := 0
+    while (k < len(circ)) {
+        x := 56 + 38 * k
+        g := circ[k][0]
+        y := 22 + 32 * circ[k][1]
+        if (g == "CNOT") {
+            y2 := 22 + 32 * circ[k][2]
+            ops <- ["path", "#c8a44a", 1.5, [x + 11, y, x + 11, y2]]
+            ops <- ["rect", "#c8a44a", x + 7, y - 4, 8, 8]
+            ops <- ["rect", "#05070d", x + 3, y2 - 8, 16, 16]
+            ops <- ["label", "#c8a44a", "18px monospace", "⊕", x + 2, y2 + 6]
+        } else {
+            ops <- ["rect", "#1a2740", x, y - 11, 22, 22]
+            ops <- ["path", "#c8a44a", 1, [x, y - 11, x + 22, y - 11, x + 22, y + 11, x, y + 11, x, y - 11]]
+            ops <- ["label", "#e6ecf5", "13px monospace", g, x + 7, y + 5]
+        }
+        k := k + 1
+    }
+    emit(["draw", "qcirc", ops])
+    set_text("qcstat", QD_CSTAT[0])
+}
 def qd_show() {
+    p := dk_probs()
+    i := 0
+    while (i < QD_N) { QD_PCT[0][i] = p[i] * 100; i := i + 1 }
+    qd_draw_circuit()
     kids := []
     i := 0
     while (i < QD_N) { kids <- qd_block_view(i); i := i + 1 }
@@ -4050,8 +4340,23 @@ def qd_view() {
     return [
         el("div", ["class", "stat", "style", "margin-bottom:8px"], [
             "⚠ ", el("b", [], ["本物の量子計算機ではありません。"]), "量子状態（振幅）を数として計算する、ふつうの計算機の上での模擬です。電子の量子状態は使っていません。記憶媒体は、この端末のふつうの保存領域（ハードディスクや SSD、スマートフォンの内蔵記憶）です。", el("br", [], []),
-            "16 個のブロックに語を保存し、番地を 4 量子ビットのレジスタの模擬で扱います。ノイマン型の命令は、リバイザが量子ゲートに書き換えます。"]),
+            "16 個のブロックに語と、16 個の状態の振幅（16 ビットの整数。各ブロックの 16 進 2 つが実部と虚部）を保存します。量子ゲートは、", el("b", [], ["逆リバイザ"]), "がブロックの読み書きに書き換えて実行します。"]),
         el("div", ["class", "qgrid", "id", "qgrid"], []),
+        el("div", ["class", "stat", "style", "margin-top:10px"], ["量子回路の配線（上から q0〜q3。左から順に実行。", el("b", [], ["|0000⟩ から始めます"]), "）"]),
+        el("canvas", ["id", "qcirc", "width", "600", "height", "140", "style", "height:auto;aspect-ratio:600/140;margin-top:4px", "aria-label", "量子回路の配線図"], []),
+        el("div", ["class", "row", "style", "margin-top:8px"], [
+            el("label", [], ["ゲート ", el("select", ["id", "qgate", "aria-label", "ゲート", "on:change", "qdisk.cgate"], qd_options(["H", "X", "Z", "S", "T", "CNOT"], ["H", "X", "Z", "S", "T", "CNOT"], QD_GATE[0]))]),
+            el("label", [], ["量子ビット ", el("select", ["id", "qq", "aria-label", "量子ビット (CNOT では制御)", "on:change", "qdisk.cq"], qd_options(["0", "1", "2", "3"], ["q0", "q1", "q2", "q3"], "" + QD_Q[0]))]),
+            el("label", [], ["CNOT の的 ", el("select", ["id", "qtq", "aria-label", "CNOT の的", "on:change", "qdisk.ctq"], qd_options(["0", "1", "2", "3"], ["q0", "q1", "q2", "q3"], "" + QD_TQ[0]))]),
+            el("button", ["class", "sec", "id", "qcadd", "on:click", "qdisk.cadd"], ["配線に足す"]),
+            el("button", ["class", "sec", "id", "qcundo", "on:click", "qdisk.cundo"], ["1 つ戻す"]),
+            el("button", ["class", "sec", "id", "qcclear", "on:click", "qdisk.cclear"], ["配線を消す"])]),
+        el("div", ["class", "row", "style", "margin-top:8px"], [
+            el("label", [], ["見本 ", el("select", ["id", "qpreset", "aria-label", "回路の見本", "on:change", "qdisk.cpreset"], qd_options(["bell", "ghz", "uni", "interf"], ["ベル対 (もつれ)", "GHZ (4 つがもつれる)", "全部の重ね合わせ", "位相の干渉 (H·T·H)"], QD_PRESET[0]))]),
+            el("button", ["class", "sec", "id", "qcload", "on:click", "qdisk.cload"], ["見本を配線する"]),
+            el("button", ["id", "qcrun", "on:click", "qdisk.crun"], ["回路を実行（記憶媒体の読み書きで）"])]),
+        el("div", ["class", "stat", "id", "qcstat", "style", "margin-top:6px;white-space:pre-wrap"], [""]),
+        el("div", ["class", "stat", "style", "margin-top:10px"], ["ノイマン型の命令（リバイザが量子ゲートに書き換えます）"]),
         el("div", ["class", "row", "style", "margin-top:8px"], [
             el("button", ["id", "qwrite", "on:click", "qdisk.write"], ["WRITE → NOT（いまの行を書き込む）"]),
             el("button", ["class", "sec", "id", "qfetch", "on:click", "qdisk.fetch"], ["FETCH → HADAMARD（重ね合わせ）"]),
@@ -4063,39 +4368,153 @@ def qd_view() {
             el("summary", ["class", "stat"], ["元のアプリ（量子キャッシュ・ディスク）の指標"]),
             el("div", ["class", "stat", "id", "qinfo", "style", "white-space:pre-wrap"], [""])])]
 }
+def qd_options(vals, labels, cur) {
+    kids := []
+    i := 0
+    while (i < len(vals)) {
+        kids <- el("option", ["value", vals[i], "selected", is_eq(vals[i], cur)], [labels[i]])
+        i := i + 1
+    }
+    return kids
+}
+def qd_preset_text(name) {
+    if (name == "bell") { return "H0 C01" }
+    if (name == "ghz") { return "H0 C01 C12 C23" }
+    if (name == "uni") { return "H0 H1 H2 H3" }
+    return "H0 T0 H0"
+}
+# 回路を、ブロックの読み書きだけで実行する。ゲートごとの回数と、Bada の量子レジスタとの差を報告する
+def qd_run_circuit() {
+    circ := QD_CIRC[0]
+    if (len(circ) == 0) {
+        QD_CSTAT[0] = "配線が空です。ゲートを足すか、見本を配線してください。"
+        return 0
+    }
+    lines := ["逆リバイザ: 量子ゲート → 記憶媒体の読み書き"]
+    m0 := qd_io_mark()
+    dk_reset()
+    lines <- "  RESET → " + inv_revise("RESET") + "  (WRITE " + (QD_IO[1] - m0[1]) + ")"
+    k := 0
+    while (k < len(circ)) {
+        m := qd_io_mark()
+        dk_gate(circ[k][0], circ[k][1], circ[k][2])
+        name := circ[k][0] + " q" + circ[k][1]
+        if (circ[k][0] == "CNOT") { name := "CNOT q" + circ[k][1] + "→q" + circ[k][2] }
+        lines <- "  " + name + " → " + inv_revise(circ[k][0]) + "  (READ " + (QD_IO[0] - m[0]) + " · WRITE " + (QD_IO[1] - m[1]) + ")"
+        k := k + 1
+    }
+    lines <- "合計: READ " + (QD_IO[0] - m0[0]) + " · WRITE " + (QD_IO[1] - m0[1])
+    p := dk_probs()
+    outs := []
+    i := 0
+    while (i < QD_N) {
+        if (p[i] >= 0.005) { outs <- qd_ket(i) + " " + fixed(p[i] * 100, 1) + "%" }
+        i := i + 1
+    }
+    lines <- "測定で出る状態: " + join(outs, "  ")
+    diff := probs_maxdiff(p, native_probs(circ))
+    lines <- "検算: 同じ回路を Bada の量子レジスタ (qubit / H / X / S / T / CNOT) で計算した確率との差は、最大 " + fixed(diff * 100, 4) + "% です (16 ビットに丸めて書くための誤差)。"
+    lines <- "丸める前の確率の和: " + fixed(dk_norm(), 5) + " (1 からのずれが、記憶媒体の精度の限界です)"
+    QD_CSTAT[0] = join(lines, "\n")
+    QD_ADDR[0] = 0
+    qd_save_amp()
+    return 1
+}
 def qd_mount() {
     # 記憶媒体からの読み込みは起動のときの 1 回だけ (入れ直したときに古い内容へ戻さない)
     saved := nil
     if (QD_LOADED[0] == 0) { saved := stored_get("qdisk") }
-    QD_LOADED[0] = 1
     if (saved != nil) {
         parts := split(saved, QD_SEP)
         if (len(parts) == QD_N) { QD_BLOCKS[0] = parts }
     }
+    if (QD_LOADED[0] == 0) {
+        # 振幅のブロックと配線も、記憶媒体に残っていれば読み戻す。無ければ |0000⟩
+        d := zeros(32)
+        d[0] = QD_SCALE
+        amp := stored_get("qamp")
+        if (amp != nil) {
+            nums := split(amp, ",")
+            if (len(nums) == 32) {
+                okay := 1
+                i := 0
+                while (i < 32) {
+                    x := to_num(nums[i])
+                    if (x == nil) { okay := 0 } else { d[i] = x }
+                    i := i + 1
+                }
+                if (okay == 0) {
+                    d := zeros(32)
+                    d[0] = QD_SCALE
+                }
+            }
+        }
+        QD_DISK[0] = d
+        cs := stored_get("qcirc")
+        if (cs != nil) { QD_CIRC[0] = circ_decode(cs) }
+    }
+    QD_LOADED[0] = 1
     qd_show()
 }
 def qd_stop() { return 0 }
 def qd_event(name, a, v) {
     b := QD_BLOCKS[0]
+    io := qd_io_mark()
     if (name == "sel") {
         QD_ADDR[0] = to_num(a)
-        QD_PROBS[0] = qd_address(QD_ADDR[0])
-        QD_STAT[0] = "番地 " + qd_ket(QD_ADDR[0]) + " を選びました (|0000⟩ から、1 のビットに NOT をかけて作ります)。"
+        qd_goto(QD_ADDR[0])
+        QD_STAT[0] = "番地 " + qd_ket(QD_ADDR[0]) + " を選びました (|0000⟩ から、1 のビットに NOT をかけて作ります)。\n" + qd_io_text(io)
     }
+    else if (name == "cgate") { QD_GATE[0] = v }
+    else if (name == "cq") { QD_Q[0] = to_num(v) }
+    else if (name == "ctq") { QD_TQ[0] = to_num(v) }
+    else if (name == "cpreset") { QD_PRESET[0] = v }
+    else if (name == "cadd") {
+        circ := QD_CIRC[0]
+        if (len(circ) >= QD_MAXGATES) {
+            QD_CSTAT[0] = "配線は " + QD_MAXGATES + " 個までです。"
+        } else if (QD_GATE[0] == "CNOT" && QD_Q[0] == QD_TQ[0]) {
+            QD_CSTAT[0] = "CNOT は、制御と的を別の量子ビットにしてください。"
+        } else {
+            circ <- [QD_GATE[0], QD_Q[0], QD_TQ[0]]
+            QD_CSTAT[0] = "配線: " + circ_encode(circ) + "  (" + len(circ) + " 個)"
+            emit(["store", "qcirc", circ_encode(circ)])
+        }
+    }
+    else if (name == "cundo") {
+        circ := QD_CIRC[0]
+        shorter := []
+        i := 0
+        while (i < len(circ) - 1) { shorter <- circ[i]; i := i + 1 }
+        QD_CIRC[0] = shorter
+        QD_CSTAT[0] = "配線: " + circ_encode(shorter) + "  (" + len(shorter) + " 個)"
+        emit(["store", "qcirc", circ_encode(shorter)])
+    }
+    else if (name == "cclear") {
+        QD_CIRC[0] = []
+        QD_CSTAT[0] = "配線を消しました。"
+        emit(["store", "qcirc", ""])
+    }
+    else if (name == "cload") {
+        QD_CIRC[0] = circ_decode(qd_preset_text(QD_PRESET[0]))
+        QD_CSTAT[0] = "配線: " + circ_encode(QD_CIRC[0]) + "  (" + len(QD_CIRC[0]) + " 個)"
+        emit(["store", "qcirc", circ_encode(QD_CIRC[0])])
+    }
+    else if (name == "crun") { qd_run_circuit() }
     else if (name == "write") {
         line := qd_current_line()
         if (len(line) == 0) {
             qd_op("WRITE", "書き込む語がありません。入力欄のいまの行に何か書いてください。")
         } else {
             b[QD_ADDR[0]] = line
-            QD_PROBS[0] = qd_address(QD_ADDR[0])
+            qd_goto(QD_ADDR[0])
             qd_save()
-            qd_op("WRITE", "番地 " + qd_ket(QD_ADDR[0]) + " に「" + line + "」を書き込み、記憶媒体に保存しました。")
+            qd_op("WRITE", "番地 " + qd_ket(QD_ADDR[0]) + " に「" + line + "」を書き込み、記憶媒体に保存しました。\n" + qd_io_text(io))
         }
     }
     else if (name == "fetch") {
-        QD_PROBS[0] = qd_fetch()
-        qd_op("FETCH", "4 つの量子ビットすべてに H をかけ、16 ブロックを同じ確率 (" + fixed(100 / QD_N, 2) + "%) の重ね合わせにしました。")
+        dk_run(circ_decode("H0 H1 H2 H3"))
+        qd_op("FETCH", "4 つの量子ビットすべてに H をかけ、16 ブロックを同じ確率 (" + fixed(100 / QD_N, 2) + "%) の重ね合わせにしました。\n" + qd_io_text(io))
     }
     else if (name == "search") {
         needle := cur_prefix()
@@ -4105,19 +4524,23 @@ def qd_event(name, a, v) {
         } else if (mark < 0) {
             qd_op("SEARCH", "「" + needle + "」で始まるブロックがありません。状態は変えません。")
         } else {
-            amp := grover(QD_NQ, mark)
-            p := []
-            i := 0
-            while (i < QD_N) { p <- amp[i] * amp[i]; i := i + 1 }
-            QD_PROBS[0] = p
-            qd_op("SEARCH", "「" + needle + "」で始まるブロック " + qd_ket(mark) + " に印を付け、振幅の増幅を " + grover_iters(QD_NQ) + " 回行いました。このブロックが測定で出る確率は " + fixed(p[mark] * 100, 1) + "% です。\n(印は探す前に、ふつうの比較で決めています。量子計算による速さの得はありません)")
+            dk_run(circ_decode("H0 H1 H2 H3"))
+            k := 0
+            while (k < grover_iters(QD_NQ)) {
+                dk_oracle(mark)
+                dk_diffuse()
+                k := k + 1
+            }
+            p := dk_probs()
+            qd_op("SEARCH", "「" + needle + "」で始まるブロック " + qd_ket(mark) + " に印を付け、振幅の増幅を " + grover_iters(QD_NQ) + " 回行いました。このブロックが測定で出る確率は " + fixed(p[mark] * 100, 1) + "% です。\n印を付けるのは 1 ブロックの書き直しだけです。" + qd_io_text(io) + "\n(印は探す前に、ふつうの比較で決めています。量子計算による速さの得はありません)")
         }
     }
     else if (name == "read") {
-        idx := qd_sample(QD_PROBS[0], qd_rand())
-        was := QD_PROBS[0][idx]
+        pr := dk_probs()
+        idx := qd_sample(pr, qd_rand())
+        was := pr[idx]
         QD_ADDR[0] = idx
-        QD_PROBS[0] = qd_basis(idx)
+        dk_set_basis(idx)
         if (len(b[idx]) == 0) {
             qd_op("READ", "測定の結果は " + qd_ket(idx) + " (確率 " + fixed(was * 100, 1) + "%) でした。空のブロックなので、入力欄には何も足しません。")
         } else {
@@ -4135,12 +4558,13 @@ def qd_event(name, a, v) {
         qd_save()
         gone := qd_ket(QD_ADDR[0])
         QD_ADDR[0] = 0
-        QD_PROBS[0] = qd_basis(0)
+        dk_reset()
         if (len(old) == 0) { qd_op("EVICT", gone + " はもともと空でした。レジスタを |0000⟩ に戻しました。") } else { qd_op("EVICT", gone + " の「" + old + "」を消し、レジスタを |0000⟩ に戻しました。") }
     }
+    if (QD_IO[1] != io[1]) { qd_save_amp() }
     qd_show()
 }
-plugin_register("qdisk", "💽 量子キャッシュ・ディスク", "記憶媒体のブロックを、量子レジスタの模擬で読み書きする", qd_view, qd_mount, qd_event, qd_stop)
+plugin_register("qdisk", "💽 量子キャッシュ・ディスク", "量子回路の配線を、記憶媒体のブロックの読み書きで動かす", qd_view, qd_mount, qd_event, qd_stop)
 
 </script>
 <!-- ホスト: ブラウザの機能への取り次ぎだけ -->

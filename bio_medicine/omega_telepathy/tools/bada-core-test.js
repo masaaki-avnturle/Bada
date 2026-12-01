@@ -102,6 +102,22 @@ const g = J("grover(4, 9)"); ok(Math.abs(g.reduce((a, v) => a + v * v, 0) - 1) <
 ok(+q("qd_sample([0.1, 0.2, 0.7], 0.05)") === 0 && +q("qd_sample([0.1, 0.2, 0.7], 0.25)") === 1 && +q("qd_sample([0.1, 0.2, 0.7], 0.999)") === 2, "測定: 確率に従って 1 つ選ぶ");
 ok(+q('qd_mark(["hello", "", "Water"], "wa")') === 2 && +q('qd_mark(["hello", ""], "x")') === -1 && +q('qd_mark(["hello"], "")') === -1, "SEARCH の印: 接頭辞で始まる最初のブロック");
 
+// ---- 記憶媒体の上の量子回路 (逆リバイザ) ----
+const circs = ["H0 C01", "H0 C01 C12 C23", "H0 T0 H0", "H0 H1 H2 H3", "H0 S0 H0 X1 C10 Z2 H2 T2 H2 C23 H3", "X3 H3 Z3 H3 C31", "H2 S2 S2 H2", "H1 T1 T1 T1 T1 H1 C13 X0 C02"];
+const diffs = circs.map(c => +q('CC := circ_decode("' + c + '")\ndk_run(CC)\nprobs_maxdiff(dk_probs(), native_probs(CC)) * 1000000'));
+ok(diffs.every(d => d < 100), "8 つの回路: ブロックの読み書きだけで実行した結果が、Bada の量子レジスタと一致 (確率の差 0.01% 未満)", diffs);
+ok(circs.every(c => q('circ_encode(circ_decode("' + c + '"))') === c) && q('circ_encode(circ_decode("H9 Q1 C00 X2 junk C12"))') === "X2 C12", "回路の保存の形 (H0 C01 …) を読み書きでき、不正なゲートは捨てる");
+q('dk_run(circ_decode("H0 C01"))'); const bell = J("dk_probs()");
+ok(Math.abs(bell[0] - 0.5) < 1e-4 && Math.abs(bell[3] - 0.5) < 1e-4 && bell[1] + bell[2] < 1e-9, "ベル対: |0000⟩ と |0011⟩ が半々 (もつれ)");
+q('dk_run(circ_decode("H0 T0 H0"))'); const itf = J("dk_probs()");
+ok(Math.abs(itf[0] - Math.cos(Math.PI / 8) ** 2) < 1e-4 && Math.abs(itf[1] - Math.sin(Math.PI / 8) ** 2) < 1e-4, "位相の干渉 H·T·H: cos²(π/8) = 85.4% と 14.6% (虚部も正しく扱えている)", itf.slice(0, 2));
+const io = (g) => { const b = J("QD_IO"); q(g); const a = J("QD_IO"); return [a[0] - b[0], a[1] - b[1]].join("/"); };
+ok(io('dk_gate("H", 1, 0)') === "16/16" && io('dk_gate("X", 2, 0)') === "16/16" && io('dk_gate("Z", 0, 0)') === "8/8" && io('dk_gate("T", 3, 0)') === "8/8" && io('dk_gate("CNOT", 0, 2)') === "8/8" && io("dk_oracle(5)") === "1/1" && io("dk_diffuse()") === "16/16" && io("dk_reset()") === "0/16",
+  "ゲートごとの読み書きの回数 (H・X 16/16、Z・S・T 8/8、CNOT 8/8、印付け 1/1)");
+q('dk_run(circ_decode("H0 H1 H2 H3"))\nk := 0\nwhile (k < 3) { dk_oracle(9)\n dk_diffuse()\n k := k + 1 }'); const gd = J("dk_probs()"), gr = J("grover(4, 9)");
+ok(gd.every((v, i) => Math.abs(v - gr[i] * gr[i]) < 1e-3) && gd[9] > 0.95, "グローバー: ブロックの読み書きで行った増幅が、元の grover と一致", gd[9]);
+ok(J("QD_DISK[0]").every(v => Number.isInteger(v) && Math.abs(v) <= 32767) && Math.abs(+q("dk_norm() * 100000") - 1e5) < 50 && q("hex4(0-1) + hex4(32767) + hex4(8192)") === "ffff7fff2000", "振幅は符号つき 16 ビットの整数で持ち、確率の和のずれは 0.05% 未満");
+
 // ---- アプリ (画面なしで出来事を流す) ----
 const ev = (h, a, v) => JSON.parse(q("dispatch(" + JSON.stringify(h) + "," + JSON.stringify(a) + "," + JSON.stringify(v) + ",1700000000000)"));
 const init = JSON.parse(q('dispatch("host.init",[],"",1700000000000)'));
