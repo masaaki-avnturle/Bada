@@ -1248,6 +1248,12 @@ def main(score='score.json', out='fuga.wav'):
         y[:int(0.012 * SR)] = 0
         return y / np.sqrt((y ** 2).sum())
     irL, irR = make_ir(11), make_ir(12)
+    SCALE = d.get('meta', {}).get('scale')                        # 音階のふるい (meta の scale; scala.py): テープの段の音 (響きにだけ送る音も) から、音階の外の音の高さだけを下げる。乾いた声 (faithful の段) には掛けない
+    if SCALE:
+        import scala
+        hs = scala.fir(SR, SCALE['stop'], SCALE.get('depth_db', 18.0), SCALE.get('c1', 30.0), SCALE.get('c2', 60.0), SCALE.get('lo', 28), SCALE.get('hi', 96))
+        L = scala.apply(L, hs); R = scala.apply(R, hs)
+        if SEND is not None: SEND = [scala.apply(SEND[0], hs), scala.apply(SEND[1], hs)]
     BOND = d.get('meta', {}).get('bond')                          # 声と曲を結ぶ (meta の bond; bond.py): 曲 (残響も入れて) の言葉の帯域を、声 (faithful の段) と決まった比より大きくならない所に保つ
     if BOND:
         import bond

@@ -50,7 +50,9 @@ def carve(music, key, sr, P, info=None):
         i0, i1 = max(int(t0 * sr) - pad, 0), min(int(t1 * sr) + pad, len(music)); n = i1 - i0
         K = stft(key[i0:i1], sr, **kw)[2]; S = [stft(music[i0:i1, c], sr, **kw)[2] for c in (0, 1)]; tt = i0 / float(sr) + np.arange(K.shape[1]) * HOP / float(sr)
         Pv = W @ (np.abs(K) ** 2); Pm = W @ ((np.abs(S[0]) ** 2 + np.abs(S[1]) ** 2) * 0.5)
-        body = (tt >= t0 + fin) & (tt <= t1 - fout); V = local_mean(Pv, body, int(round(P.get('tau_v', 1.0) * sr / HOP)))       # 声の、その辺りの平均 (入りと終わりのフェードを除いた、包の中で)
+        body = (tt >= t0 + fin) & (tt <= t1 - fout)
+        if not body.any() or Pv[:, body].sum() <= 0.0: continue                      # この包に声が無い (声を入れずに書き出した時): 曲はそのまま
+        V = local_mean(Pv, body, int(round(P.get('tau_v', 1.0) * sr / HOP)))       # 声の、その辺りの平均 (入りと終わりのフェードを除いた、包の中で)
         env = np.clip(np.minimum((tt - t0) / max(fin, 1e-3), (t1 - tt) / max(fout, 1e-3)), 0.0, 1.0)
         g = gains(Pm, V / 10 ** (R / 10.0), env, gmin, HOP / float(sr), P.get('tau_m', 0.05), P.get('tau_r', 0.25)); G = 1.0 - W.T @ (1.0 - g)
         y = np.zeros((n, 2), dtype=np.float32)
