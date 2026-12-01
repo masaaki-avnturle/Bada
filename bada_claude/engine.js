@@ -20,7 +20,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var VERSION = "1.1.0";
+  var VERSION = "1.2.0";
 
   /* ───────────────────────── 有理数 (BigInt) ───────────────────────── */
 
@@ -274,17 +274,16 @@
     return pinterp(xs, ys);
   }
 
-  function verifySum(body, rhs, idx, lower, upper) {
-    var P = parsePoly(body, idx), Q = parsePoly(rhs, upper);
+  /* 以下の三つは、解析済みの多項式を受け取って判定する(文字列を経由しない) */
+  function verifySumP(P, Q, idx, lower, upper) {
     var a = frac(BigInt(lower));
     var norm = "sum(" + idx + "=" + lower + ".." + upper + ", " + pstr(P, idx) + ") = " + pstr(Q, upper);
     var steps = [];
     var baseL = peval(P, a), baseR = peval(Q, a);
     var diff = psub(Q, pcompose(Q, [frac(-1), F1]));
-    var Pn = P; /* 同じ係数列を上限の変数で読む */
-    var baseOk = feq(baseL, baseR), stepOk = pequal(diff, Pn);
+    var baseOk = feq(baseL, baseR), stepOk = pequal(diff, P);
     steps.push("基底 " + upper + " = " + lower + ": 左辺 " + fstr(baseL) + "、右辺 " + fstr(baseR) + (baseOk ? " — 一致" : " — 不一致"));
-    steps.push("差分 Q(" + upper + ") − Q(" + upper + "−1) = " + pstr(diff, upper) + "、和の一般項 = " + pstr(Pn, upper) + (stepOk ? " — 多項式として一致" : " — 不一致"));
+    steps.push("差分 Q(" + upper + ") − Q(" + upper + "−1) = " + pstr(diff, upper) + "、和の一般項 = " + pstr(P, upper) + (stepOk ? " — 多項式として一致" : " — 不一致"));
     if (baseOk && stepOk) {
       steps.push("基底と差分が一致するので、数学的帰納法によりすべての " + upper + " ≥ " + lower + " で成立");
       return verdict("proved", "sum", { method: "閉形式の差分と数学的帰納法", steps: steps, normalized: norm });
@@ -300,12 +299,7 @@
     return verdict("disproved", "sum", { method: "閉形式の比較と反例", steps: steps, counterexample: cx, normalized: norm, corrected: pstr(S, upper) });
   }
 
-  function verifyDivides(mText, exprText) {
-    var m = BigInt(normalize(mText));
-    var vars = variablesOf(exprText);
-    if (vars.length > 1) return unknown("divides", "変数が複数あります(一変数だけ判定できます)");
-    var v = vars[0] || "n";
-    var P = parsePoly(exprText, v);
+  function verifyDividesP(m, P, v) {
     var norm = m + " | " + pstr(P, v);
     if (m <= 0n) return unknown("divides", "法は正の整数にしてください", { normalized: norm });
     if (m > BigInt(MAX_MODULUS)) return unknown("divides", "法が大きすぎます(上限 " + MAX_MODULUS + ")", { normalized: norm });
@@ -325,11 +319,7 @@
     return verdict("proved", "divides", { method: "剰余系の全数検査(完全)", steps: steps, normalized: norm });
   }
 
-  function verifyIdentity(lhs, rhs) {
-    var vars = variablesOf(lhs + " " + rhs);
-    if (vars.length > 1) return unknown("identity", "変数が複数あります(一変数だけ判定できます)");
-    var v = vars[0] || "x";
-    var A = parsePoly(lhs, v), B = parsePoly(rhs, v);
+  function verifyIdentityP(A, B, v) {
     var norm = pstr(A, v) + " = " + pstr(B, v);
     var steps = ["左辺を展開: " + pstr(A, v), "右辺を展開: " + pstr(B, v)];
     if (pequal(A, B)) {
@@ -373,16 +363,18 @@
     });
   }
 
-  /* 命題の文字列を判定する。例外は投げず、解釈できないものは unknown を返す。 */
-  function verify(text) {
+  /* 命題の文字列を、機械の内部表現(思考)に直す。
+     返り値は { ok: true, thought } または { ok: false, verdict }。 */
+  function compile(text) {
     var raw = String(text == null ? "" : text);
+    function no(kind, reason) { return { ok: false, verdict: unknown(kind, reason) }; }
     try {
       var s = normalize(raw).replace(/^(?:CLAIM|命題|主張)\s*[:：]\s*/i, "").replace(/[。.]$/, "").trim();
-      if (!s) return unknown("empty", "命題が空です");
+      if (!s) return no("empty", "命題が空です");
       var m = /^collatz\s*\(\s*(\d+)\s*\.\.\s*(\d+)\s*\)$/i.exec(s);
-      if (m) return verifyCollatz(Number(m[1]), Number(m[2]));
+      if (m) return { ok: true, thought: { kind: "collatz", lo: Number(m[1]), hi: Number(m[2]) } };
       if (/コラッツ|collatz/i.test(s))
-        return unknown("collatz", "範囲を限らないコラッツ予想は未解決です。collatz(1..N) の形なら有限範囲を全数検査します");
+        return no("collatz", "範囲を限らないコラッツ予想は未解決です。collatz(1..N) の形なら有限範囲を全数検査します");
       m = /^(?:sum|Σ|∑)\s*\(\s*([A-Za-z])\s*=\s*(\d+)\s*\.\.\s*([A-Za-z])\s*,/i.exec(s);
       if (m) {
         var rest = s.slice(m[0].length), depth = 1, end = -1;
@@ -390,25 +382,52 @@
           if (rest[i] === "(") depth++;
           else if (rest[i] === ")" && --depth === 0) { end = i; break; }
         }
-        if (end < 0) return unknown("sum", "sum( … ) の閉じ括弧がありません");
+        if (end < 0) return no("sum", "sum( … ) の閉じ括弧がありません");
         var tail = rest.slice(end + 1).trim();
-        if (tail[0] !== "=") return unknown("sum", "sum( … ) = 式 の形で書いてください");
-        if (m[1] === m[3]) return unknown("sum", "和の添字と上限には別の文字を使ってください");
-        return verifySum(rest.slice(0, end), tail.slice(1), m[1], Number(m[2]), m[3]);
+        if (tail[0] !== "=") return no("sum", "sum( … ) = 式 の形で書いてください");
+        if (m[1] === m[3]) return no("sum", "和の添字と上限には別の文字を使ってください");
+        return { ok: true, thought: { kind: "sum", idx: m[1], upper: m[3], lower: Number(m[2]), P: parsePoly(rest.slice(0, end), m[1]), Q: parsePoly(tail.slice(1), m[3]) } };
       }
       var bar = s.replace(/\s+divides\s+|\s*は\s*次を割り切る\s*[:：]?\s*/i, " | ");
       var div = /^(\d+)\s*\|\s*(.+)$/.exec(bar);
-      if (div) return verifyDivides(div[1], div[2]);
-      if (/[<>≤≥≠]/.test(s)) return unknown("inequality", "不等式は判定できる型に含まれていません");
+      if (div) {
+        var dv = variablesOf(div[2]);
+        if (dv.length > 1) return no("divides", "変数が複数あります(一変数だけ判定できます)");
+        return { ok: true, thought: { kind: "divides", m: BigInt(div[1]), v: dv[0] || "n", P: parsePoly(div[2], dv[0] || "n") } };
+      }
+      if (/[<>≤≥≠]/.test(s)) return no("inequality", "不等式は判定できる型に含まれていません");
       var eq = splitTopLevel(s, "=");
       if (eq) {
-        if (splitTopLevel(eq[1], "=")) return unknown("identity", "等号は一つだけにしてください");
-        return verifyIdentity(eq[0], eq[1]);
+        if (splitTopLevel(eq[1], "=")) return no("identity", "等号は一つだけにしてください");
+        var iv = variablesOf(eq[0] + " " + eq[1]);
+        if (iv.length > 1) return no("identity", "変数が複数あります(一変数だけ判定できます)");
+        return { ok: true, thought: { kind: "identity", v: iv[0] || "x", A: parsePoly(eq[0], iv[0] || "x"), B: parsePoly(eq[1], iv[0] || "x") } };
       }
-      return unknown("unrecognized", "sum(k=1..n, 式) = 式 / 整数 | 式 / 式 = 式 / collatz(1..N) のいずれかの形で書いてください");
+      return no("unrecognized", "sum(k=1..n, 式) = 式 / 整数 | 式 / 式 = 式 / collatz(1..N) のいずれかの形で書いてください");
+    } catch (e) {
+      return no("error", e.message || String(e));
+    }
+  }
+
+  /* 内部表現(思考)を判定する。文字列の解析は行わない。例外は投げない。 */
+  function decide(t) {
+    try {
+      if (!t || typeof t !== "object") return unknown("error", "思考の形式が正しくありません");
+      if (t.kind === "sum") return verifySumP(t.P, t.Q, t.idx, t.lower, t.upper);
+      if (t.kind === "divides") return verifyDividesP(t.m, t.P, t.v);
+      if (t.kind === "identity") return verifyIdentityP(t.A, t.B, t.v);
+      if (t.kind === "collatz") return verifyCollatz(t.lo, t.hi);
+      if (t.kind === "zeros") return verifyZeros(t.a, t.b, t.zeros);
+      return unknown("error", "未知の種類の思考です");
     } catch (e) {
       return unknown("error", e.message || String(e));
     }
+  }
+
+  /* 命題の文字列を判定する。例外は投げず、解釈できないものは unknown を返す。 */
+  function verify(text) {
+    var c = compile(text);
+    return c.ok ? decide(c.thought) : c.verdict;
   }
 
   /* 文章から命題の行を取り出す(```claims ブロック、または CLAIM: で始まる行) */
@@ -1207,6 +1226,275 @@
     });
   }
 
+  /* ───────────────────────── 機械どうしの交信 ─────────────────────────
+     命題を文章に直さず、内部表現(思考)をそのまま二進のフレームにして送る。
+     受け取った側は相手の判定を信用せず、自分の検証器で判定し直す。 */
+
+  function verifyZeros(a, b, zeros) {
+    var norm = "zeros(" + a + ".." + b + ") = " + zeros.length + " 個";
+    if (!isFinite(a) || !isFinite(b) || !(b > a) || a < 0 || b > ZETA_MAX_T) return unknown("zeros", "範囲は 0 ≤ 下限 < 上限 ≤ " + ZETA_MAX_T + " にしてください", { normalized: norm });
+    var mine = findZeros(a, b), steps = ["区間 [" + a + ", " + b + "] で Z(t) の符号変化を数え直した: " + mine.length + " 個"];
+    var note = "倍精度の数値計算による照合です。臨界線の外に零点がないことは示していません";
+    if (mine.length !== zeros.length) {
+      steps.push("受け取った個数 " + zeros.length + " と一致しない");
+      return verdict("disproved", "zeros", { method: "独立な再計算との照合", steps: steps, normalized: norm, note: note });
+    }
+    for (var i = 0; i < mine.length; i++) {
+      if (!(Math.abs(mine[i] - zeros[i]) < 1e-6)) {
+        steps.push((i + 1) + " 番目が一致しない: 再計算 " + mine[i].toFixed(8) + "、受け取った値 " + Number(zeros[i]).toFixed(8));
+        return verdict("disproved", "zeros", { method: "独立な再計算との照合", steps: steps, normalized: norm, note: note });
+      }
+    }
+    steps.push("すべての零点が 10^-6 以内で一致した");
+    return verdict("proved", "zeros", { method: "独立な再計算との照合", steps: steps, normalized: norm, note: note });
+  }
+
+  /* 思考を人が読める形に直す(表示のためだけに使う。通信には使わない) */
+  function describe(t) {
+    try {
+      if (t.kind === "sum") return "sum(" + t.idx + "=" + t.lower + ".." + t.upper + ", " + pstr(t.P, t.idx) + ") = " + pstr(t.Q, t.upper);
+      if (t.kind === "divides") return t.m + " | " + pstr(t.P, t.v);
+      if (t.kind === "identity") return pstr(t.A, t.v) + " = " + pstr(t.B, t.v);
+      if (t.kind === "collatz") return "collatz(" + t.lo + ".." + t.hi + ")";
+      if (t.kind === "zeros") return "zeros(" + t.a + ".." + t.b + ") = " + t.zeros.length + " 個";
+    } catch (e) {}
+    return "(表示できない思考)";
+  }
+
+  /* 思考を直接つくる。文字列は経由しない。真のものと偽のものを混ぜる。 */
+  function imagineThoughts(seedText, count) {
+    var r = rng(hashSeed(seedText)), out = [], n = Math.max(1, Math.min(count || 5, 50));
+    function nPowMinusN(p) { var P = []; for (var i = 0; i <= p; i++) P.push(F0); P[p] = F1; P[1] = frac(-1); return P; }
+    var div = [[2, 2], [3, 3], [5, 5], [7, 7], [6, 3], [30, 5], [7, 2], [4, 3], [9, 3]];
+    for (var i = 0; i < n; i++) {
+      var kind = randInt(r, 0, 5), P, S;
+      if (kind <= 1) {
+        P = ptrim([frac(randInt(r, 0, 5)), frac(randInt(r, 1, 6)), frac(randInt(r, 0, 4))]);
+        S = sumClosedForm(P, 1);
+        if (kind === 1) S = padd(S, [F0, frac(randInt(r, 1, 3))]);
+        out.push({ kind: "sum", idx: "k", upper: "n", lower: 1, P: P, Q: S });
+      } else if (kind === 2) {
+        var d = div[randInt(r, 0, div.length - 1)];
+        out.push({ kind: "divides", m: BigInt(d[0]), v: "n", P: nPowMinusN(d[1]) });
+      } else if (kind === 3) {
+        var c = randInt(r, 1, 4), A = pmul([frac(c), F1], [frac(c), F1]);
+        var Bp = [frac(c * c + (r() < 0.4 ? 1 : 0)), frac(2 * c), F1];
+        out.push({ kind: "identity", v: "x", A: A, B: Bp });
+      } else if (kind === 4) {
+        out.push({ kind: "collatz", lo: 1, hi: randInt(r, 100, 999) });
+      } else {
+        var a = randInt(r, 1, 8) * 10, z = findZeros(a, a + 20);
+        if (r() < 0.3 && z.length) z = z.slice(0, -1);
+        out.push({ kind: "zeros", a: a, b: a + 20, zeros: z });
+      }
+    }
+    return out;
+  }
+
+  var CRC_TABLE = (function () {
+    var t = new Uint32Array(256);
+    for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+    return t;
+  })();
+  function crc32(bytes, len) {
+    var c = 0xffffffff;
+    for (var i = 0; i < len; i++) c = CRC_TABLE[(c ^ bytes[i]) & 255] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+
+  var WIRE_VERSION = 1, FRAME_THOUGHT = 0x10, FRAME_VERDICT = 0x11, MAX_FRAME = 65536, MAX_NUM_BYTES = 40, MAX_ZEROS = 400;
+  var KIND_CODE = { sum: 1, divides: 2, identity: 3, collatz: 4, zeros: 5 };
+  var STATUS_CODE = { unknown: 0, proved: 1, disproved: 2 }, STATUS_NAME = ["unknown", "proved", "disproved"];
+
+  function Writer() { this.b = []; }
+  Writer.prototype.u8 = function (x) { this.b.push(x & 255); };
+  Writer.prototype.uvar = function (x) {           /* 符号なしの可変長整数(BigInt) */
+    x = BigInt(x);
+    if (x < 0n) throw new Error("負の数は符号なしでは書けません");
+    do { var low = Number(x & 127n); x >>= 7n; this.b.push(x ? low | 128 : low); } while (x);
+  };
+  Writer.prototype.svar = function (x) { x = BigInt(x); this.uvar(x >= 0n ? x * 2n : -x * 2n - 1n); };  /* ジグザグ */
+  Writer.prototype.f64 = function (x) {
+    var d = new DataView(new ArrayBuffer(8)); d.setFloat64(0, x, true);
+    for (var i = 0; i < 8; i++) this.b.push(d.getUint8(i));
+  };
+  Writer.prototype.letter = function (c) {
+    if (!/^[A-Za-z]$/.test(c)) throw new Error("変数は英字 1 文字です");
+    this.b.push(c.charCodeAt(0));
+  };
+  Writer.prototype.poly = function (p) {
+    this.uvar(p.length);
+    for (var i = 0; i < p.length; i++) { this.svar(p[i].n); this.uvar(p[i].d); }
+  };
+
+  function Reader(bytes, end) { this.b = bytes; this.i = 0; this.end = end; }
+  Reader.prototype.u8 = function () {
+    if (this.i >= this.end) throw new Error("フレームが途中で切れています");
+    return this.b[this.i++];
+  };
+  Reader.prototype.uvar = function () {
+    var x = 0n, shift = 0n;
+    for (var k = 0; k < MAX_NUM_BYTES; k++) {
+      var byte = this.u8();
+      x |= BigInt(byte & 127) << shift; shift += 7n;
+      if (!(byte & 128)) {
+        if (k > 0 && byte === 0) throw new Error("整数の符号化が正規形でありません");
+        return x;
+      }
+    }
+    throw new Error("整数が大きすぎます");
+  };
+  Reader.prototype.svar = function () { var u = this.uvar(); return u & 1n ? -((u + 1n) / 2n) : u / 2n; };
+  Reader.prototype.int = function (max) {
+    var x = this.uvar();
+    if (x > BigInt(max)) throw new Error("値が上限を超えています");
+    return Number(x);
+  };
+  Reader.prototype.f64 = function () {
+    var d = new DataView(new ArrayBuffer(8));
+    for (var i = 0; i < 8; i++) d.setUint8(i, this.u8());
+    var x = d.getFloat64(0, true);
+    if (!isFinite(x)) throw new Error("有限でない実数です");
+    return x;
+  };
+  Reader.prototype.letter = function () {
+    var c = String.fromCharCode(this.u8());
+    if (!/^[A-Za-z]$/.test(c)) throw new Error("変数が英字ではありません");
+    return c;
+  };
+  Reader.prototype.poly = function () {
+    var n = this.int(MAX_DEGREE + 1), p = [];
+    for (var i = 0; i < n; i++) {
+      var num = this.svar(), den = this.uvar();
+      if (den === 0n) throw new Error("分母が 0 です");
+      if (gcd(num, den) !== 1n && !(num === 0n && den === 1n)) throw new Error("分数が既約でありません");
+      p.push({ n: num, d: den });
+    }
+    if (n && p[n - 1].n === 0n) throw new Error("多項式の最高次の係数が 0 です");
+    return p;
+  };
+
+  function writeThought(w, t) {
+    var code = KIND_CODE[t && t.kind];
+    if (!code) throw new Error("未知の種類の思考です");
+    w.u8(code);
+    if (code === 1) { w.letter(t.idx); w.letter(t.upper); w.uvar(t.lower); w.poly(t.P); w.poly(t.Q); }
+    else if (code === 2) { w.uvar(t.m); w.letter(t.v); w.poly(t.P); }
+    else if (code === 3) { w.letter(t.v); w.poly(t.A); w.poly(t.B); }
+    else if (code === 4) { w.uvar(t.lo); w.uvar(t.hi); }
+    else {
+      if (t.zeros.length > MAX_ZEROS) throw new Error("零点が多すぎます");
+      w.f64(t.a); w.f64(t.b); w.uvar(t.zeros.length);
+      for (var i = 0; i < t.zeros.length; i++) w.f64(t.zeros[i]);
+    }
+  }
+  function readThought(r) {
+    var code = r.u8(), t;
+    if (code === 1) {
+      t = { kind: "sum", idx: r.letter(), upper: r.letter(), lower: r.int(1000000), P: r.poly(), Q: r.poly() };
+      if (t.idx === t.upper) throw new Error("和の添字と上限が同じ文字です");
+      return t;
+    }
+    if (code === 2) return { kind: "divides", m: r.uvar(), v: r.letter(), P: r.poly() };
+    if (code === 3) return { kind: "identity", v: r.letter(), A: r.poly(), B: r.poly() };
+    if (code === 4) return { kind: "collatz", lo: r.int(1e9), hi: r.int(1e9) };
+    if (code === 5) {
+      t = { kind: "zeros", a: r.f64(), b: r.f64(), zeros: [] };
+      var n = r.int(MAX_ZEROS);
+      for (var i = 0; i < n; i++) t.zeros.push(r.f64());
+      return t;
+    }
+    throw new Error("未知の種類の思考です");
+  }
+
+  /* フレーム: "BC" 版 種別 本体 CRC32(4 バイト、下位から) */
+  function encodeFrame(f) {
+    var w = new Writer();
+    w.u8(0x42); w.u8(0x43); w.u8(WIRE_VERSION);
+    if (!(f.status in STATUS_CODE)) throw new Error("判定の値が正しくありません");
+    if (f.type === "thought") { w.u8(FRAME_THOUGHT); w.uvar(f.id); w.u8(STATUS_CODE[f.status]); writeThought(w, f.thought); }
+    else if (f.type === "verdict") { w.u8(FRAME_VERDICT); w.uvar(f.id); w.u8(STATUS_CODE[f.status]); }
+    else throw new Error("未知の種類のフレームです");
+    var out = new Uint8Array(w.b.length + 4);
+    out.set(w.b);
+    if (out.length > MAX_FRAME) throw new Error("フレームが大きすぎます");
+    new DataView(out.buffer).setUint32(w.b.length, crc32(out, w.b.length), true);
+    return out;
+  }
+
+  /* 返り値は { ok: true, frame } または { ok: false, error }。例外は投げない。 */
+  function decodeFrame(data) {
+    try {
+      var b = data instanceof Uint8Array ? data : data instanceof ArrayBuffer ? new Uint8Array(data)
+        : data && data.buffer instanceof ArrayBuffer ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : null;
+      if (!b) throw new Error("二進データではありません");
+      if (b.length < 10) throw new Error("フレームが短すぎます");
+      if (b.length > MAX_FRAME) throw new Error("フレームが大きすぎます");
+      var end = b.length - 4;
+      if (b[0] !== 0x42 || b[1] !== 0x43) throw new Error("識別子が一致しません");
+      if (new DataView(b.buffer, b.byteOffset, b.byteLength).getUint32(end, true) !== crc32(b, end)) throw new Error("検査符号(CRC32)が一致しません");
+      if (b[2] !== WIRE_VERSION) throw new Error("版が一致しません(" + b[2] + ")");
+      var r = new Reader(b, end); r.i = 3;
+      var type = r.u8(), f;
+      if (type !== FRAME_THOUGHT && type !== FRAME_VERDICT) throw new Error("未知の種類のフレームです");
+      var id = r.int(0xffffffff), sc = r.u8();
+      if (sc > 2) throw new Error("判定の値が正しくありません");
+      f = { type: type === FRAME_THOUGHT ? "thought" : "verdict", id: id, status: STATUS_NAME[sc] };
+      if (type === FRAME_THOUGHT) f.thought = readThought(r);
+      if (r.i !== end) throw new Error("フレームの末尾に余分なデータがあります");
+      return { ok: true, frame: f };
+    } catch (e) {
+      return { ok: false, error: e.message || String(e) };
+    }
+  }
+
+  /* 交信路。send は Uint8Array を相手へ渡す関数。 */
+  function Link(send) {
+    this.send = send; this.seq = 0; this.pending = Object.create(null);
+    this.stats = { sent: 0, received: 0, agreed: 0, disagreed: 0, rejected: 0, bytesOut: 0, bytesIn: 0 };
+    this.onexchange = null; this.onverdict = null; this.onerror = null;
+  }
+  Link.prototype._out = function (frame) { this.stats.bytesOut += frame.length; this.send(frame); };
+  /* 思考を送る。claimed を省くと自分の検証器の判定を付ける。 */
+  Link.prototype.sendThought = function (thought, claimed) {
+    var mine = decide(thought), id = ++this.seq;
+    var frame = encodeFrame({ type: "thought", id: id, status: claimed || mine.status, thought: thought });
+    this.pending[id] = { thought: thought, mine: mine, claimed: claimed || mine.status, bytes: frame.length };
+    this.stats.sent++;
+    this._out(frame);
+    return id;
+  };
+  Link.prototype.receive = function (data) {
+    var d = decodeFrame(data);
+    if (!d.ok) { this.stats.rejected++; if (this.onerror) this.onerror(d.error); return null; }
+    var f = d.frame, len = data.byteLength === undefined ? data.length : data.byteLength, ev;
+    this.stats.bytesIn += len;
+    if (f.type === "thought") {
+      var mine = decide(f.thought);
+      ev = { direction: "in", id: f.id, thought: f.thought, claimed: f.status, verdict: mine, agree: mine.status === f.status, bytes: len };
+      this.stats.received++;
+      this.stats[ev.agree ? "agreed" : "disagreed"]++;
+      this._out(encodeFrame({ type: "verdict", id: f.id, status: mine.status }));
+      if (this.onexchange) this.onexchange(ev);
+      return ev;
+    }
+    var p = this.pending[f.id];
+    if (!p) { this.stats.rejected++; if (this.onerror) this.onerror("送っていない思考への返信です(番号 " + f.id + ")"); return null; }
+    delete this.pending[f.id];
+    ev = { direction: "out", id: f.id, thought: p.thought, claimed: p.claimed, verdict: p.mine, theirs: f.status, agree: p.mine.status === f.status, bytes: p.bytes };
+    this.stats[ev.agree ? "agreed" : "disagreed"]++;
+    if (this.onverdict) this.onverdict(ev);
+    return ev;
+  };
+
+  /* 同じ処理系の中でつないだ一対(試験と実演のため) */
+  function memoryPair() {
+    var a, b;
+    a = new Link(function (bytes) { b.receive(bytes.slice()); });
+    b = new Link(function (bytes) { a.receive(bytes.slice()); });
+    return [a, b];
+  }
+
   var KEY_ROWS = [
     ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
     ["n", "k", "x", "i", "+", "-", "*", "/", "^", "="],
@@ -1227,7 +1515,9 @@
     /* 有理数と多項式 */
     frac: frac, fstr: fstr, parsePoly: parsePoly, pstr: pstr, peval: peval, sumClosedForm: sumClosedForm, normalize: normalize,
     /* 検証と生成 */
-    verify: verify, extractClaims: extractClaims, review: review, imagine: imagine, respondLocal: respondLocal,
+    verify: verify, compile: compile, decide: decide, describe: describe, extractClaims: extractClaims, review: review, imagine: imagine, respondLocal: respondLocal,
+    /* 機械どうしの交信 */
+    imagineThoughts: imagineThoughts, encodeFrame: encodeFrame, decodeFrame: decodeFrame, crc32: crc32, Link: Link, memoryPair: memoryPair,
     /* LLM 接続 */
     API_URL: API_URL, DEFAULT_MODEL: DEFAULT_MODEL, SYSTEM_PROMPT: SYSTEM_PROMPT,
     buildRequest: buildRequest, parseResponse: parseResponse, callClaude: callClaude,

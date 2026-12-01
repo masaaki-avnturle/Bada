@@ -252,6 +252,60 @@ ok(B.parseResponse({ content: [{ type: "text", text: "x" }], stop_reason: "max_t
   const multi = B.respondLines("zeta(2)\n\n7 | n^2 - n\nこんにちは");
   ok(multi.length === 3 && multi[0].result.type === "plugin" && multi[1].result.items[0].verdict.status === "disproved" && multi[2].result.type === "help", "複数行を 1 行ずつ処理");
 
+  /* ── 機械どうしの交信 ── */
+  const texts = ["sum(k=1..n, k^3) = (n(n+1)/2)^2", "sum(k=1..n, 4k+3) = 2n^2 + 6n", "30 | n^5 - n", "7 | n^2 - n", "(x+1)^3 = x^3 + 3x^2 + 3x + 1", "x^2 = x", "collatz(1..500)", "sum(k=0..m, k/3) = m(m+1)/6"];
+  ok(texts.every((t) => { const c = B.compile(t); return c.ok && B.decide(c.thought).status === B.verify(t).status; }), "文字列を内部表現に直してから判定しても結果は同じ");
+  ok(!B.compile("リーマン予想は正しい").ok && B.decide(null).status === "unknown" && B.decide({ kind: "x" }).status === "unknown", "内部表現にできないものは不明");
+  const same = (a, b) => JSON.stringify(a, (k, v) => typeof v === "bigint" ? v + "n" : v) === JSON.stringify(b, (k, v) => typeof v === "bigint" ? v + "n" : v);
+  const thoughts = texts.map((t) => B.compile(t).thought).concat(B.imagineThoughts("seed", 40));
+  ok(thoughts.every((t, i) => { const d = B.decodeFrame(B.encodeFrame({ type: "thought", id: i + 1, status: "proved", thought: t })); return d.ok && d.frame.id === i + 1 && same(d.frame.thought, t); }), "符号化して復号すると元の思考に戻る(" + thoughts.length + " 件)");
+  const big = { kind: "identity", v: "x", A: [B.frac(-(2n ** 200n) + 1n, 3n ** 80n)], B: [B.frac(5)] };
+  ok(same(B.decodeFrame(B.encodeFrame({ type: "thought", id: 4294967295, status: "unknown", thought: big })).frame.thought, big), "大きな整数と分数も正確に往復する");
+  ok(B.crc32(new TextEncoder().encode("123456789"), 9) === 0xcbf43926, "CRC32 の既知の値");
+  const fr = B.encodeFrame({ type: "thought", id: 7, status: "proved", thought: thoughts[0] });
+  ok(fr[0] === 0x42 && fr[1] === 0x43 && !/sum|k\^3/.test(Buffer.from(fr).toString("latin1")), "フレームは二進で、命題の文章を含まない");
+  let flipped = 0;
+  for (let i = 0; i < fr.length; i++) for (let bit = 0; bit < 8; bit++) { const c = fr.slice(); c[i] ^= 1 << bit; if (!B.decodeFrame(c).ok) flipped++; }
+  ok(flipped === fr.length * 8, "1 ビットでも変わったフレームはすべて拒否する(" + flipped + " 通り)");
+  ok([0, 1, 5, 9, fr.length - 1].every((n) => !B.decodeFrame(fr.slice(0, n)).ok) && !B.decodeFrame("text").ok && !B.decodeFrame(null).ok && B.decodeFrame(fr.buffer).ok, "切れたフレームと二進でない入力を拒否する");
+  const seal = (body) => { const o = new Uint8Array(body.length + 4); o.set(body); new DataView(o.buffer).setUint32(body.length, B.crc32(o, body.length), true); return o; };
+  const bad = [
+    [0x42, 0x43, 2, 0x11, 1, 1, 0, 0, 0, 0],                 /* 版が違う */
+    [0x42, 0x43, 1, 0x7f, 1, 1, 0, 0, 0, 0],                 /* 未知のフレーム */
+    [0x42, 0x43, 1, 0x11, 1, 3, 0, 0, 0, 0],                 /* 判定の値 */
+    [0x42, 0x43, 1, 0x11, 1, 1, 9, 0, 0, 0],                 /* 余分なデータ */
+    [0x42, 0x43, 1, 0x10, 1, 1, 9, 0, 0, 0],                 /* 未知の思考 */
+    [0x42, 0x43, 1, 0x10, 1, 1, 3, 0x31, 0, 0],              /* 変数が英字でない */
+    [0x42, 0x43, 1, 0x10, 1, 1, 3, 0x78, 1, 2, 0, 0],        /* 分母 0 */
+    [0x42, 0x43, 1, 0x10, 1, 1, 3, 0x78, 1, 4, 2, 0],        /* 既約でない 2/2 */
+    [0x42, 0x43, 1, 0x10, 1, 1, 3, 0x78, 1, 0, 1, 0],        /* 最高次が 0 */
+    [0x42, 0x43, 1, 0x10, 1, 1, 3, 0x78, 0x7f, 0, 0, 0],     /* 次数が上限超え */
+    [0x42, 0x43, 1, 0x10, 1, 1, 1, 0x6b, 0x6b, 1, 0, 0],     /* 添字と上限が同じ */
+    [0x42, 0x43, 1, 0x10, 0x81, 0x00, 1, 4, 1, 2]            /* 正規形でない整数 */
+  ];
+  ok(bad.every((x) => !B.decodeFrame(seal(Uint8Array.from(x))).ok), "検査符号が正しくても、規則に合わない内容は拒否する(" + bad.length + " 種)");
+  const r2 = B.rng(99); let crashed = 0;
+  for (let i = 0; i < 3000; i++) {
+    const n = 4 + Math.floor(r2() * 60), body = new Uint8Array(n);
+    for (let j = 0; j < n; j++) body[j] = Math.floor(r2() * 256);
+    body[0] = 0x42; body[1] = 0x43; body[2] = 1; body[3] = r2() < 0.8 ? 0x10 : 0x11;
+    try { const d = B.decodeFrame(seal(body)); if (d.ok && d.frame.type === "thought") B.decide(d.frame.thought); } catch (e) { crashed++; }
+  }
+  ok(crashed === 0, "無作為な 3000 個のフレームで例外を出さない");
+  ok(B.decide({ kind: "zeros", a: 10, b: 42, zeros: B.findZeros(10, 42) }).status === "proved" && B.decide({ kind: "zeros", a: 10, b: 42, zeros: [14.134725] }).status === "disproved" && B.decide({ kind: "zeros", a: 10, b: 900, zeros: [] }).status === "unknown", "零点の主張を再計算で確かめる");
+  const [la, lb] = B.memoryPair(), seen = [], back = [], errs = [];
+  lb.onexchange = (e) => seen.push(e); la.onverdict = (e) => back.push(e); la.onerror = (e) => errs.push(e); lb.onerror = (e) => errs.push(e);
+  const sentT = B.imagineThoughts("pair", 30);
+  sentT.forEach((t) => la.sendThought(t));
+  ok(seen.length === 30 && back.length === 30 && seen.every((e, i) => e.agree && same(e.thought, sentT[i]) && e.verdict.status === B.decide(sentT[i]).status), "一対の交信: 30 個の思考が届き、双方の判定が一致");
+  ok(new Set(seen.map((e) => e.verdict.status)).size >= 2 && la.stats.sent === 30 && lb.stats.received === 30 && la.stats.bytesOut === lb.stats.bytesIn && lb.stats.bytesOut === la.stats.bytesIn && lb.stats.bytesOut === 30 * 10, "統計と送受信バイト数が両側で合う");
+  la.sendThought(B.compile("7 | n^2 - n").thought, "proved");
+  ok(seen[30].claimed === "proved" && seen[30].verdict.status === "disproved" && !seen[30].agree && lb.stats.disagreed === 1 && seen[30].verdict.counterexample.n === 2, "相手が偽の判定を付けても、受け手は自分で反証する");
+  lb.sendThought(B.compile("6 | n^3 - n").thought);
+  ok(la.stats.received === 1 && lb.stats.agreed === 31, "交信は双方向");
+  la.receive(B.encodeFrame({ type: "verdict", id: 9999, status: "proved" })); la.receive(Uint8Array.from([1, 2, 3]));
+  ok(la.stats.rejected === 2 && errs.length === 2, "送っていない思考への返信と壊れたデータを数えて捨てる");
+
   console.log("\n" + passed + " 件成功 / " + failed + " 件失敗");
   if (failed) { console.log("FAILED"); process.exit(1); }
   console.log("ALL ENGINE TESTS PASSED");

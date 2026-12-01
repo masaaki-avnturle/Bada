@@ -82,6 +82,12 @@ th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)} th{co
 .key.scan{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .key.next{border-color:var(--c2);box-shadow:inset 0 0 0 1px var(--c2)}
 .key .fill{position:absolute;left:0;bottom:0;height:4px;width:0;background:var(--accent)}
+.hex{font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);overflow-wrap:anywhere}
+.xch{margin:8px 0}
+.xch .verdict{margin:2px 0 0}
+#linkState{display:inline-block;font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+#linkState.on{color:var(--good);border-color:var(--good)}
+textarea.code{min-height:64px;font-size:12px;word-break:break-all}
 .warn{border-left:4px solid var(--unk);background:var(--unk-bg);border-radius:8px;padding:8px 12px;font-size:13.5px}
 </style>
 </head>
@@ -94,6 +100,7 @@ th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)} th{co
 <nav role="tablist" aria-label="機能">
   <button role="tab" data-tab="chat" aria-selected="true">対話</button>
   <button role="tab" data-tab="intent" aria-selected="false">触れない入力</button>
+  <button role="tab" data-tab="link" aria-selected="false">交信</button>
   <button role="tab" data-tab="lab" aria-selected="false">検証ラボ</button>
   <button role="tab" data-tab="lang" aria-selected="false">言語</button>
   <button role="tab" data-tab="signal" aria-selected="false">信号</button>
@@ -134,6 +141,57 @@ th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)} th{co
     <p class="note" id="scanHint" hidden>行が順に光ります。スペースキーで行を選び、もう一度スペースキーでキーを確定します。</p>
   </div>
   <div id="intentOut"></div>
+</section>
+
+<section id="tab-link" hidden>
+  <h2>交信</h2>
+  <p class="lead">二台のコンピュータ(または二つのタブ)が、命題を文章にせず、内部表現のまま二進データで送り合います。受け取った側は相手の判定を信用せず、自分の検証器で判定し直して結果を返します。</p>
+  <div class="card">
+    <b>接続</b> <span id="linkState">未接続</span>
+    <div class="row">
+      <label class="ctl">同じコンピュータの別のタブとつなぐ(部屋の名前)
+        <input type="text" id="room" value="bada" spellcheck="false" autocomplete="off">
+      </label>
+      <button class="act" id="joinRoom">部屋に入る</button>
+      <button class="act ghost" id="hangup">切断する</button>
+    </div>
+    <details style="margin-top:12px">
+      <summary>別のコンピュータとつなぐ(WebRTC)</summary>
+      <p class="note">サーバは使いません。接続の準備として、符号を一往復だけ相手に渡します(メールやチャットなど手段は問いません)。つながった後の交信はすべて二進データです。</p>
+      <ol class="note">
+        <li>一台目で「招待を作る」を押し、出てきた符号を相手に渡す。</li>
+        <li>二台目で、その符号を下の欄に貼って「相手の符号を取り込む」を押し、出てきた応答の符号を一台目に渡す。</li>
+        <li>一台目で、応答の符号を下の欄に貼って「相手の符号を取り込む」を押す。</li>
+      </ol>
+      <label for="rtcLocal" class="note">この端末の符号(相手に渡す)</label>
+      <textarea id="rtcLocal" class="code" readonly></textarea>
+      <label for="rtcRemote" class="note">相手の符号(ここに貼る)</label>
+      <textarea id="rtcRemote" class="code" spellcheck="false"></textarea>
+      <label for="stun" class="note">STUN サーバ(任意。同じ LAN の中なら空のままで構いません)</label>
+      <input type="text" id="stun" placeholder="stun:stun.example.org:3478" spellcheck="false" autocomplete="off">
+      <div class="row">
+        <button class="act" id="rtcOffer">招待を作る</button>
+        <button class="act ghost" id="rtcAccept">相手の符号を取り込む</button>
+      </div>
+    </details>
+  </div>
+  <div class="card">
+    <b>思考を送る</b>
+    <div class="row">
+      <button class="act" id="sendOne" disabled>想像して一つ送る</button>
+      <button class="act ghost" id="auto" disabled>自律交信を始める</button>
+    </div>
+    <div class="row">
+      <label class="ctl">命題を指定して送る(文章はこの端末で内部表現に直し、文章そのものは送りません)
+        <input type="text" id="linkClaim" value="6 | n^3 - n" spellcheck="false" autocomplete="off">
+      </label>
+      <button class="act ghost" id="sendClaim" disabled>送る</button>
+    </div>
+    <label class="note" style="display:block;margin-top:8px"><input type="checkbox" id="lie"> わざと誤った判定を付けて送る(相手が見破ることを確かめる)</label>
+  </div>
+  <div class="tiles" id="linkTiles"></div>
+  <p class="warn">これは機械どうしの二進の通信規約であり、人の思考を伝えるものではありません。「文章を介さない」とは、命題を文字列にして送り相手が構文解析し直す経路を通らない、という意味です。画面の命題の表示は、人が読むためにこの端末が内部表現から作り直したものです。</p>
+  <div id="linkLog" aria-live="polite"></div>
 </section>
 
 <section id="tab-lab" hidden>
@@ -375,6 +433,161 @@ collatz(1..1000)</textarea>
     $("chips").appendChild(b);
   });
 
+  /* ── 交信 ── */
+  var net = { conn: null, link: null, pc: null, timer: null, n: 0, lastOut: null };
+  function hex(bytes) {
+    var b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), out = [];
+    for (var i = 0; i < Math.min(b.length, 28); i++) out.push((b[i] < 16 ? "0" : "") + b[i].toString(16));
+    return out.join(" ") + (b.length > 28 ? " …" : "");
+  }
+  function linkTiles() {
+    var st = net.link ? net.link.stats : { sent: 0, received: 0, agreed: 0, disagreed: 0, rejected: 0, bytesOut: 0, bytesIn: 0 };
+    var t = $("linkTiles"); t.textContent = "";
+    [["送った思考", st.sent], ["受け取った思考", st.received], ["判定の一致", st.agreed], ["判定の不一致", st.disagreed], ["拒否したフレーム", st.rejected], ["送信 / 受信バイト", st.bytesOut + " / " + st.bytesIn]].forEach(function (x) {
+      var d = el("div", "tile"); d.appendChild(el("div", "k", x[0])); d.appendChild(el("div", "v", String(x[1]))); t.appendChild(d);
+    });
+  }
+  function linkNote(text) {
+    var log = $("linkLog");
+    log.insertBefore(el("p", "note", text), log.firstChild);
+  }
+  function linkEntry(ev, bytes) {
+    var box = el("div", "xch");
+    var out = ev.direction === "out";
+    box.appendChild(el("div", "note", (out ? "→ 送信 #" : "← 受信 #") + ev.id + " · " + ev.bytes + " バイト"));
+    if (bytes) box.appendChild(el("div", "hex", hex(bytes)));
+    var card = verdictCard(B.describe(ev.thought), ev.verdict);
+    var other = out ? "相手の判定: " + LABEL[ev.theirs] : "相手が付けてきた判定: " + LABEL[ev.claimed];
+    var line = el("div", "cx", "この端末の判定: " + LABEL[ev.verdict.status] + " ／ " + other + " ／ " + (ev.agree ? "一致" : "不一致"));
+    if (out && ev.claimed !== ev.verdict.status) line.textContent += "(わざと「" + LABEL[ev.claimed] + "」と付けて送った)";
+    if (!ev.agree) line.style.color = "var(--bad)";
+    card.appendChild(line);
+    box.appendChild(card);
+    var log = $("linkLog");
+    log.insertBefore(box, log.firstChild);
+    while (log.childNodes.length > 60) log.removeChild(log.lastChild);
+    linkTiles();
+  }
+  function linkUp(conn, label) {
+    net.conn = conn;
+    var sentBytes = Object.create(null);
+    net.link = new B.Link(function (bytes) { net.lastOut = bytes; conn.send(bytes); });
+    net.link.onexchange = function (ev) { linkEntry(ev, net.lastIn); };
+    net.link.onverdict = function (ev) { linkEntry(ev, sentBytes[ev.id]); delete sentBytes[ev.id]; };
+    net.link.onerror = function (msg) { linkNote("フレームを拒否しました: " + msg); linkTiles(); };
+    net.remember = function (id) { sentBytes[id] = net.lastOut; };
+    $("linkState").textContent = label; $("linkState").className = "on";
+    ["sendOne", "auto", "sendClaim"].forEach(function (id) { $(id).disabled = false; });
+    linkTiles();
+  }
+  function linkDown(why) {
+    if (net.timer) { clearInterval(net.timer); net.timer = null; $("auto").textContent = "自律交信を始める"; }
+    if (net.conn) { try { net.conn.close(); } catch (e) {} }
+    if (net.pc) { try { net.pc.close(); } catch (e) {} }
+    net.conn = null; net.pc = null; net.link = null;
+    $("linkState").textContent = why || "未接続"; $("linkState").className = "";
+    ["sendOne", "auto", "sendClaim"].forEach(function (id) { $(id).disabled = true; });
+  }
+  function linkIn(data) {
+    if (!net.link) return;
+    net.lastIn = new Uint8Array(data);
+    net.link.receive(net.lastIn);
+  }
+  function sendThought(t) {
+    if (!net.link) return;
+    var claimed;
+    if ($("lie").checked) { var mine = B.decide(t).status; claimed = mine === "proved" ? "disproved" : "proved"; }
+    try { net.remember(net.link.sendThought(t, claimed)); linkTiles(); }
+    catch (e) { linkNote("送れませんでした: " + (e.message || e)); }
+  }
+  function sendImagined() { sendThought(B.imagineThoughts("link-" + Date.now() + "-" + (net.n++), 1)[0]); }
+
+  $("joinRoom").addEventListener("click", function () {
+    if (typeof BroadcastChannel === "undefined") { linkNote("このブラウザは BroadcastChannel に対応していません。"); return; }
+    linkDown();
+    var room = $("room").value.trim() || "bada", ch = new BroadcastChannel("badaclaude-link-" + room), peer = false;
+    /* 長さ 1 のデータは在室の合図(0 = 呼びかけ、1 = 返事)。それ以外は思考のフレーム。 */
+    ch.onmessage = function (e) {
+      if (!(e.data instanceof ArrayBuffer)) return;
+      if (e.data.byteLength === 1) {
+        if (new Uint8Array(e.data)[0] === 0) ch.postMessage(Uint8Array.from([1]).buffer);
+        if (!peer) { peer = true; $("linkState").textContent = "部屋「" + room + "」: 相手あり"; }
+        return;
+      }
+      linkIn(e.data);
+    };
+    linkUp({ send: function (bytes) { ch.postMessage(bytes.slice().buffer); }, close: function () { ch.close(); } }, "部屋「" + room + "」: 相手を待っています");
+    ch.postMessage(Uint8Array.from([0]).buffer);
+  });
+  $("hangup").addEventListener("click", function () { linkDown(); });
+
+  function rtcNew() {
+    linkDown();
+    var stun = $("stun").value.trim();
+    var pc = new RTCPeerConnection({ iceServers: stun ? [{ urls: stun }] : [] });
+    net.pc = pc;
+    pc.onconnectionstatechange = function () {
+      if (net.pc === pc && (pc.connectionState === "failed" || pc.connectionState === "closed" || pc.connectionState === "disconnected")) linkDown("切断されました");
+    };
+    $("linkState").textContent = "符号を準備しています";
+    return pc;
+  }
+  function rtcWire(dc) {
+    dc.binaryType = "arraybuffer";
+    dc.onopen = function () { linkUp({ send: function (bytes) { dc.send(bytes); }, close: function () { dc.close(); } }, "別のコンピュータと接続中"); };
+    dc.onmessage = function (e) { if (e.data instanceof ArrayBuffer) linkIn(e.data); };
+    dc.onclose = function () { if (net.conn) linkDown("切断されました"); };
+  }
+  function rtcGathered(pc) {
+    return new Promise(function (resolve) {
+      if (pc.iceGatheringState === "complete") return resolve();
+      var done = false, finish = function () { if (!done) { done = true; resolve(); } };
+      pc.addEventListener("icegatheringstatechange", function () { if (pc.iceGatheringState === "complete") finish(); });
+      setTimeout(finish, 5000);
+    });
+  }
+  function rtcShow(pc, label) {
+    $("rtcLocal").value = btoa(JSON.stringify({ type: pc.localDescription.type, sdp: pc.localDescription.sdp }));
+    $("linkState").textContent = label;
+  }
+  function rtcFail(e) { linkDown("接続できませんでした"); linkNote("接続の準備に失敗しました: " + (e && e.message || e)); }
+  $("rtcOffer").addEventListener("click", function () {
+    if (typeof RTCPeerConnection === "undefined") { linkNote("このブラウザは WebRTC に対応していません。"); return; }
+    var pc = rtcNew();
+    rtcWire(pc.createDataChannel("thought", { ordered: true }));
+    pc.createOffer().then(function (o) { return pc.setLocalDescription(o); }).then(function () { return rtcGathered(pc); })
+      .then(function () { rtcShow(pc, "招待の符号を相手に渡してください"); }).catch(rtcFail);
+  });
+  $("rtcAccept").addEventListener("click", function () {
+    if (typeof RTCPeerConnection === "undefined") { linkNote("このブラウザは WebRTC に対応していません。"); return; }
+    var desc;
+    try {
+      desc = JSON.parse(atob($("rtcRemote").value.replace(/\s+/g, "")));
+      if (!desc || (desc.type !== "offer" && desc.type !== "answer") || typeof desc.sdp !== "string") throw new Error("形式");
+    } catch (e) { linkNote("相手の符号を読めません。全体を貼り付けたか確かめてください。"); return; }
+    if (desc.type === "answer") {
+      if (!net.pc || net.pc.signalingState !== "have-local-offer") { linkNote("これは応答の符号です。先にこの端末で「招待を作る」を押してください。"); return; }
+      net.pc.setRemoteDescription(desc).then(function () { $("linkState").textContent = "接続しています"; }).catch(rtcFail);
+      return;
+    }
+    var pc = rtcNew();
+    pc.ondatachannel = function (e) { rtcWire(e.channel); };
+    pc.setRemoteDescription(desc).then(function () { return pc.createAnswer(); }).then(function (a) { return pc.setLocalDescription(a); })
+      .then(function () { return rtcGathered(pc); }).then(function () { rtcShow(pc, "応答の符号を相手に渡してください"); }).catch(rtcFail);
+  });
+
+  $("sendOne").addEventListener("click", sendImagined);
+  $("auto").addEventListener("click", function () {
+    if (net.timer) { clearInterval(net.timer); net.timer = null; $("auto").textContent = "自律交信を始める"; return; }
+    net.timer = setInterval(sendImagined, 1200); $("auto").textContent = "自律交信を止める"; sendImagined();
+  });
+  $("sendClaim").addEventListener("click", function () {
+    var c = B.compile($("linkClaim").value);
+    if (!c.ok) { linkNote("内部表現に直せないので送りません: " + c.verdict.steps[0]); return; }
+    sendThought(c.thought);
+  });
+  linkTiles();
+
   /* ── 検証ラボ ── */
   function runLab() {
     var out = $("labOut"); out.textContent = "";
@@ -609,7 +822,7 @@ collatz(1..1000)</textarea>
   $("oKappa").textContent = "2.0"; $("oSeed").textContent = "1";
   var first = "chat";
   try { first = localStorage.getItem("badaclaude.tab") || "chat"; } catch (e) {}
-  if (!$("tab-" + first) || first === "settings") first = "chat";
+  if (!$("tab-" + first) || first === "settings" || first === "link") first = "chat";
   show(first);
   addMsg("BadaClaude(ローカル)", "命題を書いてください。証明・反証・不明のいずれかを返します。下の例を押すと試せます。");
 })();
