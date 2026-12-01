@@ -1,0 +1,255 @@
+# ============================================================
+# plugin_link.bada -- プラグイン: 思念リンク (純 Bada)
+# コンピュータ同士が、文字を送らずに、数 (辞書の番地・量子状態の振幅・回路の配線) を送り合う。
+# 伝送路: 音 (スピーカー → マイク) / 同じ端末の中の線 (別の窓どうし) / 音の自己試験。
+# ============================================================
+
+LK_MODE := ["sound"]
+LK_ON := [0]
+LK_TX := [0]
+LK_RX := [lk_rx_new()]
+LK_LOG := [[]]
+LK_STAT := ["伝送路を選んで「つなぐ」を押してください。"]
+LK_SENT := [0 - 1]
+LK_ACK := [[]]
+LK_COUNT := [0, 0]
+
+def lk_log(text) {
+    lg := LK_LOG[0]
+    lg <- text
+}
+def lk_show() {
+    lg := LK_LOG[0]
+    lines := []
+    i := max2(0, len(lg) - 8)
+    while (i < len(lg)) { lines <- lg[i]; i := i + 1 }
+    set_text("lstat", LK_STAT[0])
+    set_text("llog", join(lines, "\n"))
+    state := "切れています"
+    if (LK_ON[0] == 1) {
+        state := "つながっています (受信中)"
+        if (LK_TX[0] == 1) { state := "送信中…" }
+    }
+    set_text("lstate", state + "  ｜ 送った枠 " + LK_COUNT[0] + " · 受けた枠 " + LK_COUNT[1])
+}
+def lk_view() {
+    return [
+        el("div", ["class", "stat", "style", "margin-bottom:8px"], [
+            "⚠ ", el("b", [], ["人の思考を読んだり、脳から脳へ送ったりするものではありません。"]), "コンピュータ同士が、", el("b", [], ["文字（文字コード）を送らずに"]),
+            "、数だけを送り合います。送るのは、辞書の番地・量子状態の振幅・回路の配線です。受けた側は、番地を", el("b", [], ["自分の辞書"]), "で語に直します（辞書が違えば、同じ番地でも違う語になります）。"]),
+        el("div", ["class", "row"], [
+            el("label", [], ["伝送路 ", el("select", ["id", "lmode", "aria-label", "伝送路", "on:change", "link.mode"], qd_options(["sound", "wire", "loop"],
+                ["音（スピーカー → マイク。別々の端末どうし）", "同じ端末の中の線（別の窓どうし）", "音の自己試験（この端末の中で折り返す）"], LK_MODE[0]))]),
+            el("button", ["id", "lconnect", "on:click", "link.connect"], ["つなぐ"]),
+            el("button", ["class", "sec", "id", "lstop", "on:click", "link.stop"], ["切る"]),
+            el("span", ["class", "stat", "id", "lstate"], [""])]),
+        el("div", ["class", "row", "style", "margin-top:8px"], [
+            el("button", ["class", "sec", "id", "lsendaddr", "on:click", "link.sendaddr"], ["選んだ番地の意図を送る"]),
+            el("button", ["class", "sec", "id", "lsendline", "on:click", "link.sendline"], ["いまの行を意図の並びにして送る"]),
+            el("button", ["class", "sec", "id", "lsendstate", "on:click", "link.sendstate"], ["量子状態を送る"]),
+            el("button", ["class", "sec", "id", "lsendcirc", "on:click", "link.sendcirc"], ["配線を送る"])]),
+        el("div", ["class", "stat", "id", "lstat", "style", "margin-top:6px;white-space:pre-wrap"], [""]),
+        el("div", ["class", "stat", "id", "llog", "style", "margin-top:6px;white-space:pre-wrap;color:var(--cyan)"], [""])]
+}
+def lk_mount() { lk_show() }
+def lk_close() {
+    emit(["listen", "link.audio", "stop"])
+    emit(["channel", "link.wire", "close"])
+    emit(["tone", "link.tone", [], 0])
+    emit(["timer", "link.ack", "", 0 - 1, 0])
+    LK_ON[0] = 0
+    LK_TX[0] = 0
+}
+def lk_open() {
+    lk_close()
+    LK_RX[0] = lk_rx_new()
+    LK_ON[0] = 1
+    if (LK_MODE[0] == "wire") {
+        emit(["channel", "link.wire", "open", "omega-telepathy-link"])
+        LK_STAT[0] = "同じ端末の中の線につなぎました。もう 1 つの窓でも同じ伝送路で「つなぐ」を押してください。"
+    } else if (LK_MODE[0] == "loop") {
+        emit(["listen", "link.audio", "start", lk_freqs(), 20, 1])
+        LK_STAT[0] = "音の自己試験: 自分が出した音を、この端末の中で折り返して受けます (スピーカーとマイクは通りません)。"
+    } else {
+        emit(["listen", "link.audio", "start", lk_freqs(), 20, 0])
+        LK_STAT[0] = "マイクで受信を始めます。相手の端末でも「つなぐ」を押し、スピーカーとマイクを近づけてください。"
+    }
+}
+# 枠を、選んだ伝送路で送る
+def lk_transmit(fr, what) {
+    if (LK_ON[0] == 0) {
+        LK_STAT[0] = "まだつながっていません。「つなぐ」を押してください。"
+        return 0
+    }
+    if (LK_TX[0] == 1) {
+        LK_STAT[0] = "いま送信中です。終わってからもう一度押してください。"
+        return 0
+    }
+    if (fr[0] != 15) {
+        LK_SENT[0] = fr[len(fr) - 1]
+        LK_COUNT[0] = LK_COUNT[0] + 1
+    }
+    if (LK_MODE[0] == "wire") {
+        emit(["channel", "link.wire", "send", fr])
+        lk_log("→ 送信: " + what + " (" + len(fr) + " バイト・文字は 0 個)")
+    } else {
+        sy := lk_symbols(fr)
+        LK_TX[0] = 1
+        emit(["tone", "link.tone", lk_tones(sy), 0.25])
+        lk_log("→ 送信: " + what + " (" + len(fr) + " バイト = 音 " + len(sy) + " 個・約 " + fixed(len(sy) * LK_TONE_MS / 1000, 1) + " 秒・文字は 0 個)")
+    }
+    return 1
+}
+# 受けた枠を処理する
+def lk_receive(fr) {
+    p := lk_parse(fr)
+    if (p == nil) {
+        lk_log("← 受信: 枠が壊れていました (照合が合わない)。捨てました。")
+        LK_STAT[0] = "壊れた枠を受け取りました。もう一度送ってもらってください。"
+        return 0
+    }
+    kind := p[0]
+    body := p[1]
+    if (kind == 15) {
+        if (len(body) == 1 && body[0] == LK_SENT[0]) {
+            lk_log("← 相手が受け取りました (照合の値 " + body[0] + " が一致)")
+            LK_STAT[0] = LK_STAT[0] + "\n相手のコンピュータが受け取ったことを確かめました。"
+        } else { lk_log("← 受け取りの知らせ (こちらの送信とは合わない)") }
+        return 1
+    }
+    LK_COUNT[1] = LK_COUNT[1] + 1
+    if (kind == 1) {
+        words := []
+        kets := []
+        last := 0 - 1
+        i := 0
+        while (i < len(body)) {
+            a := body[i]
+            if (a >= 0 && a < QD_N) {
+                kets <- qd_ket(a)
+                last := a
+                w := QD_BLOCKS[0][a]
+                if (len(w) > 0) { words <- upper(w) } else { words <- "(空)" }
+            }
+            i := i + 1
+        }
+        text := []
+        i := 0
+        while (i < len(words)) {
+            if (words[i] != "(空)") { text <- words[i] }
+            i := i + 1
+        }
+        if (len(text) > 0) {
+            msg_insert(join(text, " ") + " ")
+            commit("link", join(kets, " ") + " = " + join(text, " "))
+        }
+        if (last >= 0) {
+            QD_ADDR[0] = last
+            dk_set_basis(last)
+            qd_save_amp()
+        }
+        lk_log("← 受信: 意図 " + join(kets, " ") + " → こちらの辞書では「" + join(words, " ") + "」")
+        LK_STAT[0] = "番地 " + len(kets) + " 個を受け取り、こちらの辞書で語に直して入力欄に入れました。"
+    } else if (kind == 2) {
+        d := lk_unpack_state(body)
+        if (d == nil) {
+            lk_log("← 受信: 量子状態の長さが違います。捨てました。")
+            return 0
+        }
+        QD_DISK[0] = d
+        QD_IO[1] = QD_IO[1] + QD_N
+        qd_save_amp()
+        pr := dk_probs()
+        outs := []
+        i := 0
+        while (i < QD_N) {
+            if (pr[i] >= 0.005) { outs <- qd_ket(i) + " " + fixed(pr[i] * 100, 1) + "%" }
+            i := i + 1
+        }
+        lk_log("← 受信: 量子状態 (振幅 32 個) → " + join(outs, "  "))
+        LK_STAT[0] = "相手の量子状態 (振幅の数) を、こちらの記憶媒体の 16 ブロックに書き込みました。"
+    } else if (kind == 3) {
+        QD_CIRC[0] = lk_unpack_circuit(body)
+        emit(["store", "qcirc", circ_encode(QD_CIRC[0])])
+        QD_CSTAT[0] = "相手から届いた配線: " + circ_encode(QD_CIRC[0]) + "  (" + len(QD_CIRC[0]) + " 個)。「回路を実行」で、こちらの記憶媒体で動かせます。"
+        lk_log("← 受信: 配線 " + circ_encode(QD_CIRC[0]))
+        LK_STAT[0] = "相手の回路の配線を受け取りました。"
+    } else {
+        lk_log("← 受信: 知らない種類 " + kind)
+        return 0
+    }
+    if (plugin_on("qdisk") == 1) { qd_show() }
+    # 受け取ったことを知らせる (自己試験では、自分に返すだけなので送らない)
+    if (LK_MODE[0] == "wire") { emit(["channel", "link.wire", "send", lk_frame(15, [fr[len(fr) - 1]])]) }
+    else if (LK_MODE[0] == "sound") {
+        LK_ACK[0] = lk_frame(15, [fr[len(fr) - 1]])
+        emit(["timer", "link.ack", "", 500, 0])
+    }
+    return 1
+}
+def lk_event(name, a, v) {
+    if (name == "mode") { LK_MODE[0] = v }
+    else if (name == "connect") { lk_open() }
+    else if (name == "stop") {
+        lk_close()
+        LK_STAT[0] = "切りました。"
+    }
+    else if (name == "sendaddr") {
+        w := QD_BLOCKS[0][QD_ADDR[0]]
+        if (len(w) == 0) { w := "(空)" }
+        if (lk_transmit(lk_frame(1, [QD_ADDR[0]]), "意図 " + qd_ket(QD_ADDR[0]) + " (こちらの辞書では「" + w + "」)") == 1) { LK_STAT[0] = "番地 " + qd_ket(QD_ADDR[0]) + " を送りました。語そのものは送っていません。" }
+    }
+    else if (name == "sendline") {
+        r := lk_line_to_addrs(qd_current_line(), QD_BLOCKS[0])
+        if (len(r[0]) == 0) {
+            LK_STAT[0] = "いまの行に、辞書 (量子キャッシュ・ディスクの 16 ブロック) にある語がありません。"
+        } else {
+            kets := []
+            i := 0
+            while (i < len(r[0])) { kets <- qd_ket(r[0][i]); i := i + 1 }
+            if (lk_transmit(lk_frame(1, r[0]), "意図 " + join(kets, " ")) == 1) {
+                LK_STAT[0] = "いまの行を番地 " + len(r[0]) + " 個にして送りました。"
+                if (len(r[1]) > 0) { LK_STAT[0] = LK_STAT[0] + "\n辞書に無いので送らなかった語: " + join(r[1], ", ") }
+            }
+        }
+    }
+    else if (name == "sendstate") {
+        if (lk_transmit(lk_frame(2, lk_pack_state(QD_DISK[0])), "量子状態 (振幅 32 個)") == 1) { LK_STAT[0] = "16 ブロックの振幅を送りました。" }
+    }
+    else if (name == "sendcirc") {
+        if (len(QD_CIRC[0]) == 0) { LK_STAT[0] = "配線が空です。量子キャッシュ・ディスクで配線を組んでください。" }
+        else if (lk_transmit(lk_frame(3, lk_pack_circuit(QD_CIRC[0])), "配線 " + circ_encode(QD_CIRC[0])) == 1) { LK_STAT[0] = "回路の配線を送りました。" }
+    }
+    else if (name == "tone") {
+        # 音を出し終えた
+        if (a == "done") { LK_TX[0] = 0 }
+        else if (a == "error") {
+            LK_TX[0] = 0
+            LK_STAT[0] = "音を出せません: " + v
+        }
+    }
+    else if (name == "audio") {
+        if (a == "levels") {
+            # 自分が音を出している間は聞かない (自己試験のときだけ聞く)
+            if (LK_TX[0] == 1 && LK_MODE[0] != "loop") { return 0 }
+            fr := lk_rx_levels(LK_RX[0], v)
+            if (fr == nil) { return 0 }
+            lk_receive(fr)
+        }
+        else if (a == "ready") { LK_STAT[0] = LK_STAT[0] + "\n受信の準備ができました。" }
+        else if (a == "error") {
+            LK_ON[0] = 0
+            LK_STAT[0] = "マイクを使えません: " + v
+        }
+    }
+    else if (name == "wire") {
+        if (a == "data") { lk_receive(v) }
+        else if (a == "error") {
+            LK_ON[0] = 0
+            LK_STAT[0] = "この環境では、同じ端末の中の線を使えません: " + v
+        }
+    }
+    else if (name == "ack") { lk_transmit(LK_ACK[0], "受け取りの知らせ") }
+    lk_show()
+}
+plugin_register("link", "🛰 思念リンク", "コンピュータ同士が、文字を送らずに数で交信する", lk_view, lk_mount, lk_event, lk_close)

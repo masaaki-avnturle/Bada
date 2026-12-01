@@ -8,6 +8,7 @@
  *   Bada → 画面:     戻り値の JSON = 指示の並び
  *     ["children", id, 部品…]  ["text", id, 文字]  ["prop"|"attr"|"style", id, 名前, 値]  ["class", id, 名前, 0/1]
  *     ["draw", canvas の id, 描画…]  ["timer", 名前, 引数, ミリ秒, くり返し]  ["camera", 名前, "start"|"stop", …]
+ *     ["tone", 名前, [高さ, ミリ秒, …], 音量]  ["listen", 名前, "start"|"stop", [高さ…], ミリ秒, 折り返し]  ["channel", 名前, "open"|"send"|"close", …]
  *     ["store", キー, 値]  ["copy", 文字, 名前]  ["download", ファイル名, 文字]  ["scroll", id]  ["reflow", id]  ["prevent"]
  */
 (function () {
@@ -26,14 +27,20 @@
     var box = $("bada-error"); if (box) { box.style.display = ""; box.textContent = "Bada の実行で問題が起きました: " + msg; }
   }
   /* 出来事を Bada に渡し、返ってきた指示を実行する。戻り値 = ["prevent"] があったか */
+  var running = false, waiting = [];
   function send(name, arg, value) {
     if (!session) return false;
+    /* 指示を実行している最中に起きた出来事は、実行が終わってから順に渡す (指示の順序を乱さない) */
+    if (running) { waiting.push([name, arg, value]); return false; }
     var r = session.eval("dispatch(" + lit(name) + "," + lit(arg) + "," + lit(value) + "," + Date.now() + ")");
     if (!r.ok) { fail(r.errors.join(" / ")); return false; }
     var cmds; try { cmds = JSON.parse(r.value); } catch (e) { fail("指示を読めません: " + String(r.value).slice(0, 200)); return false; }
-    prevented = false;
+    prevented = false; running = true;
     for (var i = 0; i < cmds.length; i++) { try { run(cmds[i]); } catch (e) { fail(cmds[i][0] + ": " + e.message); } }
-    return prevented;
+    running = false;
+    var result = prevented;
+    while (waiting.length) { var w = waiting.shift(); send(w[0], w[1], w[2]); }
+    return result;
   }
 
   /* 部品 ( [タグ, [属性, 値, …], [子, …]] または文字列 ) → DOM */
@@ -99,6 +106,61 @@
     }).catch(function (e) { stopCamera(name); send(name, "error", e && e.message ? e.message : String(e)); });
   }
 
+  /* 音: 決まった高さの音を順に出す / 決まった高さの強さ (dB) を一定間隔で Bada に渡す。意味づけは Bada がする */
+  var audio = null, tones = {}, ears = {}, wires = {};
+  function audioCtx() {
+    if (!audio) { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) throw new Error("この環境では音を扱えません"); audio = { ctx: new AC() }; audio.loop = audio.ctx.createGain(); }
+    if (audio.ctx.state === "suspended") audio.ctx.resume();
+    return audio;
+  }
+  function stopTone(name) { var t = tones[name]; if (!t) return; delete tones[name]; try { t.osc.onended = null; t.osc.stop(); } catch (e) {} }
+  function playTones(name, seq, gain) {
+    stopTone(name); if (!seq || !seq.length) return;
+    var a; try { a = audioCtx(); } catch (e) { send(name, "error", e.message); return; }
+    var osc = a.ctx.createOscillator(), g = a.ctx.createGain(), t = a.ctx.currentTime + 0.05;
+    g.gain.setValueAtTime(0, a.ctx.currentTime); g.gain.setValueAtTime(gain, t);
+    for (var i = 0; i + 1 < seq.length; i += 2) { osc.frequency.setValueAtTime(seq[i], t); t += seq[i + 1] / 1000; }
+    g.gain.setValueAtTime(0, t);
+    osc.connect(g); g.connect(a.ctx.destination); g.connect(a.loop);
+    tones[name] = { osc: osc };
+    osc.onended = function () { if (tones[name] && tones[name].osc === osc) { delete tones[name]; send(name, "done", ""); } };
+    osc.start(); osc.stop(t + 0.05);
+  }
+  function stopListen(name) {
+    var e = ears[name]; if (!e) return; delete ears[name]; clearInterval(e.timer);
+    if (e.stream) e.stream.getTracks().forEach(function (t) { t.stop(); });
+    try { if (e.src) e.src.disconnect(e.an); } catch (err) {}
+  }
+  function startListen(name, freqs, ms, loop) {
+    stopListen(name);
+    var a; try { a = audioCtx(); } catch (err) { send(name, "error", err.message); return; }
+    var e = ears[name] = { timer: 0, stream: null, src: null, an: a.ctx.createAnalyser() };
+    e.an.fftSize = 2048; e.an.smoothingTimeConstant = 0;
+    var begin = function () {
+      var buf = new Float32Array(e.an.frequencyBinCount), hz = a.ctx.sampleRate / e.an.fftSize;
+      send(name, "ready", "");
+      e.timer = setInterval(function () {
+        e.an.getFloatFrequencyData(buf);
+        var out = freqs.map(function (f) { var b = Math.round(f / hz), m = Math.max(buf[b - 1], buf[b], buf[b + 1]); return isFinite(m) ? Math.round(m) : -200; });
+        send(name, "levels", out);
+      }, ms);
+    };
+    if (loop) { e.src = a.loop; a.loop.connect(e.an); begin(); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { stopListen(name); send(name, "error", "この環境ではマイクを使えません"); return; }
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (stream) {
+      if (ears[name] !== e) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+      e.stream = stream; e.src = a.ctx.createMediaStreamSource(stream); e.src.connect(e.an); begin();
+    }).catch(function (err) { stopListen(name); send(name, "error", err && err.message ? err.message : String(err)); });
+  }
+  /* 同じ端末の中の線: 数の配列だけを、同じアプリの別の窓に渡す */
+  function closeWire(name) { if (wires[name]) { try { wires[name].close(); } catch (e) {} delete wires[name]; } }
+  function openWire(name, label) {
+    closeWire(name);
+    if (typeof BroadcastChannel === "undefined") { send(name, "error", "BroadcastChannel がありません"); return; }
+    var ch = wires[name] = new BroadcastChannel(label);
+    ch.onmessage = function (ev) { if (wires[name] === ch && Array.isArray(ev.data) && ev.data.every(function (x) { return typeof x === "number"; })) send(name, "data", ev.data); };
+  }
+
   function run(c) {
     var e;
     switch (c[0]) {
@@ -118,6 +180,9 @@
         timers[name] = { repeat: !!repeat, id: repeat ? setInterval(fire, ms) : setTimeout(fire, ms) };
       })(c[1], c[2], c[3], c[4]); break;
       case "camera": if (c[2] === "start") startCamera(c[1], c[3], c[4], c[5], c[6], c[7], c[8]); else stopCamera(c[1]); break;
+      case "tone": playTones(c[1], c[2], c[3]); break;
+      case "listen": if (c[2] === "start") startListen(c[1], c[3], c[4], c[5]); else stopListen(c[1]); break;
+      case "channel": if (c[2] === "open") openWire(c[1], c[3]); else if (c[2] === "send") { if (wires[c[1]]) wires[c[1]].postMessage(c[3]); } else closeWire(c[1]); break;
       case "store": try { localStorage.setItem(PREFIX + c[1], c[2]); } catch (err) {} break;
       case "copy": (function (text, name) {
         try { navigator.clipboard.writeText(text).then(function () { send(name, "ok", ""); }, function () { send(name, "ng", ""); }); } catch (err) { send(name, "ng", ""); }

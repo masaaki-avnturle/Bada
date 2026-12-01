@@ -118,6 +118,43 @@ q('dk_run(circ_decode("H0 H1 H2 H3"))\nk := 0\nwhile (k < 3) { dk_oracle(9)\n dk
 ok(gd.every((v, i) => Math.abs(v - gr[i] * gr[i]) < 1e-3) && gd[9] > 0.95, "グローバー: ブロックの読み書きで行った増幅が、元の grover と一致", gd[9]);
 ok(J("QD_DISK[0]").every(v => Number.isInteger(v) && Math.abs(v) <= 32767) && Math.abs(+q("dk_norm() * 100000") - 1e5) < 50 && q("hex4(0-1) + hex4(32767) + hex4(8192)") === "ffff7fff2000", "振幅は符号つき 16 ビットの整数で持ち、確率の和のずれは 0.05% 未満");
 
+// ---- 思念リンク (文字を送らずに、数で交信する枠組み) ----
+ok(JSON.stringify(J("lk_parse(lk_frame(2, [0, 255, 7]))")) === "[2,[0,255,7]]" && q("json(lk_parse([1, 2, 99]))") === "null" && q("json(lk_parse([1, 300, 45]))") === "null" && q("json(lk_parse([7]))") === "null", "枠: 照合の値が合えば中身を返し、合わなければ捨てる");
+const sym = J("lk_symbols(lk_frame(1, [2, 2, 34, 0, 0, 255, 255]))");
+ok(sym[0] === 17 && sym[sym.length - 1] === 17 && sym.every((v, i) => i === 0 || v !== sym[i - 1]) && sym.slice(1, -1).every(v => v >= 0 && v <= 16), "音の並び: 始まりと終わりに印があり、隣り合う音は必ず違う高さ (同じ値が続いても)", sym);
+// 音の強さの測定を模して復号する。1 つの音を n 回測り、切り替わりでは 2 つの音が混ざり、雑音の高さも鳴っているとする
+s.eval(`def sim_rx(rx, symbols, per) {
+    got := []
+    i := 0
+    while (i < len(symbols)) {
+        k := 0
+        while (k < per) {
+            lv := []
+            j := 0
+            while (j < 18) {
+                v := 0 - 95 + (i * 7 + k * 3 + j * 5) % 9
+                if (j == symbols[i]) { v := 0 - 32 }
+                if (k == 0 && i > 0 && j == symbols[i - 1]) { v := 0 - 34 }
+                lv <- v
+                j := j + 1
+            }
+            o := lk_rx_levels(rx, lv)
+            if (o != nil) { got <- o }
+            k := k + 1
+        }
+        i := i + 1
+    }
+    return got
+}`);
+const frames = ["lk_frame(1, [3, 3, 0, 0, 15])", "lk_frame(2, lk_pack_state([32767, 0-32767, 0-1, 0, 5, 0-5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]))", "lk_frame(3, lk_pack_circuit(circ_decode(\"H0 C01 T3 C32 Z2\")))"];
+ok(frames.every(f => [3, 4, 6].every(per => { const r = J("[" + f + ", sim_rx(lk_rx_new(), lk_symbols(" + f + "), " + per + ")]"); return r[1].length === 1 && JSON.stringify(r[0]) === JSON.stringify(r[1][0]); })), "音の強さの列から枠を復号できる (測る回数が 3・4・6 回のどれでも、音の切り替わりが混ざっていても)");
+const two = J("sim_rx(lk_rx_new(), [17, 0, 1, 0, 2, 0, 3, 17, 0, 1, 0, 5, 0, 6, 17], 4)");
+ok(two.length === 2 && JSON.stringify(two) === "[[1,2,3],[1,5,6]]", "間を空けずに続けて送られた 2 つの枠も、両方受けられる", two);
+ok(q("json(sim_rx(lk_rx_new(), [0, 1, 0, 2, 17, 0, 1, 0, 2, 0, 3, 17], 4))") === "[[1,2,3]]", "枠の途中から聞き始めても、次の始まりの印から正しく受ける");
+ok(q("json(lk_pick([0-90, 0-91, 0-89]))") === "-1" && q("json(lk_pick([0-40, 0-45, 0-90]))") === "-1" && q("json(lk_pick([0-90, 0-40, 0-90]))") === "1", "静かなとき・2 つの音が同じくらいのときは、音として受け取らない");
+ok(q('circ_encode(lk_unpack_circuit(lk_pack_circuit(circ_decode("H0 C01 T3 C32 Z2 X1 S2"))))') === "H0 C01 T3 C32 Z2 X1 S2" && q("json(lk_unpack_state([1, 2, 3]))") === "null", "量子状態 (64 バイト) と配線 (1 ゲート 1 バイト) の詰め方が往復で一致");
+ok(JSON.stringify(J('lk_line_to_addrs("Hello  thank you xyz water", ["hello", "help", "water", "", "thank you"])')) === '[[0,4,2],["xyz"]]', "行 → 番地の並び (2 語の句は 1 つの番地、辞書に無い語は別に返す)");
+
 // ---- アプリ (画面なしで出来事を流す) ----
 const ev = (h, a, v) => JSON.parse(q("dispatch(" + JSON.stringify(h) + "," + JSON.stringify(a) + "," + JSON.stringify(v) + ",1700000000000)"));
 const init = JSON.parse(q('dispatch("host.init",[],"",1700000000000)'));
@@ -132,4 +169,7 @@ ev("core.plugin", "silent", "0"); "OEC".split("").forEach(v => ev("silent.vis", 
 ok(q("MSG[0]") === "HI\nAHELLO", "切ったプラグインには出来事が届かない");
 ev("core.clear", "", ""); "he".split("").forEach(c => ev("core.keydown", c, "BODY")); ev("qdisk.search", "", ""); ev("qdisk.read", "", "");
 ok(/^(HELLO|HELP|WATER|YES|NO|PLEASE|THANK YOU|STOP) $|^HE$/.test(q("MSG[0]")), "量子キャッシュ・ディスク: SEARCH → READ で、測定されたブロックの語が入力欄に入る (空のブロックなら何も足さない)", q("MSG[0]"));
+ev("link.mode", "", "wire"); const con = ev("link.connect", "", ""); const tx = ev("link.sendaddr", "", "");
+const sent = tx.find(c => c[0] === "channel" && c[2] === "send");
+ok(con.some(c => c[0] === "channel" && c[2] === "open") && sent && sent[3].length === 3 && sent[3][0] === 1 && sent[3].every(Number.isInteger), "思念リンク: 送る指示の中身は数の配列だけ (種類・番地・照合)", sent && sent[3]);
 console.log(pass + " passed, " + fail + " failed"); process.exit(fail ? 1 : 0);

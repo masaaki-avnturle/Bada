@@ -1,0 +1,245 @@
+# ============================================================
+# link.bada -- 思念リンクの中核 (純 Bada)
+#
+# コンピュータ同士が、文字 (文字コード) を送らずに、数だけを送り合うための枠組み。
+# 送るもの (種類):
+#     1 = 意図      辞書の番地 (0〜15) の並び。受けた側は、自分の辞書でその番地の語を引く
+#     2 = 量子状態  16 ブロックの振幅 (符号つき 16 ビット × 32 個 = 64 バイト)
+#     3 = 配線      量子回路のゲートの並び (1 ゲート 1 バイト)
+#    15 = 受け取りの知らせ (相手の枠の照合の値を返す)
+# 枠 = [種類, 中身のバイト…] に照合の値 (和を 256 で割った余り) を付けたもの。
+#
+# 音で送るときは 4 ビットずつ 18 種類の高さの音にする:
+#     0〜15 = 4 ビットの値、16 = 「直前と同じ」、17 = 枠の始まりと終わり
+# 同じ値が続くときは 16 番の音に置き換えるので、隣り合う音は必ず違う高さになる。
+# 受ける側は、音の高さが変わったことだけを手がかりに区切れる (時計合わせが要らない)。
+#
+# 人の思考を読んだり、脳から脳へ送ったりするものではない。
+# ============================================================
+
+LK_F0 := 1400
+LK_DF := 150
+LK_SAME := 16
+LK_MARK := 17
+LK_TONE_MS := 100
+LK_MARK_MS := 180
+
+def lk_freqs() {
+    f := []
+    k := 0
+    while (k < 18) { f <- LK_F0 + LK_DF * k; k := k + 1 }
+    return f
+}
+def lk_checksum(bytes) {
+    s := 0
+    i := 0
+    while (i < len(bytes)) { s := (s + bytes[i]) % 256; i := i + 1 }
+    return s
+}
+# 枠 (照合つきのバイト列) を作る
+def lk_frame(kind, payload) {
+    fr := [kind]
+    i := 0
+    while (i < len(payload)) { fr <- payload[i]; i := i + 1 }
+    fr <- lk_checksum(fr)
+    return fr
+}
+# 枠を確かめる → [種類, 中身] 、壊れていれば nil
+def lk_parse(fr) {
+    n := len(fr)
+    if (n < 2) { return nil }
+    body := []
+    i := 0
+    while (i < n - 1) {
+        b := fr[i]
+        if (b != floor(b)) { return nil }
+        if (b < 0) { return nil }
+        if (b > 255) { return nil }
+        body <- b
+        i := i + 1
+    }
+    if (lk_checksum(body) != fr[n - 1]) { return nil }
+    payload := []
+    i := 1
+    while (i < len(body)) { payload <- body[i]; i := i + 1 }
+    return [body[0], payload]
+}
+# バイト列 → 音の番号の並び (始まりの印、4 ビットずつ、同じ値の置き換え、終わりの印)
+def lk_symbols(fr) {
+    out := [LK_MARK]
+    last := LK_MARK
+    i := 0
+    while (i < len(fr)) {
+        k := 0
+        while (k < 2) {
+            nib := floor(fr[i] / 16)
+            if (k == 1) { nib := fr[i] % 16 }
+            if (nib == last) { out <- LK_SAME; last := LK_SAME } else { out <- nib; last := nib }
+            k := k + 1
+        }
+        i := i + 1
+    }
+    out <- LK_MARK
+    return out
+}
+# 音の番号の並び → [高さ (Hz), 長さ (ミリ秒), …] (ホストに渡す形)
+def lk_tones(symbols) {
+    out := []
+    i := 0
+    while (i < len(symbols)) {
+        out <- LK_F0 + LK_DF * symbols[i]
+        if (symbols[i] == LK_MARK) { out <- LK_MARK_MS } else { out <- LK_TONE_MS }
+        i := i + 1
+    }
+    return out
+}
+
+# ---- 受ける側 ----
+# 状態 = [枠の中か, 4 ビットの値の並び, 直前に受け取った音, 候補, 候補が続いた回数, 音が無い回数, 直前の 4 ビットの値]
+def lk_rx_new() { return [0, [], 0 - 1, 0 - 1, 0, 0, 0 - 1] }
+# 各高さの強さ (dB) から、いちばん強い音を選ぶ。はっきりしなければ −1
+def lk_pick(levels) {
+    best := 0
+    i := 1
+    while (i < len(levels)) {
+        if (levels[i] > levels[best]) { best := i }
+        i := i + 1
+    }
+    second := 0 - 1000
+    i := 0
+    while (i < len(levels)) {
+        if (i != best && levels[i] > second) { second := levels[i] }
+        i := i + 1
+    }
+    if (levels[best] < 0 - 75) { return 0 - 1 }
+    if (levels[best] - second < 8) { return 0 - 1 }
+    return best
+}
+# 音の番号を 1 つ受け取る → 枠が終わったらそのバイト列、まだなら nil
+def lk_rx_symbol(rx, sym) {
+    if (sym == LK_MARK) {
+        if (rx[0] == 1 && len(rx[1]) > 0) {
+            nibs := rx[1]
+            # 終わりの印は、すぐ次に来る枠の始まりの印も兼ねる (間を空けずに続けて送られても受けられる)
+            rx[0] = 1
+            rx[1] = []
+            rx[6] = 0 - 1
+            if (len(nibs) % 2 != 0) { return [] }
+            fr := []
+            i := 0
+            while (i < len(nibs)) { fr <- nibs[i] * 16 + nibs[i + 1]; i := i + 2 }
+            return fr
+        }
+        rx[0] = 1
+        rx[1] = []
+        rx[6] = 0 - 1
+        return nil
+    }
+    if (rx[0] == 0) { return nil }
+    nib := sym
+    if (sym == LK_SAME) { nib := rx[6] }
+    if (nib < 0) { return nil }
+    rx[6] = nib
+    q := rx[1]
+    q <- nib
+    return nil
+}
+# 強さの測定を 1 回分入れる。同じ音が 2 回続き、直前に受け取った音と違えば受け取る
+def lk_rx_levels(rx, levels) {
+    sym := lk_pick(levels)
+    if (sym < 0) {
+        rx[5] = rx[5] + 1
+        rx[3] = 0 - 1
+        rx[4] = 0
+        # 音がいったん途切れたら、次は同じ高さの音でも新しい音として受け取る
+        if (rx[5] >= 3) { rx[2] = 0 - 1 }
+        # 音が長く途切れたら、途中の枠を捨てる
+        if (rx[5] > 25) {
+            rx[0] = 0
+            rx[1] = []
+            rx[2] = 0 - 1
+        }
+        return nil
+    }
+    rx[5] = 0
+    if (sym == rx[3]) { rx[4] = rx[4] + 1 } else { rx[3] = sym; rx[4] = 1 }
+    if (rx[4] == 2 && sym != rx[2]) {
+        rx[2] = sym
+        return lk_rx_symbol(rx, sym)
+    }
+    return nil
+}
+
+# ---- 中身の詰め方 ----
+def lk_pack_state(disk) {
+    out := []
+    i := 0
+    while (i < 32) {
+        u := disk[i]
+        if (u < 0) { u := u + 65536 }
+        out <- floor(u / 256)
+        out <- u % 256
+        i := i + 1
+    }
+    return out
+}
+def lk_unpack_state(bytes) {
+    if (len(bytes) != 64) { return nil }
+    d := []
+    i := 0
+    while (i < 32) {
+        u := bytes[2 * i] * 256 + bytes[2 * i + 1]
+        if (u > 32767) { u := u - 65536 }
+        d <- u
+        i := i + 1
+    }
+    return d
+}
+LK_GATES := ["H", "X", "Z", "S", "T", "CNOT"]
+# 1 ゲート 1 バイト: ゲートの番号 × 16 + 量子ビット × 4 + 相手
+def lk_pack_circuit(circ) {
+    out := []
+    k := 0
+    while (k < len(circ)) {
+        out <- index_of(LK_GATES, circ[k][0]) * 16 + circ[k][1] * 4 + circ[k][2]
+        k := k + 1
+    }
+    return out
+}
+def lk_unpack_circuit(bytes) {
+    out := []
+    k := 0
+    while (k < len(bytes)) {
+        g := floor(bytes[k] / 16)
+        q := floor(bytes[k] / 4) % 4
+        tq := bytes[k] % 4
+        if (g < len(LK_GATES)) {
+            if (LK_GATES[g] != "CNOT") { out <- [LK_GATES[g], q, 0] } else if (q != tq) { out <- ["CNOT", q, tq] }
+        }
+        k := k + 1
+    }
+    return out
+}
+# 行の語を、辞書の番地の並びにする → [番地の並び, 辞書に無かった語の並び] (2 語の句も引く)
+def lk_line_to_addrs(line, blocks) {
+    words := split(lower(trim(line)), " ")
+    low := []
+    i := 0
+    while (i < len(blocks)) { low <- lower(blocks[i]); i := i + 1 }
+    addrs := []
+    missing := []
+    i := 0
+    while (i < len(words)) {
+        w := words[i]
+        if (len(w) > 0) {
+            a := 0 - 1
+            if (i + 1 < len(words)) { a := index_of(low, w + " " + words[i + 1]) }
+            if (a >= 0) { addrs <- a; i := i + 1 } else {
+                a := index_of(low, w)
+                if (a >= 0) { addrs <- a } else { missing <- w }
+            }
+        }
+        i := i + 1
+    }
+    return [addrs, missing]
+}
