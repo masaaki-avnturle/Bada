@@ -67,6 +67,21 @@ table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:ta
 th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)} th{color:var(--muted);font-weight:600}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:6px}
 .legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.plug{border:1px solid var(--line);border-left:4px solid var(--c2);border-radius:8px;padding:10px 12px;margin:8px 0;background:var(--panel)}
+.plug.fail{border-left-color:var(--unk)}
+.plug b{display:block} .plug div.l{font:13.5px ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+#buffer{min-height:92px;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.7 ui-monospace,Menlo,Consolas,monospace;background:var(--soft);border-radius:8px;padding:10px 12px}
+#buffer .caret{display:inline-block;width:8px;height:1.1em;background:var(--accent);vertical-align:text-bottom;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+@media (prefers-reduced-motion: reduce){#buffer .caret{animation:none}}
+.krow{display:flex;gap:6px;margin-top:6px;border-radius:10px;padding:3px}
+.krow.scan{outline:2px solid var(--accent)}
+.key{flex:1;min-width:0;position:relative;overflow:hidden;appearance:none;font:15px/1.2 ui-monospace,Menlo,Consolas,monospace;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 4px;cursor:default;white-space:nowrap;text-overflow:ellipsis}
+.key.sugg{font-size:13px;text-align:left;padding:10px 8px;border-color:var(--c2)}
+.key.sugg small{display:block;color:var(--muted);font-size:11px}
+.key.scan{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.key.next{border-color:var(--c2);box-shadow:inset 0 0 0 1px var(--c2)}
+.key .fill{position:absolute;left:0;bottom:0;height:4px;width:0;background:var(--accent)}
 .warn{border-left:4px solid var(--unk);background:var(--unk-bg);border-radius:8px;padding:8px 12px;font-size:13.5px}
 </style>
 </head>
@@ -78,6 +93,7 @@ th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)} th{co
 </header>
 <nav role="tablist" aria-label="機能">
   <button role="tab" data-tab="chat" aria-selected="true">対話</button>
+  <button role="tab" data-tab="intent" aria-selected="false">触れない入力</button>
   <button role="tab" data-tab="lab" aria-selected="false">検証ラボ</button>
   <button role="tab" data-tab="lang" aria-selected="false">言語</button>
   <button role="tab" data-tab="signal" aria-selected="false">信号</button>
@@ -100,6 +116,24 @@ th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)} th{co
     </div>
     <div class="chips" id="chips"></div>
   </div>
+</section>
+
+<section id="tab-intent" hidden>
+  <h2>触れない入力</h2>
+  <p class="lead">画面に触れず、打鍵もせずに複数行を入力します。キーの上にポインタをとどめる「注視」か、順に光るキーを合図ひとつで選ぶ「走査」を使います。入力の続きは、使用回数の順位にゼータ分布の確率を与えて予測します。</p>
+  <p class="warn">これは思考や潜在意識を読み取る装置ではありません。入力に使うのはポインタの位置と合図(スペースキー)だけで、予測は過去の入力の頻度から計算しています。</p>
+  <div class="card">
+    <div class="row" style="margin-top:0">
+      <label class="ctl">方式
+        <select id="inMode"><option value="dwell">注視(ポインタをとどめる)</option><option value="scan">走査(スペースキーで合図)</option></select>
+      </label>
+      <label class="ctl">確定までの時間 <output id="oDwell"></output><input type="range" id="dwell" min="300" max="2000" step="100" value="800"></label>
+    </div>
+    <div id="buffer" aria-live="polite" aria-label="入力中の文章"></div>
+    <div id="keys"></div>
+    <p class="note" id="scanHint" hidden>行が順に光ります。スペースキーで行を選び、もう一度スペースキーでキーを確定します。</p>
+  </div>
+  <div id="intentOut"></div>
 </section>
 
 <section id="tab-lab" hidden>
@@ -192,6 +226,7 @@ collatz(1..1000)</textarea>
     </div>
     <p class="warn" style="margin:12px 0 0">キーはこのページのメモリにだけ保持し、保存しません。ページを閉じると消えます。接続中は、入力した文章が Anthropic の API に送られ、利用料がかかります。キーを設定しなければ、通信は一切行いません。</p>
   </div>
+  <div class="card"><b>プラグイン</b><div id="plugList" class="note"></div></div>
   <p class="note" id="ver"></p>
 </section>
 
@@ -234,6 +269,19 @@ collatz(1..1000)</textarea>
     return box;
   }
 
+  function pluginCard(r) {
+    var box = el("div", "plug" + (r.ok ? "" : " fail"));
+    box.appendChild(el("b", "", r.title));
+    r.lines.forEach(function (l) { box.appendChild(el("div", "l", l)); });
+    if (r.note) box.appendChild(el("div", "note", r.note));
+    return box;
+  }
+  function resultNode(r) {
+    if (r.type === "plugin") return pluginCard(r);
+    if (r.type === "help") return el("div", "note", "この行は判定できる型ではありません。");
+    return cards(r.items);
+  }
+
   /* ── タブ ── */
   var tabs = Array.prototype.slice.call(document.querySelectorAll("nav button"));
   function show(name) {
@@ -243,6 +291,7 @@ collatz(1..1000)</textarea>
       $("tab-" + b.dataset.tab).hidden = !on;
     });
     if (name === "signal") drawSignal();
+    intentActive(name === "intent");
     if (name === "search" && !$("searchTiles").childNodes.length) runSearch();
     try { localStorage.setItem("badaclaude.tab", name); } catch (e) {}
   }
@@ -273,6 +322,7 @@ collatz(1..1000)</textarea>
   }
   var HELP = "この入力は、検証器が判定できる型ではありません。次の形で書くと判定します。\n" +
     "・sum(k=1..n, 2k-1) = n^2\n・6 | n^3 - n\n・(x+1)^2 = x^2 + 2x + 1\n・collatz(1..1000)\n" +
+    "・zeta(2)、zeros(0..50)、grover(8, 77)、qzeros(10..42, 6)\n" +
     "「命題を想像して」と書くと、命題を作って判定します。文章での質問に答えるには、設定で Claude に接続してください。";
 
   function setBusy(on) {
@@ -287,7 +337,8 @@ collatz(1..1000)</textarea>
     addMsg("あなた", text);
     if (!state.key) {
       var r = B.respondLocal(text);
-      if (r.type === "help") addMsg("BadaClaude(ローカル)", HELP);
+      if (r.type === "plugin") addMsg("BadaClaude(ローカル)", "", pluginCard(r));
+      else if (r.type === "help") addMsg("BadaClaude(ローカル)", HELP);
       else addMsg("BadaClaude(ローカル)", (r.type === "imagine" ? "命題を想像して判定しました。" : "判定しました。") + summary(r.items), cards(r.items));
       return;
     }
@@ -318,7 +369,7 @@ collatz(1..1000)</textarea>
   $("send").addEventListener("click", send);
   $("ask").addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send(); });
   $("clear").addEventListener("click", function () { state.history = []; $("log").textContent = ""; });
-  ["sum(k=1..n, 2k-1) = n^2", "sum(k=1..n, k) = n^2", "6 | n^3 - n", "(x+1)^3 = x^3 + 1", "命題を想像して"].forEach(function (c) {
+  ["sum(k=1..n, 2k-1) = n^2", "sum(k=1..n, k) = n^2", "6 | n^3 - n", "zeros(0..50)", "zeta(-1)", "qzeros(10..42, 6)", "命題を想像して"].forEach(function (c) {
     var b = el("button", "chip", c);
     b.addEventListener("click", function () { $("ask").value = c; send(); });
     $("chips").appendChild(b);
@@ -443,6 +494,105 @@ collatz(1..1000)</textarea>
   $("run").addEventListener("click", runSearch);
   ["kappa", "seed"].forEach(function (id) { $(id).addEventListener("input", function () { $("oKappa").textContent = Number($("kappa").value).toFixed(1); $("oSeed").textContent = $("seed").value; }); });
 
+  /* ── 触れない入力 ── */
+  var intent = { lines: [""], predictor: new B.Predictor(), dwell: new B.DwellDecoder(800), scan: null, hover: null, raf: 0, timer: 0, last: 0, rows: [], active: false };
+  function curLine() { return intent.lines[intent.lines.length - 1]; }
+  function setLine(v) { intent.lines[intent.lines.length - 1] = v; }
+  function press(key) {
+    if (key.sugg) setLine(key.sugg);
+    else if (key.k === "改行") intent.lines.push("");
+    else if (key.k === "一字消す") { if (curLine()) setLine(curLine().slice(0, -1)); else if (intent.lines.length > 1) intent.lines.pop(); }
+    else if (key.k === "行を消す") setLine("");
+    else if (key.k === "送信") submitIntent();
+    else setLine(curLine() + (key.k === "␣" ? " " : key.k));
+    renderIntent();
+  }
+  function submitIntent() {
+    var text = intent.lines.join("\n"), out = $("intentOut");
+    var results = B.respondLines(text);
+    if (!results.length) return;
+    out.textContent = "";
+    results.forEach(function (r) {
+      var card = el("div", "card");
+      card.appendChild(el("div", "note", r.line));
+      card.appendChild(resultNode(r.result));
+      out.appendChild(card);
+      if (r.result.type !== "help") intent.predictor.learn(r.line);
+    });
+    intent.lines = [""];
+  }
+  function renderIntent() {
+    var buf = $("buffer"); buf.textContent = intent.lines.join("\n");
+    buf.appendChild(el("span", "caret"));
+    var sugg = intent.predictor.suggest(curLine(), 4), next = intent.predictor.nextChars(curLine())[0];
+    intent.rows = (sugg.length ? [sugg.map(function (c) { return { sugg: c.text, p: c.probability }; })] : [])
+      .concat(B.KEY_ROWS.map(function (row) { return row.map(function (k) { return { k: k }; }); }));
+    var keys = $("keys"); keys.textContent = "";
+    intent.rows.forEach(function (row, ri) {
+      var r = el("div", "krow"); r.dataset.row = ri;
+      row.forEach(function (key, ci) {
+        var b = el("button", "key" + (key.sugg ? " sugg" : ""), key.sugg || key.k);
+        b.type = "button"; b.tabIndex = -1; b.dataset.row = ri; b.dataset.col = ci;
+        if (key.sugg) b.appendChild(el("small", "", "予測 " + (100 * key.p).toFixed(0) + "%"));
+        else if (next && key.k === next.char) b.className += " next";
+        b.appendChild(el("span", "fill"));
+        b.addEventListener("pointerenter", function () { intent.hover = b; });
+        b.addEventListener("pointerleave", function () { if (intent.hover === b) intent.hover = null; b.lastChild.style.width = "0"; });
+        r.appendChild(b);
+      });
+      keys.appendChild(r);
+    });
+    intent.hover = null; intent.dwell.update(null, 0);
+    intent.scan = new B.ScanDecoder(intent.rows);
+    paintScan();
+  }
+  function keyAt(b) { return intent.rows[Number(b.dataset.row)][Number(b.dataset.col)]; }
+  function paintScan() {
+    var on = $("inMode").value === "scan", h = intent.scan.highlight();
+    Array.prototype.forEach.call($("keys").children, function (r, ri) {
+      r.classList.toggle("scan", on && h.col === null && ri === h.row);
+      Array.prototype.forEach.call(r.children, function (b, ci) { b.classList.toggle("scan", on && h.col !== null && ri === h.row && ci === h.col); });
+    });
+  }
+  function tick(now) {
+    var dt = Math.min(100, now - intent.last); intent.last = now;
+    if ($("inMode").value === "dwell") {
+      var b = intent.hover, id = b ? b.dataset.row + ":" + b.dataset.col : null;
+      var fired = intent.dwell.update(id, dt);
+      if (b) b.lastChild.style.width = (100 * intent.dwell.progress()) + "%";
+      if (fired && b) press(keyAt(b));
+    }
+    if (intent.active) intent.raf = requestAnimationFrame(tick);
+  }
+  function restartScan() {
+    clearInterval(intent.timer); intent.timer = 0;
+    if (intent.active && $("inMode").value === "scan")
+      intent.timer = setInterval(function () { intent.scan.step(); paintScan(); }, Number($("dwell").value));
+  }
+  function intentActive(on) {
+    intent.active = on; cancelAnimationFrame(intent.raf);
+    if (on) { renderIntent(); intent.last = performance.now(); intent.raf = requestAnimationFrame(tick); }
+    restartScan();
+  }
+  function intentSettings() {
+    var ms = Number($("dwell").value);
+    $("oDwell").textContent = (ms / 1000).toFixed(1) + " 秒";
+    intent.dwell.threshold = ms;
+    $("scanHint").hidden = $("inMode").value !== "scan";
+    if (intent.scan) paintScan();
+    restartScan();
+  }
+  $("dwell").addEventListener("input", intentSettings);
+  $("inMode").addEventListener("change", intentSettings);
+  document.addEventListener("keydown", function (e) {
+    if (!intent.active || $("inMode").value !== "scan" || e.key !== " " || e.target.tagName === "SELECT") return;
+    e.preventDefault();
+    var key = intent.scan.select();
+    if (key) press(key); else paintScan();
+    restartScan();
+  });
+  intentSettings();
+
   /* ── 設定 ── */
   function setMode() {
     $("mode").textContent = state.key ? "Claude に接続中" : "ローカル";
@@ -453,6 +603,7 @@ collatz(1..1000)</textarea>
     setMode(); if (state.key) show("chat");
   });
   $("dropKey").addEventListener("click", function () { state.key = ""; state.history = []; $("key").value = ""; setMode(); });
+  B.listPlugins().forEach(function (p) { $("plugList").appendChild(el("div", "", p.title + ": " + p.commands.join(" ／ "))); });
   $("ver").textContent = "BadaClaude " + B.VERSION + " — 判定はすべてこの端末で行います。";
 
   $("oKappa").textContent = "2.0"; $("oSeed").textContent = "1";

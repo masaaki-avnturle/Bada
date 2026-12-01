@@ -183,6 +183,75 @@ ok(B.parseResponse({ content: [{ type: "text", text: "x" }], stop_reason: "max_t
   ok(one.history.length === 40 && one.history.every((h, i, a) => !i || h.best >= a[i - 1].best), "最良値の履歴は単調");
   ok(new Set(one.history.map((h) => h.point.join())).size === 40, "同じ候補を二度測らない");
 
+  /* ── リーマンゼータ ── */
+  const zr = (x) => B.zeta(x).re;
+  ok(near(zr(2), Math.PI ** 2 / 6, 1e-11) && near(zr(4), Math.PI ** 4 / 90, 1e-11), "ζ(2) = π²/6、ζ(4) = π⁴/90");
+  ok(near(zr(3), 1.2020569031595942, 1e-11), "ζ(3)");
+  ok(near(zr(0.5), -1.4603545088095868, 1e-10), "ζ(1/2)");
+  ok(near(zr(-1), -1 / 12, 1e-10) && near(zr(-3), 1 / 120, 1e-10) && near(zr(0), -0.5, 1e-12), "ζ(−1) = −1/12、ζ(−3) = 1/120、ζ(0) = −1/2");
+  ok(Math.abs(zr(-2)) < 1e-10 && Math.abs(zr(-4)) < 1e-10, "自明な零点 ζ(−2) = ζ(−4) = 0");
+  ok(B.zeta(1) === null && B.zeta({ re: 0.5, im: 9999 }) === null, "極と範囲外は null");
+  const known = [14.134725141734693, 21.022039638771555, 25.010857580145688, 30.424876125859513, 32.935061587739189, 37.586178158825671];
+  const found = B.findZeros(0, 40);
+  ok(found.length === 6 && found.every((t, i) => near(t, known[i], 1e-8)), "最初の 6 個の零点が既知の値と 8 桁一致");
+  ok(known.every((t) => Math.hypot(B.zeta({ re: 0.5, im: t }).re, B.zeta({ re: 0.5, im: t }).im) < 1e-9), "既知の零点で |ζ| < 10⁻⁹");
+  {
+    const a = B.zeta({ re: 0.3, im: 20 }), b = B.zeta({ re: 0.3, im: -20 });
+    ok(near(a.re, b.re, 1e-10) && near(a.im, -b.im, 1e-10) && Math.hypot(a.re, a.im) > 0, "左半平面でも ζ(s̄) は ζ(s) の複素共役");
+  }
+  ok(Math.abs(Math.abs(B.hardyZ(20)) - Math.hypot(B.zeta({ re: 0.5, im: 20 }).re, B.zeta({ re: 0.5, im: 20 }).im)) < 1e-9, "|Z(t)| = |ζ(1/2 + it)|");
+  const z200 = B.findZeros(0, 200);
+  ok(z200.length === 79 && near(B.zeroCountMain(200), 79.19, 0.01), "高さ 200 までの零点は 79 個、主要項は 79.19");
+  ok(B.parseComplex("0.5+14.1347i").im === 14.1347 && B.parseComplex("-1").re === -1 && B.parseComplex("2i").im === 2 && B.parseComplex("abc") === null, "複素数の読み取り");
+
+  /* ── 擬似量子コンピューター ── */
+  const bell = new B.QSim(2).h(0).cnot(0, 1).probabilities();
+  ok(near(bell[0], 0.5, 1e-12) && near(bell[3], 0.5, 1e-12) && near(bell[1] + bell[2], 0, 1e-12), "ベル状態");
+  ok(near(new B.QSim(3).hAll().h(1).x(2).z(0).cnot(0, 2).norm(), 1, 1e-12), "ゲートはノルムを保つ");
+  ok(near(new B.QSim(1).h(0).h(0).probabilities()[0], 1, 1e-12), "H を二度かけると元に戻る");
+  const gm = new Array(256).fill(false); gm[77] = true;
+  const g8 = B.grover(8, gm);
+  ok(g8.iterations === 12 && g8.success > 0.999 && g8.top === 77, "グローバー 8 量子ビット: 12 回で 99.9% 以上");
+  ok(near(g8.history[1], Math.pow(Math.sin(3 * Math.asin(1 / 16)), 2), 1e-12), "1 回目の成功確率が理論値 sin²(3θ) に一致");
+  ok(B.grover(3, new Array(8).fill(false)).ok === false, "印がなければ断る");
+  threw = false;
+  try { new B.QSim(40); } catch (e) { threw = true; }
+  ok(threw, "量子ビット数の上限を超えたら断る");
+  const qz = B.quantumZeroSearch(10, 42, 6);
+  ok(qz.ok && qz.marked === 7 && near(qz.zero, known[0], 1e-8) && qz.success > qz.classical * 5, "零点のある区間をグローバーで選び、零点 14.1347 に到達");
+
+  /* ── プラグイン ── */
+  ok(B.listPlugins().map((p) => p.name).join() === "riemann,quantum", "二つのプラグインが登録済み");
+  ok(B.respondLocal("zeta(2)").lines[0].indexOf("1.6449340668") > 0, "対話から zeta(2)");
+  ok(/3 個/.test(B.respondLocal("zeros(0..30)").title) && /証明ではありません/.test(B.respondLocal("zeros(0..30)").note), "zeros は証明ではないと明記");
+  ok(B.respondLocal("zeta(1)").ok === false && B.respondLocal("grover(99, 1)").ok === false, "不正な引数は ok:false");
+  ok(B.respondLocal("6 | n^3 - n").type === "verify", "プラグインに当たらない命題は検証器へ");
+  B.registerPlugin({ name: "echo", title: "試験", commands: [{ pattern: /^echo (.+)$/, help: "echo x", run: (m) => ({ title: m[1], lines: [] }) }] });
+  ok(B.respondLocal("echo hi").title === "hi" && B.listPlugins().length === 3, "プラグインを追加できる");
+  B.registerPlugin({ name: "echo", title: "試験", commands: [{ pattern: /^echo (.+)$/, help: "echo x", run: () => { throw new Error("boom"); } }] });
+  ok(B.respondLocal("echo hi").ok === false && B.listPlugins().length === 3, "プラグインの例外は外へ漏らさず、同名は置き換える");
+  threw = false;
+  try { B.registerPlugin({ name: "bad" }); } catch (e) { threw = true; }
+  ok(threw, "不完全なプラグインは登録しない");
+
+  /* ── 触れない入力 ── */
+  const dw = new B.DwellDecoder(800);
+  ok(dw.update("a", 0) === null && dw.update("a", 400) === null && near(dw.progress(), 0.5, 1e-12) && dw.update("a", 400) === "a", "注視 800 ミリ秒で確定");
+  ok(dw.update("a", 5000) === null && dw.progress() === 0, "とどまり続けても二度目は確定しない");
+  ok(dw.update("b", 16) === null && dw.progress() === 0 && dw.update(null, 5000) === null, "キーを離れると進行は 0 に戻る");
+  const sc = new B.ScanDecoder(B.KEY_ROWS);
+  sc.step(); ok(sc.select() === null && sc.highlight().col === 0, "走査: 1 回目の合図で行を選ぶ");
+  sc.step(); sc.step(); ok(sc.select() === "x" && sc.phase === "row", "走査: 2 回目の合図でキー x を確定");
+  const zw = B.zipfWeights(5, 1.1);
+  ok(near(zw.reduce((a, b) => a + b, 0), 1, 1e-12) && zw[0] > zw[1] && near(zw[0] / zw[1], Math.pow(2, 1.1), 1e-12), "ゼータ分布の重み: 和は 1、比は 2^s");
+  const pr = new B.Predictor();
+  ok(pr.suggest("ze", 4)[0].text === "zeros(0..50)" && pr.suggest("zzz").length === 0, "入力の続きを予測する");
+  ok(pr.nextChars("z")[0].char === "e" && near(pr.nextChars("z")[0].probability, 1, 1e-9), "次の 1 文字の予測");
+  for (let i = 0; i < 40; i++) pr.learn("zeta(3)");
+  ok(pr.suggest("ze", 4)[0].text === "zeta(3)", "よく使う入力ほど上位になる");
+  const multi = B.respondLines("zeta(2)\n\n7 | n^2 - n\nこんにちは");
+  ok(multi.length === 3 && multi[0].result.type === "plugin" && multi[1].result.items[0].verdict.status === "disproved" && multi[2].result.type === "help", "複数行を 1 行ずつ処理");
+
   console.log("\n" + passed + " 件成功 / " + failed + " 件失敗");
   if (failed) { console.log("FAILED"); process.exit(1); }
   console.log("ALL ENGINE TESTS PASSED");

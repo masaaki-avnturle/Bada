@@ -20,7 +20,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var VERSION = "1.0.0";
+  var VERSION = "1.1.0";
 
   /* ───────────────────────── 有理数 (BigInt) ───────────────────────── */
 
@@ -548,6 +548,8 @@
   function respondLocal(text) {
     var s = String(text || "").trim();
     if (!s) return { type: "help", items: [] };
+    var viaPlugin = runPlugins(s);
+    if (viaPlugin) return viaPlugin;
     if (/想像|予想を(?:作|出|立)|imagine|conjecture/i.test(s)) {
       var items = imagine(s, 5).map(function (c) { return { title: c.title, claim: c.claim, verdict: verify(c.claim) }; });
       return { type: "imagine", items: items };
@@ -817,8 +819,411 @@
     return { history: history, best: best, optimum: optimum, ratio: best / optimum, candidates: grid.length };
   }
 
+  /* ───────────────────────── 複素数とリーマンゼータ ───────────────────────── */
+
+  function cx(re, im) { return { re: re, im: im || 0 }; }
+  function cadd(a, b) { return cx(a.re + b.re, a.im + b.im); }
+  function csub(a, b) { return cx(a.re - b.re, a.im - b.im); }
+  function cmul(a, b) { return cx(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re); }
+  function cdiv(a, b) {
+    var d = b.re * b.re + b.im * b.im;
+    return cx((a.re * b.re + a.im * b.im) / d, (a.im * b.re - a.re * b.im) / d);
+  }
+  function cabs(a) { return Math.hypot(a.re, a.im); }
+  function cexp(a) { var e = Math.exp(a.re); return cx(e * Math.cos(a.im), e * Math.sin(a.im)); }
+  function clog(a) { return cx(Math.log(cabs(a)), Math.atan2(a.im, a.re)); }
+  function cpowReal(base, s) { var l = Math.log(base); return cexp(cx(s.re * l, s.im * l)); } /* base > 0 */
+  function csin(a) {
+    var p = cexp(cx(-a.im, a.re)), q = cexp(cx(a.im, -a.re)), d = csub(p, q);
+    return cx(d.im / 2, -d.re / 2);
+  }
+  function cstr(a, digits) {
+    digits = digits === undefined ? 8 : digits;
+    var re = a.re.toFixed(digits), im = Math.abs(a.im).toFixed(digits);
+    if (Number(re) === 0) re = (0).toFixed(digits); /* −0.000 と表示しない */
+    return Math.abs(a.im) < 0.5 * Math.pow(10, -digits) ? re : re + (a.im < 0 ? " − " : " + ") + im + "i";
+  }
+
+  var LANCZOS = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
+    -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  /* log Γ(z)(Re z > 0)。ランチョス近似。 */
+  function clgamma(z) {
+    var zz = cx(z.re - 1, z.im), x = cx(LANCZOS[0], 0);
+    for (var i = 1; i < 9; i++) x = cadd(x, cdiv(cx(LANCZOS[i], 0), cx(zz.re + i, zz.im)));
+    var t = cx(zz.re + 7.5, zz.im);
+    return cadd(cadd(cx(0.5 * Math.log(2 * Math.PI), 0), cmul(cx(zz.re + 0.5, zz.im), clog(t))), cadd(cx(-t.re, -t.im), clog(x)));
+  }
+
+  var ZETA_MAX_T = 200;
+
+  /* Re s ≥ 1/2 の ζ(s)。交代級数の加速(ボーウェインの方法)。 */
+  function zetaRight(s) {
+    var n = Math.ceil(30 + 0.95 * Math.abs(s.im)), d = new Array(n + 1), term = 1, acc = 0;
+    for (var i = 0; i <= n; i++) {
+      acc += term; d[i] = acc;
+      term = (term * 4 * (n + i) * (n - i)) / ((2 * i + 1) * (2 * i + 2));
+    }
+    var sum = cx(0, 0);
+    for (var k = 0; k < n; k++) {
+      var w = (k % 2 ? -1 : 1) * (d[k] / d[n] - 1), p = cpowReal(k + 1, cx(-s.re, -s.im));
+      sum = cadd(sum, cx(w * p.re, w * p.im));
+    }
+    var den = csub(cx(1, 0), cpowReal(2, cx(1 - s.re, -s.im)));
+    return cdiv(cx(-sum.re, -sum.im), den);
+  }
+
+  /* 複素数 s の ζ(s)。計算できない点では null を返す。 */
+  function zeta(s) {
+    if (typeof s === "number") s = cx(s, 0);
+    if (!isFinite(s.re) || !isFinite(s.im) || Math.abs(s.im) > ZETA_MAX_T || Math.abs(s.re) > 60) return null;
+    if (Math.abs(s.re - 1) < 1e-12 && Math.abs(s.im) < 1e-12) return null; /* 極 */
+    if (Math.abs(s.re) < 1e-12 && Math.abs(s.im) < 1e-12) return cx(-0.5, 0); /* 関数等式が 0 × ∞ になる点 */
+    if (s.re >= 0.5) {
+      var den = csub(cx(1, 0), cpowReal(2, cx(1 - s.re, -s.im)));
+      if (cabs(den) < 1e-9) return null;
+      return zetaRight(s);
+    }
+    /* 関数等式 ζ(s) = 2^s π^(s−1) sin(πs/2) Γ(1−s) ζ(1−s) で左半平面へ */
+    var one = cx(1 - s.re, -s.im), r = zetaRight(one);
+    var pref = cmul(cpowReal(2, s), cpowReal(Math.PI, cx(s.re - 1, s.im)));
+    var sn = csin(cx((Math.PI * s.re) / 2, (Math.PI * s.im) / 2));
+    return cmul(cmul(cmul(pref, sn), cexp(clgamma(one))), r);
+  }
+
+  /* リーマン＝ジーゲルのシータ関数(t ≥ 3 で十分な精度) */
+  function theta(t) {
+    return (t / 2) * Math.log(t / (2 * Math.PI)) - t / 2 - Math.PI / 8 + 1 / (48 * t) + 7 / (5760 * t * t * t);
+  }
+  /* ハーディの Z 関数。実数値で、|Z(t)| = |ζ(1/2 + it)|。 */
+  function hardyZ(t) {
+    var z = zetaRight(cx(0.5, t)), th = theta(t);
+    return z.re * Math.cos(th) - z.im * Math.sin(th);
+  }
+  /* 臨界線上の零点を、Z の符号変化と二分法で求める */
+  function findZeros(a, b, step) {
+    a = Math.max(a, 5); step = step || 0.1;
+    var out = [], prevT = a, prev = hardyZ(a);
+    for (var t = a + step; t <= b + 1e-9; t += step) {
+      var cur = hardyZ(t);
+      if (prev === 0 || prev * cur < 0) {
+        var lo = prevT, hi = t, flo = prev;
+        for (var i = 0; i < 50; i++) {
+          var mid = (lo + hi) / 2, fm = hardyZ(mid);
+          if (flo * fm <= 0) hi = mid; else { lo = mid; flo = fm; }
+        }
+        out.push((lo + hi) / 2);
+      }
+      prevT = t; prev = cur;
+    }
+    return out;
+  }
+  /* 高さ T までの零点の個数の主要項 x log x − x + 7/8(x = T/2π) */
+  function zeroCountMain(T) {
+    var x = T / (2 * Math.PI);
+    return x * Math.log(x) - x + 7 / 8;
+  }
+  function parseComplex(text) {
+    var s = normalize(text).replace(/\s+/g, "").replace(/j$/i, "i");
+    var m = /^([+-]?\d+(?:\.\d+)?)(?:([+-]\d*(?:\.\d+)?)i)?$/.exec(s) || null;
+    if (m) return cx(Number(m[1]), m[2] === undefined ? 0 : m[2] === "+" ? 1 : m[2] === "-" ? -1 : Number(m[2]));
+    m = /^([+-]?\d*(?:\.\d+)?)i$/.exec(s);
+    if (m) return cx(0, m[1] === "" || m[1] === "+" ? 1 : m[1] === "-" ? -1 : Number(m[1]));
+    return null;
+  }
+
+  /* ───────────────────────── 擬似量子コンピューター(状態ベクトル) ───────────────────────── */
+
+  var MAX_QUBITS = 12;
+
+  function QSim(n) {
+    if (!(n >= 1 && n <= MAX_QUBITS)) throw new Error("量子ビット数は 1 から " + MAX_QUBITS + " までです");
+    this.n = n; this.size = 1 << n;
+    this.re = new Float64Array(this.size); this.im = new Float64Array(this.size);
+    this.re[0] = 1;
+  }
+  QSim.prototype.h = function (q) {
+    var bit = 1 << q, r = Math.SQRT1_2;
+    for (var i = 0; i < this.size; i++) if (!(i & bit)) {
+      var j = i | bit, ar = this.re[i], ai = this.im[i], br = this.re[j], bi = this.im[j];
+      this.re[i] = r * (ar + br); this.im[i] = r * (ai + bi);
+      this.re[j] = r * (ar - br); this.im[j] = r * (ai - bi);
+    }
+    return this;
+  };
+  QSim.prototype.x = function (q) {
+    var bit = 1 << q;
+    for (var i = 0; i < this.size; i++) if (!(i & bit)) {
+      var j = i | bit, tr = this.re[i], ti = this.im[i];
+      this.re[i] = this.re[j]; this.im[i] = this.im[j]; this.re[j] = tr; this.im[j] = ti;
+    }
+    return this;
+  };
+  QSim.prototype.z = function (q) {
+    var bit = 1 << q;
+    for (var i = 0; i < this.size; i++) if (i & bit) { this.re[i] = -this.re[i]; this.im[i] = -this.im[i]; }
+    return this;
+  };
+  QSim.prototype.cnot = function (control, target) {
+    if (control === target) throw new Error("制御と標的には別の量子ビットを指定してください");
+    var c = 1 << control, t = 1 << target;
+    for (var i = 0; i < this.size; i++) if ((i & c) && !(i & t)) {
+      var j = i | t, tr = this.re[i], ti = this.im[i];
+      this.re[i] = this.re[j]; this.im[i] = this.im[j]; this.re[j] = tr; this.im[j] = ti;
+    }
+    return this;
+  };
+  QSim.prototype.hAll = function () { for (var q = 0; q < this.n; q++) this.h(q); return this; };
+  /* 印のついた状態の符号を反転する(オラクル)。印は古典的に計算して渡す。 */
+  QSim.prototype.oracle = function (marked) {
+    for (var i = 0; i < this.size; i++) if (marked[i]) { this.re[i] = -this.re[i]; this.im[i] = -this.im[i]; }
+    return this;
+  };
+  /* 平均についての反転(拡散) */
+  QSim.prototype.diffuse = function () {
+    var mr = 0, mi = 0, i;
+    for (i = 0; i < this.size; i++) { mr += this.re[i]; mi += this.im[i]; }
+    mr /= this.size; mi /= this.size;
+    for (i = 0; i < this.size; i++) { this.re[i] = 2 * mr - this.re[i]; this.im[i] = 2 * mi - this.im[i]; }
+    return this;
+  };
+  QSim.prototype.probabilities = function () {
+    var p = new Array(this.size);
+    for (var i = 0; i < this.size; i++) p[i] = this.re[i] * this.re[i] + this.im[i] * this.im[i];
+    return p;
+  };
+  QSim.prototype.norm = function () { return this.probabilities().reduce(function (a, b) { return a + b; }, 0); };
+  QSim.prototype.measure = function (random) {
+    var p = this.probabilities(), x = (random || Math.random)();
+    for (var i = 0; i < p.length; i++) { x -= p[i]; if (x < 0) return i; }
+    return p.length - 1;
+  };
+
+  /* グローバーの探索。marked は長さ 2^n の真偽の配列。 */
+  function grover(n, marked, iterations) {
+    var sim = new QSim(n).hAll(), N = sim.size, M = 0, i;
+    for (i = 0; i < N; i++) if (marked[i]) M++;
+    if (M === 0) return { ok: false, error: "印のついた状態がありません", n: n, N: N, M: 0 };
+    var best = iterations === undefined ? Math.max(0, Math.floor((Math.PI / 4) * Math.sqrt(N / M))) : iterations, history = [];
+    function success() { var p = sim.probabilities(), s = 0; for (var j = 0; j < N; j++) if (marked[j]) s += p[j]; return s; }
+    history.push(success());
+    for (i = 0; i < best; i++) { sim.oracle(marked).diffuse(); history.push(success()); }
+    var probs = sim.probabilities(), top = 0;
+    for (i = 1; i < N; i++) if (probs[i] > probs[top]) top = i;
+    return { ok: true, n: n, N: N, M: M, iterations: best, success: history[history.length - 1], history: history, top: top, probabilities: probs, classical: M / N };
+  }
+
+  /* [a, b] を 2^n 個の区間に分け、Z の符号が変わる区間をグローバーで探す。
+     符号変化の判定(オラクルの中身)は古典計算であり、量子的な高速化は生じない。 */
+  function quantumZeroSearch(a, b, n) {
+    a = Math.max(a, 5);
+    var N = 1 << n, w = (b - a) / N, marked = new Array(N), vals = [];
+    for (var i = 0; i <= N; i++) vals.push(hardyZ(a + i * w));
+    for (var k = 0; k < N; k++) marked[k] = vals[k] * vals[k + 1] < 0;
+    var g = grover(n, marked);
+    if (!g.ok) return { ok: false, error: "この範囲には符号の変わる区間がありません", intervals: N };
+    var lo = a + g.top * w, hi = lo + w, zeros = findZeros(lo, hi, w / 4);
+    return { ok: true, intervals: N, marked: g.M, iterations: g.iterations, success: g.success, classical: g.classical, interval: [lo, hi], zero: zeros.length ? zeros[0] : null, oracleCalls: N + 1 };
+  }
+
+  /* ───────────────────────── プラグイン ───────────────────────── */
+
+  var plugins = [];
+  /* plugin: { name, title, commands: [{ pattern: RegExp, help: string, run(match) → {title, lines, note} }] } */
+  function registerPlugin(plugin) {
+    if (!plugin || !plugin.name || !Array.isArray(plugin.commands)) throw new Error("プラグインには name と commands が必要です");
+    plugins = plugins.filter(function (p) { return p.name !== plugin.name; });
+    plugins.push(plugin);
+    return plugin;
+  }
+  function listPlugins() {
+    return plugins.map(function (p) { return { name: p.name, title: p.title, commands: p.commands.map(function (c) { return c.help; }) }; });
+  }
+  function runPlugins(text) {
+    var s = normalize(text);
+    for (var i = 0; i < plugins.length; i++) for (var j = 0; j < plugins[i].commands.length; j++) {
+      var m = plugins[i].commands[j].pattern.exec(s);
+      if (!m) continue;
+      try {
+        var r = plugins[i].commands[j].run(m);
+        return { type: "plugin", plugin: plugins[i].name, title: r.title, lines: r.lines || [], note: r.note || "", ok: r.ok !== false };
+      } catch (e) {
+        return { type: "plugin", plugin: plugins[i].name, title: "実行できませんでした", lines: [e.message || String(e)], note: "", ok: false };
+      }
+    }
+    return null;
+  }
+
+  registerPlugin({
+    name: "riemann", title: "リーマンゼータ",
+    commands: [
+      {
+        pattern: /^(?:zeta|ζ)\s*\(\s*([^()]+?)\s*\)$/i, help: "zeta(2) / zeta(0.5+14.1347i) — ζ(s) の値",
+        run: function (m) {
+          var s = parseComplex(m[1]);
+          if (!s) return { ok: false, title: "引数を読めません", lines: ["2、-1、0.5+14.1347i のように書いてください"] };
+          var v = zeta(s);
+          if (!v) return { ok: false, title: "ζ(" + cstr(s, 4) + ") は計算できません", lines: ["s = 1 は極です。虚部は ±" + ZETA_MAX_T + " まで計算します"] };
+          var lines = ["ζ(" + cstr(s, 6) + ") = " + cstr(v, 10), "|ζ| = " + cabs(v).toFixed(10)];
+          if (Math.abs(s.re - 0.5) < 1e-12 && s.im >= 3) lines.push("臨界線上: Z(" + s.im + ") = " + hardyZ(s.im).toFixed(10));
+          return { title: "ζ の値", lines: lines, note: "倍精度の数値計算です。およそ 10 桁を目安にしてください。" };
+        }
+      },
+      {
+        pattern: /^zeros?\s*\(\s*(\d+(?:\.\d+)?)\s*\.\.\s*(\d+(?:\.\d+)?)\s*\)$/i, help: "zeros(0..50) — 臨界線上の零点",
+        run: function (m) {
+          var a = Number(m[1]), b = Number(m[2]);
+          if (!(b > a) || b > ZETA_MAX_T) return { ok: false, title: "範囲を読めません", lines: ["下限 < 上限、上限は " + ZETA_MAX_T + " までにしてください"] };
+          var z = findZeros(a, b), lines = z.map(function (t, i) { return (i + 1) + ". t = " + t.toFixed(8); });
+          if (a <= 5) lines.push("高さ " + b + " までの個数: 見つかった数 " + z.length + "、主要項 x log x − x + 7/8 = " + zeroCountMain(b).toFixed(3));
+          return {
+            title: "臨界線 Re s = 1/2 上の零点 " + z.length + " 個", lines: lines,
+            note: "Z(t) の符号変化を刻み 0.1 で探しました。線上の零点を数えているだけで、線の外に零点がないことは示していません。リーマン予想の証明ではありません。"
+          };
+        }
+      }
+    ]
+  });
+
+  registerPlugin({
+    name: "quantum", title: "擬似量子コンピューター",
+    commands: [
+      {
+        pattern: /^bell$/i, help: "bell — ベル状態",
+        run: function () {
+          var p = new QSim(2).h(0).cnot(0, 1).probabilities();
+          return { title: "ベル状態 (H, CNOT)", lines: p.map(function (v, i) { return "|" + (i & 1) + ((i >> 1) & 1) + "⟩ " + (100 * v).toFixed(1) + "%"; }), note: "状態ベクトルを古典計算機で計算するシミュレータです。" };
+        }
+      },
+      {
+        pattern: /^grover\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)$/i, help: "grover(8, 77) — n 量子ビットで印 m を探す",
+        run: function (m) {
+          var n = Number(m[1]), target = Number(m[2]);
+          if (!(n >= 1 && n <= MAX_QUBITS)) return { ok: false, title: "量子ビット数は 1 から " + MAX_QUBITS + " までです", lines: [] };
+          if (target >= 1 << n) return { ok: false, title: "印は 0 から " + ((1 << n) - 1) + " までです", lines: [] };
+          var marked = new Array(1 << n).fill(false); marked[target] = true;
+          var g = grover(n, marked);
+          return {
+            title: "グローバーの探索: " + g.N + " 個から 1 個", lines: [
+              "反復 " + g.iterations + " 回で、印を測定する確率 " + (100 * g.success).toFixed(2) + "%",
+              "無作為に 1 回選ぶ場合の確率 " + (100 * g.classical).toFixed(2) + "%",
+              "最も確率の高い状態: " + g.top
+            ], note: "シミュレータなので、計算時間は量子ビット数に対して指数的に増えます。"
+          };
+        }
+      },
+      {
+        pattern: /^qzeros?\s*\(\s*(\d+(?:\.\d+)?)\s*\.\.\s*(\d+(?:\.\d+)?)\s*(?:,\s*(\d+)\s*)?\)$/i, help: "qzeros(10..42, 6) — 零点のある区間をグローバーで探す",
+        run: function (m) {
+          var a = Number(m[1]), b = Number(m[2]), n = m[3] ? Number(m[3]) : 6;
+          if (!(b > a) || b > ZETA_MAX_T || !(n >= 2 && n <= 10)) return { ok: false, title: "引数を読めません", lines: ["qzeros(下限..上限, 量子ビット数 2〜10) の形で書いてください"] };
+          var r = quantumZeroSearch(a, b, n);
+          if (!r.ok) return { ok: false, title: r.error, lines: [] };
+          return {
+            title: "零点のある区間の探索: " + r.intervals + " 区間", lines: [
+              "符号の変わる区間 " + r.marked + " 個、反復 " + r.iterations + " 回、測定で当たる確率 " + (100 * r.success).toFixed(1) + "%(無作為なら " + (100 * r.classical).toFixed(1) + "%)",
+              "選ばれた区間 [" + r.interval[0].toFixed(4) + ", " + r.interval[1].toFixed(4) + "]",
+              r.zero === null ? "区間内の零点を特定できませんでした" : "二分法で求めた零点 t = " + r.zero.toFixed(8)
+            ],
+            note: "どの区間で符号が変わるかは、古典計算で Z(t) を " + r.oracleCalls + " 回求めて決めています。量子的な高速化はなく、グローバーの振幅増幅の仕組みを示す実演です。"
+          };
+        }
+      }
+    ]
+  });
+
+  /* ───────────────────────── 触れない入力(注視・走査)と予測 ───────────────────────── */
+
+  /* 注視入力: 同じキーに threshold ミリ秒とどまると確定する。
+     確定したあとは、そのキーを一度離れるまで再び確定しない(意図しない連続入力を防ぐ)。 */
+  function DwellDecoder(threshold) { this.threshold = threshold || 800; this.key = null; this.elapsed = 0; this.fired = false; }
+  DwellDecoder.prototype.update = function (key, dt) {
+    if (key !== this.key) { this.key = key; this.elapsed = 0; this.fired = false; return null; }
+    if (key === null || this.fired) return null;
+    this.elapsed += dt;
+    if (this.elapsed >= this.threshold) { this.fired = true; return key; }
+    return null;
+  };
+  DwellDecoder.prototype.progress = function () { return this.key === null || this.fired ? 0 : Math.min(1, this.elapsed / this.threshold); };
+
+  /* 走査入力: 行を順に示し、合図で行を選ぶ。次に列を順に示し、合図でキーを選ぶ。 */
+  function ScanDecoder(rows) { this.rows = rows; this.phase = "row"; this.row = 0; this.col = 0; }
+  ScanDecoder.prototype.step = function () {
+    if (this.phase === "row") this.row = (this.row + 1) % this.rows.length;
+    else this.col = (this.col + 1) % this.rows[this.row].length;
+    return this.highlight();
+  };
+  ScanDecoder.prototype.select = function () {
+    if (this.phase === "row") { this.phase = "col"; this.col = 0; return null; }
+    var key = this.rows[this.row][this.col];
+    this.phase = "row"; this.row = 0; this.col = 0;
+    return key;
+  };
+  ScanDecoder.prototype.highlight = function () { return this.phase === "row" ? { row: this.row, col: null } : { row: this.row, col: this.col }; };
+
+  /* 順位 k の候補に k^(−s) に比例する事前確率を与える(打ち切ったゼータ分布) */
+  function zipfWeights(n, s) {
+    var w = [], total = 0, i;
+    for (i = 1; i <= n; i++) { w.push(Math.pow(i, -s)); total += w[i - 1]; }
+    return w.map(function (v) { return v / total; });
+  }
+
+  var PHRASES = [
+    "zeros(0..50)", "zeta(2)", "zeta(0.5+14.1347i)", "sum(k=1..n, 2k-1) = n^2", "6 | n^3 - n", "zeta(-1)",
+    "qzeros(10..42, 6)", "grover(8, 77)", "(x+1)^2 = x^2 + 2x + 1", "collatz(1..1000)", "sum(k=1..n, k) = n(n+1)/2",
+    "zeros(50..100)", "bell", "30 | n^5 - n", "zeta(3)", "sum(k=1..n, k^3) = (n(n+1)/2)^2"
+  ];
+
+  /* 入力中の行の続きを予測する。候補の順位は使用回数で決め、確率はゼータ分布で与える。 */
+  function Predictor(phrases, s) {
+    this.s = s === undefined ? 1.1 : s;
+    this.count = Object.create(null);
+    this.order = [];
+    (phrases || PHRASES).forEach(function (p, i, all) { this.learn(p, all.length - i); }, this);
+  }
+  Predictor.prototype.learn = function (phrase, weight) {
+    phrase = String(phrase).trim();
+    if (!phrase) return;
+    if (!(phrase in this.count)) { this.count[phrase] = 0; this.order.push(phrase); }
+    this.count[phrase] += weight === undefined ? 1 : weight;
+  };
+  Predictor.prototype.suggest = function (prefix, limit) {
+    var self = this, pre = String(prefix || "");
+    var hits = this.order.filter(function (p) { return p.length > pre.length && p.indexOf(pre) === 0; });
+    hits.sort(function (a, b) { return self.count[b] - self.count[a] || self.order.indexOf(a) - self.order.indexOf(b); });
+    var w = zipfWeights(Math.max(1, hits.length), this.s);
+    return hits.slice(0, limit || 4).map(function (p, i) { return { text: p, probability: w[i] }; });
+  };
+  /* 次の 1 文字の予測(候補の確率を先頭の文字ごとに足す) */
+  Predictor.prototype.nextChars = function (prefix) {
+    var pre = String(prefix || ""), acc = Object.create(null);
+    this.suggest(pre, 1000).forEach(function (c) { var ch = c.text[pre.length]; acc[ch] = (acc[ch] || 0) + c.probability; });
+    return Object.keys(acc).map(function (ch) { return { char: ch, probability: acc[ch] }; }).sort(function (a, b) { return b.probability - a.probability; });
+  };
+
+  /* 複数行の入力を 1 行ずつ処理する */
+  function respondLines(text) {
+    return String(text || "").split("\n").map(function (l) { return l.trim(); }).filter(Boolean).map(function (line) {
+      return { line: line, result: respondLocal(line) };
+    });
+  }
+
+  var KEY_ROWS = [
+    ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+    ["n", "k", "x", "i", "+", "-", "*", "/", "^", "="],
+    ["(", ")", ",", ".", "|", "..", "zeta(", "zeros(", "sum(k=1..n, ", "␣"],
+    ["改行", "一字消す", "行を消す", "送信"]
+  ];
+
   return {
     VERSION: VERSION,
+    /* リーマンゼータ */
+    zeta: zeta, hardyZ: hardyZ, theta: theta, findZeros: findZeros, zeroCountMain: zeroCountMain, parseComplex: parseComplex, cstr: cstr,
+    /* 擬似量子コンピューター */
+    QSim: QSim, grover: grover, quantumZeroSearch: quantumZeroSearch,
+    /* プラグイン */
+    registerPlugin: registerPlugin, listPlugins: listPlugins, runPlugins: runPlugins,
+    /* 触れない入力 */
+    DwellDecoder: DwellDecoder, ScanDecoder: ScanDecoder, Predictor: Predictor, zipfWeights: zipfWeights, respondLines: respondLines, KEY_ROWS: KEY_ROWS, PHRASES: PHRASES,
     /* 有理数と多項式 */
     frac: frac, fstr: fstr, parsePoly: parsePoly, pstr: pstr, peval: peval, sumClosedForm: sumClosedForm, normalize: normalize,
     /* 検証と生成 */
