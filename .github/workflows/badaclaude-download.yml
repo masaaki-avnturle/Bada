@@ -10,13 +10,15 @@ name: BadaClaude download (zip artifact from Actions)
 # 指定したときは、GitHub Release にも添付します。
 
 on:
-  push:
   workflow_dispatch:
     inputs:
       release_tag:
         description: 'GitHub Release に添付するタグ名 (例: badaclaude-v1.2.0)。空欄なら Actions アーティファクトのみ。'
         required: false
         default: ''
+  push:
+    tags:
+      - 'badaclaude-v*'
 
 permissions:
   contents: write
