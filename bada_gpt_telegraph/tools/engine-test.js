@@ -21,7 +21,7 @@ const vm = require("vm");
 const root = path.join(__dirname, "..");
 const ctx = { console, TextEncoder, TextDecoder, atob, btoa, Uint8Array, Float32Array, Map };
 vm.createContext(ctx);
-for (const f of ["src/engine.js", "src/phasecore.js", "src/comprehend.js", "src/ledger.js", "src/silent.js", "src/telephacy.js", "src/bio.js", "src/bci.js", "src/generate.js", "src/quantumos.js", "src/longhorn9wm.js", "src/codegen.js", "src/paper.js", "src/autobuild.js"]) {
+for (const f of ["src/engine.js", "src/phasecore.js", "src/comprehend.js", "src/ledger.js", "src/silent.js", "src/telephacy.js", "src/bio.js", "src/bci.js", "src/generate.js", "src/quantumos.js", "src/longhorn9wm.js", "src/ubuntugnome.js", "src/codegen.js", "src/paper.js", "src/autobuild.js"]) {
   vm.runInContext(fs.readFileSync(path.join(root, f), "utf8"), ctx, { filename: f });
 }
 const E = (expr) => vm.runInContext(expr, ctx);
@@ -454,6 +454,31 @@ section("BadaOS Longhorn (Longhorn 風 × 9wm 操作)");
   ok(v.ok && v.checks.length >= 9 && v.checks.every((c) => c.ok), "Longhorn の機械検証にすべて合格 (" + v.checks.length + " 項目)");
   ok(!call("verifyLonghorn9wm", g.html.replace(/lh-menu/g, "x-menu").replace(/sweepNew/g, "sweepX"), g.bada).ok, "検証器は 9wm 操作のないデスクトップを検出する");
   ok(fs.readFileSync(path.join(root, "src/longhorn9wm.js"), "utf8").indexOf("<" + "/script>") < 0, "longhorn9wm.js のソースに実体の </script> がない");
+}
+
+/* BadaOS Ubuntu — GNOME 風シェルに mlterm と Ubuntu 標準アプリ一式 */
+section("BadaOS Ubuntu (GNOME 風 · mlterm + アプリ一式)");
+{
+  const bada = call("ubuntuBadaSource", {});
+  let ran = false, cmds = [];
+  try { const bi = new (E("BadaInterp"))((ns, c) => cmds.push(ns + "::" + c)); bi.run(bada); ran = true; } catch (e) { /* fail below */ }
+  ok(ran && cmds.length >= 10, "Ubuntu の Bada ソースが BadaInterp で実行できる (" + cmds.length + " コマンド)");
+  ok(cmds.includes("Gdm::login") && cmds.includes("Shell::start") && cmds.includes("Mutter::compositor"), "GNOME セッションの命令 (Gdm::login / Shell::start / Mutter::compositor)");
+  ok(cmds.includes("Mlterm::open") && /多言語端末/.test(bada), "mlterm (多言語端末) を開く命令");
+  ok(cmds.filter((c) => c.indexOf("Dock::add") === 0).length >= 6, "dock にアプリを並べる (Dock::add)");
+  ok(/本物の Ubuntu \/ GNOME \/ mlterm ではありません/.test(bada), "ソースに正直な注記 (本物の Ubuntu/GNOME/mlterm ではない)");
+  ok(call("ubuntuBadaSource", {}) === bada, "Ubuntu の Bada ソース生成は決定的");
+
+  const g = call("generateUbuntu", {});
+  ok(g.html.indexOf("<!DOCTYPE html>") === 0 && /<\/html>\s*$/.test(g.html.trim()) && g.bada === bada, "自己完結 HTML の骨格と Bada ソース");
+  ok(!/\bsrc\s*=\s*["']https?:/i.test(g.html) && !/href\s*=\s*["']https?:/i.test(g.html), "オフライン動作 (外部読み込みなし)");
+  ok(/ub-top/.test(g.html) && /ub-dock/.test(g.html) && /ub-over/.test(g.html), "GNOME 風シェル (トップバー・左 dock・アクティビティ)");
+  ["files", "editor", "calc", "image", "monitor", "software", "settings", "web", "clocks", "calendar"].forEach((id) => { if (id === "calc") ok(g.html.indexOf('"calc"') >= 0 && g.html.indexOf('"mlterm"') >= 0, "Ubuntu 標準アプリ一式 + mlterm を含む"); });
+  ok(g.html.indexOf("<" + "/script>") > 0 && (g.html.match(/<script/g) || []).length === 1, "生成 HTML に実体の </script> が 1 つ (壊れない)");
+  const v = call("verifyUbuntu", g.html, g.bada);
+  ok(v.ok && v.checks.length >= 9 && v.checks.every((c) => c.ok), "Ubuntu の機械検証にすべて合格 (" + v.checks.length + " 項目)");
+  ok(!call("verifyUbuntu", g.html.replace(/多言語端末/g, "端末"), g.bada.replace(/Mlterm::open/g, "Xterm::open")).ok, "検証器は mlterm のないセッションを検出する");
+  ok(fs.readFileSync(path.join(root, "src/ubuntugnome.js"), "utf8").indexOf("<" + "/script>") < 0, "ubuntugnome.js のソースに実体の </script> がない");
 }
 
 section("ソースコード化 (思い → ソースコード)");

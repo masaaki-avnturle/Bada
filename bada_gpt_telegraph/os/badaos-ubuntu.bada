@@ -1,0 +1,46 @@
+# badaos-ubuntu.bada — BadaOS (Ubuntu / GNOME 風): mlterm と Ubuntu 標準アプリ一式
+# BadaInterp で実行できます。本物の Ubuntu / GNOME / mlterm ではありません (独自の概念実装)。
+
+set session = "ubuntu"
+set apps    = 13
+
+# ── GNOME セッションの起動 ──
+Gdm::login session          # ディスプレイマネージャ (ふり)
+Shell::start                # GNOME Shell 風: トップバー + 左 dock + アクティビティ
+Mutter::compositor on       # ウィンドウ合成 (ふり)
+
+# ── dock にアプリを並べる (Ubuntu のランチャー) ──
+set app_0 = 1
+app_0 <- "files"
+Dock::add app_0
+set app_1 = 2
+app_1 <- "mlterm"
+Dock::add app_1
+set app_2 = 3
+app_2 <- "terminal"
+Dock::add app_2
+set app_3 = 4
+app_3 <- "editor"
+Dock::add app_3
+set app_4 = 5
+app_4 <- "calc"
+Dock::add app_4
+set app_5 = 6
+app_5 <- "image"
+Dock::add app_5
+set app_6 = 7
+app_6 <- "monitor"
+Dock::add app_6
+set app_7 = 8
+app_7 <- "software"
+Dock::add app_7
+set app_8 = 9
+app_8 <- "settings"
+Dock::add app_8
+
+# ── mlterm (多言語端末) を開く ──
+Mlterm::open "utf-8"        # エンコーディング (mlterm は多言語対応が特徴)
+Win::current "mlterm"
+
+Shell::idle
+print "BadaOS (Ubuntu 風) — 左の dock かアクティビティからアプリを開けます。"

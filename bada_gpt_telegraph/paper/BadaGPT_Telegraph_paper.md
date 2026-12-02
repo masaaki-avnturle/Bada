@@ -98,6 +98,7 @@ GPT::paper                   # 論文
 | `src/generate.js` | 779 | 14 種の実行時部品、HTML 組み立て、検証 |
 | `src/quantumos.js` | 359 | BadaOS 14 (Bada 量子OSソース生成・自己完結デスクトップ環境・検証) — カード ⑪ |
 | `src/longhorn9wm.js` | 324 | BadaOS Longhorn (Longhorn 風 × 9wm/w9wm の操作: ルートメニュー・掃いて作成・current・仮想デスクトップ) — カード ⑪ |
+| `src/ubuntugnome.js` | 374 | BadaOS Ubuntu (GNOME 風シェル · mlterm + Ubuntu 標準アプリ一式に着想) — カード ⑪ |
 | `src/telephacy.js` | 216 | Ω-Telephacy (無音の口形認識・辞書・共鳴 7 帯・Jones 熱経路・イメージ入力・チャット) |
 | `src/bio.js` | 124 | 体のサイン (本人の PPG 心拍・呼吸 → 気分の tone アトムのみ) |
 | `src/bci.js` | 213 | 思考だけで (脳波 BCI: 集中度 / SSVEP・Muse / OpenBCI 復号・スキャン選択) |
@@ -106,7 +107,7 @@ GPT::paper                   # 論文
 | `src/paper.js` | 449 | 論文の自動執筆、ビルド一式、Claude (任意) |
 | `src/ledger.js` | 195 | 会話台帳 (追記のみの TupleSpace・発話の読み取り・投影・差分) — 第 2 版 |
 | `src/ui.js` | 1078 | 画面 |
-| `tools/engine-test.js` | 637 | 単体テスト 287 件 |
+| `tools/engine-test.js` | 662 | 単体テスト 301 件 |
 | `tools/evaluate.js` | 114 | 第 7 章の評価の再現 |
 | `tools/evolve-eval.js` | 97 | 第 2 版 (会話台帳) の多ターン評価 (進化論文 [26] 表 2) |
 | `tools/osgen.js` | 43 | BadaOS を Bada ソースから生成して `os/` に書き出す |
@@ -275,11 +276,17 @@ ChatGPT のように続けて話すほど仕様が研ぎ澄まされるよう、
 
 ---
 
+## 6.15 拡張：BadaOS Ubuntu — mlterm と Ubuntu の標準アプリ一式
+
+「mlterm と、Ubuntu の機能のアプリケーション全部を入れる」という要望に応えた (`src/ubuntugnome.js`)。生成するのは **BadaOS Ubuntu** — GNOME Shell 風のシェル (上のトップバー・左の dock ランチャー・左上「アクティビティ」のアプリ一覧) に、**mlterm (多言語端末)** と Ubuntu の標準アプリに着想したアプリ一式を載せたデスクトップ環境である。`ubuntuBadaSource` は Bada で `badaos-ubuntu.bada` を書き出す: `Gdm::login`、`Shell::start`、`Mutter::compositor`、`Dock::add` (アプリを dock に並べる)、`Mlterm::open`。アプリ一式は、ファイル (Files 風)・テキストエディタ (gedit 風)・電卓・画像ビューア (eog 風)・システムモニタ・ソフトウェア・設定・端末・ウェブ・時計・カレンダー で、いずれも実際に動く (電卓は式を計算し、ファイル→エディタで端末内にメモを保存でき、システムモニタはプロセスと CPU/メモリを表示する)。mlterm はエンコーディング (UTF-8 / EUC-JP / Shift_JIS / Big5 / KOI8-R) を選べ、Bada を実行できる。`verifyUbuntu` は 9 項目を機械検証する。カード ⑪ の「スタイル」で選ぶか、チャットで「mlterm と Ubuntu のアプリ全部を入れて」で生成する。**正直な範囲.** これは本物の Ubuntu / GNOME / mlterm ではない (Ubuntu は Canonical、GNOME は GNOME プロジェクト、mlterm は原作者のもの)。各アプリは着想を得た独自実装であり、ハードウェアを起動する OS でもなく、ブラウザ上の概念実装である。システムモニタの CPU/メモリ・音量・明るさ・ウェブ閲覧はモデル (ふり) で、実機の値を読んだり本物のサイトを開いたりはしない。実ブラウザで、ブート → mlterm の自動起動、dock からの電卓 (7×6+3=45)・ファイル→テキストエディタ・システムモニタ・mlterm のエンコーディング切り替え、アクティビティのアプリ一覧 (13)、実行時エラー 0 を確認した。
+
+---
+
 ## 7. 評価
 
 ### 7.1 単体テスト
 
-`tools/engine-test.js` の 287 件 (BadaOS 14 の Bada ソース生成と BadaInterp 実行・量子スケジューラ命令・ウィンドウを開く命令・デスクトップ環境の検証、BadaOS Longhorn の 9wm 操作 (ルートメニュー・掃いて作成・current)・w9wm 仮想デスクトップ・Longhorn 配色の検証、会話台帳の追記のみ・投影・除外・やり直し・未知事前、位相核の大域的部分積分・N(T)・単位位相・位相融合の零保存と調子の読み出し・標識表・文献 17 本、Ω-Telephacy の口形認識と辞書往復、脳波 BCI の集中度・SSVEP・機器復号・スキャン選択、自動コンパイルの偽 GitHub API 検証、体のサインの信号処理と不変条件、サイレント・トークのトランスフォーマー、ソースコード化 (Python/Node の構文検査と実行)、Bada インタプリタ、Ξ・Jones・モールス、FSK の往復・雑音下・256 バイト超、全体把握、14 部品の単独生成と全部入り、`</script>` を含む題名、検証器の検出能力、論文の章立て、ZIP / PDF の構造、Claude リクエストと SSE 解析) はすべて合格した。
+`tools/engine-test.js` の 301 件 (BadaOS 14 の量子スケジューラ・デスクトップ環境、BadaOS Longhorn の 9wm 操作・w9wm 仮想デスクトップ・Longhorn 配色、BadaOS Ubuntu の GNOME 風シェル・mlterm・Ubuntu 標準アプリ一式の検証、会話台帳の追記のみ・投影・除外・やり直し・未知事前、位相核の大域的部分積分・N(T)・単位位相・位相融合の零保存と調子の読み出し・標識表・文献 17 本、Ω-Telephacy の口形認識と辞書往復、脳波 BCI の集中度・SSVEP・機器復号・スキャン選択、自動コンパイルの偽 GitHub API 検証、体のサインの信号処理と不変条件、サイレント・トークのトランスフォーマー、ソースコード化 (Python/Node の構文検査と実行)、Bada インタプリタ、Ξ・Jones・モールス、FSK の往復・雑音下・256 バイト超、全体把握、14 部品の単独生成と全部入り、`</script>` を含む題名、検証器の検出能力、論文の章立て、ZIP / PDF の構造、Claude リクエストと SSE 解析) はすべて合格した。
 
 ### 7.2 開発用の依頼集合 (24 件)
 
@@ -390,7 +397,7 @@ BADA グラビトン電信の電信エンジンの上に、依頼の全節を仕
 
 ```sh
 node bada_gpt_telegraph/tools/build.js              # src/ → index.html
-node bada_gpt_telegraph/tools/engine-test.js        # 単体テスト 287 件
+node bada_gpt_telegraph/tools/engine-test.js        # 単体テスト 301 件
 node bada_gpt_telegraph/tools/osgen.js              # BadaOS 14 を os/ に生成 (量子OS)
 node bada_gpt_telegraph/tools/evolve-eval.js        # 第 2 版 (会話台帳) の多ターン評価
 node bada_gpt_telegraph/tools/evaluate.js           # 7.2 開発用の依頼集合

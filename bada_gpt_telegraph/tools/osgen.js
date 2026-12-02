@@ -18,17 +18,20 @@ const vm = require("vm");
 const root = path.join(__dirname, "..");
 const ctx = { console, TextEncoder, TextDecoder, atob, btoa, Uint8Array, Float32Array, Map, Math, Date, URL };
 vm.createContext(ctx);
-for (const f of ["src/engine.js", "src/phasecore.js", "src/comprehend.js", "src/ledger.js", "src/silent.js", "src/telephacy.js", "src/bio.js", "src/bci.js", "src/generate.js", "src/quantumos.js", "src/longhorn9wm.js"]) {
+for (const f of ["src/engine.js", "src/phasecore.js", "src/comprehend.js", "src/ledger.js", "src/silent.js", "src/telephacy.js", "src/bio.js", "src/bci.js", "src/generate.js", "src/quantumos.js", "src/longhorn9wm.js", "src/ubuntugnome.js"]) {
   vm.runInContext(fs.readFileSync(path.join(root, f), "utf8"), ctx, { filename: f });
 }
 const generateQuantumOS = vm.runInContext("generateQuantumOS", ctx);
 const verifyQuantumOS = vm.runInContext("verifyQuantumOS", ctx);
 const generateLonghorn9wm = vm.runInContext("generateLonghorn9wm", ctx);
 const verifyLonghorn9wm = vm.runInContext("verifyLonghorn9wm", ctx);
+const generateUbuntu = vm.runInContext("generateUbuntu", ctx);
+const verifyUbuntu = vm.runInContext("verifyUbuntu", ctx);
 
 const builds = [
   { file: "BadaOS-14.html", bada: "badaos14.bada", name: "BadaOS 14 (量子スケジューラ)", g: generateQuantumOS({ version: 14, theme: { mode: "dark", accent: "#4f8cff" } }), verify: verifyQuantumOS },
-  { file: "BadaOS-Longhorn-9wm.html", bada: "badaos-longhorn.bada", name: "BadaOS Longhorn (9wm 風)", g: generateLonghorn9wm({}), verify: verifyLonghorn9wm }
+  { file: "BadaOS-Longhorn-9wm.html", bada: "badaos-longhorn.bada", name: "BadaOS Longhorn (9wm 風)", g: generateLonghorn9wm({}), verify: verifyLonghorn9wm },
+  { file: "BadaOS-Ubuntu.html", bada: "badaos-ubuntu.bada", name: "BadaOS Ubuntu (GNOME 風・mlterm + アプリ一式)", g: generateUbuntu({}), verify: verifyUbuntu }
 ];
 
 let allOk = true;

@@ -50,7 +50,7 @@ jobs:
       - name: BadaOS is generated from src/ and verified
         run: |
           node bada_gpt_telegraph/tools/osgen.js
-          git diff --exit-code bada_gpt_telegraph/os/BadaOS-14.html bada_gpt_telegraph/os/badaos14.bada bada_gpt_telegraph/os/BadaOS-Longhorn-9wm.html bada_gpt_telegraph/os/badaos-longhorn.bada
+          git diff --exit-code bada_gpt_telegraph/os/BadaOS-14.html bada_gpt_telegraph/os/badaos14.bada bada_gpt_telegraph/os/BadaOS-Longhorn-9wm.html bada_gpt_telegraph/os/badaos-longhorn.bada bada_gpt_telegraph/os/BadaOS-Ubuntu.html bada_gpt_telegraph/os/badaos-ubuntu.bada
 
   android-apk:
     runs-on: ubuntu-latest
@@ -191,7 +191,7 @@ jobs:
           cp bada_gpt_telegraph/paper/BadaGPT_Evolution_v23_paper.pdf dist/
           cp bada_gpt_telegraph/paper/BadaGPT_Evolution_v23_paper.md dist/
           mkdir -p dist/references && cp bada_gpt_telegraph/paper/references/*.pdf dist/references/
-          mkdir -p dist/BadaOS && cp bada_gpt_telegraph/os/BadaOS-14.html bada_gpt_telegraph/os/badaos14.bada bada_gpt_telegraph/os/BadaOS-14_spec.pdf bada_gpt_telegraph/os/BadaOS-14_spec.md bada_gpt_telegraph/os/BadaOS-Longhorn-9wm.html bada_gpt_telegraph/os/badaos-longhorn.bada dist/BadaOS/
+          mkdir -p dist/BadaOS && cp bada_gpt_telegraph/os/BadaOS-14.html bada_gpt_telegraph/os/badaos14.bada bada_gpt_telegraph/os/BadaOS-14_spec.pdf bada_gpt_telegraph/os/BadaOS-14_spec.md bada_gpt_telegraph/os/BadaOS-Longhorn-9wm.html bada_gpt_telegraph/os/badaos-longhorn.bada bada_gpt_telegraph/os/BadaOS-Ubuntu.html bada_gpt_telegraph/os/badaos-ubuntu.bada dist/BadaOS/
           cat > dist/README.txt <<'TXT'
           BadaGPT電信 — 全プラットフォームのビルド一式 (GitHub Actions アーティファクト)
 
@@ -209,6 +209,8 @@ jobs:
             BadaOS/BadaOS-14_spec.pdf / .md         BadaOS 14 の仕様と正直な範囲 (Microsoft Windows ではありません)
             BadaOS/BadaOS-Longhorn-9wm.html         BadaOS Longhorn — Longhorn 風の見た目を 9wm/w9wm の操作にアレンジ (ブラウザで開く)
             BadaOS/badaos-longhorn.bada             その Bada ソース (BadaInterp で実行できる)
+            BadaOS/BadaOS-Ubuntu.html               BadaOS Ubuntu (GNOME 風) — mlterm + Ubuntu 標準アプリ一式に着想 (ブラウザで開く)
+            BadaOS/badaos-ubuntu.bada               その Bada ソース (BadaInterp で実行できる)
 
           思考入力 (文章・音声・FSK 電信・描いた動き・本人の体のサイン) から依頼の全体を捉えて
           アプリ・ソースコード・論文を錬成します。脳の信号は読み取りません。
@@ -242,6 +244,7 @@ jobs:
             | ブラウザ | `BadaGPTTelegraph-web.html` (ダブルクリックで起動) |
             | BadaOS 14 | `BadaOS-14.html` (Bada で生成した量子デスクトップ環境・Microsoft Windows ではありません) / `badaos14.bada` (量子OSの Bada ソース) |
             | BadaOS Longhorn | `BadaOS-Longhorn-9wm.html` (Longhorn 風の見た目 × 9wm/w9wm の操作・Microsoft Windows Longhorn ではありません) / `badaos-longhorn.bada` |
+            | BadaOS Ubuntu | `BadaOS-Ubuntu.html` (GNOME 風 · mlterm + Ubuntu 標準アプリ一式に着想・本物の Ubuntu/GNOME/mlterm ではありません) / `badaos-ubuntu.bada` |
             | 論文 | `BadaGPT_Telegraph_paper.pdf` / `.md` (システム論文), `BadaGPT_Evolution_v23_paper.pdf` / `.md` (進化論文), `BadaOS-14_spec.pdf` / `.md` (BadaOS 仕様) |
 
             commit ${{ github.sha }}
@@ -259,3 +262,5 @@ jobs:
             dist/BadaOS/BadaOS-14_spec.md
             dist/BadaOS/BadaOS-Longhorn-9wm.html
             dist/BadaOS/badaos-longhorn.bada
+            dist/BadaOS/BadaOS-Ubuntu.html
+            dist/BadaOS/badaos-ubuntu.bada
