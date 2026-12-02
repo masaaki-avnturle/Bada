@@ -5,8 +5,10 @@
  *   node bada_gpt_telegraph/tools/osgen.js --check    # 生成して検証だけ (CI 用・書き出さない)
  *
  * 出力 (os/):
- *   BadaOS-14.html   … 自己完結のデスクトップ環境 (ブラウザで開くだけで動く・製品向け)
- *   badaos14.bada    … 量子OSの Bada ソース (BadaInterp で実行できる)
+ *   BadaOS-14.html              … 量子スケジュール式デスクトップ環境 (製品向け)
+ *   badaos14.bada               … 量子OSの Bada ソース
+ *   BadaOS-Longhorn-9wm.html    … Longhorn 風 × 9wm 操作のデスクトップ環境
+ *   badaos-longhorn.bada        … その Bada ソース
  */
 "use strict";
 const fs = require("fs");
@@ -16,28 +18,37 @@ const vm = require("vm");
 const root = path.join(__dirname, "..");
 const ctx = { console, TextEncoder, TextDecoder, atob, btoa, Uint8Array, Float32Array, Map, Math, Date, URL };
 vm.createContext(ctx);
-for (const f of ["src/engine.js", "src/phasecore.js", "src/comprehend.js", "src/ledger.js", "src/silent.js", "src/telephacy.js", "src/bio.js", "src/bci.js", "src/generate.js", "src/quantumos.js"]) {
+for (const f of ["src/engine.js", "src/phasecore.js", "src/comprehend.js", "src/ledger.js", "src/silent.js", "src/telephacy.js", "src/bio.js", "src/bci.js", "src/generate.js", "src/quantumos.js", "src/longhorn9wm.js"]) {
   vm.runInContext(fs.readFileSync(path.join(root, f), "utf8"), ctx, { filename: f });
 }
 const generateQuantumOS = vm.runInContext("generateQuantumOS", ctx);
 const verifyQuantumOS = vm.runInContext("verifyQuantumOS", ctx);
+const generateLonghorn9wm = vm.runInContext("generateLonghorn9wm", ctx);
+const verifyLonghorn9wm = vm.runInContext("verifyLonghorn9wm", ctx);
 
-const version = 14;
-const g = generateQuantumOS({ version: version, theme: { mode: "dark", accent: "#4f8cff" } });
-const v = verifyQuantumOS(g.html, g.bada);
+const builds = [
+  { file: "BadaOS-14.html", bada: "badaos14.bada", name: "BadaOS 14 (量子スケジューラ)", g: generateQuantumOS({ version: 14, theme: { mode: "dark", accent: "#4f8cff" } }), verify: verifyQuantumOS },
+  { file: "BadaOS-Longhorn-9wm.html", bada: "badaos-longhorn.bada", name: "BadaOS Longhorn (9wm 風)", g: generateLonghorn9wm({}), verify: verifyLonghorn9wm }
+];
 
-console.log("BadaOS " + version + " — 検証:");
-v.checks.forEach((c) => console.log("  " + (c.ok ? "✓" : "✗") + " " + c.name + " — " + c.detail));
-if (!v.ok) { console.error("検証に失敗しました。"); process.exit(1); }
+let allOk = true;
+for (const b of builds) {
+  const v = b.verify(b.g.html, b.g.bada);
+  console.log(b.name + " — 検証:");
+  v.checks.forEach((c) => console.log("  " + (c.ok ? "✓" : "✗") + " " + c.name + " — " + c.detail));
+  if (!v.ok) allOk = false;
+}
+if (!allOk) { console.error("検証に失敗しました。"); process.exit(1); }
 
 if (process.argv.includes("--check")) {
-  console.log("OK (書き出しなし)。HTML " + Math.round(g.html.length / 1024) + " KB / Bada " + g.bada.split("\n").length + " 行");
+  console.log("OK (書き出しなし)。" + builds.map((b) => b.name + " " + Math.round(b.g.html.length / 1024) + " KB").join(" / "));
   process.exit(0);
 }
 
 const outDir = path.join(root, "os");
 fs.mkdirSync(outDir, { recursive: true });
-fs.writeFileSync(path.join(outDir, "BadaOS-" + version + ".html"), g.html);
-fs.writeFileSync(path.join(outDir, "badaos" + version + ".bada"), g.bada);
-console.log("\nwrote os/BadaOS-" + version + ".html (" + Math.round(g.html.length / 1024) + " KB)");
-console.log("wrote os/badaos" + version + ".bada (" + g.bada.split("\n").length + " 行)");
+for (const b of builds) {
+  fs.writeFileSync(path.join(outDir, b.file), b.g.html);
+  fs.writeFileSync(path.join(outDir, b.bada), b.g.bada);
+  console.log("\nwrote os/" + b.file + " (" + Math.round(b.g.html.length / 1024) + " KB) + os/" + b.bada + " (" + b.g.bada.split("\n").length + " 行)");
+}

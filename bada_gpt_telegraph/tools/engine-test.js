@@ -21,7 +21,7 @@ const vm = require("vm");
 const root = path.join(__dirname, "..");
 const ctx = { console, TextEncoder, TextDecoder, atob, btoa, Uint8Array, Float32Array, Map };
 vm.createContext(ctx);
-for (const f of ["src/engine.js", "src/phasecore.js", "src/comprehend.js", "src/ledger.js", "src/silent.js", "src/telephacy.js", "src/bio.js", "src/bci.js", "src/generate.js", "src/quantumos.js", "src/codegen.js", "src/paper.js", "src/autobuild.js"]) {
+for (const f of ["src/engine.js", "src/phasecore.js", "src/comprehend.js", "src/ledger.js", "src/silent.js", "src/telephacy.js", "src/bio.js", "src/bci.js", "src/generate.js", "src/quantumos.js", "src/longhorn9wm.js", "src/codegen.js", "src/paper.js", "src/autobuild.js"]) {
   vm.runInContext(fs.readFileSync(path.join(root, f), "utf8"), ctx, { filename: f });
 }
 const E = (expr) => vm.runInContext(expr, ctx);
@@ -429,6 +429,31 @@ section("量子OS (BadaOS: Bada → BadaInterp → デスクトップ環境)");
   ok(!call("verifyQuantumOS", g.html, "Kern::boot 14\nnonsense <- (").ok, "検証器は実行できない Bada を検出する");
   /* quantumos.js のソース自体に実体の </script> があってはならない (index.html に埋め込むため) */
   ok(fs.readFileSync(path.join(root, "src/quantumos.js"), "utf8").indexOf("<" + "/script>") < 0, "quantumos.js のソースに実体の </script> がない (build.js の制約)");
+}
+
+/* BadaOS Longhorn — Longhorn 風の見た目を 9wm / w9wm の操作にアレンジしたデスクトップ環境 */
+section("BadaOS Longhorn (Longhorn 風 × 9wm 操作)");
+{
+  const bada = call("lh9wmBadaSource", {});
+  let ran = false, cmds = [];
+  try { const bi = new (E("BadaInterp"))((ns, c) => cmds.push(ns + "::" + c)); bi.run(bada); ran = true; } catch (e) { /* fail below */ }
+  ok(ran && cmds.length >= 8, "Longhorn の Bada ソースが BadaInterp で実行できる (" + cmds.length + " コマンド)");
+  ok(cmds.includes("Rio::start") && cmds.includes("Sweep::new") && cmds.includes("Vdesk::count"), "9wm / rio の命令 (Rio::start / Sweep::new / Vdesk::count)");
+  ok(cmds.includes("Longhorn::theme") && cmds.includes("Longhorn::sidebar") && /"plex"/.test(bada), "Longhorn の装い (theme plex / sidebar)");
+  ok(cmds.filter((c) => c.indexOf("Menu::item") === 0).length >= 4, "9wm のルートメニュー項目 (New / Reshape / Move / Delete / Hide)");
+  ok(/Microsoft Windows Longhorn ではありません/.test(bada), "ソースに正直な注記 (Microsoft Windows Longhorn ではない)");
+  ok(call("lh9wmBadaSource", {}) === bada, "Longhorn の Bada ソース生成は決定的");
+
+  const g = call("generateLonghorn9wm", {});
+  ok(g.html.indexOf("<!DOCTYPE html>") === 0 && /<\/html>\s*$/.test(g.html.trim()) && g.bada === bada, "自己完結 HTML の骨格と Bada ソース");
+  ok(!/\bsrc\s*=\s*["']https?:/i.test(g.html) && !/href\s*=\s*["']https?:/i.test(g.html), "オフライン動作 (外部読み込みなし)");
+  ok(/lh-menu/.test(g.html) && /sweepNew/.test(g.html) && /lh-rubber/.test(g.html) && /\.cur\b/.test(g.html), "9wm 操作 (ルートメニュー・掃いて作成・ラバーバンド・current 強調)");
+  ok(/data-vd=/.test(g.html) && /lh-side/.test(g.html), "w9wm の仮想デスクトップと Longhorn サイドバー");
+  ok(g.html.indexOf("<" + "/script>") > 0 && (g.html.match(/<script/g) || []).length === 1, "生成 HTML に実体の </script> が 1 つ (壊れない)");
+  const v = call("verifyLonghorn9wm", g.html, g.bada);
+  ok(v.ok && v.checks.length >= 9 && v.checks.every((c) => c.ok), "Longhorn の機械検証にすべて合格 (" + v.checks.length + " 項目)");
+  ok(!call("verifyLonghorn9wm", g.html.replace(/lh-menu/g, "x-menu").replace(/sweepNew/g, "sweepX"), g.bada).ok, "検証器は 9wm 操作のないデスクトップを検出する");
+  ok(fs.readFileSync(path.join(root, "src/longhorn9wm.js"), "utf8").indexOf("<" + "/script>") < 0, "longhorn9wm.js のソースに実体の </script> がない");
 }
 
 section("ソースコード化 (思い → ソースコード)");

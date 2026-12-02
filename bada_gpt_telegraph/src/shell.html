@@ -408,7 +408,13 @@ details summary{cursor:pointer;font-size:11px;letter-spacing:.14em;color:var(--a
   <b>正直な範囲:</b> これは <b>Microsoft Windows ではありません</b>。Windows / Windows 14 は Microsoft の製品で、本システムはそれを複製・生成しません。ここで作るのは <b>BadaOS</b> という独自の、実際にブラウザで動く<b>デスクトップ環境 (ウィンドウ・システム)</b> です。画面上のドラッグできる「ウィンドウ」がそのまま windows の意味です。ハードウェアを起動する OS カーネルではなく、量子スケジューラは重ね合わせ→測定のモデル (実行は古典的) です。「製品向け」は、このデスクトップ環境が Android / Windows / Linux / web の<b>配布物に同梱されて</b>インストールして使える、という意味です。
  </div>
  <div class="row">
-  <label style="font-size:13px">バージョン <input id="os-ver" type="number" min="1" max="99" value="14" style="width:70px"></label>
+  <label style="font-size:13px">スタイル
+   <select id="os-style" style="margin-left:4px">
+    <option value="modern">モダン (量子スケジューラ・タスクバー)</option>
+    <option value="longhorn">Longhorn × 9wm (Plex 配色・掃いて作る)</option>
+   </select>
+  </label>
+  <label style="font-size:13px" id="os-ver-wrap">バージョン <input id="os-ver" type="number" min="1" max="99" value="14" style="width:70px"></label>
   <button class="main" id="os-gen" style="margin:0;width:auto;padding:10px 16px">⬡ BadaOS を生成して起動</button>
  </div>
  <div id="os-out" class="hidden" style="margin-top:10px">

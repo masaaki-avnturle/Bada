@@ -68,6 +68,23 @@ Artifacts のダウンロードには GitHub へのログインが必要です (
 生成・検証は [`src/quantumos.js`](src/quantumos.js)、書き出しは `node bada_gpt_telegraph/tools/osgen.js`、仕様は
 [`os/BadaOS-14_spec.pdf`](os/BadaOS-14_spec.pdf)。機械検証 8 項目 + 単体テスト 16 項目に合格します。
 
+### 🪟 BadaOS Longhorn — Longhorn 風の見た目を Linux の 9wm / w9wm の操作にアレンジ
+
+カード ⑪ の「スタイル」で **Longhorn × 9wm** を選ぶ (またはチャットで「Longhorn を 9wm 風に作って」) と、
+Longhorn 時代の見た目 (Plex の青い配色・右のサイドバー) を、Linux のウィンドウ・マネージャ **9wm / w9wm**
+(Plan 9 の rio 風) の操作にアレンジしたデスクトップ ([`os/BadaOS-Longhorn-9wm.html`](os/BadaOS-Longhorn-9wm.html)) を生成します。
+
+- **9wm の操作**: 何もない所を押すと**ルートメニュー** (New / Reshape / Move / Delete / Hide)。「New」でマウスを
+  **掃く (sweep)** と、その矩形の大きさの端末 (9term) ができます。ウィンドウは細い枠で、**今使っているもの (current)**
+  だけ枠が太くなります (9wm の目印)。
+- **w9wm の仮想デスクトップ**: 右サイドバーの数字 1〜4 で切り替え。
+- **Longhorn の装い**: Plex 風の青い壁紙とサイドバー (時計・仮想デスクトップ・起動タイル)。
+- Bada ソース [`os/badaos-longhorn.bada`](os/badaos-longhorn.bada) (`Rio::start` / `Menu::item` / `Sweep::new` /
+  `Longhorn::sidebar`) は `BadaInterp` で実行でき、端末から走らせるとウィンドウを駆動します。
+
+**正直な範囲:** これは **Microsoft Windows Longhorn ではありません** (Longhorn は Microsoft の開発コード名)。
+ハードウェアを起動する OS でもなく、ブラウザ上の概念実装です。
+
 ## 📒 第 2 版: 会話台帳 — 続けて話すほど仕様が研ぎ澄まされる (ChatGPT のように)
 
 チャットに**追記のみの会話台帳** ([`src/ledger.js`](src/ledger.js)) を置きました。「読んだ本を管理したい」→「検索も足して」→
@@ -251,6 +268,7 @@ bada_gpt_telegraph/
 │   ├── comprehend.js       ← 全体把握
 │   ├── ledger.js           ← 会話台帳 (追記のみの TupleSpace → 投影 = いまの仕様) — 第 2 版
 │   ├── quantumos.js        ← BadaOS 14 (Bada → BadaInterp → 自己完結デスクトップ環境) — カード ⑪
+│   ├── longhorn9wm.js      ← BadaOS Longhorn (Longhorn 風 × 9wm/w9wm の操作) — カード ⑪ スタイル
 │   ├── silent.js           ← サイレント・トーク (非言語 → トランスフォーマー → latent → 文章・画像・Bada・チャネルの位相融合)
 │   ├── telephacy.js        ← Ω-Telephacy (無音の口形 viseme 認識・辞書・共鳴 7 帯・Jones 熱経路・イメージ入力・チャット)
 │   ├── bio.js              ← 体のサイン (本人の PPG 心拍・呼吸 → 気分の tone アトムのみ)
@@ -263,7 +281,7 @@ bada_gpt_telegraph/
 ├── tools/                  ← build.js / engine-test.js / evaluate.js / evolve-eval.js / osgen.js (BadaOS)
 ├── app/electron/           ← Windows EXE / Linux AppImage・deb
 ├── app/cordova/config.xml  ← Android APK
-├── os/                     ← BadaOS 14 (BadaOS-14.html・badaos14.bada・仕様 PDF)
+├── os/                     ← BadaOS 14 + BadaOS Longhorn (HTML・.bada・仕様 PDF)
 └── paper/                  ← 論文 2 本 (システム論文・進化論文, Markdown / PDF) と references/ (取り込んだ文献 17 本)
 ```
 

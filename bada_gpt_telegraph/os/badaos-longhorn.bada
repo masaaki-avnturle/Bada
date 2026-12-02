@@ -1,0 +1,29 @@
+# badaos-longhorn.bada — BadaOS Longhorn: Longhorn 時代の見た目を 9wm / w9wm の操作で
+# BadaInterp で実行できます。Microsoft Windows Longhorn ではありません (独自の概念実装)。
+
+set codename = "longhorn"
+set vdesks   = 4        # w9wm の仮想デスクトップ数
+
+# ── ブート ──
+Kern::boot codename
+Rio::start                  # Plan 9 の rio / 9wm 風のウィンドウサーバ
+Vdesk::count vdesks         # w9wm の仮想デスクトップ
+
+# ── 9wm のルートメニュー (何もない所を押すと出る) ──
+Menu::item "New"            # マウスで矩形を掃いて端末を作る
+Menu::item "Reshape"        # ウィンドウを選び、掃いて大きさを変える
+Menu::item "Move"           # ウィンドウを選んで動かす
+Menu::item "Delete"         # ウィンドウを選んで閉じる
+Menu::item "Hide"           # ウィンドウを隠す (サイドバーへ)
+
+# ── Longhorn の装い ──
+Longhorn::theme "plex"      # Longhorn (Plex) の青い配色
+Longhorn::sidebar on        # 右の Longhorn サイドバー (時計・仮想デスクトップ・起動)
+
+# ── 起動時に端末を 1 つ、掃くように作る (9wm: ドラッグで矩形 → ウィンドウ) ──
+Sweep::new "9term"
+Win::current "9term"
+Win::border current         # current だけ枠が太い (9wm)
+
+Kern::idle
+print "BadaOS Longhorn (9wm) — 何もない所を押すとメニュー、New で矩形を掃いてウィンドウ"

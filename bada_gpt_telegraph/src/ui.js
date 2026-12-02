@@ -549,11 +549,18 @@
   async function chatHandle(text, src) {
     if (chatBusy) return;
     chatAdd("me", text, src || "文字");
-    /* OS 生成の要望 (Windows / BadaOS / 量子OS) は BadaOS カードへ (honest banner つき) */
-    if (/(windows|ウィンドウズ|badaos|bada\s*os|量子\s*os|オペレーティング)/i.test(text) && /(作|つく|生成|ほし|欲し|build|make|create|起動|ください|して)/i.test(text)) {
+    /* OS 生成の要望 (Windows / Longhorn / 9wm / BadaOS / 量子OS) は BadaOS カードへ (honest banner つき) */
+    if (/(windows|ウィンドウズ|longhorn|ロングホーン|9wm|w9wm|badaos|bada\s*os|量子\s*os|オペレーティング|デスクトップ環境)/i.test(text) && /(作|つく|生成|ほし|欲し|build|make|create|起動|アレンジ|ください|して)/i.test(text)) {
+      var isLH = /(longhorn|ロングホーン|9wm|w9wm)/i.test(text);
+      if (isLH) {
+        chatAdd("bot", "これは Microsoft Windows Longhorn ではありません (Longhorn は Microsoft の開発コード名)。Longhorn 時代の見た目 (Plex 配色・サイドバー) を、Linux のウィンドウ・マネージャ 9wm / w9wm の操作にアレンジした、独自の BadaOS Longhorn を生成して ⑪ で起動します。ハードウェアを起動する OS ではなく、ブラウザで動く概念実装です。");
+        var rl = genBadaOS({ style: "longhorn", scroll: true });
+        chatAdd("bot", "BadaOS Longhorn (9wm 風) を生成しました。検証 " + (rl.ver.ok ? "合格" : "要確認") + " / Bada " + rl.bada.split("\n").length + " 行 / " + Math.round(utf8(rl.html).length / 1024) + " KB。⑪ のプレビューで動きます: 何もない所を押すとルートメニュー、「New」でマウスを掃くと矩形の大きさの端末ができ、current のウィンドウだけ枠が太くなります。右のサイドバーで仮想デスクトップ (w9wm) を切り替えられます。");
+        return;
+      }
       var mv = text.match(/(?:windows|badaos|os)\s*(\d{1,2})/i); var ver = mv ? +mv[1] : 14;
       chatAdd("bot", "これは Microsoft Windows ではありません。独自の BadaOS " + ver + " (Bada で書いた量子スケジュール式デスクトップ環境) を生成して、下の ⑪ で起動します。ハードウェアを起動する OS ではなく、ブラウザで動く概念実装です。");
-      var r = genBadaOS({ version: ver, scroll: true });
+      var r = genBadaOS({ style: "modern", version: ver, scroll: true });
       chatAdd("bot", "BadaOS " + ver + " を生成しました。検証 " + (r.ver.ok ? "合格" : "要確認") + " / Bada ソース " + r.bada.split("\n").length + " 行 / " + Math.round(utf8(r.html).length / 1024) + " KB。⑪ のプレビューで動きます。「🖥 新しいタブで起動」で全画面、「⤓」でソースと HTML を保存できます。");
       return;
     }
@@ -1052,27 +1059,38 @@
   var lastOS = null;
   function genBadaOS(opts) {
     opts = opts || {};
-    var ver = Math.max(1, Math.min(99, opts.version || +$("os-ver").value || 14));
-    var g = generateQuantumOS({ version: ver, theme: { mode: LS.get("theme", "dark") === "light" ? "light" : "dark", accent: "#4f8cff" } });
-    var v = verifyQuantumOS(g.html, g.bada);
-    lastOS = { html: g.html, bada: g.bada, version: ver, ver: v };
-    $("os-ver").value = ver;
-    Array.prototype.forEach.call(document.querySelectorAll(".osv"), function (e) { e.textContent = ver; });
+    var style = opts.style || $("os-style").value || "modern";
+    if (opts.style) $("os-style").value = style;
+    $("os-ver-wrap").style.display = style === "longhorn" ? "none" : "";
+    var g, v, title, fileHtml, fileBada;
+    if (style === "longhorn") {
+      g = generateLonghorn9wm({}); v = verifyLonghorn9wm(g.html, g.bada);
+      title = "BadaOS Longhorn (9wm 風)"; fileHtml = "BadaOS-Longhorn-9wm.html"; fileBada = "badaos-longhorn.bada";
+    } else {
+      var ver = Math.max(1, Math.min(99, opts.version || +$("os-ver").value || 14));
+      $("os-ver").value = ver;
+      g = generateQuantumOS({ version: ver, theme: { mode: LS.get("theme", "dark") === "light" ? "light" : "dark", accent: "#4f8cff" } });
+      v = verifyQuantumOS(g.html, g.bada);
+      title = "BadaOS " + ver; fileHtml = "BadaOS-" + ver + ".html"; fileBada = "badaos" + ver + ".bada";
+    }
+    lastOS = { html: g.html, bada: g.bada, title: title, fileHtml: fileHtml, fileBada: fileBada, ver: v };
     $("os-out").classList.remove("hidden");
-    $("os-state").innerHTML = "BadaOS " + ver + " を Bada ソースから生成しました。検証 <b style=\"color:" + (v.ok ? "#3ccf7a" : "#f3c56b") + "\">" + (v.ok ? "合格" : "要確認") + "</b> · " + Math.round(utf8(g.html).length / 1024) + " KB · Bada " + g.bada.split("\n").length + " 行。";
+    $("os-state").innerHTML = escapeHtml(title) + " を Bada ソースから生成しました。検証 <b style=\"color:" + (v.ok ? "#3ccf7a" : "#f3c56b") + "\">" + (v.ok ? "合格" : "要確認") + "</b> · " + Math.round(utf8(g.html).length / 1024) + " KB · Bada " + g.bada.split("\n").length + " 行。" + (style === "longhorn" ? " 何もない所を押すとメニュー、New で矩形を掃いてウィンドウ (9wm)。" : "");
     $("os-checks").innerHTML = v.checks.map(function (c) { return "<tr><td class=\"" + (c.ok ? "ok" : "ng") + "\">" + (c.ok ? "✓" : "✗") + "</td><td>" + escapeHtml(c.name) + "</td><td class=\"muted\">" + escapeHtml(c.detail) + "</td></tr>"; }).join("");
+    $("os-dl-html").textContent = "⤓ " + fileHtml + " を保存"; $("os-dl-bada").textContent = "⤓ " + fileBada + " を保存";
     $("os-bada").textContent = g.bada;
     $("os-frame").srcdoc = g.html;
     if (opts.scroll) $("os-out").scrollIntoView({ behavior: "smooth", block: "nearest" });
-    return { html: g.html, bada: g.bada, ver: v };
+    return { html: g.html, bada: g.bada, ver: v, title: title };
   }
   $("os-gen").onclick = function () { genBadaOS({}); };
+  $("os-style").onchange = function () { $("os-ver-wrap").style.display = this.value === "longhorn" ? "none" : ""; };
   $("os-open").onclick = function () {
     if (!lastOS) return;
     var w = window.open("", "_blank");
     if (w) { w.document.open(); w.document.write(lastOS.html); w.document.close(); }
-    else report(saveBytes("BadaOS-" + lastOS.version + ".html", utf8(lastOS.html), "text/html"));
+    else report(saveBytes(lastOS.fileHtml, utf8(lastOS.html), "text/html"));
   };
-  $("os-dl-html").onclick = function () { if (lastOS) report(saveBytes("BadaOS-" + lastOS.version + ".html", utf8(lastOS.html), "text/html")); };
-  $("os-dl-bada").onclick = function () { if (lastOS) report(saveBytes("badaos" + lastOS.version + ".bada", utf8(lastOS.bada), "text/plain")); };
+  $("os-dl-html").onclick = function () { if (lastOS) report(saveBytes(lastOS.fileHtml, utf8(lastOS.html), "text/html")); };
+  $("os-dl-bada").onclick = function () { if (lastOS) report(saveBytes(lastOS.fileBada, utf8(lastOS.bada), "text/plain")); };
 })();

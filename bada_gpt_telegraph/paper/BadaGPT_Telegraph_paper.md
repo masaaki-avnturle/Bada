@@ -96,7 +96,8 @@ GPT::paper                   # 論文
 | `src/phasecore.js` | 148 | 位相核 (文献の検証できる数理: エントロピー位相融合・大域的部分積分・N(T)・ナッシュ・シャノン位相・標識表・文献一覧) |
 | `src/silent.js` | 507 | サイレント・トーク (ジェスチャー / 非言語アトム・トランスフォーマー・latent → 文章 / 画像 / Bada・チャネルの位相融合) |
 | `src/generate.js` | 779 | 14 種の実行時部品、HTML 組み立て、検証 |
-| `src/quantumos.js` | 359 | BadaOS (Bada 量子OSソース生成・自己完結デスクトップ環境・検証) — カード ⑪ |
+| `src/quantumos.js` | 359 | BadaOS 14 (Bada 量子OSソース生成・自己完結デスクトップ環境・検証) — カード ⑪ |
+| `src/longhorn9wm.js` | 324 | BadaOS Longhorn (Longhorn 風 × 9wm/w9wm の操作: ルートメニュー・掃いて作成・current・仮想デスクトップ) — カード ⑪ |
 | `src/telephacy.js` | 216 | Ω-Telephacy (無音の口形認識・辞書・共鳴 7 帯・Jones 熱経路・イメージ入力・チャット) |
 | `src/bio.js` | 124 | 体のサイン (本人の PPG 心拍・呼吸 → 気分の tone アトムのみ) |
 | `src/bci.js` | 213 | 思考だけで (脳波 BCI: 集中度 / SSVEP・Muse / OpenBCI 復号・スキャン選択) |
@@ -105,7 +106,7 @@ GPT::paper                   # 論文
 | `src/paper.js` | 449 | 論文の自動執筆、ビルド一式、Claude (任意) |
 | `src/ledger.js` | 195 | 会話台帳 (追記のみの TupleSpace・発話の読み取り・投影・差分) — 第 2 版 |
 | `src/ui.js` | 1078 | 画面 |
-| `tools/engine-test.js` | 612 | 単体テスト 273 件 |
+| `tools/engine-test.js` | 637 | 単体テスト 287 件 |
 | `tools/evaluate.js` | 114 | 第 7 章の評価の再現 |
 | `tools/evolve-eval.js` | 97 | 第 2 版 (会話台帳) の多ターン評価 (進化論文 [26] 表 2) |
 | `tools/osgen.js` | 43 | BadaOS を Bada ソースから生成して `os/` に書き出す |
@@ -268,11 +269,17 @@ ChatGPT のように続けて話すほど仕様が研ぎ澄まされるよう、
 
 ---
 
+## 6.14 拡張：BadaOS Longhorn — Longhorn 風の見た目を 9wm / w9wm の操作にアレンジ
+
+「純 Windows Longhorn を、Linux のウィンドウ・マネージャ w9wm 風にアレンジして作る」という要望に応えた (`src/longhorn9wm.js`)。生成するのは **BadaOS Longhorn** — Longhorn 時代の見た目 (Plex の青い配色・右のサイドバー) を、Plan 9 の rio に由来する **9wm / w9wm** の操作にアレンジしたデスクトップ環境である。`lh9wmBadaSource` は Bada で `badaos-longhorn.bada` を書き出す: `Rio::start` (rio 風のウィンドウサーバ)、`Vdesk::count` (w9wm の仮想デスクトップ)、`Menu::item` (ルートメニュー New/Reshape/Move/Delete/Hide)、`Longhorn::theme "plex"` / `Longhorn::sidebar`、`Sweep::new` (掃いて端末を作る)。`generateLonghorn9wm` は自己完結 HTML を書き出す。**9wm の操作を忠実に実装**した: 何もない所を押すとルートメニュー、「New」でマウスを掃く (sweep) とその矩形の大きさの 9term ができ、ウィンドウは細い枠で**今使っているもの (current) だけ枠が太くなる**。w9wm の仮想デスクトップ (サイドバーの 1〜4) と、Longhorn の Plex 配色・サイドバー (時計・仮想デスクトップ・起動タイル) を備える。`verifyLonghorn9wm` は 9 項目を機械検証する。カード ⑪ の「スタイル」で選ぶか、チャットで「Longhorn を 9wm 風に作って」で生成する。**正直な範囲.** これは Microsoft Windows Longhorn ではない (Longhorn は Microsoft の開発コード名)。ハードウェアを起動する OS でもなく、ブラウザ上の概念実装である。実ブラウザで、ブート → 端末の自動生成、ルートメニュー → New → 掃いて指定した大きさ (300×180) の端末の生成、current の強調、仮想デスクトップの切り替え、端末での Bada 実行、実行時エラー 0 を確認した。
+
+---
+
 ## 7. 評価
 
 ### 7.1 単体テスト
 
-`tools/engine-test.js` の 273 件 (BadaOS の Bada ソース生成と BadaInterp 実行・量子スケジューラ命令・ウィンドウを開く命令・デスクトップ環境の検証、会話台帳の追記のみ・投影・除外・やり直し・未知事前、位相核の大域的部分積分・N(T)・単位位相・位相融合の零保存と調子の読み出し・標識表・文献 17 本、Ω-Telephacy の口形認識と辞書往復、脳波 BCI の集中度・SSVEP・機器復号・スキャン選択、自動コンパイルの偽 GitHub API 検証、体のサインの信号処理と不変条件、サイレント・トークのトランスフォーマー、ソースコード化 (Python/Node の構文検査と実行)、Bada インタプリタ、Ξ・Jones・モールス、FSK の往復・雑音下・256 バイト超、全体把握、14 部品の単独生成と全部入り、`</script>` を含む題名、検証器の検出能力、論文の章立て、ZIP / PDF の構造、Claude リクエストと SSE 解析) はすべて合格した。
+`tools/engine-test.js` の 287 件 (BadaOS 14 の Bada ソース生成と BadaInterp 実行・量子スケジューラ命令・ウィンドウを開く命令・デスクトップ環境の検証、BadaOS Longhorn の 9wm 操作 (ルートメニュー・掃いて作成・current)・w9wm 仮想デスクトップ・Longhorn 配色の検証、会話台帳の追記のみ・投影・除外・やり直し・未知事前、位相核の大域的部分積分・N(T)・単位位相・位相融合の零保存と調子の読み出し・標識表・文献 17 本、Ω-Telephacy の口形認識と辞書往復、脳波 BCI の集中度・SSVEP・機器復号・スキャン選択、自動コンパイルの偽 GitHub API 検証、体のサインの信号処理と不変条件、サイレント・トークのトランスフォーマー、ソースコード化 (Python/Node の構文検査と実行)、Bada インタプリタ、Ξ・Jones・モールス、FSK の往復・雑音下・256 バイト超、全体把握、14 部品の単独生成と全部入り、`</script>` を含む題名、検証器の検出能力、論文の章立て、ZIP / PDF の構造、Claude リクエストと SSE 解析) はすべて合格した。
 
 ### 7.2 開発用の依頼集合 (24 件)
 
@@ -383,7 +390,7 @@ BADA グラビトン電信の電信エンジンの上に、依頼の全節を仕
 
 ```sh
 node bada_gpt_telegraph/tools/build.js              # src/ → index.html
-node bada_gpt_telegraph/tools/engine-test.js        # 単体テスト 273 件
+node bada_gpt_telegraph/tools/engine-test.js        # 単体テスト 287 件
 node bada_gpt_telegraph/tools/osgen.js              # BadaOS 14 を os/ に生成 (量子OS)
 node bada_gpt_telegraph/tools/evolve-eval.js        # 第 2 版 (会話台帳) の多ターン評価
 node bada_gpt_telegraph/tools/evaluate.js           # 7.2 開発用の依頼集合
