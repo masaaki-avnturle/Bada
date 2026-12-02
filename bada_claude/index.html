@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BadaClaude</title>
+<style>
+:root{
+  --bg:#f7f6f2; --panel:#ffffff; --ink:#1d1c1a; --muted:#6b6862; --line:#dedbd3; --soft:#efede7;
+  --accent:#b4552d; --accent-ink:#ffffff;
+  --good:#1f7a4d; --good-bg:#e4f3ea; --bad:#b3261e; --bad-bg:#fbe9e7; --unk:#7a5d00; --unk-bg:#fbf1cf;
+  --c1:#b4552d; --c2:#2f6f9f; --c3:#5d7f3a;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#191816; --panel:#22211e; --ink:#eceae4; --muted:#a09c93; --line:#3a3833; --soft:#2b2a26;
+    --accent:#e08a5f; --accent-ink:#1b1410;
+    --good:#7fd0a3; --good-bg:#16301f; --bad:#f2a199; --bad-bg:#3a1a17; --unk:#e6c869; --unk-bg:#33290a;
+    --c1:#e08a5f; --c2:#79b4dc; --c3:#a5c97c;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0;letter-spacing:.02em}
+header .tag{font-size:12px;color:var(--muted)}
+#mode{margin-left:auto;font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+#mode.on{color:var(--good);border-color:var(--good)}
+nav{display:flex;gap:4px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{appearance:none;border:0;background:none;color:var(--muted);font:inherit;padding:10px 12px;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+nav button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+nav button:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{max-width:920px;margin:0 auto;padding:20px 16px 60px}
+section[hidden]{display:none}
+h2{font-size:17px;margin:4px 0 6px}
+p.lead{color:var(--muted);margin:0 0 16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0 0 12px}
+textarea,input[type=text],input[type=password],select{width:100%;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+textarea{resize:vertical;min-height:84px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px}
+button.act{appearance:none;font:inherit;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:8px;padding:8px 16px;cursor:pointer;font-weight:600}
+button.act.ghost{background:none;color:var(--accent)}
+button.act:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}
+.chip{appearance:none;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:4px 10px;cursor:pointer}
+#log{display:flex;flex-direction:column;gap:12px;margin-bottom:14px}
+.msg{max-width:100%}
+.msg .who{font-size:12px;color:var(--muted);margin-bottom:2px}
+.msg.user .body{background:var(--soft);border-radius:10px;padding:8px 12px;display:inline-block;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.bot .body{white-space:pre-wrap;overflow-wrap:anywhere}
+.note{font-size:13px;color:var(--muted)}
+.verdict{border:1px solid var(--line);border-left-width:4px;border-radius:8px;padding:10px 12px;margin:8px 0;background:var(--panel)}
+.verdict.proved{border-left-color:var(--good)} .verdict.disproved{border-left-color:var(--bad)} .verdict.unknown{border-left-color:var(--unk)}
+.badge{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 10px;margin-right:8px}
+.proved .badge{color:var(--good);background:var(--good-bg)} .disproved .badge{color:var(--bad);background:var(--bad-bg)} .unknown .badge{color:var(--unk);background:var(--unk-bg)}
+.verdict code{font:13.5px ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.verdict ol{margin:6px 0 0;padding-left:22px;font-size:13.5px;color:var(--muted)}
+.verdict .cx{font-size:13.5px;margin-top:4px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+.tile{background:var(--soft);border-radius:8px;padding:10px 12px}
+.tile .k{font-size:12px;color:var(--muted)} .tile .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+canvas{width:100%;height:auto;display:block;border-radius:8px;background:var(--soft)}
+label.ctl{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:2px;min-width:150px;flex:1}
+label.ctl output{color:var(--ink);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)} th{color:var(--muted);font-weight:600}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.plug{border:1px solid var(--line);border-left:4px solid var(--c2);border-radius:8px;padding:10px 12px;margin:8px 0;background:var(--panel)}
+.plug.fail{border-left-color:var(--unk)}
+.plug b{display:block} .plug div.l{font:13.5px ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+#buffer{min-height:92px;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.7 ui-monospace,Menlo,Consolas,monospace;background:var(--soft);border-radius:8px;padding:10px 12px}
+#buffer .caret{display:inline-block;width:8px;height:1.1em;background:var(--accent);vertical-align:text-bottom;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+@media (prefers-reduced-motion: reduce){#buffer .caret{animation:none}}
+.krow{display:flex;gap:6px;margin-top:6px;border-radius:10px;padding:3px}
+.krow.scan{outline:2px solid var(--accent)}
+.key{flex:1;min-width:0;position:relative;overflow:hidden;appearance:none;font:15px/1.2 ui-monospace,Menlo,Consolas,monospace;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 4px;cursor:default;white-space:nowrap;text-overflow:ellipsis}
+.key.sugg{font-size:13px;text-align:left;padding:10px 8px;border-color:var(--c2)}
+.key.sugg small{display:block;color:var(--muted);font-size:11px}
+.key.scan{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.key.next{border-color:var(--c2);box-shadow:inset 0 0 0 1px var(--c2)}
+.key .fill{position:absolute;left:0;bottom:0;height:4px;width:0;background:var(--accent)}
+.hex{font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);overflow-wrap:anywhere}
+.xch{margin:8px 0}
+.xch .verdict{margin:2px 0 0}
+#linkState{display:inline-block;font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+#linkState.on{color:var(--good);border-color:var(--good)}
+textarea.code{min-height:64px;font-size:12px;word-break:break-all}
+.warn{border-left:4px solid var(--unk);background:var(--unk-bg);border-radius:8px;padding:8px 12px;font-size:13.5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>BadaClaude</h1>
+  <span class="tag">想像と検証を分ける対話エンジン</span>
+  <span id="mode">ローカル</span>
+</header>
+<nav role="tablist" aria-label="機能">
+  <button role="tab" data-tab="chat" aria-selected="true">対話</button>
+  <button role="tab" data-tab="intent" aria-selected="false">触れない入力</button>
+  <button role="tab" data-tab="link" aria-selected="false">交信</button>
+  <button role="tab" data-tab="lab" aria-selected="false">検証ラボ</button>
+  <button role="tab" data-tab="lang" aria-selected="false">言語</button>
+  <button role="tab" data-tab="signal" aria-selected="false">信号</button>
+  <button role="tab" data-tab="search" aria-selected="false">探索</button>
+  <button role="tab" data-tab="settings" aria-selected="false">設定</button>
+</nav>
+<main>
+
+<section id="tab-chat">
+  <h2>対話</h2>
+  <p class="lead">命題を書くと、その場で証明・反証・不明のいずれかを返します。API キーを設定すると Claude が答えを書き、その中の数学の主張をこの端末の検証器が判定します。</p>
+  <div id="log" aria-live="polite"></div>
+  <div class="card">
+    <label for="ask" class="note">メッセージ</label>
+    <textarea id="ask" placeholder="例: sum(k=1..n, 2k-1) = n^2"></textarea>
+    <div class="row">
+      <button class="act" id="send">送信</button>
+      <button class="act ghost" id="clear">会話を消す</button>
+      <span class="note" id="busy"></span>
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+</section>
+
+<section id="tab-intent" hidden>
+  <h2>触れない入力</h2>
+  <p class="lead">画面に触れず、打鍵もせずに複数行を入力します。キーの上にポインタをとどめる「注視」か、順に光るキーを合図ひとつで選ぶ「走査」を使います。入力の続きは、使用回数の順位にゼータ分布の確率を与えて予測します。</p>
+  <p class="warn">これは思考や潜在意識を読み取る装置ではありません。入力に使うのはポインタの位置と合図(スペースキー)だけで、予測は過去の入力の頻度から計算しています。</p>
+  <div class="card">
+    <div class="row" style="margin-top:0">
+      <label class="ctl">方式
+        <select id="inMode"><option value="dwell">注視(ポインタをとどめる)</option><option value="scan">走査(スペースキーで合図)</option></select>
+      </label>
+      <label class="ctl">確定までの時間 <output id="oDwell"></output><input type="range" id="dwell" min="300" max="2000" step="100" value="800"></label>
+    </div>
+    <div id="buffer" aria-live="polite" aria-label="入力中の文章"></div>
+    <div id="keys"></div>
+    <p class="note" id="scanHint" hidden>行が順に光ります。スペースキーで行を選び、もう一度スペースキーでキーを確定します。</p>
+  </div>
+  <div id="intentOut"></div>
+</section>
+
+<section id="tab-link" hidden>
+  <h2>交信</h2>
+  <p class="lead">二台のコンピュータ(または二つのタブ)が、命題を文章にせず、内部表現のまま二進データで送り合います。受け取った側は相手の判定を信用せず、自分の検証器で判定し直して結果を返します。</p>
+  <div class="card">
+    <b>接続</b> <span id="linkState">未接続</span>
+    <div class="row">
+      <label class="ctl">同じコンピュータの別のタブとつなぐ(部屋の名前)
+        <input type="text" id="room" value="bada" spellcheck="false" autocomplete="off">
+      </label>
+      <button class="act" id="joinRoom">部屋に入る</button>
+      <button class="act ghost" id="hangup">切断する</button>
+    </div>
+    <details style="margin-top:12px">
+      <summary>別のコンピュータとつなぐ(WebRTC)</summary>
+      <p class="note">サーバは使いません。接続の準備として、符号を一往復だけ相手に渡します(メールやチャットなど手段は問いません)。つながった後の交信はすべて二進データです。</p>
+      <ol class="note">
+        <li>一台目で「招待を作る」を押し、出てきた符号を相手に渡す。</li>
+        <li>二台目で、その符号を下の欄に貼って「相手の符号を取り込む」を押し、出てきた応答の符号を一台目に渡す。</li>
+        <li>一台目で、応答の符号を下の欄に貼って「相手の符号を取り込む」を押す。</li>
+      </ol>
+      <label for="rtcLocal" class="note">この端末の符号(相手に渡す)</label>
+      <textarea id="rtcLocal" class="code" readonly></textarea>
+      <label for="rtcRemote" class="note">相手の符号(ここに貼る)</label>
+      <textarea id="rtcRemote" class="code" spellcheck="false"></textarea>
+      <label for="stun" class="note">STUN サーバ(任意。同じ LAN の中なら空のままで構いません)</label>
+      <input type="text" id="stun" placeholder="stun:stun.example.org:3478" spellcheck="false" autocomplete="off">
+      <div class="row">
+        <button class="act" id="rtcOffer">招待を作る</button>
+        <button class="act ghost" id="rtcAccept">相手の符号を取り込む</button>
+      </div>
+    </details>
+  </div>
+  <div class="card">
+    <b>思考を送る</b>
+    <div class="row">
+      <button class="act" id="sendOne" disabled>想像して一つ送る</button>
+      <button class="act ghost" id="auto" disabled>自律交信を始める</button>
+    </div>
+    <div class="row">
+      <label class="ctl">命題を指定して送る(文章はこの端末で内部表現に直し、文章そのものは送りません)
+        <input type="text" id="linkClaim" value="6 | n^3 - n" spellcheck="false" autocomplete="off">
+      </label>
+      <button class="act ghost" id="sendClaim" disabled>送る</button>
+    </div>
+    <label class="note" style="display:block;margin-top:8px"><input type="checkbox" id="lie"> わざと誤った判定を付けて送る(相手が見破ることを確かめる)</label>
+  </div>
+  <div class="tiles" id="linkTiles"></div>
+  <p class="warn">これは機械どうしの二進の通信規約であり、人の思考を伝えるものではありません。「文章を介さない」とは、命題を文字列にして送り相手が構文解析し直す経路を通らない、という意味です。画面の命題の表示は、人が読むためにこの端末が内部表現から作り直したものです。</p>
+  <div id="linkLog" aria-live="polite"></div>
+</section>
+
+<section id="tab-lab" hidden>
+  <h2>検証ラボ</h2>
+  <p class="lead">1 行に 1 つ命題を書きます。扱える型は、多項式の和、整除性、一変数の多項式恒等式、有限範囲のコラッツの四つです。それ以外は「不明」と返します。</p>
+  <div class="card">
+    <textarea id="claims" rows="6">sum(k=1..n, k^3) = (n(n+1)/2)^2
+sum(k=1..n, 4k+3) = 2n^2 + 6n
+30 | n^5 - n
+7 | n^2 - n
+(x+1)^3 = x^3 + 3x^2 + 3x + 1
+collatz(1..1000)</textarea>
+    <div class="row">
+      <button class="act" id="check">判定する</button>
+      <button class="act ghost" id="dream">命題を想像する</button>
+    </div>
+  </div>
+  <div id="labOut"></div>
+</section>
+
+<section id="tab-lang" hidden>
+  <h2>言語:マルコフ連鎖</h2>
+  <p class="lead">文章の 9 割で直前 1 語のマルコフ連鎖を学習し、残り 1 割で測ります。学習データでの値ではなく、未知データでの値を見てください。</p>
+  <div class="card">
+    <textarea id="corpus" rows="7"></textarea>
+    <div class="row">
+      <button class="act" id="train">学習して測る</button>
+      <button class="act ghost" id="gen" disabled>文を生成する</button>
+    </div>
+  </div>
+  <div id="langOut"></div>
+</section>
+
+<section id="tab-signal" hidden>
+  <h2>信号:形態作用素と帯域パワー</h2>
+  <p class="lead">合成した脳波にスパイク雑音を加え、開放(収縮のあとに膨張)で取り除きます。信号は合成であり、人の脳波ではありません。</p>
+  <div class="card">
+    <div class="row">
+      <label class="ctl">ガンマ波の振幅 <output id="oGamma"></output><input type="range" id="gamma" min="0" max="1.5" step="0.05" value="0.2"></label>
+      <label class="ctl">スパイクの数 <output id="oSpikes"></output><input type="range" id="spikes" min="0" max="40" step="1" value="12"></label>
+      <label class="ctl">窓の幅 <output id="oWin"></output><input type="range" id="win" min="1" max="5" step="1" value="1"></label>
+    </div>
+    <canvas id="sigPlot" width="1760" height="520" role="img" aria-label="元の信号、スパイクを加えた信号、開放後の信号の波形"></canvas>
+    <div class="legend"><span><i style="background:var(--c2)"></i>スパイクあり</span><span><i style="background:var(--c1)"></i>開放後</span><span><i style="background:var(--c3)"></i>元の信号</span></div>
+  </div>
+  <div class="card">
+    <table id="bandTable"></table>
+    <div class="tiles" id="sigTiles"></div>
+  </div>
+  <div class="card">
+    <div class="row" style="margin-top:0">
+      <button class="act ghost" id="exhaust">性質を全数検査で証明する</button>
+      <span class="note">長さ 8・値 3 段階の信号 6,561 個すべてで調べます。</span>
+    </div>
+    <div id="exhaustOut"></div>
+  </div>
+</section>
+
+<section id="tab-search" hidden>
+  <h2>探索:不確かさを使って次の候補を選ぶ</h2>
+  <p class="lead">三成分の比率 861 通りの上に合成の物性関数を置き、40 回の測定で最良値を探します。物性関数は合成であり、実在の材料の値ではありません。</p>
+  <div class="card">
+    <div class="row" style="margin-top:0">
+      <label class="ctl">不確かさの重み κ <output id="oKappa"></output><input type="range" id="kappa" min="0" max="4" step="0.5" value="2"></label>
+      <label class="ctl">乱数の種 <output id="oSeed"></output><input type="range" id="seed" min="1" max="30" step="1" value="1"></label>
+      <button class="act" id="run">探索する</button>
+    </div>
+    <canvas id="searchPlot" width="1760" height="560" role="img" aria-label="測定回数に対する最良値の推移"></canvas>
+    <div class="legend"><span><i style="background:var(--c1)"></i>予測値 + κ × 不確かさ</span><span><i style="background:var(--c2)"></i>ランダム</span></div>
+    <div class="tiles" id="searchTiles"></div>
+  </div>
+</section>
+
+<section id="tab-settings" hidden>
+  <h2>設定</h2>
+  <p class="lead">Claude に接続すると、対話の「想像」を Claude が担当します。判定は常にこの端末の検証器が行います。</p>
+  <div class="card">
+    <label for="key" class="note">Anthropic API キー</label>
+    <input type="password" id="key" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
+    <label for="model" class="note" style="display:block;margin-top:10px">モデル</label>
+    <select id="model">
+      <option value="claude-opus-5-5" selected>Claude Opus 5.5(既定)</option>
+      <option value="claude-fable-5-2">Claude Fable 5.2</option>
+      <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
+      <option value="claude-haiku-5-5">Claude Haiku 5.5</option>
+    </select>
+    <div class="row">
+      <button class="act" id="saveKey">接続する</button>
+      <button class="act ghost" id="dropKey">切断する</button>
+    </div>
+    <p class="warn" style="margin:12px 0 0">キーはこのページのメモリにだけ保持し、保存しません。ページを閉じると消えます。接続中は、入力した文章が Anthropic の API に送られ、利用料がかかります。キーを設定しなければ、通信は一切行いません。</p>
+  </div>
+  <div class="card"><b>プラグイン</b><div id="plugList" class="note"></div></div>
+  <p class="note" id="ver"></p>
+</section>
+
+</main>
+<script src="engine.js"></script>
+<script>
+(function () {
+  "use strict";
+  var B = window.BadaClaude, $ = function (id) { return document.getElementById(id); };
+  var state = { key: "", model: B.DEFAULT_MODEL, history: [], lang: null, busy: false };
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  var LABEL = { proved: "証明", disproved: "反証", unknown: "不明" };
+
+  function verdictCard(claim, v) {
+    var box = el("div", "verdict " + v.status);
+    var head = el("div");
+    head.appendChild(el("span", "badge", LABEL[v.status]));
+    head.appendChild(el("code", "", v.normalized || claim));
+    box.appendChild(head);
+    if (v.method) box.appendChild(el("div", "note", "手法: " + v.method));
+    if (v.steps && v.steps.length) {
+      var ol = el("ol");
+      v.steps.forEach(function (s) { ol.appendChild(el("li", "", s)); });
+      box.appendChild(ol);
+    }
+    if (v.counterexample) {
+      var parts = Object.keys(v.counterexample).map(function (k) {
+        var name = k === "lhs" ? "左辺" : k === "rhs" ? "右辺" : k === "remainder" ? "余り" : k;
+        return name + " = " + v.counterexample[k];
+      });
+      box.appendChild(el("div", "cx", "反例: " + parts.join("、")));
+    }
+    if (v.note) box.appendChild(el("div", "note", v.note));
+    return box;
+  }
+
+  function pluginCard(r) {
+    var box = el("div", "plug" + (r.ok ? "" : " fail"));
+    box.appendChild(el("b", "", r.title));
+    r.lines.forEach(function (l) { box.appendChild(el("div", "l", l)); });
+    if (r.note) box.appendChild(el("div", "note", r.note));
+    return box;
+  }
+  function resultNode(r) {
+    if (r.type === "plugin") return pluginCard(r);
+    if (r.type === "help") return el("div", "note", "この行は判定できる型ではありません。");
+    return cards(r.items);
+  }
+
+  /* ── タブ ── */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll("nav button"));
+  function show(name) {
+    tabs.forEach(function (b) {
+      var on = b.dataset.tab === name;
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      $("tab-" + b.dataset.tab).hidden = !on;
+    });
+    if (name === "signal") drawSignal();
+    intentActive(name === "intent");
+    if (name === "search" && !$("searchTiles").childNodes.length) runSearch();
+    try { localStorage.setItem("badaclaude.tab", name); } catch (e) {}
+  }
+  tabs.forEach(function (b) { b.addEventListener("click", function () { show(b.dataset.tab); }); });
+
+  /* ── 対話 ── */
+  function addMsg(who, text, extra) {
+    var m = el("div", "msg " + (who === "あなた" ? "user" : "bot"));
+    m.appendChild(el("div", "who", who));
+    if (text) m.appendChild(el("div", "body", text));
+    if (extra) m.appendChild(extra);
+    $("log").appendChild(m);
+    m.scrollIntoView({ block: "nearest" });
+    return m;
+  }
+  function cards(items) {
+    var wrap = el("div");
+    items.forEach(function (it) {
+      if (it.title) wrap.appendChild(el("div", "note", it.title));
+      wrap.appendChild(verdictCard(it.claim, it.verdict));
+    });
+    return wrap;
+  }
+  function summary(items) {
+    var c = { proved: 0, disproved: 0, unknown: 0 };
+    items.forEach(function (it) { c[it.verdict.status]++; });
+    return "証明 " + c.proved + " 件 / 反証 " + c.disproved + " 件 / 不明 " + c.unknown + " 件";
+  }
+  var HELP = "この入力は、検証器が判定できる型ではありません。次の形で書くと判定します。\n" +
+    "・sum(k=1..n, 2k-1) = n^2\n・6 | n^3 - n\n・(x+1)^2 = x^2 + 2x + 1\n・collatz(1..1000)\n" +
+    "・zeta(2)、zeros(0..50)、grover(8, 77)、qzeros(10..42, 6)\n" +
+    "「命題を想像して」と書くと、命題を作って判定します。文章での質問に答えるには、設定で Claude に接続してください。";
+
+  function setBusy(on) {
+    state.busy = on;
+    $("send").disabled = on;
+    $("busy").textContent = on ? "Claude の返答を待っています…" : "";
+  }
+  function send() {
+    var text = $("ask").value.trim();
+    if (!text || state.busy) return;
+    $("ask").value = "";
+    addMsg("あなた", text);
+    if (!state.key) {
+      var r = B.respondLocal(text);
+      if (r.type === "plugin") addMsg("BadaClaude(ローカル)", "", pluginCard(r));
+      else if (r.type === "help") addMsg("BadaClaude(ローカル)", HELP);
+      else addMsg("BadaClaude(ローカル)", (r.type === "imagine" ? "命題を想像して判定しました。" : "判定しました。") + summary(r.items), cards(r.items));
+      return;
+    }
+    state.history.push({ role: "user", content: text });
+    setBusy(true);
+    B.callClaude(state.key, state.history, { model: state.model }).then(function (p) {
+      if (!p.ok) {
+        state.history.pop();
+        addMsg("BadaClaude", "返答を取得できませんでした: " + p.error);
+        return;
+      }
+      state.history.push({ role: "assistant", content: p.text });
+      var items = B.review(p.text), shown = p.text.replace(/```claims?\s*\n[\s\S]*?```/gi, "").trim();
+      var extra = el("div");
+      if (p.truncated) extra.appendChild(el("div", "note", "返答が長さの上限で打ち切られました。"));
+      if (items.length) {
+        extra.appendChild(el("div", "note", "この返答に含まれる主張の判定: " + summary(items)));
+        extra.appendChild(cards(items));
+      } else {
+        extra.appendChild(el("div", "note", "この返答には、検証器が判定できる形の主張が含まれていません。内容は未検証です。"));
+      }
+      addMsg("Claude(" + (p.model || state.model) + ")", shown, extra);
+    }).catch(function (e) {
+      state.history.pop();
+      addMsg("BadaClaude", "通信に失敗しました: " + (e && e.message ? e.message : e));
+    }).then(function () { setBusy(false); });
+  }
+  $("send").addEventListener("click", send);
+  $("ask").addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send(); });
+  $("clear").addEventListener("click", function () { state.history = []; $("log").textContent = ""; });
+  ["sum(k=1..n, 2k-1) = n^2", "sum(k=1..n, k) = n^2", "6 | n^3 - n", "zeros(0..50)", "zeta(-1)", "qzeros(10..42, 6)", "命題を想像して"].forEach(function (c) {
+    var b = el("button", "chip", c);
+    b.addEventListener("click", function () { $("ask").value = c; send(); });
+    $("chips").appendChild(b);
+  });
+
+  /* ── 交信 ── */
+  var net = { conn: null, link: null, pc: null, timer: null, n: 0, lastOut: null };
+  function hex(bytes) {
+    var b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), out = [];
+    for (var i = 0; i < Math.min(b.length, 28); i++) out.push((b[i] < 16 ? "0" : "") + b[i].toString(16));
+    return out.join(" ") + (b.length > 28 ? " …" : "");
+  }
+  function linkTiles() {
+    var st = net.link ? net.link.stats : { sent: 0, received: 0, agreed: 0, disagreed: 0, rejected: 0, bytesOut: 0, bytesIn: 0 };
+    var t = $("linkTiles"); t.textContent = "";
+    [["送った思考", st.sent], ["受け取った思考", st.received], ["判定の一致", st.agreed], ["判定の不一致", st.disagreed], ["拒否したフレーム", st.rejected], ["送信 / 受信バイト", st.bytesOut + " / " + st.bytesIn]].forEach(function (x) {
+      var d = el("div", "tile"); d.appendChild(el("div", "k", x[0])); d.appendChild(el("div", "v", String(x[1]))); t.appendChild(d);
+    });
+  }
+  function linkNote(text) {
+    var log = $("linkLog");
+    log.insertBefore(el("p", "note", text), log.firstChild);
+  }
+  function linkEntry(ev, bytes) {
+    var box = el("div", "xch");
+    var out = ev.direction === "out";
+    box.appendChild(el("div", "note", (out ? "→ 送信 #" : "← 受信 #") + ev.id + " · " + ev.bytes + " バイト"));
+    if (bytes) box.appendChild(el("div", "hex", hex(bytes)));
+    var card = verdictCard(B.describe(ev.thought), ev.verdict);
+    var other = out ? "相手の判定: " + LABEL[ev.theirs] : "相手が付けてきた判定: " + LABEL[ev.claimed];
+    var line = el("div", "cx", "この端末の判定: " + LABEL[ev.verdict.status] + " ／ " + other + " ／ " + (ev.agree ? "一致" : "不一致"));
+    if (out && ev.claimed !== ev.verdict.status) line.textContent += "(わざと「" + LABEL[ev.claimed] + "」と付けて送った)";
+    if (!ev.agree) line.style.color = "var(--bad)";
+    card.appendChild(line);
+    box.appendChild(card);
+    var log = $("linkLog");
+    log.insertBefore(box, log.firstChild);
+    while (log.childNodes.length > 60) log.removeChild(log.lastChild);
+    linkTiles();
+  }
+  function linkUp(conn, label) {
+    net.conn = conn;
+    var sentBytes = Object.create(null);
+    net.link = new B.Link(function (bytes) { net.lastOut = bytes; conn.send(bytes); });
+    net.link.onexchange = function (ev) { linkEntry(ev, net.lastIn); };
+    net.link.onverdict = function (ev) { linkEntry(ev, sentBytes[ev.id]); delete sentBytes[ev.id]; };
+    net.link.onerror = function (msg) { linkNote("フレームを拒否しました: " + msg); linkTiles(); };
+    net.remember = function (id) { sentBytes[id] = net.lastOut; };
+    $("linkState").textContent = label; $("linkState").className = "on";
+    ["sendOne", "auto", "sendClaim"].forEach(function (id) { $(id).disabled = false; });
+    linkTiles();
+  }
+  function linkDown(why) {
+    if (net.timer) { clearInterval(net.timer); net.timer = null; $("auto").textContent = "自律交信を始める"; }
+    if (net.conn) { try { net.conn.close(); } catch (e) {} }
+    if (net.pc) { try { net.pc.close(); } catch (e) {} }
+    net.conn = null; net.pc = null; net.link = null;
+    $("linkState").textContent = why || "未接続"; $("linkState").className = "";
+    ["sendOne", "auto", "sendClaim"].forEach(function (id) { $(id).disabled = true; });
+  }
+  function linkIn(data) {
+    if (!net.link) return;
+    net.lastIn = new Uint8Array(data);
+    net.link.receive(net.lastIn);
+  }
+  function sendThought(t) {
+    if (!net.link) return;
+    var claimed;
+    if ($("lie").checked) { var mine = B.decide(t).status; claimed = mine === "proved" ? "disproved" : "proved"; }
+    try { net.remember(net.link.sendThought(t, claimed)); linkTiles(); }
+    catch (e) { linkNote("送れませんでした: " + (e.message || e)); }
+  }
+  function sendImagined() { sendThought(B.imagineThoughts("link-" + Date.now() + "-" + (net.n++), 1)[0]); }
+
+  $("joinRoom").addEventListener("click", function () {
+    if (typeof BroadcastChannel === "undefined") { linkNote("このブラウザは BroadcastChannel に対応していません。"); return; }
+    linkDown();
+    var room = $("room").value.trim() || "bada", ch = new BroadcastChannel("badaclaude-link-" + room), peer = false;
+    /* 長さ 1 のデータは在室の合図(0 = 呼びかけ、1 = 返事)。それ以外は思考のフレーム。 */
+    ch.onmessage = function (e) {
+      if (!(e.data instanceof ArrayBuffer)) return;
+      if (e.data.byteLength === 1) {
+        if (new Uint8Array(e.data)[0] === 0) ch.postMessage(Uint8Array.from([1]).buffer);
+        if (!peer) { peer = true; $("linkState").textContent = "部屋「" + room + "」: 相手あり"; }
+        return;
+      }
+      linkIn(e.data);
+    };
+    linkUp({ send: function (bytes) { ch.postMessage(bytes.slice().buffer); }, close: function () { ch.close(); } }, "部屋「" + room + "」: 相手を待っています");
+    ch.postMessage(Uint8Array.from([0]).buffer);
+  });
+  $("hangup").addEventListener("click", function () { linkDown(); });
+
+  function rtcNew() {
+    linkDown();
+    var stun = $("stun").value.trim();
+    var pc = new RTCPeerConnection({ iceServers: stun ? [{ urls: stun }] : [] });
+    net.pc = pc;
+    pc.onconnectionstatechange = function () {
+      if (net.pc === pc && (pc.connectionState === "failed" || pc.connectionState === "closed" || pc.connectionState === "disconnected")) linkDown("切断されました");
+    };
+    $("linkState").textContent = "符号を準備しています";
+    return pc;
+  }
+  function rtcWire(dc) {
+    dc.binaryType = "arraybuffer";
+    dc.onopen = function () { linkUp({ send: function (bytes) { dc.send(bytes); }, close: function () { dc.close(); } }, "別のコンピュータと接続中"); };
+    dc.onmessage = function (e) { if (e.data instanceof ArrayBuffer) linkIn(e.data); };
+    dc.onclose = function () { if (net.conn) linkDown("切断されました"); };
+  }
+  function rtcGathered(pc) {
+    return new Promise(function (resolve) {
+      if (pc.iceGatheringState === "complete") return resolve();
+      var done = false, finish = function () { if (!done) { done = true; resolve(); } };
+      pc.addEventListener("icegatheringstatechange", function () { if (pc.iceGatheringState === "complete") finish(); });
+      setTimeout(finish, 5000);
+    });
+  }
+  function rtcShow(pc, label) {
+    $("rtcLocal").value = btoa(JSON.stringify({ type: pc.localDescription.type, sdp: pc.localDescription.sdp }));
+    $("linkState").textContent = label;
+  }
+  function rtcFail(e) { linkDown("接続できませんでした"); linkNote("接続の準備に失敗しました: " + (e && e.message || e)); }
+  $("rtcOffer").addEventListener("click", function () {
+    if (typeof RTCPeerConnection === "undefined") { linkNote("このブラウザは WebRTC に対応していません。"); return; }
+    var pc = rtcNew();
+    rtcWire(pc.createDataChannel("thought", { ordered: true }));
+    pc.createOffer().then(function (o) { return pc.setLocalDescription(o); }).then(function () { return rtcGathered(pc); })
+      .then(function () { rtcShow(pc, "招待の符号を相手に渡してください"); }).catch(rtcFail);
+  });
+  $("rtcAccept").addEventListener("click", function () {
+    if (typeof RTCPeerConnection === "undefined") { linkNote("このブラウザは WebRTC に対応していません。"); return; }
+    var desc;
+    try {
+      desc = JSON.parse(atob($("rtcRemote").value.replace(/\s+/g, "")));
+      if (!desc || (desc.type !== "offer" && desc.type !== "answer") || typeof desc.sdp !== "string") throw new Error("形式");
+    } catch (e) { linkNote("相手の符号を読めません。全体を貼り付けたか確かめてください。"); return; }
+    if (desc.type === "answer") {
+      if (!net.pc || net.pc.signalingState !== "have-local-offer") { linkNote("これは応答の符号です。先にこの端末で「招待を作る」を押してください。"); return; }
+      net.pc.setRemoteDescription(desc).then(function () { $("linkState").textContent = "接続しています"; }).catch(rtcFail);
+      return;
+    }
+    var pc = rtcNew();
+    pc.ondatachannel = function (e) { rtcWire(e.channel); };
+    pc.setRemoteDescription(desc).then(function () { return pc.createAnswer(); }).then(function (a) { return pc.setLocalDescription(a); })
+      .then(function () { return rtcGathered(pc); }).then(function () { rtcShow(pc, "応答の符号を相手に渡してください"); }).catch(rtcFail);
+  });
+
+  $("sendOne").addEventListener("click", sendImagined);
+  $("auto").addEventListener("click", function () {
+    if (net.timer) { clearInterval(net.timer); net.timer = null; $("auto").textContent = "自律交信を始める"; return; }
+    net.timer = setInterval(sendImagined, 1200); $("auto").textContent = "自律交信を止める"; sendImagined();
+  });
+  $("sendClaim").addEventListener("click", function () {
+    var c = B.compile($("linkClaim").value);
+    if (!c.ok) { linkNote("内部表現に直せないので送りません: " + c.verdict.steps[0]); return; }
+    sendThought(c.thought);
+  });
+  linkTiles();
+
+  /* ── 検証ラボ ── */
+  function runLab() {
+    var out = $("labOut"); out.textContent = "";
+    var lines = $("claims").value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
+    var items = lines.map(function (c) { return { claim: c, verdict: B.verify(c) }; });
+    if (items.length) out.appendChild(el("p", "note", summary(items)));
+    out.appendChild(cards(items));
+  }
+  $("check").addEventListener("click", runLab);
+  $("dream").addEventListener("click", function () {
+    $("claims").value = B.imagine("lab-" + Date.now(), 6).map(function (c) { return c.claim; }).join("\n");
+    runLab();
+  });
+
+  /* ── 言語 ── */
+  $("corpus").value = ("the engine imagines a claim and the verifier decides the claim . " +
+    "the verifier proves the claim or the verifier refutes the claim . " +
+    "the engine reports unknown when the verifier cannot decide . ").repeat(12) +
+    "the engine imagines a new claim and the verifier refutes the claim .";
+  function tile(k, v) { var t = el("div", "tile"); t.appendChild(el("div", "k", k)); t.appendChild(el("div", "v", v)); return t; }
+  $("train").addEventListener("click", function () {
+    var out = $("langOut"); out.textContent = "";
+    var r = B.evaluateText($("corpus").value, 0.9);
+    if (!r.ok) { out.appendChild(el("p", "warn", r.error)); $("gen").disabled = true; return; }
+    state.lang = r.model;
+    var card = el("div", "card"), tiles = el("div", "tiles");
+    tiles.appendChild(tile("語数", String(r.tokens)));
+    tiles.appendChild(tile("語彙", String(r.vocab)));
+    tiles.appendChild(tile("未知データ・文脈なし", r.testUnigramPerplexity.toFixed(1)));
+    tiles.appendChild(tile("未知データ・直前 1 語", r.testPerplexity.toFixed(1)));
+    tiles.appendChild(tile("学習データ・直前 1 語", r.trainPerplexity.toFixed(1)));
+    card.appendChild(tiles);
+    card.appendChild(el("p", "note", "数値はパープレキシティ(次の語を何択で迷っているか)です。学習データでの値が未知データでの値より小さいぶんが、過学習の大きさです。"));
+    card.appendChild(el("div", "body", "")).id = "genOut";
+    out.appendChild(card);
+    $("gen").disabled = false;
+  });
+  $("gen").addEventListener("click", function () {
+    if (!state.lang) return;
+    var words = state.lang.generate("", 30, Math.random);
+    $("genOut").textContent = "生成: " + words.join(/[぀-鿿]/.test(words.join("")) ? "" : " ");
+  });
+
+  /* ── 描画 ── */
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function lines(canvas, series, opts) {
+    var g = canvas.getContext("2d"), W = canvas.width, H = canvas.height, pad = 50;
+    g.clearRect(0, 0, W, H);
+    var lo = Infinity, hi = -Infinity, n = 0;
+    series.forEach(function (s) { s.data.forEach(function (v) { if (v < lo) lo = v; if (v > hi) hi = v; }); n = Math.max(n, s.data.length); });
+    if (opts && opts.min !== undefined) lo = opts.min;
+    if (opts && opts.max !== undefined) hi = opts.max;
+    if (hi === lo) hi = lo + 1;
+    g.strokeStyle = css("--line"); g.lineWidth = 2; g.fillStyle = css("--muted"); g.font = "24px system-ui, sans-serif";
+    for (var t = 0; t <= 4; t++) {
+      var y = pad / 2 + ((H - pad * 1.5) * t) / 4, val = hi - ((hi - lo) * t) / 4;
+      g.beginPath(); g.moveTo(pad * 1.6, y); g.lineTo(W - 10, y); g.stroke();
+      g.fillText(val.toFixed(Math.abs(hi - lo) < 5 ? 2 : 1), 4, y + 8);
+    }
+    series.forEach(function (s) {
+      g.strokeStyle = css(s.color); g.lineWidth = s.width || 3; g.beginPath();
+      s.data.forEach(function (v, i) {
+        var x = pad * 1.6 + ((W - pad * 1.6 - 10) * i) / Math.max(1, n - 1);
+        var y = pad / 2 + (H - pad * 1.5) * (1 - (v - lo) / (hi - lo));
+        if (i) g.lineTo(x, y); else g.moveTo(x, y);
+      });
+      g.stroke();
+    });
+    if (opts && opts.xlabel) g.fillText(opts.xlabel, W / 2 - 60, H - 8);
+  }
+
+  /* ── 信号 ── */
+  function drawSignal() {
+    var gamma = Number($("gamma").value), nSp = Number($("spikes").value), k = Number($("win").value);
+    $("oGamma").textContent = gamma.toFixed(2); $("oSpikes").textContent = nSp + " 個"; $("oWin").textContent = (2 * k + 1) + " 点";
+    var base = B.synthEEG(gamma, 1024, 256, 1), spiky = B.addSpikes(base, nSp, 6, 7), opened = B.opening(spiky, k);
+    var cut = function (a) { return a.slice(0, 384); };
+    lines($("sigPlot"), [{ data: cut(spiky), color: "--c2", width: 2 }, { data: cut(base), color: "--c3", width: 2 }, { data: cut(opened), color: "--c1", width: 3 }], { xlabel: "先頭 1.5 秒" });
+    var rows = [["元の信号", base], ["スパイクあり", spiky], ["開放後", opened]], names = { delta: "デルタ", theta: "シータ", alpha: "アルファ", beta: "ベータ", gamma: "ガンマ" };
+    var table = $("bandTable"); table.textContent = "";
+    var head = el("tr"); head.appendChild(el("th", "", "信号"));
+    B.BANDS.forEach(function (b) { head.appendChild(el("th", "", names[b[0]])); });
+    head.appendChild(el("th", "", "エントロピー")); table.appendChild(head);
+    rows.forEach(function (r) {
+      var bp = B.bandPowers(r[1], 256), tr = el("tr"); tr.appendChild(el("td", "", r[0]));
+      B.BANDS.forEach(function (b) { tr.appendChild(el("td", "", (100 * bp.share[b[0]]).toFixed(1) + "%")); });
+      tr.appendChild(el("td", "", B.spectralEntropy(bp.share).toFixed(3) + " ビット")); table.appendChild(tr);
+    });
+    var tiles = $("sigTiles"), p = B.morphProperties(spiky, k); tiles.textContent = "";
+    tiles.appendChild(tile("誤差(スパイクあり)", B.rmse(spiky, base).toFixed(3)));
+    tiles.appendChild(tile("誤差(開放後)", B.rmse(opened, base).toFixed(3)));
+    tiles.appendChild(tile("開放の冪等性", p.openingIdempotent ? "成立" : "不成立"));
+    tiles.appendChild(tile("開放 ≤ 元の信号", p.openingAntiExtensive ? "成立" : "不成立"));
+  }
+  ["gamma", "spikes", "win"].forEach(function (id) { $(id).addEventListener("input", drawSignal); });
+  $("exhaust").addEventListener("click", function () {
+    var r = B.morphExhaustive(8, 3, 1), out = $("exhaustOut"); out.textContent = "";
+    var v = r.proved
+      ? { status: "proved", normalized: "長さ 8・値 3 段階の信号で、開放と閉鎖は冪等であり、開放 ≤ 信号 ≤ 閉鎖", method: "有限個の全数検査", steps: [r.checked + " 個の信号すべてで四つの性質を確認した"], note: "この長さと値の範囲についての証明です。一般の長さについては随伴の関係による証明が別に要ります。" }
+      : { status: "disproved", normalized: "形態作用素の性質", method: "全数検査", steps: [], counterexample: { signal: r.counterexample.join(",") } };
+    out.appendChild(verdictCard("", v));
+  });
+
+  /* ── 探索 ── */
+  function runSearch() {
+    var kappa = Number($("kappa").value), seed = Number($("seed").value);
+    $("oKappa").textContent = kappa.toFixed(1); $("oSeed").textContent = String(seed);
+    var u = B.gpUcbSearch({ strategy: "ucb", kappa: kappa, seed: seed }), r = B.gpUcbSearch({ strategy: "random", seed: seed });
+    var norm = function (h) { return h.history.map(function (x) { return x.best / h.optimum; }); };
+    lines($("searchPlot"), [{ data: norm(r), color: "--c2" }, { data: norm(u), color: "--c1", width: 4 }], { min: 0, max: 1, xlabel: "測定回数(1〜40)" });
+    var t = $("searchTiles"); t.textContent = "";
+    t.appendChild(tile("候補の数", String(u.candidates)));
+    t.appendChild(tile("不確かさを使う", (100 * u.ratio).toFixed(1) + "%"));
+    t.appendChild(tile("ランダム", (100 * r.ratio).toFixed(1) + "%"));
+    t.appendChild(tile("測った割合", (100 * 40 / u.candidates).toFixed(1) + "%"));
+  }
+  $("run").addEventListener("click", runSearch);
+  ["kappa", "seed"].forEach(function (id) { $(id).addEventListener("input", function () { $("oKappa").textContent = Number($("kappa").value).toFixed(1); $("oSeed").textContent = $("seed").value; }); });
+
+  /* ── 触れない入力 ── */
+  var intent = { lines: [""], predictor: new B.Predictor(), dwell: new B.DwellDecoder(800), scan: null, hover: null, raf: 0, timer: 0, last: 0, rows: [], active: false };
+  function curLine() { return intent.lines[intent.lines.length - 1]; }
+  function setLine(v) { intent.lines[intent.lines.length - 1] = v; }
+  function press(key) {
+    if (key.sugg) setLine(key.sugg);
+    else if (key.k === "改行") intent.lines.push("");
+    else if (key.k === "一字消す") { if (curLine()) setLine(curLine().slice(0, -1)); else if (intent.lines.length > 1) intent.lines.pop(); }
+    else if (key.k === "行を消す") setLine("");
+    else if (key.k === "送信") submitIntent();
+    else setLine(curLine() + (key.k === "␣" ? " " : key.k));
+    renderIntent();
+  }
+  function submitIntent() {
+    var text = intent.lines.join("\n"), out = $("intentOut");
+    var results = B.respondLines(text);
+    if (!results.length) return;
+    out.textContent = "";
+    results.forEach(function (r) {
+      var card = el("div", "card");
+      card.appendChild(el("div", "note", r.line));
+      card.appendChild(resultNode(r.result));
+      out.appendChild(card);
+      if (r.result.type !== "help") intent.predictor.learn(r.line);
+    });
+    intent.lines = [""];
+  }
+  function renderIntent() {
+    var buf = $("buffer"); buf.textContent = intent.lines.join("\n");
+    buf.appendChild(el("span", "caret"));
+    var sugg = intent.predictor.suggest(curLine(), 4), next = intent.predictor.nextChars(curLine())[0];
+    intent.rows = (sugg.length ? [sugg.map(function (c) { return { sugg: c.text, p: c.probability }; })] : [])
+      .concat(B.KEY_ROWS.map(function (row) { return row.map(function (k) { return { k: k }; }); }));
+    var keys = $("keys"); keys.textContent = "";
+    intent.rows.forEach(function (row, ri) {
+      var r = el("div", "krow"); r.dataset.row = ri;
+      row.forEach(function (key, ci) {
+        var b = el("button", "key" + (key.sugg ? " sugg" : ""), key.sugg || key.k);
+        b.type = "button"; b.tabIndex = -1; b.dataset.row = ri; b.dataset.col = ci;
+        if (key.sugg) b.appendChild(el("small", "", "予測 " + (100 * key.p).toFixed(0) + "%"));
+        else if (next && key.k === next.char) b.className += " next";
+        b.appendChild(el("span", "fill"));
+        b.addEventListener("pointerenter", function () { intent.hover = b; });
+        b.addEventListener("pointerleave", function () { if (intent.hover === b) intent.hover = null; b.lastChild.style.width = "0"; });
+        r.appendChild(b);
+      });
+      keys.appendChild(r);
+    });
+    intent.hover = null; intent.dwell.update(null, 0);
+    intent.scan = new B.ScanDecoder(intent.rows);
+    paintScan();
+  }
+  function keyAt(b) { return intent.rows[Number(b.dataset.row)][Number(b.dataset.col)]; }
+  function paintScan() {
+    var on = $("inMode").value === "scan", h = intent.scan.highlight();
+    Array.prototype.forEach.call($("keys").children, function (r, ri) {
+      r.classList.toggle("scan", on && h.col === null && ri === h.row);
+      Array.prototype.forEach.call(r.children, function (b, ci) { b.classList.toggle("scan", on && h.col !== null && ri === h.row && ci === h.col); });
+    });
+  }
+  function tick(now) {
+    var dt = Math.min(100, now - intent.last); intent.last = now;
+    if ($("inMode").value === "dwell") {
+      var b = intent.hover, id = b ? b.dataset.row + ":" + b.dataset.col : null;
+      var fired = intent.dwell.update(id, dt);
+      if (b) b.lastChild.style.width = (100 * intent.dwell.progress()) + "%";
+      if (fired && b) press(keyAt(b));
+    }
+    if (intent.active) intent.raf = requestAnimationFrame(tick);
+  }
+  function restartScan() {
+    clearInterval(intent.timer); intent.timer = 0;
+    if (intent.active && $("inMode").value === "scan")
+      intent.timer = setInterval(function () { intent.scan.step(); paintScan(); }, Number($("dwell").value));
+  }
+  function intentActive(on) {
+    intent.active = on; cancelAnimationFrame(intent.raf);
+    if (on) { renderIntent(); intent.last = performance.now(); intent.raf = requestAnimationFrame(tick); }
+    restartScan();
+  }
+  function intentSettings() {
+    var ms = Number($("dwell").value);
+    $("oDwell").textContent = (ms / 1000).toFixed(1) + " 秒";
+    intent.dwell.threshold = ms;
+    $("scanHint").hidden = $("inMode").value !== "scan";
+    if (intent.scan) paintScan();
+    restartScan();
+  }
+  $("dwell").addEventListener("input", intentSettings);
+  $("inMode").addEventListener("change", intentSettings);
+  document.addEventListener("keydown", function (e) {
+    if (!intent.active || $("inMode").value !== "scan" || e.key !== " " || e.target.tagName === "SELECT") return;
+    e.preventDefault();
+    var key = intent.scan.select();
+    if (key) press(key); else paintScan();
+    restartScan();
+  });
+  intentSettings();
+
+  /* ── 設定 ── */
+  function setMode() {
+    $("mode").textContent = state.key ? "Claude に接続中" : "ローカル";
+    $("mode").className = state.key ? "on" : "";
+  }
+  $("saveKey").addEventListener("click", function () {
+    state.key = $("key").value.trim(); state.model = $("model").value; $("key").value = "";
+    setMode(); if (state.key) show("chat");
+  });
+  $("dropKey").addEventListener("click", function () { state.key = ""; state.history = []; $("key").value = ""; setMode(); });
+  B.listPlugins().forEach(function (p) { $("plugList").appendChild(el("div", "", p.title + ": " + p.commands.join(" ／ "))); });
+  $("ver").textContent = "BadaClaude " + B.VERSION + " — 判定はすべてこの端末で行います。";
+
+  $("oKappa").textContent = "2.0"; $("oSeed").textContent = "1";
+  var first = "chat";
+  try { first = localStorage.getItem("badaclaude.tab") || "chat"; } catch (e) {}
+  if (!$("tab-" + first) || first === "settings" || first === "link") first = "chat";
+  show(first);
+  addMsg("BadaClaude(ローカル)", "命題を書いてください。証明・反証・不明のいずれかを返します。下の例を押すと試せます。");
+})();
+</script>
+</body>
+</html>

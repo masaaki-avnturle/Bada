@@ -1,0 +1,83 @@
+name: BadaClaude download (zip artifact from Actions)
+
+# bada_claude/ の「BadaClaude」— 想像(答えを書く)と検証(正しいかを決める)を
+# 分けた対話アプリ。index.html + engine.js の自己完結 HTML で、ビルドは不要。
+# このワークフローは、
+#   1. エンジンの単体テストを走らせ、
+#   2. bada_claude/ 一式を zip にまとめて
+# Actions アーティファクト(実行ページからダウンロード可能)として上げます。
+# badaclaude-v* タグを push するか、workflow_dispatch で release_tag を
+# 指定したときは、GitHub Release にも添付します。
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'GitHub Release に添付するタグ名 (例: badaclaude-v1.2.0)。空欄なら Actions アーティファクトのみ。'
+        required: false
+        default: ''
+  push:
+    tags:
+      - 'badaclaude-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Self-check app files (JS syntax + engine markers)
+        run: |
+          set -e
+          test -f bada_claude/index.html
+          test -f bada_claude/engine.js
+          node --check bada_claude/engine.js
+          node -e '
+            const fs = require("fs");
+            const src = fs.readFileSync("bada_claude/index.html", "utf8");
+            const scripts = [...src.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+            if (!scripts.length) { console.error("no inline <script> found"); process.exit(1); }
+            const inline = scripts.map(m => m[1]).join("\n;\n");
+            fs.writeFileSync("/tmp/badaclaude-inline.js", inline);
+            const B = require("./bada_claude/engine.js");
+            for (const name of ["verify", "compile", "decide", "encodeFrame", "decodeFrame", "Link", "memoryPair"]) {
+              if (typeof B[name] !== "function") { console.error("missing export: " + name); process.exit(1); }
+            }
+          '
+          node --check /tmp/badaclaude-inline.js
+          echo "BadaClaude self-check OK"
+
+      - name: Engine tests (verifier / codec / machine-to-machine link)
+        run: node bada_claude/tools/engine-test.js
+
+      - name: Package app
+        id: pack
+        run: |
+          set -e
+          VERSION=$(node -p "require('./bada_claude/engine.js').VERSION")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          mkdir -p out/bada_claude
+          cp -r bada_claude/index.html bada_claude/engine.js bada_claude/README.md bada_claude/tools out/bada_claude/
+          cd out
+          zip -r "bada-claude-$VERSION.zip" bada_claude >/dev/null
+          ls -la
+
+      - name: Upload app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: badaclaude-${{ steps.pack.outputs.version }}
+          path: out/bada-claude-*.zip
+          if-no-files-found: error
+
+      - name: Attach to Release
+        if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          files: out/bada-claude-*.zip
