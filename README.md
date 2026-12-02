@@ -150,6 +150,7 @@
 | **BadaOS 14** | `BadaOS/BadaOS-14.html` (Bada で生成した量子デスクトップ環境・Microsoft Windows ではありません) · [`os/`](bada_gpt_telegraph/os/) |
 | **BadaOS Longhorn** | `BadaOS/BadaOS-Longhorn-9wm.html` (Longhorn 風の見た目 × 9wm/w9wm の操作・Microsoft Windows Longhorn ではありません) |
 | **BadaOS Ubuntu** | `BadaOS/BadaOS-Ubuntu.html` (GNOME 風 · mlterm + Ubuntu 標準アプリ一式に着想・本物の Ubuntu/GNOME/mlterm ではありません) |
+| **BadaOS Ubuntu × w9wm** | `BadaOS/BadaOS-Ubuntu-w9wm.html` (mlterm + アプリ一式を w9wm の操作で) |
 | **論文** | [`BadaGPT_Telegraph_paper.pdf`](bada_gpt_telegraph/paper/BadaGPT_Telegraph_paper.pdf) (システム論文) · [`BadaGPT_Evolution_v23_paper.pdf`](bada_gpt_telegraph/paper/BadaGPT_Evolution_v23_paper.pdf) (進化論文: 第 2 版 会話台帳と第 3〜23 版の梯子) · 取り込んだ文献 17 本 [`paper/references/`](bada_gpt_telegraph/paper/references/) |
 
 ビルドは [`badagpt-telegraph-app-build.yml`](.github/workflows/badagpt-telegraph-app-build.yml) が実行します。**Actions の実行ページ → Artifacts → `badagpt-telegraph-all-platforms`** から全ビルドを 1 つの ZIP でも取れます。使い方・設計は [`bada_gpt_telegraph/`](bada_gpt_telegraph/) を参照。

@@ -1,0 +1,64 @@
+# badaos-ubuntu-w9wm.bada — Ubuntu のアプリ一式を w9wm (9wm + 仮想デスクトップ) で
+# BadaInterp で実行できます。本物の w9wm / Ubuntu / mlterm ではありません (独自の概念実装)。
+
+set wm      = "w9wm"
+set vdesks  = 4        # w9wm の仮想デスクトップ (ボタンバー)
+
+# ── ブート ──
+Kern::boot wm
+Rio::start                  # 9wm / rio 風のウィンドウサーバ
+W9wm::buttons vdesks        # w9wm の仮想デスクトップ・ボタンバー
+
+# ── 9wm のルートメニュー + アプリの起動項目 ──
+Menu::item "New"            # マウスで矩形を掃いて mlterm を作る
+Menu::item "Reshape"
+Menu::item "Move"
+Menu::item "Delete"
+Menu::item "Hide"
+set app_0 = 1
+app_0 <- "mlterm"
+Menu::app app_0
+set app_1 = 2
+app_1 <- "terminal"
+Menu::app app_1
+set app_2 = 3
+app_2 <- "files"
+Menu::app app_2
+set app_3 = 4
+app_3 <- "editor"
+Menu::app app_3
+set app_4 = 5
+app_4 <- "calc"
+Menu::app app_4
+set app_5 = 6
+app_5 <- "image"
+Menu::app app_5
+set app_6 = 7
+app_6 <- "monitor"
+Menu::app app_6
+set app_7 = 8
+app_7 <- "software"
+Menu::app app_7
+set app_8 = 9
+app_8 <- "settings"
+Menu::app app_8
+set app_9 = 10
+app_9 <- "web"
+Menu::app app_9
+set app_10 = 11
+app_10 <- "clocks"
+Menu::app app_10
+set app_11 = 12
+app_11 <- "calendar"
+Menu::app app_11
+set app_12 = 13
+app_12 <- "about"
+Menu::app app_12
+
+# ── mlterm (多言語端末) を開く ──
+Mlterm::open "utf-8"
+Win::current "mlterm"
+Win::border current         # current だけ枠が太い (9wm)
+
+Kern::idle
+print "BadaOS Ubuntu × w9wm — 何もない所を押すとメニュー、New で掃いて mlterm、アプリも同じメニューから。"

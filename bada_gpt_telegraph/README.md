@@ -100,6 +100,20 @@ Ubuntu の標準アプリに着想したアプリ一式を載せたデスクト�
 mlterm は原作者のもの)。各アプリは着想を得た独自実装で、CPU/メモリ・音量・明るさ・ウェブ閲覧は**モデル (ふり)** です。
 ハードウェアを起動する OS でもなく、ブラウザ上の概念実装です。
 
+### 🪟🐧 BadaOS Ubuntu × w9wm — Ubuntu のアプリ一式を w9wm で
+
+カード ⑪ の「スタイル」で **Ubuntu × w9wm** を選ぶ (またはチャットで「w9wm で」) と、mlterm と Ubuntu 標準アプリ一式
+([`os/BadaOS-Ubuntu-w9wm.html`](os/BadaOS-Ubuntu-w9wm.html)) を、Linux のウィンドウ・マネージャ **w9wm** (9wm + 仮想デスクトップ) の操作で動かします。
+
+- **w9wm の操作**: 何もない所を押す (または上の「☰ メニュー」) と**ルートメニュー** — 9wm の New / Reshape / Move / Delete / Hide に加えて、
+  mlterm と各アプリの起動項目。「New」でマウスを**掃く (sweep)** と、その矩形の大きさの mlterm ができます。ウィンドウは細い枠で、
+  **current だけ枠が太く**なります。上のボタンバーで**仮想デスクトップ** (1〜4) を切り替えます。
+- **アプリ**: mlterm (多言語端末)・端末・ファイル・テキストエディタ・電卓・画像ビューア・システムモニタ・ソフトウェア・設定・ウェブ・時計・カレンダー。
+- Bada ソース [`os/badaos-ubuntu-w9wm.bada`](os/badaos-ubuntu-w9wm.bada) (`Rio::start` / `W9wm::buttons` / `Menu::item` / `Menu::app` / `Mlterm::open`) は `BadaInterp` で実行できます。
+
+**正直な範囲:** 本物の **w9wm / Ubuntu / GNOME / mlterm ではありません**。各アプリは着想を得た独自実装で、CPU/メモリ・ウェブ閲覧などはモデル (ふり) です。
+ハードウェアを起動する OS でもなく、ブラウザ上の概念実装です。
+
 ## 📒 第 2 版: 会話台帳 — 続けて話すほど仕様が研ぎ澄まされる (ChatGPT のように)
 
 チャットに**追記のみの会話台帳** ([`src/ledger.js`](src/ledger.js)) を置きました。「読んだ本を管理したい」→「検索も足して」→
@@ -285,6 +299,7 @@ bada_gpt_telegraph/
 │   ├── quantumos.js        ← BadaOS 14 (Bada → BadaInterp → 自己完結デスクトップ環境) — カード ⑪
 │   ├── longhorn9wm.js      ← BadaOS Longhorn (Longhorn 風 × 9wm/w9wm の操作) — カード ⑪ スタイル
 │   ├── ubuntugnome.js      ← BadaOS Ubuntu (GNOME 風 · mlterm + Ubuntu 標準アプリ一式) — カード ⑪ スタイル
+│   ├── ubuntu9wm.js        ← BadaOS Ubuntu × w9wm (mlterm + アプリ一式を w9wm の操作で) — カード ⑪ スタイル
 │   ├── silent.js           ← サイレント・トーク (非言語 → トランスフォーマー → latent → 文章・画像・Bada・チャネルの位相融合)
 │   ├── telephacy.js        ← Ω-Telephacy (無音の口形 viseme 認識・辞書・共鳴 7 帯・Jones 熱経路・イメージ入力・チャット)
 │   ├── bio.js              ← 体のサイン (本人の PPG 心拍・呼吸 → 気分の tone アトムのみ)
@@ -297,7 +312,7 @@ bada_gpt_telegraph/
 ├── tools/                  ← build.js / engine-test.js / evaluate.js / evolve-eval.js / osgen.js (BadaOS)
 ├── app/electron/           ← Windows EXE / Linux AppImage・deb
 ├── app/cordova/config.xml  ← Android APK
-├── os/                     ← BadaOS 14 + Longhorn + Ubuntu (HTML・.bada・仕様 PDF)
+├── os/                     ← BadaOS 14 + Longhorn + Ubuntu + Ubuntu×w9wm (HTML・.bada・仕様 PDF)
 └── paper/                  ← 論文 2 本 (システム論文・進化論文, Markdown / PDF) と references/ (取り込んだ文献 17 本)
 ```
 

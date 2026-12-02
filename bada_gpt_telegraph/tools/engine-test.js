@@ -21,7 +21,7 @@ const vm = require("vm");
 const root = path.join(__dirname, "..");
 const ctx = { console, TextEncoder, TextDecoder, atob, btoa, Uint8Array, Float32Array, Map };
 vm.createContext(ctx);
-for (const f of ["src/engine.js", "src/phasecore.js", "src/comprehend.js", "src/ledger.js", "src/silent.js", "src/telephacy.js", "src/bio.js", "src/bci.js", "src/generate.js", "src/quantumos.js", "src/longhorn9wm.js", "src/ubuntugnome.js", "src/codegen.js", "src/paper.js", "src/autobuild.js"]) {
+for (const f of ["src/engine.js", "src/phasecore.js", "src/comprehend.js", "src/ledger.js", "src/silent.js", "src/telephacy.js", "src/bio.js", "src/bci.js", "src/generate.js", "src/quantumos.js", "src/longhorn9wm.js", "src/ubuntugnome.js", "src/ubuntu9wm.js", "src/codegen.js", "src/paper.js", "src/autobuild.js"]) {
   vm.runInContext(fs.readFileSync(path.join(root, f), "utf8"), ctx, { filename: f });
 }
 const E = (expr) => vm.runInContext(expr, ctx);
@@ -479,6 +479,30 @@ section("BadaOS Ubuntu (GNOME 風 · mlterm + アプリ一式)");
   ok(v.ok && v.checks.length >= 9 && v.checks.every((c) => c.ok), "Ubuntu の機械検証にすべて合格 (" + v.checks.length + " 項目)");
   ok(!call("verifyUbuntu", g.html.replace(/多言語端末/g, "端末"), g.bada.replace(/Mlterm::open/g, "Xterm::open")).ok, "検証器は mlterm のないセッションを検出する");
   ok(fs.readFileSync(path.join(root, "src/ubuntugnome.js"), "utf8").indexOf("<" + "/script>") < 0, "ubuntugnome.js のソースに実体の </script> がない");
+}
+
+/* BadaOS Ubuntu × w9wm — Ubuntu のアプリ一式を w9wm (9wm + 仮想デスクトップ) で */
+section("BadaOS Ubuntu × w9wm (Ubuntu のアプリ一式を w9wm で)");
+{
+  const bada = call("ubuntu9wmBadaSource", {});
+  let ran = false, cmds = [];
+  try { const bi = new (E("BadaInterp"))((ns, c) => cmds.push(ns + "::" + c)); bi.run(bada); ran = true; } catch (e) { /* fail below */ }
+  ok(ran && cmds.length >= 12, "w9wm の Bada ソースが BadaInterp で実行できる (" + cmds.length + " コマンド)");
+  ok(cmds.includes("Rio::start") && cmds.includes("W9wm::buttons") && cmds.includes("Mlterm::open"), "9wm/w9wm と mlterm の命令 (Rio::start / W9wm::buttons / Mlterm::open)");
+  ok(cmds.filter((c) => c.indexOf("Menu::item") === 0).length >= 4 && cmds.filter((c) => c.indexOf("Menu::app") === 0).length >= 10, "ルートメニュー (9wm 項目 + アプリの起動項目)");
+  ok(/本物の w9wm \/ Ubuntu \/ mlterm ではありません/.test(bada), "ソースに正直な注記");
+  ok(call("ubuntu9wmBadaSource", {}) === bada, "Bada ソース生成は決定的");
+
+  const g = call("generateUbuntu9wm", {});
+  ok(g.html.indexOf("<!DOCTYPE html>") === 0 && /<\/html>\s*$/.test(g.html.trim()) && g.bada === bada, "自己完結 HTML の骨格と Bada ソース");
+  ok(!/\bsrc\s*=\s*["']https?:/i.test(g.html) && !/href\s*=\s*["']https?:/i.test(g.html), "オフライン動作 (外部読み込みなし)");
+  ok(/u9-menu/.test(g.html) && /sweepNew/.test(g.html) && /u9-rubber/.test(g.html) && /\.cur\b/.test(g.html) && /u9-vds/.test(g.html), "w9wm 操作 (ルートメニュー・掃いて作成・current・仮想デスクトップ・ボタンバー)");
+  ok(/mlterm/.test(g.html) && /多言語端末/.test(g.html) && ["files", "editor", "calc", "image", "monitor", "software", "settings", "web", "clocks", "calendar"].every((i) => g.html.indexOf('"' + i + '"') >= 0), "mlterm と Ubuntu 標準アプリ一式をメニューから起動");
+  ok(g.html.indexOf("<" + "/script>") > 0 && (g.html.match(/<script/g) || []).length === 1, "生成 HTML に実体の </script> が 1 つ (壊れない)");
+  const v = call("verifyUbuntu9wm", g.html, g.bada);
+  ok(v.ok && v.checks.length >= 9 && v.checks.every((c) => c.ok), "w9wm 版の機械検証にすべて合格 (" + v.checks.length + " 項目)");
+  ok(!call("verifyUbuntu9wm", g.html.replace(/sweepNew/g, "sweepX").replace(/u9-rubber/g, "x-rubber"), g.bada).ok, "検証器は w9wm 操作のない版を検出する");
+  ok(fs.readFileSync(path.join(root, "src/ubuntu9wm.js"), "utf8").indexOf("<" + "/script>") < 0, "ubuntu9wm.js のソースに実体の </script> がない");
 }
 
 section("ソースコード化 (思い → ソースコード)");

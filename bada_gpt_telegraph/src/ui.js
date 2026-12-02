@@ -550,15 +550,23 @@
     if (chatBusy) return;
     chatAdd("me", text, src || "文字");
     /* OS 生成の要望 (Windows / Longhorn / 9wm / BadaOS / 量子OS) は BadaOS カードへ (honest banner つき) */
-    if (/(windows|ウィンドウズ|longhorn|ロングホーン|9wm|w9wm|ubuntu|ウブントゥ|gnome|グノーム|mlterm|badaos|bada\s*os|量子\s*os|オペレーティング|デスクトップ環境)/i.test(text) && /(作|つく|生成|ほし|欲し|build|make|create|起動|アレンジ|入れて|追加|ください|して)/i.test(text)) {
+    if (/(windows|ウィンドウズ|longhorn|ロングホーン|9wm|w9wm|ubuntu|ウブントゥ|gnome|グノーム|mlterm|badaos|bada\s*os|量子\s*os|オペレーティング|デスクトップ環境)/i.test(text) && /(作|つく|生成|ほし|欲し|build|make|create|起動|アレンジ|入れて|追加|で$|ください|して)/i.test(text)) {
+      var wantsW9 = /(9wm|w9wm)/i.test(text), isLonghorn = /(longhorn|ロングホーン)/i.test(text);
       var isUB = /(ubuntu|ウブントゥ|gnome|グノーム|mlterm)/i.test(text);
+      /* Ubuntu + w9wm、または単独の w9wm/9wm (Longhorn 指定なし) → Ubuntu のアプリ一式を w9wm で */
+      if ((isUB && wantsW9) || (wantsW9 && !isLonghorn)) {
+        chatAdd("bot", "本物の w9wm / Ubuntu / mlterm ではありません (w9wm は 9wm 由来の WM、Ubuntu は Canonical、mlterm は原作者のもの)。それらに着想した独自の BadaOS Ubuntu × w9wm を生成して ⑪ で起動します。mlterm と Ubuntu 標準アプリ一式を、9wm の操作 (何もない所を押してメニュー、New で掃いて端末、current だけ枠が太い) と w9wm の仮想デスクトップで動かします。CPU/メモリやウェブ閲覧はモデル (ふり) です。");
+        var rw = genBadaOS({ style: "ubuntu-w9wm", scroll: true });
+        chatAdd("bot", "BadaOS Ubuntu × w9wm を生成しました。検証 " + (rw.ver.ok ? "合格" : "要確認") + " / Bada " + rw.bada.split("\n").length + " 行 / " + Math.round(utf8(rw.html).length / 1024) + " KB。⑪ のプレビューで動きます: 何もない所 (または上の「☰ メニュー」) でルートメニュー、「New」でマウスを掃くと mlterm、アプリも同じメニューから。上のボタンバーで仮想デスクトップを切り替えます。");
+        return;
+      }
       if (isUB) {
         chatAdd("bot", "本物の Ubuntu / GNOME / mlterm ではありません (Ubuntu は Canonical、GNOME は GNOME プロジェクト、mlterm は原作者のもの)。それらに着想した独自の BadaOS Ubuntu (GNOME 風) を生成して ⑪ で起動します。mlterm (多言語端末) と、Ubuntu 標準アプリに着想したアプリ一式 (ファイル・テキストエディタ・電卓・画像ビューア・システムモニタ・ソフトウェア・設定・ウェブ・時計・カレンダー) が入ります。CPU/メモリやウェブ閲覧はモデル (ふり) です。");
         var ru = genBadaOS({ style: "ubuntu", scroll: true });
         chatAdd("bot", "BadaOS Ubuntu (GNOME 風) を生成しました。検証 " + (ru.ver.ok ? "合格" : "要確認") + " / Bada " + ru.bada.split("\n").length + " 行 / " + Math.round(utf8(ru.html).length / 1024) + " KB。⑪ のプレビューで動きます: 左上「アクティビティ」でアプリ一覧、左の dock から mlterm や各アプリを開けます。");
         return;
       }
-      var isLH = /(longhorn|ロングホーン|9wm|w9wm)/i.test(text);
+      var isLH = isLonghorn;
       if (isLH) {
         chatAdd("bot", "これは Microsoft Windows Longhorn ではありません (Longhorn は Microsoft の開発コード名)。Longhorn 時代の見た目 (Plex 配色・サイドバー) を、Linux のウィンドウ・マネージャ 9wm / w9wm の操作にアレンジした、独自の BadaOS Longhorn を生成して ⑪ で起動します。ハードウェアを起動する OS ではなく、ブラウザで動く概念実装です。");
         var rl = genBadaOS({ style: "longhorn", scroll: true });
@@ -1068,9 +1076,12 @@
     opts = opts || {};
     var style = opts.style || $("os-style").value || "modern";
     if (opts.style) $("os-style").value = style;
-    $("os-ver-wrap").style.display = (style === "longhorn" || style === "ubuntu") ? "none" : "";
+    $("os-ver-wrap").style.display = (style === "modern") ? "" : "none";
     var g, v, title, fileHtml, fileBada;
-    if (style === "ubuntu") {
+    if (style === "ubuntu-w9wm") {
+      g = generateUbuntu9wm({}); v = verifyUbuntu9wm(g.html, g.bada);
+      title = "BadaOS Ubuntu × w9wm"; fileHtml = "BadaOS-Ubuntu-w9wm.html"; fileBada = "badaos-ubuntu-w9wm.bada";
+    } else if (style === "ubuntu") {
       g = generateUbuntu({}); v = verifyUbuntu(g.html, g.bada);
       title = "BadaOS Ubuntu (GNOME 風)"; fileHtml = "BadaOS-Ubuntu.html"; fileBada = "badaos-ubuntu.bada";
     } else if (style === "longhorn") {
@@ -1085,7 +1096,7 @@
     }
     lastOS = { html: g.html, bada: g.bada, title: title, fileHtml: fileHtml, fileBada: fileBada, ver: v };
     $("os-out").classList.remove("hidden");
-    $("os-state").innerHTML = escapeHtml(title) + " を Bada ソースから生成しました。検証 <b style=\"color:" + (v.ok ? "#3ccf7a" : "#f3c56b") + "\">" + (v.ok ? "合格" : "要確認") + "</b> · " + Math.round(utf8(g.html).length / 1024) + " KB · Bada " + g.bada.split("\n").length + " 行。" + (style === "longhorn" ? " 何もない所を押すとメニュー、New で矩形を掃いてウィンドウ (9wm)。" : style === "ubuntu" ? " 左の dock かアクティビティ (左上) から mlterm や各アプリを開けます。" : "");
+    $("os-state").innerHTML = escapeHtml(title) + " を Bada ソースから生成しました。検証 <b style=\"color:" + (v.ok ? "#3ccf7a" : "#f3c56b") + "\">" + (v.ok ? "合格" : "要確認") + "</b> · " + Math.round(utf8(g.html).length / 1024) + " KB · Bada " + g.bada.split("\n").length + " 行。" + (style === "longhorn" ? " 何もない所を押すとメニュー、New で矩形を掃いてウィンドウ (9wm)。" : style === "ubuntu" ? " 左の dock かアクティビティ (左上) から mlterm や各アプリを開けます。" : style === "ubuntu-w9wm" ? " 何もない所を押すとルートメニュー (9wm)。New で掃いて mlterm、アプリもメニューから。上のボタンバーで仮想デスクトップ。" : "");
     $("os-checks").innerHTML = v.checks.map(function (c) { return "<tr><td class=\"" + (c.ok ? "ok" : "ng") + "\">" + (c.ok ? "✓" : "✗") + "</td><td>" + escapeHtml(c.name) + "</td><td class=\"muted\">" + escapeHtml(c.detail) + "</td></tr>"; }).join("");
     $("os-dl-html").textContent = "⤓ " + fileHtml + " を保存"; $("os-dl-bada").textContent = "⤓ " + fileBada + " を保存";
     $("os-bada").textContent = g.bada;
@@ -1094,7 +1105,7 @@
     return { html: g.html, bada: g.bada, ver: v, title: title };
   }
   $("os-gen").onclick = function () { genBadaOS({}); };
-  $("os-style").onchange = function () { $("os-ver-wrap").style.display = (this.value === "longhorn" || this.value === "ubuntu") ? "none" : ""; };
+  $("os-style").onchange = function () { $("os-ver-wrap").style.display = (this.value === "modern") ? "" : "none"; };
   $("os-open").onclick = function () {
     if (!lastOS) return;
     var w = window.open("", "_blank");
