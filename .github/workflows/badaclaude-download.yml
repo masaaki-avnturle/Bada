@@ -1,4 +1,4 @@
-name: BadaClaude app build (download from Actions)
+name: BadaClaude download (zip artifact from Actions)
 
 # bada_claude/ の「BadaClaude」— 想像(答えを書く)と検証(正しいかを決める)を
 # 分けた対話アプリ。index.html + engine.js の自己完結 HTML で、ビルドは不要。
@@ -21,7 +21,7 @@ on:
       - '**'
     paths:
       - 'bada_claude/**'
-      - '.github/workflows/badaclaude-app-build.yml'
+      - '.github/workflows/badaclaude-download.yml'
     tags:
       - 'badaclaude-v*'
 
