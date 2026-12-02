@@ -96,6 +96,7 @@ GPT::paper                   # 論文
 | `src/phasecore.js` | 148 | 位相核 (文献の検証できる数理: エントロピー位相融合・大域的部分積分・N(T)・ナッシュ・シャノン位相・標識表・文献一覧) |
 | `src/silent.js` | 507 | サイレント・トーク (ジェスチャー / 非言語アトム・トランスフォーマー・latent → 文章 / 画像 / Bada・チャネルの位相融合) |
 | `src/generate.js` | 779 | 14 種の実行時部品、HTML 組み立て、検証 |
+| `src/quantumos.js` | 359 | BadaOS (Bada 量子OSソース生成・自己完結デスクトップ環境・検証) — カード ⑪ |
 | `src/telephacy.js` | 216 | Ω-Telephacy (無音の口形認識・辞書・共鳴 7 帯・Jones 熱経路・イメージ入力・チャット) |
 | `src/bio.js` | 124 | 体のサイン (本人の PPG 心拍・呼吸 → 気分の tone アトムのみ) |
 | `src/bci.js` | 213 | 思考だけで (脳波 BCI: 集中度 / SSVEP・Muse / OpenBCI 復号・スキャン選択) |
@@ -103,10 +104,11 @@ GPT::paper                   # 論文
 | `src/autobuild.js` | 254 | 自動コンパイル (一式を GitHub へ 1 コミット → Actions が exe/apk をビルド → 監視) |
 | `src/paper.js` | 449 | 論文の自動執筆、ビルド一式、Claude (任意) |
 | `src/ledger.js` | 195 | 会話台帳 (追記のみの TupleSpace・発話の読み取り・投影・差分) — 第 2 版 |
-| `src/ui.js` | 1042 | 画面 |
-| `tools/engine-test.js` | 582 | 単体テスト 257 件 |
+| `src/ui.js` | 1078 | 画面 |
+| `tools/engine-test.js` | 612 | 単体テスト 273 件 |
 | `tools/evaluate.js` | 114 | 第 7 章の評価の再現 |
 | `tools/evolve-eval.js` | 97 | 第 2 版 (会話台帳) の多ターン評価 (進化論文 [26] 表 2) |
+| `tools/osgen.js` | 43 | BadaOS を Bada ソースから生成して `os/` に書き出す |
 
 `tools/build.js` がこれらを 1 枚の `index.html` に埋め込み、同じファイルを Cordova (Android) と Electron (Windows / Linux) に同梱する。
 
@@ -260,11 +262,17 @@ ChatGPT のように続けて話すほど仕様が研ぎ澄まされるよう、
 
 ---
 
+## 6.13 拡張：BadaOS — Bada (量子プログラミング言語) で量子OSを生成する
+
+「Bada で Windows のソースを作り、製品向けの OS を生成する」という要望に、**偽りなく応えられる範囲**で応えた (`src/quantumos.js`)。生成するのは **BadaOS 14** — 独自の名前の、実際にブラウザで動く**量子スケジュール式デスクトップ環境**である。`osBadaSource` は Bada 言語で量子OSのソース (`badaos14.bada`) を書き出す: ブート (`Kern::boot`)、プロセスを追記のみ台帳に積む (`Proc::spawn` / `Omega::push`)、量子スケジューラ (`Qsched::hadamard` → `entangle` → `measure` → `Kern::dispatch`)、ウィンドウ・マネージャ (`Win::open` / `focus` / `tile`)。このソースは `BadaInterp` で実行でき (BadaInterp の名前空間を汎用化した)、デスクトップのターミナルから走らせると `Win::open` が実際にウィンドウを開き `Qsched::measure` が実際にプロセスを選ぶ — ソースがそのまま OS を駆動する。`generateQuantumOS` は自己完結の HTML (約 28 KB) を書き出す: ドラッグできるウィンドウ・タスクバー・スタートメニュー・時計と、ターミナル・量子スケジューラ・ファイル・メモ帳・設定のアプリ。`verifyQuantumOS` は 8 項目を機械検証する。**正直な範囲.** これは Microsoft Windows ではない (Microsoft は「Windows 14」を出していない)。ハードウェアを起動する OS カーネルでもなく、ブラウザ上の概念実装である。量子スケジューラは重ね合わせ→測定のモデルで、実行は古典的に行う。「製品向け」とは、この BadaOS が Android / Windows / Linux / web の配布物に同梱されて起動できる、という意味である。詳細は `os/BadaOS-14_spec.pdf`。
+
+---
+
 ## 7. 評価
 
 ### 7.1 単体テスト
 
-`tools/engine-test.js` の 257 件 (会話台帳の追記のみ・投影・除外・やり直し・未知事前、位相核の大域的部分積分・N(T)・単位位相・位相融合の零保存と調子の読み出し・標識表・文献 17 本、Ω-Telephacy の口形認識と辞書往復、脳波 BCI の集中度・SSVEP・機器復号・スキャン選択、自動コンパイルの偽 GitHub API 検証、体のサインの信号処理と不変条件、サイレント・トークのトランスフォーマー、ソースコード化 (Python/Node の構文検査と実行)、Bada インタプリタ、Ξ・Jones・モールス、FSK の往復・雑音下・256 バイト超、全体把握、14 部品の単独生成と全部入り、`</script>` を含む題名、検証器の検出能力、論文の章立て、ZIP / PDF の構造、Claude リクエストと SSE 解析) はすべて合格した。
+`tools/engine-test.js` の 273 件 (BadaOS の Bada ソース生成と BadaInterp 実行・量子スケジューラ命令・ウィンドウを開く命令・デスクトップ環境の検証、会話台帳の追記のみ・投影・除外・やり直し・未知事前、位相核の大域的部分積分・N(T)・単位位相・位相融合の零保存と調子の読み出し・標識表・文献 17 本、Ω-Telephacy の口形認識と辞書往復、脳波 BCI の集中度・SSVEP・機器復号・スキャン選択、自動コンパイルの偽 GitHub API 検証、体のサインの信号処理と不変条件、サイレント・トークのトランスフォーマー、ソースコード化 (Python/Node の構文検査と実行)、Bada インタプリタ、Ξ・Jones・モールス、FSK の往復・雑音下・256 バイト超、全体把握、14 部品の単独生成と全部入り、`</script>` を含む題名、検証器の検出能力、論文の章立て、ZIP / PDF の構造、Claude リクエストと SSE 解析) はすべて合格した。
 
 ### 7.2 開発用の依頼集合 (24 件)
 
@@ -375,7 +383,8 @@ BADA グラビトン電信の電信エンジンの上に、依頼の全節を仕
 
 ```sh
 node bada_gpt_telegraph/tools/build.js              # src/ → index.html
-node bada_gpt_telegraph/tools/engine-test.js        # 単体テスト 257 件
+node bada_gpt_telegraph/tools/engine-test.js        # 単体テスト 273 件
+node bada_gpt_telegraph/tools/osgen.js              # BadaOS 14 を os/ に生成 (量子OS)
 node bada_gpt_telegraph/tools/evolve-eval.js        # 第 2 版 (会話台帳) の多ターン評価
 node bada_gpt_telegraph/tools/evaluate.js           # 7.2 開発用の依頼集合
 node bada_gpt_telegraph/tools/evaluate.js --heldout # 7.3 未見の依頼集合

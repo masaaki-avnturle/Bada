@@ -21,7 +21,7 @@ const vm = require("vm");
 const root = path.join(__dirname, "..");
 const ctx = { console, TextEncoder, TextDecoder, atob, btoa, Uint8Array, Float32Array, Map };
 vm.createContext(ctx);
-for (const f of ["src/engine.js", "src/phasecore.js", "src/comprehend.js", "src/ledger.js", "src/silent.js", "src/telephacy.js", "src/bio.js", "src/bci.js", "src/generate.js", "src/codegen.js", "src/paper.js", "src/autobuild.js"]) {
+for (const f of ["src/engine.js", "src/phasecore.js", "src/comprehend.js", "src/ledger.js", "src/silent.js", "src/telephacy.js", "src/bio.js", "src/bci.js", "src/generate.js", "src/quantumos.js", "src/codegen.js", "src/paper.js", "src/autobuild.js"]) {
   vm.runInContext(fs.readFileSync(path.join(root, f), "utf8"), ctx, { filename: f });
 }
 const E = (expr) => vm.runInContext(expr, ctx);
@@ -401,6 +401,36 @@ section("生成と検証");
 }
 
 /* 3.5 ソースコード化 */
+/* 量子OS (BadaOS): Bada ソースの生成 → BadaInterp 実行 → 自己完結デスクトップ HTML */
+section("量子OS (BadaOS: Bada → BadaInterp → デスクトップ環境)");
+{
+  const bada = call("osBadaSource", { version: 14 });
+  let ran = false, cmds = [];
+  try { const bi = new (E("BadaInterp"))((ns, c) => cmds.push(ns + "::" + c)); bi.run(bada); ran = true; } catch (e) { /* fail below */ }
+  ok(ran && cmds.length >= 10, "量子OSの Bada ソースが BadaInterp で実行できる (" + cmds.length + " コマンド)");
+  ok(cmds.includes("Qsched::hadamard") && cmds.includes("Qsched::measure") && cmds.includes("Kern::dispatch"), "量子スケジューラ命令 (hadamard → measure → dispatch)");
+  ok(cmds.filter((c) => c.indexOf("Win::open") === 0).length >= 2 && cmds.includes("Win::tile"), "ウィンドウを開く命令 (Win::open / Win::tile)");
+  ok(cmds.filter((c) => c.indexOf("Proc::spawn") === 0).length >= 4, "プロセスを追記のみ台帳に積む (Proc::spawn)");
+  ok(call("osBadaSource", { version: 14 }) === bada, "Bada ソース生成は決定的");
+  ok(/Microsoft Windows ではありません/.test(bada), "ソースに正直な注記 (Microsoft Windows ではない)");
+  const customProc = call("osBadaSource", { version: 20, processes: ["winmgr", "shell", "net"] });
+  ok(/version   = 20/.test(customProc) && /"shell"/.test(customProc) && /"net"/.test(customProc), "バージョンとプロセス一覧を反映");
+
+  const g = call("generateQuantumOS", { version: 14 });
+  ok(g.html.indexOf("<!DOCTYPE html>") === 0 && /<\/html>\s*$/.test(g.html.trim()), "自己完結 HTML の骨格");
+  ok(g.html.indexOf("BadaOS 14") >= 0 && g.bada === bada, "題名と Bada ソースを含む");
+  ok(!/\bsrc\s*=\s*["']https?:/i.test(g.html) && !/href\s*=\s*["']https?:/i.test(g.html), "オフライン動作 (外部読み込みなし)");
+  ok(/openWindow/.test(g.html) && /taskbar/.test(g.html) && /startmenu/.test(g.html) && /量子スケジューラ/.test(g.html), "ウィンドウ・マネージャ / タスクバー / スタートメニュー / アプリ");
+  ok(g.html.indexOf("<" + "/script>") > 0 && (g.html.match(/<script/g) || []).length === 1, "生成 HTML に実体の </script> が 1 つ (壊れない)");
+  const v = call("verifyQuantumOS", g.html, g.bada);
+  ok(v.ok && v.checks.length >= 8 && v.checks.every((c) => c.ok), "量子OSの機械検証にすべて合格 (" + v.checks.length + " 項目)");
+  const badHtml = g.html.replace(/openWindow/g, "mkWin").replace(/taskbar/g, "dock").replace(/startmenu/g, "launcher");
+  ok(!call("verifyQuantumOS", badHtml, g.bada).ok, "検証器は壊れた (ウィンドウ・マネージャのない) デスクトップを検出する");
+  ok(!call("verifyQuantumOS", g.html, "Kern::boot 14\nnonsense <- (").ok, "検証器は実行できない Bada を検出する");
+  /* quantumos.js のソース自体に実体の </script> があってはならない (index.html に埋め込むため) */
+  ok(fs.readFileSync(path.join(root, "src/quantumos.js"), "utf8").indexOf("<" + "/script>") < 0, "quantumos.js のソースに実体の </script> がない (build.js の制約)");
+}
+
 section("ソースコード化 (思い → ソースコード)");
 {
   const cp = require("child_process");

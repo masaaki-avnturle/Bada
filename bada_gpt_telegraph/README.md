@@ -50,6 +50,24 @@ Artifacts のダウンロードには GitHub へのログインが必要です (
 3. ④ でアプリをプレビュー・操作し、**⬇ アプリ (HTML)**・**📦 ビルド一式 (ZIP)**・**📄 論文 PDF**・**📝 論文 Markdown** を保存。
 4. ZIP を GitHub リポジトリに置いて Actions を実行すると、**生成したアプリそのもの**の APK / EXE / AppImage・deb ができます。
 
+## 🖥 BadaOS 14 — Bada (量子プログラミング言語) で量子OSを生成する (カード ⑪)
+
+**正直な範囲 (重要):** これは **Microsoft Windows ではありません**。Windows / Windows 14 は Microsoft の製品で、本システムは
+それを複製・生成しません (Microsoft は「Windows 14」を出していません)。ここで作る **BadaOS 14** は独自の名前の、実際に
+ブラウザで動く**デスクトップ環境 (ウィンドウ・システム)** です。画面上のドラッグできる「ウィンドウ」がそのまま windows の意味で、
+ハードウェアを起動する OS カーネルではなく、量子スケジューラは重ね合わせ→測定の**モデル** (実行は古典的) です。
+
+- **Bada ソース** [`badaos14.bada`](os/badaos14.bada): ブート → プロセスを追記のみ台帳に積む (`Proc::spawn` / `Omega::push`) →
+  量子スケジューラ (`Qsched::hadamard` → `entangle` → `measure` → `Kern::dispatch`) → ウィンドウ・マネージャ (`Win::open` / `tile`)。
+  `BadaInterp` で実行でき、デスクトップのターミナルから走らせると**ソースがそのまま OS を駆動**します。
+- **デスクトップ環境** [`os/BadaOS-14.html`](os/BadaOS-14.html): ドラッグできるウィンドウ・タスクバー・スタートメニュー・時計と、
+  ターミナル (Bada)・量子スケジューラ・ファイル・メモ帳・設定のアプリ。オフラインで動き、データは端末内のみ。
+- **「製品向け」**: この BadaOS は Android / Windows / Linux / web の配布物に**同梱**され、インストールして起動できます。
+  チャットで「Windows 14 を作って」と言うと、BadaOS 14 を生成・起動します (正直な注記つき)。
+
+生成・検証は [`src/quantumos.js`](src/quantumos.js)、書き出しは `node bada_gpt_telegraph/tools/osgen.js`、仕様は
+[`os/BadaOS-14_spec.pdf`](os/BadaOS-14_spec.pdf)。機械検証 8 項目 + 単体テスト 16 項目に合格します。
+
 ## 📒 第 2 版: 会話台帳 — 続けて話すほど仕様が研ぎ澄まされる (ChatGPT のように)
 
 チャットに**追記のみの会話台帳** ([`src/ledger.js`](src/ledger.js)) を置きました。「読んだ本を管理したい」→「検索も足して」→
@@ -217,7 +235,8 @@ Actions の監視は、偽の GitHub API を注入した単体テストと、API
 
 ```sh
 node bada_gpt_telegraph/tools/build.js              # src/ → index.html (CI は --check で一致を検査)
-node bada_gpt_telegraph/tools/engine-test.js        # 単体テスト 257 件
+node bada_gpt_telegraph/tools/engine-test.js        # 単体テスト 273 件
+node bada_gpt_telegraph/tools/osgen.js              # BadaOS 14 を os/ に書き出す (量子OS)
 node bada_gpt_telegraph/tools/evolve-eval.js        # 第 2 版 (会話台帳) の多ターン評価 (16 対話)
 node bada_gpt_telegraph/tools/evaluate.js           # 論文 7.2 の評価 (--heldout で 7.3)
 cd bada_gpt_telegraph/app/electron && npm install && npm start   # デスクトップ版 (要 ../www/index.html)
@@ -231,6 +250,7 @@ bada_gpt_telegraph/
 │   ├── phasecore.js        ← 位相核 (文献の検証できる数理: 位相融合・大域的部分積分・N(T)・e^{iβH}・標識表)
 │   ├── comprehend.js       ← 全体把握
 │   ├── ledger.js           ← 会話台帳 (追記のみの TupleSpace → 投影 = いまの仕様) — 第 2 版
+│   ├── quantumos.js        ← BadaOS 14 (Bada → BadaInterp → 自己完結デスクトップ環境) — カード ⑪
 │   ├── silent.js           ← サイレント・トーク (非言語 → トランスフォーマー → latent → 文章・画像・Bada・チャネルの位相融合)
 │   ├── telephacy.js        ← Ω-Telephacy (無音の口形 viseme 認識・辞書・共鳴 7 帯・Jones 熱経路・イメージ入力・チャット)
 │   ├── bio.js              ← 体のサイン (本人の PPG 心拍・呼吸 → 気分の tone アトムのみ)
@@ -240,9 +260,10 @@ bada_gpt_telegraph/
 │   ├── generate.js         ← 14 部品・HTML 組み立て・検証
 │   ├── paper.js            ← 論文・ビルド一式・Claude (任意)
 │   ├── ui.js / shell.html  ← 画面
-├── tools/                  ← build.js / engine-test.js / evaluate.js / evolve-eval.js (多ターン評価)
+├── tools/                  ← build.js / engine-test.js / evaluate.js / evolve-eval.js / osgen.js (BadaOS)
 ├── app/electron/           ← Windows EXE / Linux AppImage・deb
 ├── app/cordova/config.xml  ← Android APK
+├── os/                     ← BadaOS 14 (BadaOS-14.html・badaos14.bada・仕様 PDF)
 └── paper/                  ← 論文 2 本 (システム論文・進化論文, Markdown / PDF) と references/ (取り込んだ文献 17 本)
 ```
 

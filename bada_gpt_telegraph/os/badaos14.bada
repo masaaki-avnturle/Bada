@@ -1,0 +1,55 @@
+# badaos14.bada — BadaOS 14: 量子スケジュール式デスクトップ環境 (Bada)
+# BadaInterp で実行できます。これは概念実装であり、ハードウェアを起動する OS ではありません。
+# Microsoft Windows ではありません (独自の BadaOS)。画面の「ウィンドウ」がそのまま windows です。
+
+set version   = 14
+set qubits    = 3        # 2^3 = 8 スケジューラ・スロット (重ね合わせ)
+set tick      = 0
+
+# ── ブート ──
+Kern::boot version
+Kern::seed qubits
+print "BadaOS 14 — quantum-scheduled desktop (concept, Bada)"
+
+# ── 追記のみのプロセス台帳 (TupleSpace: 事実は積み上がるだけ) ──
+set proc_0 = 1
+proc_0 <- "winmgr"
+Proc::spawn proc_0
+Omega::push proc_0 as process
+set proc_1 = 2
+proc_1 <- "desktop"
+Proc::spawn proc_1
+Omega::push proc_1 as process
+set proc_2 = 3
+proc_2 <- "terminal"
+Proc::spawn proc_2
+Omega::push proc_2 as process
+set proc_3 = 4
+proc_3 <- "qsched"
+Proc::spawn proc_3
+Omega::push proc_3 as process
+set proc_4 = 5
+proc_4 <- "files"
+Proc::spawn proc_4
+Omega::push proc_4 as process
+set proc_5 = 6
+proc_5 <- "clock"
+Proc::spawn proc_5
+Omega::push proc_5 as process
+
+# ── 量子スケジューラ: 準備完了プロセスを重ね合わせ、測定で 1 つに収束して dispatch ──
+Qsched::reset qubits
+Qsched::hadamard qubits     # 等重ね合わせ (全プロセスが同じ確率)
+Qsched::entangle            # 優先度をベル状態風に結合 (零は保存する位相)
+Qsched::measure             # 収束 → 走らせるプロセスを 1 つ選ぶ
+Kern::dispatch
+
+# ── ウィンドウ・マネージャ (画面上の windows を開く) ──
+Win::open "terminal"
+Win::open "qsched"
+Win::open "files"
+Win::focus "terminal"
+Win::tile
+
+Kern::idle
+print "ready."

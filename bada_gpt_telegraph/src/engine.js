@@ -269,7 +269,7 @@ BadaInterp.prototype.exec = function (line) {
     this.out.push("Ω::push " + (m[2] || "node") + " (Ξ=" + node.value.toFixed(4) + ")"); return;
   }
   if ((m = line.match(/^print\s+(.+)$/))) { this.out.push(String(this.valOf(this.evalExpr(m[1])))); return; }
-  if ((m = line.match(/^(Tele|GPT)::(\w+)(?:\s+(.+))?$/))) {
+  if ((m = line.match(/^([A-Za-z]\w*)::(\w+)(?:\s+(.+))?$/))) {
     var arg = m[3] ? m[3].trim() : null;
     var val = arg != null ? this.valOf(this.evalExpr(arg)) : null;
     this.out.push(m[1] + "::" + m[2] + (arg != null ? " " + arg : ""));

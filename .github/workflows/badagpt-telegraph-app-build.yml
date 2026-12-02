@@ -47,6 +47,10 @@ jobs:
         run: node bada_gpt_telegraph/tools/build.js --check
       - name: Engine tests (telegraph / FSK / comprehension / generation / verification / paper / packaging / Claude)
         run: node bada_gpt_telegraph/tools/engine-test.js
+      - name: BadaOS is generated from src/ and verified
+        run: |
+          node bada_gpt_telegraph/tools/osgen.js
+          git diff --exit-code bada_gpt_telegraph/os/BadaOS-14.html bada_gpt_telegraph/os/badaos14.bada
 
   android-apk:
     runs-on: ubuntu-latest
@@ -187,6 +191,7 @@ jobs:
           cp bada_gpt_telegraph/paper/BadaGPT_Evolution_v23_paper.pdf dist/
           cp bada_gpt_telegraph/paper/BadaGPT_Evolution_v23_paper.md dist/
           mkdir -p dist/references && cp bada_gpt_telegraph/paper/references/*.pdf dist/references/
+          mkdir -p dist/BadaOS && cp bada_gpt_telegraph/os/BadaOS-14.html bada_gpt_telegraph/os/badaos14.bada bada_gpt_telegraph/os/BadaOS-14_spec.pdf bada_gpt_telegraph/os/BadaOS-14_spec.md dist/BadaOS/
           cat > dist/README.txt <<'TXT'
           BadaGPT電信 — 全プラットフォームのビルド一式 (GitHub Actions アーティファクト)
 
@@ -199,6 +204,9 @@ jobs:
             BadaGPT_Telegraph_paper.pdf / .md       システム論文
             BadaGPT_Evolution_v23_paper.pdf / .md   進化論文 (第 2 版 会話台帳の実装・評価と第 3〜23 版の梯子)
             references/                             取り込んだ山口フレームワークの文献 17 本 (PDF)
+            BadaOS/BadaOS-14.html                   BadaOS 14 — Bada で生成した量子スケジュール式デスクトップ環境 (ブラウザで開く)
+            BadaOS/badaos14.bada                    量子OSの Bada ソース (BadaInterp で実行できる)
+            BadaOS/BadaOS-14_spec.pdf / .md         BadaOS 14 の仕様と正直な範囲 (Microsoft Windows ではありません)
 
           思考入力 (文章・音声・FSK 電信・描いた動き・本人の体のサイン) から依頼の全体を捉えて
           アプリ・ソースコード・論文を錬成します。脳の信号は読み取りません。
@@ -230,7 +238,8 @@ jobs:
             | Windows 10 / 11 | `BadaGPTTelegraph-*-x64.exe` (インストーラ) / `BadaGPTTelegraph-*-portable.exe` (インストール不要) |
             | Linux | `BadaGPTTelegraph-*-x86_64.AppImage` (実行権限を付けて起動) / `BadaGPTTelegraph-*-amd64.deb` |
             | ブラウザ | `BadaGPTTelegraph-web.html` (ダブルクリックで起動) |
-            | 論文 | `BadaGPT_Telegraph_paper.pdf` / `.md` (システム論文), `BadaGPT_Evolution_v23_paper.pdf` / `.md` (進化論文) |
+            | BadaOS 14 | `BadaOS-14.html` (Bada で生成した量子デスクトップ環境・Microsoft Windows ではありません) / `badaos14.bada` (量子OSの Bada ソース) |
+            | 論文 | `BadaGPT_Telegraph_paper.pdf` / `.md` (システム論文), `BadaGPT_Evolution_v23_paper.pdf` / `.md` (進化論文), `BadaOS-14_spec.pdf` / `.md` (BadaOS 仕様) |
 
             commit ${{ github.sha }}
           files: |
@@ -241,3 +250,7 @@ jobs:
             dist/*.html
             dist/*.pdf
             dist/*.md
+            dist/BadaOS/BadaOS-14.html
+            dist/BadaOS/badaos14.bada
+            dist/BadaOS/BadaOS-14_spec.pdf
+            dist/BadaOS/BadaOS-14_spec.md

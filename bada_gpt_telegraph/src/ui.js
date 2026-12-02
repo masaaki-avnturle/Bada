@@ -549,6 +549,14 @@
   async function chatHandle(text, src) {
     if (chatBusy) return;
     chatAdd("me", text, src || "文字");
+    /* OS 生成の要望 (Windows / BadaOS / 量子OS) は BadaOS カードへ (honest banner つき) */
+    if (/(windows|ウィンドウズ|badaos|bada\s*os|量子\s*os|オペレーティング)/i.test(text) && /(作|つく|生成|ほし|欲し|build|make|create|起動|ください|して)/i.test(text)) {
+      var mv = text.match(/(?:windows|badaos|os)\s*(\d{1,2})/i); var ver = mv ? +mv[1] : 14;
+      chatAdd("bot", "これは Microsoft Windows ではありません。独自の BadaOS " + ver + " (Bada で書いた量子スケジュール式デスクトップ環境) を生成して、下の ⑪ で起動します。ハードウェアを起動する OS ではなく、ブラウザで動く概念実装です。");
+      var r = genBadaOS({ version: ver, scroll: true });
+      chatAdd("bot", "BadaOS " + ver + " を生成しました。検証 " + (r.ver.ok ? "合格" : "要確認") + " / Bada ソース " + r.bada.split("\n").length + " 行 / " + Math.round(utf8(r.html).length / 1024) + " KB。⑪ のプレビューで動きます。「🖥 新しいタブで起動」で全画面、「⤓」でソースと HTML を保存できます。");
+      return;
+    }
     var route = chatRoute(text, conv.turns() > 0);
     if (route.intent === "forge" || route.intent === "refine") {
       chatBusy = true; var thinking = chatAdd("bot", route.intent === "refine" ? "台帳に積んで、仕様を研ぎ澄まします…" : "承知しました。全体を把握して錬成します…");
@@ -1039,4 +1047,32 @@
       lastSilent.imagery.map(function (s, i) { return '<g transform="translate(0,' + (i * 160) + ')">' + s.replace(/<\/?svg[^>]*>/g, "") + "</g>"; }).join("") + "</svg>";
     report(saveBytes(sfile() + "-imagery.svg", utf8(svg), "image/svg+xml"));
   };
+
+  /* ═════════════ ⑪ BadaOS — Bada で量子OSを生成 ═════════════ */
+  var lastOS = null;
+  function genBadaOS(opts) {
+    opts = opts || {};
+    var ver = Math.max(1, Math.min(99, opts.version || +$("os-ver").value || 14));
+    var g = generateQuantumOS({ version: ver, theme: { mode: LS.get("theme", "dark") === "light" ? "light" : "dark", accent: "#4f8cff" } });
+    var v = verifyQuantumOS(g.html, g.bada);
+    lastOS = { html: g.html, bada: g.bada, version: ver, ver: v };
+    $("os-ver").value = ver;
+    Array.prototype.forEach.call(document.querySelectorAll(".osv"), function (e) { e.textContent = ver; });
+    $("os-out").classList.remove("hidden");
+    $("os-state").innerHTML = "BadaOS " + ver + " を Bada ソースから生成しました。検証 <b style=\"color:" + (v.ok ? "#3ccf7a" : "#f3c56b") + "\">" + (v.ok ? "合格" : "要確認") + "</b> · " + Math.round(utf8(g.html).length / 1024) + " KB · Bada " + g.bada.split("\n").length + " 行。";
+    $("os-checks").innerHTML = v.checks.map(function (c) { return "<tr><td class=\"" + (c.ok ? "ok" : "ng") + "\">" + (c.ok ? "✓" : "✗") + "</td><td>" + escapeHtml(c.name) + "</td><td class=\"muted\">" + escapeHtml(c.detail) + "</td></tr>"; }).join("");
+    $("os-bada").textContent = g.bada;
+    $("os-frame").srcdoc = g.html;
+    if (opts.scroll) $("os-out").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    return { html: g.html, bada: g.bada, ver: v };
+  }
+  $("os-gen").onclick = function () { genBadaOS({}); };
+  $("os-open").onclick = function () {
+    if (!lastOS) return;
+    var w = window.open("", "_blank");
+    if (w) { w.document.open(); w.document.write(lastOS.html); w.document.close(); }
+    else report(saveBytes("BadaOS-" + lastOS.version + ".html", utf8(lastOS.html), "text/html"));
+  };
+  $("os-dl-html").onclick = function () { if (lastOS) report(saveBytes("BadaOS-" + lastOS.version + ".html", utf8(lastOS.html), "text/html")); };
+  $("os-dl-bada").onclick = function () { if (lastOS) report(saveBytes("badaos" + lastOS.version + ".bada", utf8(lastOS.bada), "text/plain")); };
 })();
