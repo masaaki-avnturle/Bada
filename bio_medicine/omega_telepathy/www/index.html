@@ -1,181 +1,501 @@
 <!DOCTYPE html>
 <!--
-  Ω-Telepathy — 概念BCI「思考タイピング」シミュレータ (シミュレーション/アート・非医療・非読心)
+  Ω-Telepathy (間接観測版) — Γ大域的部分積分多様体 → 熱流 → Jones多項式 → 思考入力
   Masaaki Yamaguchi / Bada — bio_medicine/omega_telepathy
 
-  Neuralink の "Telepathy"(思考でカーソル/入力を操作する脳-コンピュータ・インターフェース)の
-  「概念」に着想した、教育/アートのシミュレータ。実際の脳信号は使わず、ドウェル(注視/ホバー)を
-  神経意図の代理入力とし、未知事前エンジンで「意図」を復号・予測して入力を加速する。
+  連鎖(すべて概念シミュレーション):
+    (1) analyze/GammaFunction.pdf の Γ大域的部分積分多様体 ∫Γ(γ)′dx_m = 2e^{−x log x} を
+        熱伝導率 k(r)=k₀(½+½e^{−κ·r log r}) として空間変調する。
+    (2) 合成した体/脳ファントム上で熱伝導方程式 ∂T/∂t=∇·(k∇T)+S を陽解法で解く(対象者モデルへの適応)。
+    (3) 熱流束 q=−k∇T のストリームラインを n 本追跡し、その交差を組紐語 σ_i^{±1} として抽出する。
+    (4) 組紐閉包の Kauffman ブラケット ⟨L⟩ を状態和で計算し、ねじれ数で正規化して Jones 多項式 V(t) に行き着く。
+    (5) Jones 不変量の係数シグネチャを決定論エンジンで「思考入力」= 言語(語)+イメージ(グリフ)へ復号する。
+    (6) 任意の「疑似サーモ(赤外線カメラ+温度計の模擬)」を間接観測チャネルとし、観測が熱源を揺らして
+        復号を間接的に左右する。直接の神経計測(直接測定不能)を回避した間接 Ω-Telepathy の演出。
 
-  ⚠⚠ 重要 ⚠⚠
-  本アプリは脳インプラントでも本物のBCIでもありません。思考を読み取らず、送信もしません。
-  Neuralink 社とは無関係で、その商標・製品ではありません。医療用途には使えません。
-  すべては通常入力(マウス/ホバー)と決定論的エンジンによるシミュレーションです。
+  ⚠⚠ シミュレーション/アート・非医療・非読心 ⚠⚠
+  - 脳インプラントでも本物のBCIでもありません。思考を読み取らず、送信もしません。
+  - 実在の人体温度は計測しません(合成ファントム上の数値計算)。普通のカメラ/本アプリは温度を測れません
+    — 疑似サーモは明るさ+動きエネルギーの疑似カラー化で、実温度ではありません。
+  - 医療・診断・意思決定には使えません。Neuralink 社とは無関係です。
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
-<title>Ω-Telepathy (概念BCIシミュレータ)</title>
+<title>Ω-Telepathy (間接観測版)</title>
 <style>
-  :root{--bg:#04060a;--panel:#0a0e16;--panel2:#0d1320;--line:#1b2638;--gold:#c8a44a;--cyan:#40b8c0;--violet:#9060d0;--txt:#e6ecf5;--dim:#8794a8;--good:#48c08a;--mono:Consolas,Menlo,monospace}
-  *{box-sizing:border-box}html,body{margin:0;height:100%}
-  body{background:radial-gradient(1000px 700px at 50% -10%,#0a1222,#04060a);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Meiryo,sans-serif;min-height:100%}
-  header{padding:14px 16px 6px;text-align:center}h1{margin:0;font-size:20px}h1 .om{color:var(--gold)}
+  :root{--bg:#04060a;--panel:#0a0e16;--panel2:#0d1320;--line:#1b2638;--gold:#c8a44a;--cyan:#40b8c0;--violet:#9060d0;--txt:#e6ecf5;--dim:#8794a8;--good:#48c08a;--bad:#d0506a;--mono:Consolas,Menlo,monospace}
+  *{box-sizing:border-box}html,body{margin:0;min-height:100%}
+  body{background:radial-gradient(1100px 700px at 50% -10%,#0a1222,#04060a);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Meiryo,sans-serif;line-height:1.5}
+  header{padding:14px 16px 6px;text-align:center}h1{margin:0;font-size:21px}h1 .om{color:var(--gold)}
   .sub{color:var(--dim);font-size:12px;margin-top:2px}
-  .disc{margin:10px 12px 0;padding:9px 12px;border:1px solid #5a3a12;background:#1a1304;border-radius:8px;color:#e0b020;font-size:11.5px;line-height:1.5}
-  main{max-width:640px;margin:0 auto;padding:12px}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
-  .card h3{margin:0 0 8px;font-size:13px;color:var(--gold)}
-  #msg{width:100%;min-height:46px;background:#06090f;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:20px;font-family:var(--mono);color:var(--cyan);word-break:break-all}
-  .kbd{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:10px}
-  .key{position:relative;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;background:#0d1320;border:1px solid var(--line);border-radius:8px;font-size:16px;font-family:var(--mono);cursor:pointer;user-select:none;overflow:hidden}
-  .key.pred{border-color:var(--cyan);color:var(--cyan)}
-  .key .fill{position:absolute;left:0;bottom:0;width:100%;background:rgba(200,164,74,.35);height:0%}
-  .key.wide{grid-column:span 2}
-  .sugg{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-  .chip{background:#0e1626;border:1px solid var(--line);border-radius:14px;padding:5px 12px;cursor:pointer;font-family:var(--mono);font-size:14px}
-  .chip:hover{border-color:var(--cyan);color:var(--cyan)}
-  canvas{width:100%;height:90px;background:#05070d;border:1px solid var(--line);border-radius:8px;display:block}
-  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-  button{background:linear-gradient(180deg,#1a2740,#0e1626);color:var(--gold);border:1px solid var(--gold);border-radius:9px;padding:9px 13px;cursor:pointer;font-weight:700;font-size:13px}
-  button.sec{color:var(--cyan);border-color:var(--cyan)}
-  label{font-size:12px;color:var(--dim)}
+  .eq{font-family:var(--mono);color:var(--cyan);font-size:11.5px;margin-top:6px;word-break:break-word}
+  .disc{margin:10px 14px 0;padding:9px 12px;border:1px solid #5a3a12;background:#1a1304;border-radius:8px;color:#e0b020;font-size:11.5px;line-height:1.5}
+  main{display:flex;gap:16px;flex-wrap:wrap;max-width:1180px;margin:0 auto;padding:14px 16px 46px}
+  .col{flex:1;min-width:300px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px;margin-bottom:13px}
+  .card h3{margin:0 0 9px;font-size:13px;color:var(--gold);border-bottom:1px solid var(--line);padding-bottom:6px}
+  canvas{background:#000;border:1px solid var(--line);border-radius:8px;display:block;width:100%;height:auto;image-rendering:pixelated}
+  canvas.vec{image-rendering:auto}
+  label{display:block;font-size:12px;color:var(--dim);margin:9px 0 4px}
+  input[type=range]{width:100%}
+  select{width:100%;background:#06090f;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:7px}
   .val{color:var(--cyan);font-family:var(--mono)}
-  .stat{font-family:var(--mono);font-size:12px;color:var(--dim)}
-  footer{color:var(--dim);font-size:11px;padding:12px;text-align:center;border-top:1px solid var(--line)}
+  button{background:linear-gradient(180deg,#1a2740,#0e1626);color:var(--gold);border:1px solid var(--gold);border-radius:9px;padding:10px 14px;cursor:pointer;font-weight:700;font-size:13px;margin-top:10px;width:100%}
+  button.sec{color:var(--cyan);border-color:var(--cyan)}
+  .cap{font-size:11px;color:var(--dim);text-align:center;margin-top:5px}
+  .stat{display:flex;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:12px;padding:3px 0;border-bottom:1px solid var(--line)}
+  .stat b{color:var(--txt)}
+  code{font-family:var(--mono);color:var(--violet)}
+  .poly{font-family:var(--mono);font-size:12px;color:var(--cyan);background:#06090f;border:1px solid var(--line);border-radius:7px;padding:8px;word-break:break-all;margin-top:6px}
+  .think{font-size:34px;font-family:var(--mono);color:var(--gold);text-align:center;padding:10px;min-height:54px;letter-spacing:2px}
+  .glyphs{font-size:30px;text-align:center;letter-spacing:8px;min-height:40px}
+  .conf{height:10px;background:#06090f;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-top:6px}
+  .conf > i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--gold));width:0%}
+  footer{color:var(--dim);font-size:11px;padding:14px;text-align:center;border-top:1px solid var(--line)}
+  .pipe{display:flex;flex-wrap:wrap;gap:4px;font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-top:4px;justify-content:center}
+  .pipe span{background:#0d1320;border:1px solid var(--line);border-radius:10px;padding:2px 7px}
+  .pipe span.on{color:var(--cyan);border-color:var(--cyan)}
 </style>
 </head>
 <body>
 <header>
-  <h1><span class="om">Ω</span>-Telepathy</h1>
-  <div class="sub">概念BCI「思考タイピング」シミュレータ — Yamaguchi Theory / Bada</div>
+  <h1><span class="om">Ω</span>-Telepathy — 間接観測版</h1>
+  <div class="sub">Γ Global Partial-Integration Manifold → Heat Flux → Jones Polynomial → Thought Input · Bada/bio_medicine</div>
+  <div class="eq">k(r)=k₀(½+½e<sup>−κ·r log r</sup>) · ∂T/∂t=∇·(k∇T)+S · q=−k∇T · ⟨L⟩=ΣA<sup>a−b</sup>δ<sup>|s|−1</sup> · V(t)=(−A)<sup>−3w</sup>⟨L⟩|<sub>A=t<sup>−1/4</sup></sub></div>
+  <div class="pipe" id="pipe">
+    <span data-k="gamma">Γ多様体</span><span data-k="heat">熱伝導</span><span data-k="flux">熱流束</span>
+    <span data-k="braid">組紐抽出</span><span data-k="jones">Jones多項式</span><span data-k="decode">思考入力</span>
+  </div>
 </header>
-<div class="disc">
-  ⚠ <b>シミュレーション/アート・非医療・非読心</b>:
-  脳インプラントでも本物のBCIでもありません。<b>思考の読取・送信は行いません</b>。Neuralink社とは無関係です。
-  ホバー/注視(ドウェル)を神経意図の<b>代理入力</b>とし、エンジンが「意図」を復号・予測する概念デモです。
-</div>
+<div class="disc">⚠ <b>シミュレーション/アート・非医療・非読心</b>:
+  合成ファントム上で熱伝導を解き、熱流束ストリームラインの交差から <b>Jones 多項式</b>を計算し、その不変量を
+  決定論エンジンで「思考入力(語＋イメージ)」へ<b>間接復号</b>します。<b>思考は読み取らず、送信もしません</b>。
+  <b>実温度は測りません</b>(疑似サーモは明るさ/動きの疑似カラー化)。Neuralink 社とは無関係。</div>
 
 <main>
-  <div class="card">
-    <h3>🧠 意図デコード（思考タイピング）</h3>
-    <div id="msg"></div>
-    <div class="sugg" id="sugg"></div>
-    <div class="kbd" id="kbd"></div>
-    <div class="row" style="margin-top:10px">
-      <label>ドウェル時間: <span class="val" id="dwell_v">0.8</span>秒</label>
-      <input type="range" id="dwell" min="3" max="20" value="8" style="flex:1"/>
-      <button class="sec" id="clear">クリア</button>
+  <!-- 左: 設定 + 間接観測 -->
+  <div class="col" style="flex:0 0 280px">
+    <div class="card">
+      <h3>① 対象者モデル & Γ設定</h3>
+      <label>対象ファントム</label>
+      <select id="phantom"><option value="brain">脳断面 (大脳基底核が熱源)</option><option value="torso">体幹断面 (体幹コアが熱源)</option></select>
+      <label>Γ熱核 κ (大域的多様体): <span class="val" id="kappa_v">1.00</span></label>
+      <input type="range" id="kappa" min="0" max="250" value="100"/>
+      <label>拡散ステップ: <span class="val" id="steps_v">170</span></label>
+      <input type="range" id="steps" min="40" max="420" step="10" value="170"/>
+      <label>熱流ストランド本数 n (組紐の鎖): <span class="val" id="nstr_v">4</span></label>
+      <input type="range" id="nstr" min="3" max="6" value="4"/>
+      <label>交差上限 m (状態和 2<sup>m</sup>): <span class="val" id="mx_v">9</span></label>
+      <input type="range" id="mx" min="4" max="11" value="9"/>
+      <button id="run">▶ 熱を解いて Jones→思考入力を復号</button>
+      <div class="cap" id="status">準備完了</div>
     </div>
-    <div class="stat" id="decstat" style="margin-top:6px">キーにカーソルを重ねると意図が蓄積し、満ちると確定します。青枠=エンジン予測</div>
+    <div class="card">
+      <h3>⑥ 間接観測 (任意・疑似サーモ)</h3>
+      <button class="sec" id="cam">📷 赤外線カメラ(模擬)で観測</button>
+      <video id="video" playsinline style="display:none"></video>
+      <canvas id="thermcam" width="240" height="180"></canvas>
+      <div class="cap">実温度ではありません。明るさ+動きエネルギーの疑似カラー化=温度計の模擬。<br>観測ONのとき、ホットスポットが熱源を間接的に揺らします(直接計測の回避)。</div>
+    </div>
   </div>
 
-  <div class="card">
-    <h3>📡 ニューラル・ラスター（意図信号の可視化・アート）</h3>
-    <canvas id="raster" width="600" height="90"></canvas>
-    <div class="stat">現在の意図語をエンジンが決定論的にスパイク列へ符号化した可視化です（実際の脳波ではありません）。</div>
+  <!-- 中: 熱場 + 結び目 -->
+  <div class="col">
+    <div class="card">
+      <h3>②③ 熱エネルギー流 (対象者に適応)</h3>
+      <canvas id="field" width="180" height="180"></canvas>
+      <div class="cap">色=温度場 T ／ 白線=熱流束 q=−k∇T ストリームライン ／ 黄=組紐に供する n 本のストランド</div>
+    </div>
+    <div class="card">
+      <h3>③④ 組紐 → 結び目図 (Jonesへ)</h3>
+      <canvas id="braid" class="vec" width="320" height="200"></canvas>
+      <div class="cap">熱流ストランドの交差を組紐語 σ<sub>i</sub><sup>±1</sup> として抽出(上=赤=高温が上越え)。これを閉じて Jones を計算。</div>
+    </div>
   </div>
 
-  <div class="card">
-    <h3>🔁 思考コーデック（符号化→復号 の同一端末デモ）</h3>
-    <div class="row">
-      <label>送信語:</label> <span class="val" id="txword">—</span>
-      <button id="transmit">符号化して送信(自己受信)</button>
+  <!-- 右: Jones + 思考入力 -->
+  <div class="col">
+    <div class="card">
+      <h3>④ Jones 不変量</h3>
+      <div class="stat"><span>組紐語</span><b id="s_word">—</b></div>
+      <div class="stat"><span>鎖数 n / 交差 |s| / ねじれ w</span><b id="s_nsw">—</b></div>
+      <div class="stat"><span>Kauffman ⟨L⟩ (A)</span></div>
+      <div class="poly" id="s_bracket">—</div>
+      <div class="stat" style="margin-top:6px"><span>Jones V(t)=(−A)<sup>−3w</sup>⟨L⟩</span></div>
+      <div class="poly" id="s_jones">—</div>
+      <div class="stat"><span>|V| @ |A|=1 (共鳴強度)</span><b id="s_mag">—</b></div>
     </div>
-    <div class="stat" id="rxstat" style="margin-top:6px">現在の入力語を符号化し、同じ端末で復号して一致率を表示します（脳間送信ではありません）。</div>
+    <div class="card">
+      <h3>⑤ 思考入力 (言語＋イメージの感応)</h3>
+      <div class="think" id="think">—</div>
+      <div class="glyphs" id="glyphs">—</div>
+      <div class="stat"><span>デコード信頼度</span><b id="s_conf">—</b></div>
+      <div class="conf"><i id="confbar"></i></div>
+      <div class="stat" style="margin-top:8px"><span>ニューラル・ラスター(語→スパイク列・アート)</span></div>
+      <canvas id="raster" width="600" height="80" class="vec" style="height:80px;margin-top:6px"></canvas>
+      <div class="cap">Jones 係数シグネチャ→決定論エンジン→語彙・グリフへ写像。脳波でも読心でもありません。</div>
+    </div>
   </div>
 </main>
-<footer>Ω-Telepathy · © 2025 Masaaki Yamaguchi · Bada / bio_medicine · シミュレーション/アート・非医療・非読心 · Neuralink社と無関係</footer>
+<footer>Ω-Telepathy (間接観測版) · © 2025 Masaaki Yamaguchi · Bada / bio_medicine · シミュレーション/アート・非医療・非読心 · Neuralink社と無関係</footer>
 
 <script>
 "use strict";
-/* ===== 未知事前エンジン ===== */
+/* ========================================================================
+   (1) Γ大域的部分積分多様体 → 熱伝導率変調
+   ======================================================================== */
+var N=90;
+function gammaKernel(x,k){if(x<=0)return 1;return Math.exp(-k*x*Math.log(x+1e-9));}
+function inEll(x,y,cx,cy,a,b){var dx=(x-cx)/a,dy=(y-cy)/b;return dx*dx+dy*dy<=1;}
+var camSeed=null; // 間接観測で注入される源の揺らぎ(Float32Array N*N) or null
+
+function phantom(name,kappa){
+ var inside=new Float32Array(N*N),src=new Float32Array(N*N),cond=new Float32Array(N*N);
+ for(var j=0;j<N;j++)for(var i=0;i<N;i++){
+  var X=2*(i+.5)/N-1,Y=1-2*(j+.5)/N,id=j*N+i,ins=0,s=0,c=0;
+  if(name==="brain"){
+   if(inEll(X,Y,0,0,0.78,0.9)){ins=1;c=1;}
+   if(inEll(X,Y,-0.16,0.28,0.10,0.16)||inEll(X,Y,0.16,0.28,0.10,0.16))c=0.5; // 側脳室(低伝導)
+   if(inEll(X,Y,-0.12,0.06,0.09,0.11)||inEll(X,Y,0.12,0.06,0.09,0.11))s=1.0; // 大脳基底核(熱源)
+   if(inEll(X,Y,0,-0.02,0.05,0.07))s=0.6; // 視床
+  } else {
+   if(inEll(X,Y,0,0,0.85,0.68)){ins=1;c=1;}
+   if(inEll(X,Y,0,-0.02,0.30,0.26))s=1.0; // 体幹コア
+  }
+  var r=Math.sqrt(X*X+Y*Y);
+  var kmod=0.5+0.5*gammaKernel(r+0.12,kappa); // Γ多様体で伝導変調
+  if(camSeed&&ins)s=Math.min(1.4,s+camSeed[id]); // (6) 間接観測が熱源を揺らす
+  inside[id]=ins;src[id]=s;cond[id]=ins?c*kmod:0;
+ }
+ return {inside:inside,src:src,cond:cond};
+}
+
+/* ========================================================================
+   (2) 熱伝導方程式 陽解法 (可変伝導・面伝導は調和平均)
+   ======================================================================== */
+function solveHeat(ph,steps){
+ var T=new Float32Array(N*N),k=ph.cond,S=ph.src,ins=ph.inside,dt=0.18;
+ for(var it=0;it<steps;it++){
+  var Tn=new Float32Array(N*N);
+  for(var j=1;j<N-1;j++)for(var i=1;i<N-1;i++){var id=j*N+i;
+   if(!ins[id]){Tn[id]=0;continue;}
+   var kC=k[id];
+   function face(a){return 2*kC*k[a]/(kC+k[a]+1e-6);}
+   var l=id-1,r=id+1,u=id-N,d=id+N;
+   var flux=face(l)*(T[l]-T[id])+face(r)*(T[r]-T[id])+face(u)*(T[u]-T[id])+face(d)*(T[d]-T[id]);
+   Tn[id]=T[id]+dt*(flux+S[id]*0.5)-dt*0.02*T[id];
+  }
+  T=Tn;
+ }
+ return T;
+}
+function Tat(T,x,y){ // バイリニア
+ var i=Math.max(0,Math.min(N-1.001,x)),j=Math.max(0,Math.min(N-1.001,y));
+ var i0=i|0,j0=j|0,fx=i-i0,fy=j-j0;
+ var a=T[j0*N+i0],b=T[j0*N+i0+1],c=T[(j0+1)*N+i0],d=T[(j0+1)*N+i0+1];
+ return a*(1-fx)*(1-fy)+b*fx*(1-fy)+c*(1-fx)*fy+d*fx*fy;
+}
+function gradAt(T,x,y){var h=1.0;return [(Tat(T,x+h,y)-Tat(T,x-h,y))*0.5,(Tat(T,x,y+h)-Tat(T,x,y-h))*0.5];}
+function grad(T,i,j){
+ var l=T[j*N+Math.max(0,i-1)],r=T[j*N+Math.min(N-1,i+1)],u=T[Math.max(0,j-1)*N+i],d=T[Math.min(N-1,j+1)*N+i];
+ return [(r-l)*0.5,(d-u)*0.5];
+}
+
+/* ========================================================================
+   (3) 熱流ストランド n 本を深さ方向に追跡 → 交差を組紐語へ
+   ======================================================================== */
+function insideRowSpan(ins,j){var a=-1,b=-1;for(var i=0;i<N;i++){if(ins[j*N+i]){if(a<0)a=i;b=i;}}return [a,b];}
+function traceStrands(T,ins,n){
+ // 内部の縦範囲を求める
+ var jTop=-1,jBot=-1;for(var j=0;j<N;j++){var sp=insideRowSpan(ins,j);if(sp[0]>=0){if(jTop<0)jTop=j;jBot=j;}}
+ if(jTop<0)return {traj:[],jTop:0,jBot:0};
+ jTop+=2;jBot-=2;if(jBot<=jTop){jBot=jTop+1;}
+ var span=insideRowSpan(ins,(jTop+jBot>>1)),x0=span[0]+1.5,x1=span[1]-1.5;if(x1<=x0){x0=span[0];x1=span[1];}
+ var X=[];for(var s=0;s<n;s++)X[s]=x0+(x1-x0)*(s+0.5)/n;
+ var traj=[];for(var s2=0;s2<n;s2++)traj[s2]=[];
+ // 温度最大値(正規化用)
+ var Tmax=1e-6;for(var q=0;q<N*N;q++)if(ins[q]&&T[q]>Tmax)Tmax=T[q];
+ for(var jj=jTop;jj<=jBot;jj++){
+  // この深さの「熱中心」cx = Σ x·T / Σ T (熱流束の収束点) と平均温度
+  var sp2=insideRowSpan(ins,jj);
+  var num=0,den=0,trow=0,tc=0;
+  for(var ix=0;ix<N;ix++){var idr=jj*N+ix;if(ins[idr]){var w=T[idr];num+=ix*w;den+=w;trow+=T[idr];tc++;}}
+  var cx=den>1e-6?num/den:(sp2[0]+sp2[1])/2, Trow=tc?trow/tc/Tmax:0;
+  for(var s3=0;s3<n;s3++){
+   var x=X[s3];
+   if(sp2[0]>=0)x=Math.max(sp2[0]+0.5,Math.min(sp2[1]-0.5,x));
+   traj[s3].push([x,jj]);
+   var g=gradAt(T,x,jj);                       // 横方向の熱流 q_x ∝ -∂T/∂x
+   var pull=(cx-x)*0.42*(0.25+Trow);           // 熱中心への収束(熱流束の集束)
+   // Γ変調 k(r) の伝導勾配 ∇k×∇T 由来のずり: 隣接鎖を逆向きに織る(場に依存)
+   var weave=((s3&1)?1:-1)*(Math.abs(g[0])+Math.abs(g[1]))*0.9*(0.25+Trow);
+   X[s3]=x - g[0]*1.3 + pull + weave;
+  }
+ }
+ return {traj:traj,jTop:jTop,jBot:jBot};
+}
+// 交差抽出: 連続する深さで隣接ストランドの x 順が入れ替わったら σ_i を発行(符号=高温側が上越え→+)
+function braidWord(traj,T,maxCross){
+ var n=traj.length;if(n<2)return {word:[],n:n};
+ var L=traj[0].length,order=[];for(var s=0;s<n;s++)order[s]=s; // order[pos]=strand index, x昇順
+ // 初期順を実際の x でソート
+ order.sort(function(a,b){return traj[a][0][0]-traj[b][0][0];});
+ var word=[];
+ for(var t=1;t<L&&word.length<maxCross;t++){
+  // 現在の order に沿って隣接ペアの x を見て、入れ替わりをバブルで検出
+  var changed=true,guard=0;
+  while(changed&&word.length<maxCross&&guard<n*2){changed=false;guard++;
+   for(var p=0;p<n-1;p++){
+    var sA=order[p],sB=order[p+1];
+    var xA=traj[sA][t][0],xB=traj[sB][t][0];
+    if(xA>xB+1e-6){ // 入れ替わり → 交差 σ_{p}
+     var yy=traj[sA][t][1];
+     var tA=Tat(T,xA,yy),tB=Tat(T,xB,yy);
+     var sign=(tA>=tB)?1:-1;            // 高温ストランドが上越え=正
+     word.push({pos:p,sign:sign});
+     order[p]=sB;order[p+1]=sA;changed=true;
+    }
+   }
+  }
+ }
+ return {word:word,n:n,order0:null};
+}
+
+/* ========================================================================
+   (4) 組紐閉包の Kauffman ブラケット → Jones 多項式
+       ローラン多項式 (A の指数→係数) を状態和で構成。
+   ======================================================================== */
+function polAdd(p,e,c){p[e]=(p[e]||0)+c;if(Math.abs(p[e])<1e-9)delete p[e];}
+function polMul(a,b){var r={};for(var ea in a)for(var eb in b)polAdd(r,(+ea)+(+eb),a[ea]*b[eb]);return r;}
+function polScaleShift(p,c,shift){var r={};for(var e in p)polAdd(r,(+e)+shift,p[e]*c);return r;}
+var DELTA={2:-1,"-2":-1}; // δ = -A^2 - A^{-2}
+function deltaPow(e){var r={0:1};for(var i=0;i<e;i++)r=polMul(r,DELTA);return r;}
+// 状態のループ数: ポートグラフ union-find
+function UF(){this.p={};}
+UF.prototype.find=function(x){if(this.p[x]===undefined)this.p[x]=x;while(this.p[x]!==x){this.p[x]=this.p[this.p[x]];x=this.p[x];}return x;};
+UF.prototype.union=function(a,b){var ra=this.find(a),rb=this.find(b);if(ra!==rb)this.p[ra]=rb;};
+UF.prototype.comps=function(){var set={};for(var k in this.p){set[this.find(k)]=1;}return Object.keys(set).length;};
+function loopsOfState(n,ops){ // ops[L]={pos, tl:bool}  tl=true→cup/cap(e_i), false→identity(‖)
+ var uf=new UF(),nL=ops.length;
+ function P(L,pos){return "L"+L+"_"+pos;}
+ for(var L=0;L<nL;L++){var pos=ops[L].pos;
+  for(var p=0;p<n;p++){
+   if((p===pos||p===pos+1)&&ops[L].tl)continue; // tl は下で接続
+   uf.union(P(L,p),P(L+1,p)); // 直進
+  }
+  if(ops[L].tl){uf.union(P(L,pos),P(L,pos+1));uf.union(P(L+1,pos),P(L+1,pos+1));}
+ }
+ for(var i=0;i<n;i++)uf.union(P(0,i),P(nL,i)); // トレース閉包
+ // 全ポートを生成しておく(孤立も数える)
+ for(var L2=0;L2<=nL;L2++)for(var q=0;q<n;q++)uf.find(P(L2,q));
+ return uf.comps();
+}
+function kauffmanBracket(word,n){
+ var m=word.length,bracket={};
+ if(m===0){ // 自明 n-組紐の閉包 = δ^{n-1}
+  return {bracket:deltaPow(Math.max(0,n-1)),writhe:0,m:0};
+ }
+ var writhe=0;for(var c=0;c<m;c++)writhe+=word[c].sign;
+ var states=1<<m;
+ for(var st=0;st<states;st++){
+  var ops=[],aExp=0;
+  for(var c2=0;c2<m;c2++){
+   var bit=(st>>c2)&1,sg=word[c2].sign;
+   // 正交差 σ: A平滑=identity, B平滑=e_i ; 負交差 σ^{-1}: A平滑=e_i, B平滑=identity
+   var isA=(bit===0);aExp+=isA?1:-1;
+   var tl;if(sg>0)tl=!isA; else tl=isA;
+   ops.push({pos:word[c2].pos,tl:tl});
+  }
+  var loops=loopsOfState(n,ops);
+  var term=polScaleShift(deltaPow(Math.max(0,loops-1)),1,aExp);
+  for(var e in term)polAdd(bracket,+e,term[e]);
+ }
+ return {bracket:bracket,writhe:writhe,m:m};
+}
+function jonesFromBracket(bracket,writhe){
+ // f = (-A)^{-3w} <L> = (-1)^w A^{-3w} <L>
+ return polScaleShift(bracket,(writhe%2===0?1:-1),-3*writhe);
+}
+function polStr(p){var es=Object.keys(p).map(Number).sort(function(a,b){return b-a;});
+ if(!es.length)return "0";
+ return es.map(function(e){var c=p[e];
+  var cs,as;
+  if(e===0){ as=""; cs=(c%1===0?c.toFixed(0):c.toFixed(2)); }
+  else { as="A"+(e===1?"":"^"+e); cs=(c===1)?"":(c===-1)?"-":(c%1===0?c.toFixed(0):c.toFixed(2)); }
+  return (c>=0?"+":"")+cs+as;}).join(" ").replace(/^\+/,"");}
+function polMagUnit(p,theta){ // |p(A)| at A=e^{iθ}
+ var re=0,im=0;for(var e in p){var c=p[e],ph=theta*(+e);re+=c*Math.cos(ph);im+=c*Math.sin(ph);}return Math.hypot(re,im);}
+function polSig(p){var es=Object.keys(p).map(Number).sort(function(a,b){return a-b;});return es.map(function(e){return e+":"+(p[e]).toFixed(2);}).join("|");}
+
+/* ========================================================================
+   (5) 決定論エンジン → 思考入力(語+グリフ)  ※ omega_telepathy 由来
+   ======================================================================== */
 var CFG={inbits:6,layers:3,width:8,outbits:3},CB=6;
 var GENOME="a3b77311438a66c00cbbae927e1ca5ea6061348e00fe47f075f2e1bdd444c082000a5287d5b76843d76f21afcfb2af3b6d7c5e325c8600ad63b36df86724dc9f950461b3cd15bf114b60be96a3f7704aa105b5d3e85ba2c72d74c845e3c01e47d0a79a8659a44375b56919af8b4d545bf54243c677820cbce313b79716de80e68ddb055c7804e4294017664276afb05e";
 function h2b(h){var n=h.length>>1,b=new Uint8Array(n);for(var i=0;i<n;i++)b[i]=parseInt(h.substr(i*2,2),16);return b;}
 var G=h2b(GENOME);
 function infer(x){var prev=x&((1<<CFG.inbits)-1),src=CFG.inbits,cur=0;for(var L=0;L<CFG.layers;L++){cur=0;for(var w=0;w<CFG.width;w++){var cl=L*CFG.width+w,p=cl*CB,a=0;for(var k=0;k<4;k++){var se=G[p+k]%Math.max(1,(L===0?CFG.inbits:CFG.width));if(se>=src)se=src?se%src:0;a|=((prev>>se)&1)<<k;}cur|=(((G[p+4]|(G[p+5]<<8))>>a)&1)<<w;}prev=cur;src=CFG.width;}return cur&((1<<CFG.outbits)-1);}
 function fnv(s){var h=2166136261>>>0;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
-
-/* ===== 語彙 (予測用) ===== */
-var VOCAB=["the","think","thought","telepathy","brain","signal","intent","hello","help","idea","mind","message","yes","no","please","water","gamma","manifold","omega","apriori","engine","word","world","work","write","read","move","cursor","select","link","neural","future","light","time","open","close","start","stop"];
-function predictWords(prefix){prefix=prefix.toLowerCase();if(!prefix)return [];
- var im=(1<<CFG.inbits)-1,om=(1<<CFG.outbits)-1,c=[];
- for(var i=0;i<VOCAB.length;i++){var w=VOCAB[i];if(w.indexOf(prefix)!==0||w===prefix)continue;
-  var bias=(infer(fnv(w)&im)&om)/(om||1),score=prefix.length/w.length*2+bias*0.8;c.push({w:w,s:score});}
- c.sort(function(a,b){return b.s-a.s;});return c.slice(0,4);}
-function predictLetters(prefix){ // 次に来やすい文字集合(語彙から)
- prefix=prefix.toLowerCase();var set={};for(var i=0;i<VOCAB.length;i++){var w=VOCAB[i];if(w.indexOf(prefix)===0&&w.length>prefix.length)set[w[prefix.length].toUpperCase()]=1;}return set;}
-
-/* ===== 状態 ===== */
-var MSG="",curWord="";
-function curPrefix(){var m=MSG.match(/[A-Za-z]+$/);return m?m[0]:"";}
-
-/* ===== キーボード生成 ===== */
-var KEYS="ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").concat(["␣","⌫"]);
-var kbd=document.getElementById("kbd");
-KEYS.forEach(function(ch){var d=document.createElement("div");d.className="key"+(ch==="␣"?" wide":"");
- d.dataset.ch=ch;d.innerHTML='<span>'+ch+'</span><span class="fill"></span>';kbd.appendChild(d);});
-
-/* ===== ドウェル選択 (神経意図の代理) ===== */
-var hoverKey=null,hoverStart=0,rafD=0;
-function dwellMs(){return +document.getElementById("dwell").value*100;}
-function onKey(ch){
- if(ch==="␣"){MSG+=" ";}
- else if(ch==="⌫"){MSG=MSG.slice(0,-1);}
- else {MSG+=ch;}
- render();
+var VOCAB=["think","thought","telepathy","brain","signal","intent","mind","message","idea","water","warm","light","time","move","open","close","yes","no","please","help","hello","future","gamma","manifold","jones","knot","braid","omega","apriori","engine","word","world","flow","heat","calm","focus","dream","image","sense","link"];
+var GLYPHS=["🧠","🔥","💧","✴","🌀","🔺","🔷","🫧","🌡","📡","🕸","♾","🜍","🝰","🜂","🜄","🝧","⟁","⧫","☲"];
+function decodeThought(jonesPoly,mag,m){
+ var sig=polSig(jonesPoly),h=fnv(sig)>>>0;
+ var im=(1<<CFG.inbits)-1;
+ var w1=VOCAB[((h^infer(h&im))>>>0)%VOCAB.length];
+ var w2=VOCAB[(((h>>>7)^infer((h>>>5)&im))>>>0)%VOCAB.length];
+ var word=(w1===w2)?w1:(w1+" "+w2);
+ var g1=GLYPHS[(h>>>3)%GLYPHS.length],g2=GLYPHS[(h>>>11)%GLYPHS.length],g3=GLYPHS[(h>>>17)%GLYPHS.length];
+ var conf=Math.min(99, 42 + m*4 + (infer(h&im)&7)*2 + Math.min(18,Math.round(mag*6)));
+ return {word:word,glyphs:g1+" "+g2+" "+g3,conf:conf,h:h};
 }
-kbd.querySelectorAll(".key").forEach(function(k){
- k.addEventListener("pointerenter",function(){hoverKey=k;hoverStart=performance.now();});
- k.addEventListener("pointerleave",function(){if(hoverKey===k){hoverKey=null;k.querySelector(".fill").style.height="0%";}});
- k.addEventListener("click",function(){onKey(k.dataset.ch);}); // クリックでも可
-});
-function dwellLoop(){rafD=requestAnimationFrame(dwellLoop);
- kbd.querySelectorAll(".key").forEach(function(k){if(k!==hoverKey)k.querySelector(".fill").style.height="0%";});
- if(hoverKey){var t=performance.now()-hoverStart,p=Math.min(1,t/dwellMs());
-  hoverKey.querySelector(".fill").style.height=(p*100)+"%";
-  if(p>=1){var ch=hoverKey.dataset.ch;hoverKey.querySelector(".fill").style.height="0%";hoverKey=null;onKey(ch);}}
-}
-dwellLoop();
 
-/* ===== 予測ハイライト & 候補 & 復号信頼度 ===== */
-function render(){
- document.getElementById("msg").textContent=MSG||"　";
- var pre=curPrefix(),letters=predictLetters(pre),words=predictWords(pre);
- kbd.querySelectorAll(".key").forEach(function(k){k.classList.toggle("pred",!!letters[k.dataset.ch]);});
- var sg=document.getElementById("sugg");sg.innerHTML=words.map(function(o){return '<span class="chip" data-w="'+o.w+'">'+o.w+'</span>';}).join("");
- sg.querySelectorAll(".chip").forEach(function(c){c.onclick=function(){MSG=MSG.slice(0,MSG.length-pre.length)+c.dataset.w+" ";render();};});
- var conf=pre?Math.min(99,60+(infer(fnv(pre)&63)&7)*5):0;
- document.getElementById("decstat").textContent="意図デコード信頼度 ≈ "+conf+"%  ｜ 予測語: "+(words.map(function(o){return o.w;}).join(", ")||"—");
- document.getElementById("txword").textContent=pre||(MSG.trim().split(/\s+/).pop())||"—";
- drawRaster(pre||MSG.trim().split(/\s+/).pop()||"omega");
+/* ========================================================================
+   描画
+   ======================================================================== */
+function cmapThermal(t){t=Math.min(1,Math.max(0,t));var r=Math.min(1,t*1.7),g=Math.min(1,Math.max(0,t*1.7-0.55)),b=Math.min(1,Math.max(0,t*2-1.45));return[r*255|0,g*255|0,b*255|0];}
+function renderField(T,ph,traj){
+ var c=document.getElementById("field");c.width=N;c.height=N;var ctx=c.getContext("2d");
+ var mn=Infinity,mx=-Infinity;for(var q=0;q<N*N;q++)if(ph.inside[q]){if(T[q]<mn)mn=T[q];if(T[q]>mx)mx=T[q];}
+ var rng=(mx-mn)||1,img=ctx.createImageData(N,N);
+ for(var p=0;p<N*N;p++){var col=ph.inside[p]?cmapThermal((T[p]-mn)/rng):[6,8,14];
+  img.data[p*4]=col[0];img.data[p*4+1]=col[1];img.data[p*4+2]=col[2];img.data[p*4+3]=255;}
+ ctx.putImageData(img,0,0);
+ // 熱流ストリームライン
+ ctx.save();ctx.strokeStyle="rgba(230,240,255,0.42)";ctx.lineWidth=0.35;
+ for(var sN=0;sN<180;sN++){var i=1+(Math.random()*(N-2))|0,j=1+(Math.random()*(N-2))|0;if(!ph.inside[j*N+i])continue;
+  ctx.beginPath();ctx.moveTo(i,j);var found=false;
+  for(var step=0;step<40;step++){var g=grad(T,i,j);var gx=-g[0],gy=-g[1];var mg=Math.hypot(gx,gy);if(mg<1e-4)break;
+   i+=gx/mg;j+=gy/mg;var ii=i|0,jj=j|0;if(ii<0||jj<0||ii>=N||jj>=N||!ph.inside[jj*N+ii])break;ctx.lineTo(i,j);found=true;}
+  if(found)ctx.stroke();}
+ ctx.restore();
+ // 組紐に供する n 本(黄)
+ ctx.save();ctx.strokeStyle="rgba(200,164,74,0.95)";ctx.lineWidth=0.7;
+ for(var s=0;s<traj.length;s++){var tr=traj[s];if(!tr.length)continue;ctx.beginPath();ctx.moveTo(tr[0][0],tr[0][1]);
+  for(var t=1;t<tr.length;t++)ctx.lineTo(tr[t][0],tr[t][1]);ctx.stroke();}
+ ctx.restore();
 }
-document.getElementById("dwell").oninput=function(e){document.getElementById("dwell_v").textContent=(e.target.value/10).toFixed(1);};
-document.getElementById("clear").onclick=function(){MSG="";render();};
-
-/* ===== ニューラル・ラスター (意図語→スパイク列) ===== */
+function renderBraid(traj,word,n){
+ var c=document.getElementById("braid"),ctx=c.getContext("2d"),W=c.width,H=c.height;
+ ctx.fillStyle="#05070d";ctx.fillRect(0,0,W,H);
+ if(!traj.length)return;
+ var pad=24,laneW=(W-2*pad)/Math.max(1,n-1),L=traj[0].length;
+ // 深さに沿って各ストランドの「順位」を再構成して描く(組紐語の視覚化)
+ var order=[];for(var s=0;s<n;s++)order[s]=s;order.sort(function(a,b){return traj[a][0][0]-traj[b][0][0];});
+ var colors=["#40b8c0","#c8a44a","#9060d0","#48c08a","#d0506a","#e0a020"];
+ var rows=Math.max(word.length+2,6),rowH=(H-2*pad)/rows;
+ // 位置配列: pos->strand
+ var posOf=[];for(var p=0;p<n;p++)posOf[order[p]]=p; // strand->pos
+ var y=pad;
+ // 初期点
+ var prevX=[];for(var p2=0;p2<n;p2++){var st=order[p2];prevX[st]=pad+p2*laneW;}
+ function drawSeg(x0,y0,x1,y1,col){ctx.strokeStyle=col;ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(x0,y0);
+  ctx.bezierCurveTo(x0,(y0+y1)/2,x1,(y0+y1)/2,x1,y1);ctx.stroke();}
+ for(var wi=0;wi<word.length;wi++){
+  var ny=y+rowH,pos=word[wi].pos,sign=word[wi].sign;
+  // pos と pos+1 のストランドを入れ替え、交差を描画
+  var sLeft=null,sRight=null;for(var st2=0;st2<n;st2++){if(posOf[st2]===pos)sLeft=st2;if(posOf[st2]===pos+1)sRight=st2;}
+  for(var st3=0;st3<n;st3++){
+   var fromP=posOf[st3],toP=fromP;
+   if(st3===sLeft)toP=pos+1;else if(st3===sRight)toP=pos;
+   var x0=pad+fromP*laneW,x1=pad+toP*laneW,col=colors[st3%colors.length];
+   if((st3===sLeft||st3===sRight)){
+    // 上越え(高温,sign>0は左=sLeftが上)を後で描くため順序付け
+   }
+   drawSeg(x0,y,x1,ny,col);
+  }
+  // 上越えストランドを重ね描き(break を演出)
+  var overStrand=(sign>0)?sLeft:sRight; // 正: 高温(左)が上越え
+  var ox0=pad+posOf[overStrand]*laneW,ox1=pad+((overStrand===sLeft)?pos+1:pos)*laneW;
+  ctx.strokeStyle="#05070d";ctx.lineWidth=5;ctx.beginPath();ctx.moveTo((ox0+ox1)/2-2,(y+ny)/2);ctx.lineTo((ox0+ox1)/2+2,(y+ny)/2);ctx.stroke();
+  drawSeg(ox0,y,ox1,ny,colors[overStrand%colors.length]);
+  // ラベル
+  ctx.fillStyle="#8794a8";ctx.font="10px monospace";ctx.fillText("σ"+(pos+1)+(sign>0?"":"⁻¹"), pad+(n-1)*laneW+4, (y+ny)/2+3);
+  posOf[sLeft]=pos+1;posOf[sRight]=pos;
+  y=ny;
+ }
+ // 残りを下端まで直進
+ for(var st4=0;st4<n;st4++){var xp=pad+posOf[st4]*laneW;drawSeg(xp,y,xp,H-pad,colors[st4%colors.length]);}
+ // 閉包の弧(トレース)を右に示す
+ ctx.strokeStyle="rgba(135,148,168,0.5)";ctx.lineWidth=1;ctx.setLineDash([3,3]);
+ for(var a=0;a<n;a++){var xx=pad+a*laneW;ctx.beginPath();ctx.moveTo(xx,pad);ctx.bezierCurveTo(W-6,pad,W-6,H-pad,xx,H-pad);ctx.stroke();}
+ ctx.setLineDash([]);
+}
 function spikeTrain(word){var x=fnv(word)&63,ch=8,steps=64,grid=[];
  for(var c=0;c<ch;c++){grid.push([]);for(var s=0;s<steps;s++){var y=infer(x);grid[c].push((y>>(c%3))&1?1:((x+s+c)%5===0?1:0));x=((x<<1)^y^(s*7+c))&63;}}return grid;}
 function drawRaster(word){var cv=document.getElementById("raster"),ctx=cv.getContext("2d"),W=cv.width,H=cv.height;
  ctx.fillStyle="#05070d";ctx.fillRect(0,0,W,H);var g=spikeTrain(word),ch=g.length,steps=g[0].length,dw=W/steps,dh=H/ch;
- for(var c=0;c<ch;c++)for(var s=0;s<steps;s++)if(g[c][s]){ctx.fillStyle="hsla("+(190+c*10)+",70%,60%,0.9)";ctx.fillRect(s*dw,c*dh+2,Math.max(1,dw-1),dh-4);}
+ for(var c=0;c<ch;c++)for(var s=0;s<steps;s++)if(g[c][s]){ctx.fillStyle="hsla("+(190+c*10)+",70%,60%,0.9)";ctx.fillRect(s*dw,c*dh+2,Math.max(1,dw-1),dh-4);}}
+
+/* ========================================================================
+   実行パイプライン
+   ======================================================================== */
+function setPipe(k){var ps=document.querySelectorAll("#pipe span");ps.forEach(function(s){s.classList.toggle("on",s.dataset.k===k);});}
+function run(){
+ var name=document.getElementById("phantom").value,kappa=+document.getElementById("kappa").value/100,
+     steps=+document.getElementById("steps").value,n=+document.getElementById("nstr").value,mx=+document.getElementById("mx").value;
+ document.getElementById("status").textContent="計算中…";
+ setTimeout(function(){
+  var t0=performance.now();
+  setPipe("gamma");var ph=phantom(name,kappa);
+  setPipe("heat");var T=solveHeat(ph,steps);
+  setPipe("flux");var tr=traceStrands(T,ph.inside,n);
+  setPipe("braid");var bw=braidWord(tr.traj,T,mx);
+  setPipe("jones");var kb=kauffmanBracket(bw.word,bw.n);
+  var jones=jonesFromBracket(kb.bracket,kb.writhe);
+  var mag=polMagUnit(jones,Math.PI/5);
+  setPipe("decode");var dec=decodeThought(jones,mag,kb.m);
+  // 描画
+  renderField(T,ph,tr.traj);
+  renderBraid(tr.traj,bw.word,bw.n);
+  // Jones パネル
+  var ws=bw.word.map(function(o){return "σ"+(o.pos+1)+(o.sign>0?"":"⁻¹");}).join(" ")||"(自明)";
+  document.getElementById("s_word").textContent=ws.length>34?ws.slice(0,34)+"…":ws;
+  document.getElementById("s_nsw").textContent=bw.n+" / "+kb.m+" / "+kb.writhe;
+  document.getElementById("s_bracket").textContent=polStr(kb.bracket);
+  document.getElementById("s_jones").textContent=polStr(jones);
+  document.getElementById("s_mag").textContent=mag.toFixed(3);
+  // 思考入力
+  document.getElementById("think").textContent=dec.word;
+  document.getElementById("glyphs").textContent=dec.glyphs;
+  document.getElementById("s_conf").textContent=dec.conf+" %";
+  document.getElementById("confbar").style.width=dec.conf+"%";
+  drawRaster(dec.word.split(" ")[0]||"omega");
+  document.getElementById("status").textContent="完了 ("+((performance.now()-t0)/1000).toFixed(2)+"s) · 状態和 2^"+kb.m;
+ },20);
+}
+["kappa","steps","nstr","mx"].forEach(function(id){var f={kappa:function(v){return (v/100).toFixed(2);},steps:function(v){return v;},nstr:function(v){return v;},mx:function(v){return v;}}[id];
+ document.getElementById(id).oninput=function(e){document.getElementById(id+"_v").textContent=f(+e.target.value);};});
+document.getElementById("run").onclick=run;
+
+/* ========================================================================
+   (6) 間接観測: 疑似サーモ(赤外線カメラ+温度計の模擬) → 熱源の揺らぎを注入
+   ======================================================================== */
+var camOn=false,prevGray=null;
+document.getElementById("cam").onclick=async function(){
+ if(camOn)return;
+ try{var stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});
+  var v=document.getElementById("video");v.srcObject=stream;await v.play();camOn=true;
+  document.getElementById("cam").textContent="🟢 間接観測中(疑似サーモ)";thermLoop();}
+ catch(e){document.getElementById("cam").textContent="カメラ不可: "+e.name+" (https/localhost必要)";}
+};
+function thermLoop(){requestAnimationFrame(thermLoop);if(!camOn)return;
+ var v=document.getElementById("video"),c=document.getElementById("thermcam"),ctx=c.getContext("2d"),W=c.width,H=c.height;
+ if(v.readyState<2)return;
+ ctx.drawImage(v,0,0,W,H);var d=ctx.getImageData(0,0,W,H),px=d.data,gray=new Float32Array(W*H);
+ for(var i=0;i<W*H;i++){var r=px[i*4],g=px[i*4+1],b=px[i*4+2];gray[i]=(0.299*r+0.587*g+0.114*b)/255;}
+ // 疑似サーモ描画 + ホットスポット積算を N×N 源ノイズへダウンサンプル
+ var seed=new Float32Array(N*N),cnt=new Float32Array(N*N);
+ for(var i2=0;i2<W*H;i2++){var mot=prevGray?Math.abs(gray[i2]-prevGray[i2]):0;
+  var e=Math.min(1,gray[i2]*0.8+mot*3.0);var col=cmapThermal(e);px[i2*4]=col[0];px[i2*4+1]=col[1];px[i2*4+2]=col[2];
+  var xx=i2%W,yy=(i2/W)|0,gi=((yy*N/H)|0)*N+((xx*N/W)|0);seed[gi]+=e;cnt[gi]++;}
+ ctx.putImageData(d,0,0);prevGray=gray;
+ for(var z=0;z<N*N;z++)seed[z]=cnt[z]?(seed[z]/cnt[z]-0.5)*0.5:0; // 中心化して ±0.25 程度
+ camSeed=seed; // 次回 run() の phantom に注入 → 観測が間接的に復号へ作用
 }
 
-/* ===== 思考コーデック (符号化→自己復号) ===== */
-document.getElementById("transmit").onclick=function(){
- var word=document.getElementById("txword").textContent;if(!word||word==="—"){document.getElementById("rxstat").textContent="送信語がありません。まず入力してください。";return;}
- var tx=spikeTrain(word); // 送信側符号化
- // 受信側: 同じ語仮説群から最尤を選ぶ(相関最大)。ここでは語彙+入力語で復号
- var cands=VOCAB.concat([word]);var best=null,bs=-1;
- function corr(a,b){var m=0,t=0;for(var c=0;c<a.length;c++)for(var s=0;s<a[0].length;s++){t++;if(a[c][s]===b[c][s])m++;}return m/t;}
- for(var i=0;i<cands.length;i++){var sc=corr(tx,spikeTrain(cands[i]));if(sc>bs){bs=sc;best=cands[i];}}
- var ok=best===word;
- document.getElementById("rxstat").innerHTML="符号化→自己復号: 受信「<b style='color:"+(ok?"#48c08a":"#d0506a")+"'>"+best+"</b>」 一致率 "+(bs*100).toFixed(1)+"% "+(ok?"✓":"(近傍語に復号)")+" ｜ 脳間送信ではありません";
-};
-
-render();
+run();
 </script>
 </body>
 </html>
