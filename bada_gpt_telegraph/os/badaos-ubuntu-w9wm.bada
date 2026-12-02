@@ -55,10 +55,12 @@ set app_12 = 13
 app_12 <- "about"
 Menu::app app_12
 
-# ── mlterm (多言語端末) を開く ──
+# ── mlterm (多言語端末) を開く。シェルと vim を使えるようにする ──
 Mlterm::open "utf-8"
+Shell::available "tcsh zsh bash"   # mlterm で選べるシェル
+Edit::vim on                       # シェルから vim <file> で起動
 Win::current "mlterm"
-Win::border current         # current だけ枠が太い (9wm)
+Win::border current         # 純 w9wm: current だけ実線の太い枠、他は細い灰色
 
 Kern::idle
 print "BadaOS Ubuntu × w9wm — 何もない所を押すとメニュー、New で掃いて mlterm、アプリも同じメニューから。"

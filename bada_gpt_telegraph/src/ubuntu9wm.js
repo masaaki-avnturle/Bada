@@ -64,10 +64,12 @@ function ubuntu9wmBadaSource(spec) {
     L.push("Menu::app app_" + i);
   });
   L.push("");
-  L.push("# ── mlterm (多言語端末) を開く ──");
+  L.push("# ── mlterm (多言語端末) を開く。シェルと vim を使えるようにする ──");
   L.push('Mlterm::open "utf-8"');
+  L.push('Shell::available "tcsh zsh bash"   # mlterm で選べるシェル');
+  L.push("Edit::vim on                       # シェルから vim <file> で起動");
   L.push('Win::current "mlterm"');
-  L.push("Win::border current         # current だけ枠が太い (9wm)");
+  L.push("Win::border current         # 純 w9wm: current だけ実線の太い枠、他は細い灰色");
   L.push("");
   L.push("Kern::idle");
   L.push('print "BadaOS Ubuntu × w9wm — 何もない所を押すとメニュー、New で掃いて mlterm、アプリも同じメニューから。"');
@@ -96,7 +98,7 @@ function U9RT(CFG) {
     var id = opt.id || ("w" + (++seq));
     if (wins[id] && !opt.force) { wins[id].hidden = false; wins[id].vdesk = vdesk; showVdesk(); setCurrent(wins[id]); return wins[id]; }
     var root = el("div", "u9-win"), head = el("div", "u9-head"), body = el("div", "u9-body"), grip = el("div", "u9-grip");
-    head.innerHTML = '<span class="u9-wt">' + esc((opt.icon ? opt.icon + " " : "") + (opt.title || id)) + '</span><span class="u9-x">✕</span>';
+    head.innerHTML = '<span class="u9-handle" title="移動 (タグをドラッグ) · 閉じるはメニューの Delete)"></span><span class="u9-wt">' + esc((opt.icon ? opt.icon + " " : "") + (opt.title || id)) + '</span>';
     root.appendChild(head); root.appendChild(body); root.appendChild(grip);
     var r = opt.rect || { x: 70 + (seq % 5) * 28, y: 30 + (seq % 5) * 26, w: opt.w || 460, h: opt.h || 300 };
     root.style.left = r.x + "px"; root.style.top = r.y + "px"; root.style.width = Math.max(200, r.w) + "px"; root.style.height = Math.max(140, r.h) + "px";
@@ -105,14 +107,15 @@ function U9RT(CFG) {
     wins[id] = w;
     root.addEventListener("pointerdown", function () { setCurrent(w); });
     var dr = null;
-    head.addEventListener("pointerdown", function (e) { if (e.target.className === "u9-x") return; setCurrent(w); dr = { x: e.clientX - root.offsetLeft, y: e.clientY - root.offsetTop }; head.setPointerCapture(e.pointerId); });
+    head.addEventListener("pointerdown", function (e) { setCurrent(w); dr = { x: e.clientX - root.offsetLeft, y: e.clientY - root.offsetTop }; head.setPointerCapture(e.pointerId); });
     head.addEventListener("pointermove", function (e) { if (!dr) return; var dk = desk.getBoundingClientRect(); root.style.left = Math.max(0, Math.min(dk.width - 60, e.clientX - dk.left - dr.x)) + "px"; root.style.top = Math.max(0, Math.min(dk.height - 40, e.clientY - dk.top - dr.y)) + "px"; });
     head.addEventListener("pointerup", function () { dr = null; });
     var rz = null;
     grip.addEventListener("pointerdown", function (e) { e.stopPropagation(); setCurrent(w); rz = { x: e.clientX, y: e.clientY, w: root.offsetWidth, h: root.offsetHeight }; grip.setPointerCapture(e.pointerId); });
     grip.addEventListener("pointermove", function (e) { if (!rz) return; root.style.width = Math.max(200, rz.w + e.clientX - rz.x) + "px"; root.style.height = Math.max(140, rz.h + e.clientY - rz.y) + "px"; });
     grip.addEventListener("pointerup", function () { rz = null; });
-    head.querySelector(".u9-x").onclick = function () { closeWin(id); };
+    /* 9wm: 閉じるボタンは無し。Delete/Hide はルートメニューから。ダブルクリックで Hide (退避) */
+    head.addEventListener("dblclick", function () { hideWin(w); });
     if (opt.render) opt.render(body, w);
     setCurrent(w); showVdesk();
     return w;
@@ -134,13 +137,129 @@ function U9RT(CFG) {
   }
   function bootHooks(w) { return { cmd: function (ns, cmd, arg) { if (ns === "Mlterm" && cmd === "open") { if (!Object.keys(wins).some(function (k) { return k.indexOf("mlterm") === 0; })) newMlterm(null); } else if (ns === "Win" && cmd === "current") { var ks = Object.keys(wins); if (wins[ks[ks.length - 1]]) setCurrent(wins[ks[ks.length - 1]]); } } }; }
 
+  /* シェル (tcsh / zsh / bash) の見た目と「コマンドが無いとき」の言い方 */
+  var SHELLS = {
+    bash: { prompt: "badaos@ubuntu:~$ ", ver: "GNU bash 風 5.x", notfound: function (c) { return "bash: " + c + ": command not found"; } },
+    zsh: { prompt: "badaos@ubuntu ~ % ", ver: "zsh 風 5.x", notfound: function (c) { return "zsh: command not found: " + c; } },
+    tcsh: { prompt: "[badaos@ubuntu ~]> ", ver: "tcsh 風 6.x", notfound: function (c) { return c + ": Command not found."; } }
+  };
   function termApp(id, title, icon, enc, rect) {
-    return makeWindow({ id: id, title: title, icon: icon, rect: rect, w: 520, h: 340, render: function (b) {
-      b.innerHTML = '<div class="u9-term"><pre class="u9-out"></pre><div class="u9-trow">' + (enc ? '<select class="u9-enc"><option>UTF-8</option><option>EUC-JP</option><option>Shift_JIS</option><option>Big5</option><option>KOI8-R</option></select>' : '') + '<span class="u9-ps">badaos;</span><input spellcheck="false" placeholder="print &quot;こんにちは&quot; / boot / help"></div></div>';
-      var out = b.querySelector(".u9-out"); function w(s) { out.textContent += s + "\n"; out.scrollTop = out.scrollHeight; }
-      if (enc) { w("mlterm 風 — 多言語端末。エンコーディングを選べます (表示上の擬似)。"); b.querySelector(".u9-enc").onchange = function () { w("[encoding → " + this.value + "] 多言語テキスト: 日本語 / 中文 / 한국어 / Ελληνικά / Русский"); }; }
-      else { w("端末 (Terminal 風)。'boot' で badaos-ubuntu-w9wm.bada を実行します。"); }
-      b.querySelector("input").addEventListener("keydown", function (e) { if (e.key !== "Enter") return; var v = this.value.trim(); this.value = ""; if (!v) return; w((enc ? "mlterm; " : "$ ") + v); if (v === "boot") { runBada(CFG.bada, bootHooks(), w); return; } if (v === "help") { w("print \"…\" / boot / clear / ls / date"); return; } if (v === "clear") { out.textContent = ""; return; } if (v === "ls") { w(Object.keys(store("files", {})).join("  ") || "(空)"); return; } if (v === "date") { w(new Date().toString()); return; } runBada(v, bootHooks(), w); });
+    return makeWindow({ id: id, title: title, icon: icon, rect: rect, w: 580, h: 400, render: function (b) {
+      b.innerHTML = '<div class="u9-term">' +
+        '<div class="u9-tbar">' + (enc ? 'enc <select class="u9-enc"><option>UTF-8</option><option>EUC-JP</option><option>Shift_JIS</option><option>Big5</option><option>KOI8-R</option></select> · ' : '') +
+        'shell <select class="u9-sh"><option value="bash">bash</option><option value="zsh">zsh</option><option value="tcsh">tcsh</option></select> · <span class="u9-mut">vim &lt;file&gt; で vim 起動</span></div>' +
+        '<pre class="u9-out" tabindex="0"></pre>' +
+        '<div class="u9-trow"><span class="u9-ps"></span><input spellcheck="false" placeholder="ls / vim memo.txt / echo hi &gt; a.txt / bash|zsh|tcsh / boot"></div>' +
+        '<div class="u9-vim" hidden><div class="u9-vtop"></div><pre class="u9-vbuf" tabindex="0"></pre><div class="u9-vstat"></div></div>';
+      var out = b.querySelector(".u9-out"), inp = b.querySelector("input"), ps = b.querySelector(".u9-ps"), shSel = b.querySelector(".u9-sh");
+      var shell = store("shell", "bash"); if (!SHELLS[shell]) shell = "bash";
+      function w(s) { out.textContent += s + "\n"; out.scrollTop = out.scrollHeight; }
+      function setShell(s) { if (!SHELLS[s]) return; shell = s; save("shell", s); ps.textContent = SHELLS[s].prompt; shSel.value = s; }
+      function fsget() { return store("files", {}); } function fsput(f) { save("files", f); }
+      if (enc) b.querySelector(".u9-enc").onchange = function () { w("[encoding → " + this.value + "] 多言語テキスト: 日本語 / 中文 / 한국어 / Ελληνικά / Русский"); };
+      shSel.onchange = function () { setShell(this.value); w("exec " + this.value + "   (" + SHELLS[this.value].ver + ")"); };
+      setShell(shell);
+      w((enc ? "mlterm 風 — 多言語端末。" : "端末 — ") + "シェルは tcsh / zsh / bash を選べます。'vim <file>' で vim が起動します ('boot' で OS の Bada を実行)。");
+
+      /* ── シェルのコマンド実行 ── */
+      function exec(line) {
+        w(SHELLS[shell].prompt + line);
+        var t = line.trim(); if (!t) return;
+        if (t === "bash" || t === "zsh" || t === "tcsh" || /^exec\s+(bash|zsh|tcsh)$/.test(t) || /^chsh.*\b(bash|zsh|tcsh)$/.test(t)) { var sh = t.match(/(bash|zsh|tcsh)/)[1]; setShell(sh); w("→ " + SHELLS[sh].ver); return; }
+        var p = t.split(/\s+/), cmd = p[0], args = p.slice(1), fs = fsget();
+        if (cmd === "vim" || cmd === "vi" || cmd === "nvim" || cmd === "view") { openVim(args[0] || "無題.txt"); return; }
+        if (cmd === "help") { w("組み込み: ls, cat, vim/vi <file>, touch, rm, echo [> file], pwd, cd, whoami, uname, which, env, date, clear, bash/zsh/tcsh, boot, print \"…\""); return; }
+        if (cmd === "clear") { out.textContent = ""; return; }
+        if (cmd === "ls") { var names = Object.keys(fs); if (args.indexOf("-l") >= 0) w(names.length ? names.map(function (n) { return "-rw-r--r-- 1 badaos badaos " + String((fs[n] || "").length).padStart(5) + " " + n; }).join("\n") : "合計 0"); else w(names.join("  ") || ""); return; }
+        if (cmd === "cat") { if (!args[0]) { w("cat: ファイル名がありません"); return; } if (fs[args[0]] == null) { w("cat: " + args[0] + ": そのようなファイルはありません"); return; } w(fs[args[0]]); return; }
+        if (cmd === "touch") { if (args[0]) { if (fs[args[0]] == null) fs[args[0]] = ""; fsput(fs); } return; }
+        if (cmd === "rm") { args.forEach(function (a) { if (a[0] !== "-") delete fs[a]; }); fsput(fs); return; }
+        if (cmd === "pwd") { w("/home/badaos"); return; }
+        if (cmd === "cd") { w("(ホームはフラットです: " + (args[0] || "~") + ")"); return; }
+        if (cmd === "whoami") { w("badaos"); return; }
+        if (cmd === "uname") { w(args.indexOf("-a") >= 0 ? "BadaOS badaos 14-w9wm #1 concept x86_64 (ブラウザ上のモデル)" : "BadaOS"); return; }
+        if (cmd === "which") { w(args[0] ? (["ls", "cat", "vim", "vi", "echo", "bash", "zsh", "tcsh"].indexOf(args[0]) >= 0 ? "/usr/bin/" + args[0] + " (模擬)" : args[0] + ": 見つかりません") : ""); return; }
+        if (cmd === "env") { w("SHELL=" + shell + "\nUSER=badaos\nHOME=/home/badaos\nTERM=mlterm\nLANG=ja_JP.UTF-8"); return; }
+        if (cmd === "date") { w(new Date().toString()); return; }
+        if (cmd === "echo") {
+          var rest = t.slice(4).trim(), redir = rest.match(/^(.*?)\s*>\s*(\S+)\s*$/);
+          var text = (redir ? redir[1] : rest).replace(/\$SHELL|\$0/g, shell).replace(/\$USER/g, "badaos").replace(/\$HOME/g, "/home/badaos").replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1");
+          if (redir) { fs[redir[2]] = text; fsput(fs); } else w(text); return;
+        }
+        if (cmd === "boot") { runBada(CFG.bada, bootHooks(), w); return; }
+        if (/^(print|set)\b/.test(t) || /^[A-Za-z]\w*::/.test(t)) { runBada(t, bootHooks(), w); return; }
+        w(SHELLS[shell].notfound(cmd));
+      }
+      inp.addEventListener("keydown", function (e) { if (e.key !== "Enter") return; var v = inp.value; inp.value = ""; if (v.trim()) exec(v); });
+      out.addEventListener("click", function () { inp.focus(); });
+
+      /* ── vim (モード付きエディタ) ── */
+      var vwrap = b.querySelector(".u9-vim"), vtop = b.querySelector(".u9-vtop"), vbuf = b.querySelector(".u9-vbuf"), vstat = b.querySelector(".u9-vstat"), trow = b.querySelector(".u9-trow"), tbar = b.querySelector(".u9-tbar");
+      var V = { file: null, lines: [""], r: 0, c: 0, mode: "normal", cmd: "", dirty: false, pend: "" };
+      function openVim(file) {
+        var fs = fsget(); V.file = file; V.lines = (fs[file] != null ? String(fs[file]) : "").split("\n"); if (!V.lines.length) V.lines = [""];
+        V.r = 0; V.c = 0; V.mode = "normal"; V.cmd = ""; V.dirty = false; V.pend = "";
+        out.parentNode && (tbar.style.display = "none"); out.style.display = "none"; trow.style.display = "none"; vwrap.hidden = false;
+        vtop.textContent = 'vim 風 — i 入力 / Esc ノーマル / :w 保存 / :q 終了 / :wq 保存終了 / hjkl 移動  — "' + file + '"';
+        renderVim(); vbuf.focus();
+      }
+      function closeVim(msg) { vwrap.hidden = true; tbar.style.display = ""; out.style.display = ""; trow.style.display = ""; if (msg) w(msg); inp.focus(); }
+      function clamp() { if (V.r < 0) V.r = 0; if (V.r > V.lines.length - 1) V.r = V.lines.length - 1; var ln = V.lines[V.r] || ""; var max = V.mode === "insert" ? ln.length : Math.max(0, ln.length - (ln.length ? 1 : 0)); if (V.c < 0) V.c = 0; if (V.c > ln.length) V.c = ln.length; if (V.mode !== "insert" && V.c > max) V.c = max; }
+      function renderVim() {
+        clamp();
+        var html = V.lines.map(function (ln, i) {
+          var cells = ln.length ? ln.split("") : [""];
+          if (i === V.r) { var cc = Math.min(V.c, ln.length); var before = esc(ln.slice(0, cc)); var at = cc < ln.length ? esc(ln[cc]) : "&nbsp;"; var after = esc(ln.slice(cc + 1)); return '<span class="u9-vln">' + String(i + 1).padStart(3) + "</span> " + before + '<span class="u9-vcur">' + at + "</span>" + after; }
+          return '<span class="u9-vln">' + String(i + 1).padStart(3) + "</span> " + esc(ln);
+        }).join("\n");
+        vbuf.innerHTML = html || "&nbsp;";
+        vstat.textContent = V.mode === "command" ? V.cmd : (V.mode === "insert" ? "-- 挿入 (INSERT) --" : ('"' + V.file + '" ' + (V.dirty ? "[+] " : "") + V.lines.length + " 行  " + (V.r + 1) + "," + (V.c + 1)));
+      }
+      function saveVim() { var fs = fsget(); fs[V.file] = V.lines.join("\n"); fsput(fs); V.dirty = false; }
+      vbuf.addEventListener("keydown", function (e) {
+        if (V.mode === "command") {
+          if (e.key === "Enter") { var c = V.cmd.slice(1); V.mode = "normal"; V.cmd = "";
+            if (c === "w") { saveVim(); renderVim(); vstat.textContent = '"' + V.file + '" 書き込みました'; }
+            else if (c === "q") { if (V.dirty) { renderVim(); vstat.textContent = "E37: 変更が保存されていません (:q! で破棄)"; } else closeVim('"' + V.file + '" を閉じました'); }
+            else if (c === "wq" || c === "x") { saveVim(); closeVim('"' + V.file + '" を保存して閉じました'); }
+            else if (c === "q!") { closeVim('"' + V.file + '" を破棄しました'); }
+            else { renderVim(); vstat.textContent = "E492: エディタのコマンドではありません: " + c; }
+          } else if (e.key === "Escape") { V.mode = "normal"; V.cmd = ""; renderVim(); }
+          else if (e.key === "Backspace") { V.cmd = V.cmd.slice(0, -1); if (!V.cmd) V.mode = "normal"; renderVim(); }
+          else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) { V.cmd += e.key; renderVim(); }
+          e.preventDefault(); return;
+        }
+        if (V.mode === "insert") {
+          if (e.key === "Escape") { V.mode = "normal"; V.c = Math.max(0, V.c - 1); renderVim(); }
+          else if (e.key === "Enter") { var ln = V.lines[V.r]; V.lines.splice(V.r, 1, ln.slice(0, V.c), ln.slice(V.c)); V.r++; V.c = 0; V.dirty = true; renderVim(); }
+          else if (e.key === "Backspace") { if (V.c > 0) { var l = V.lines[V.r]; V.lines[V.r] = l.slice(0, V.c - 1) + l.slice(V.c); V.c--; V.dirty = true; } else if (V.r > 0) { V.c = V.lines[V.r - 1].length; V.lines[V.r - 1] += V.lines[V.r]; V.lines.splice(V.r, 1); V.r--; V.dirty = true; } renderVim(); }
+          else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) { var li = V.lines[V.r]; V.lines[V.r] = li.slice(0, V.c) + e.key + li.slice(V.c); V.c++; V.dirty = true; renderVim(); }
+          else if (e.key === "ArrowLeft") { V.c--; renderVim(); } else if (e.key === "ArrowRight") { V.c++; renderVim(); } else if (e.key === "ArrowUp") { V.r--; renderVim(); } else if (e.key === "ArrowDown") { V.r++; renderVim(); }
+          e.preventDefault(); return;
+        }
+        /* normal */
+        var k = e.key, p = V.pend; V.pend = "";
+        if (k === "i") V.mode = "insert";
+        else if (k === "a") { V.c++; V.mode = "insert"; }
+        else if (k === "A") { V.c = V.lines[V.r].length; V.mode = "insert"; }
+        else if (k === "I") { V.c = 0; V.mode = "insert"; }
+        else if (k === "o") { V.lines.splice(V.r + 1, 0, ""); V.r++; V.c = 0; V.mode = "insert"; V.dirty = true; }
+        else if (k === "O") { V.lines.splice(V.r, 0, ""); V.c = 0; V.mode = "insert"; V.dirty = true; }
+        else if (k === "h" || k === "ArrowLeft") V.c--;
+        else if (k === "l" || k === "ArrowRight") V.c++;
+        else if (k === "j" || k === "ArrowDown") V.r++;
+        else if (k === "k" || k === "ArrowUp") V.r--;
+        else if (k === "0") V.c = 0;
+        else if (k === "$") V.c = V.lines[V.r].length;
+        else if (k === "G") { V.r = V.lines.length - 1; V.c = 0; }
+        else if (k === "g") { if (p === "g") { V.r = 0; V.c = 0; } else V.pend = "g"; }
+        else if (k === "x") { var ln2 = V.lines[V.r]; if (ln2.length) { V.lines[V.r] = ln2.slice(0, V.c) + ln2.slice(V.c + 1); V.dirty = true; } }
+        else if (k === "d") { if (p === "d") { V.lines.splice(V.r, 1); if (!V.lines.length) V.lines = [""]; if (V.r >= V.lines.length) V.r = V.lines.length - 1; V.c = 0; V.dirty = true; } else V.pend = "d"; }
+        else if (k === ":") { V.mode = "command"; V.cmd = ":"; }
+        else if (k === "Escape") { /* noop */ }
+        else { return; /* 未対応キーは既定動作を止めない */ }
+        e.preventDefault(); renderVim();
+      });
     } });
   }
   function sanitizeCalc(s) { return /^[0-9+\-*/().%\s]*$/.test(s); }
@@ -231,8 +350,9 @@ function U9RT(CFG) {
     about: function () { return makeWindow({ id: "about", title: "BadaOS について", icon: "ⓘ", w: 500, h: 340, render: function (b) {
       b.innerHTML = '<h3 style="margin-top:0;color:var(--acc)">BadaOS Ubuntu × w9wm</h3>' +
         '<p>Ubuntu のアプリに着想した一式 (mlterm・ファイル・テキストエディタ・電卓・画像ビューア・システムモニタ・ソフトウェア・設定・ウェブ・時計・カレンダー) を、Linux のウィンドウ・マネージャ <b>w9wm</b> (9wm + 仮想デスクトップ) の操作で動かします。</p>' +
-        '<p class="u9-mut"><b>操作 (w9wm):</b> 何もない所を押すと<b>ルートメニュー</b> (9wm の New/Reshape/Move/Delete/Hide + アプリの起動)。「New」でマウスを<b>掃く</b> と mlterm ができ、<b>current だけ枠が太い</b>。上のボタンバーで<b>仮想デスクトップ</b>を切り替えます。</p>' +
-        '<p class="u9-mut"><b>正直な範囲:</b> 本物の w9wm / Ubuntu / GNOME / mlterm ではありません。各アプリは着想した独自実装で、CPU/メモリ・ウェブ閲覧などはモデル (ふり) です。ハードウェアを起動する OS でもなく、ブラウザ上の概念実装です。</p>';
+        '<p class="u9-mut"><b>純 w9wm の操作:</b> 何もない所を押すと<b>ルートメニュー</b> (9wm の New/Reshape/Move/Delete/Hide + アプリの起動)。「New」でマウスを<b>掃く</b> と mlterm ができます。ウィンドウに閉じるボタンは無く (飾りのない細い枠)、<b>current だけ実線の太い枠</b>。閉じるは<b>メニューの Delete</b>、退避は <b>Hide</b> かタグのダブルクリック。移動は左上のタグ、上のボタンバーで<b>仮想デスクトップ</b>。</p>' +
+        '<p class="u9-mut"><b>mlterm:</b> シェルは <b>tcsh / zsh / bash</b> を選べ (プロンプトと「command not found」の言い方が変わります)、<code>vim &lt;file&gt;</code> で<b>モード付きの vim</b> (i 挿入 / Esc ノーマル / :w 保存 / :q 終了 / hjkl 移動) が起動します。ファイルはファイル・アプリと共有します。</p>' +
+        '<p class="u9-mut"><b>正直な範囲:</b> 本物の w9wm / Ubuntu / GNOME / mlterm / tcsh / zsh / bash / vim ではありません。着想した独自実装で、CPU/メモリ・ウェブ閲覧などはモデル (ふり) です。ハードウェアを起動する OS でもなく、ブラウザ上の概念実装です。</p>';
     } }); }
   };
 
@@ -334,17 +454,25 @@ var U9_CSS = [
   ".u9-desk[data-wall=plain]{background:#1a1420}",
   ".u9-desk.sweep{cursor:crosshair}.u9-wall{position:absolute;inset:0;pointer-events:none;background:radial-gradient(560px 220px at 80% 112%,rgba(233,84,32,.18),transparent)}",
   /* ウィンドウ (9wm: 細い枠・current だけ太い) */
-  ".u9-win{position:absolute;min-width:200px;min-height:140px;background:var(--win);border:1px solid #5a4a63;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.45)}",
-  ".u9-win.cur{border:3px solid var(--acc);box-shadow:0 14px 42px rgba(0,0,0,.6)}",
-  ".u9-head{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;background:var(--head);cursor:move;touch-action:none;user-select:none;border-bottom:1px solid var(--line)}",
-  ".u9-wt{font-size:12.5px;font-weight:600}.u9-x{cursor:pointer;padding:0 6px;border-radius:4px}.u9-x:hover{background:var(--acc);color:#fff}",
+  /* 純 w9wm: 細い枠・飾りなし。current だけ実線で太い枠、他は細い灰色。タイトルバーに閉じるボタンは無い */
+  ".u9-win{position:absolute;min-width:200px;min-height:140px;background:var(--win);border:1px solid #6b5a73;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.4)}",
+  ".u9-win.cur{border:2px solid var(--fg);box-shadow:0 12px 36px rgba(0,0,0,.6)}",
+  ".u9-head{display:flex;align-items:center;gap:7px;padding:2px 7px;height:20px;background:#1b1420;cursor:move;touch-action:none;user-select:none;border-bottom:1px solid #3a2f42;font-size:11.5px}",
+  ".u9-win.cur .u9-head{background:#2a2033}",
+  ".u9-handle{display:inline-block;width:10px;height:10px;border:1px solid #6b5a73;flex:0 0 auto}.u9-win.cur .u9-handle{background:var(--fg);border-color:var(--fg)}",
+  ".u9-wt{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
   ".u9-body{flex:1;overflow:auto;padding:10px;background:var(--win)}",
   ".u9-grip{position:absolute;right:0;bottom:0;width:15px;height:15px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 50%,var(--line) 50%)}",
   ".u9-mut{color:var(--mut);font-size:12.5px}.u9-mono{font-family:ui-monospace,Menlo,Consolas,monospace}.u9-row{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}.u9-c{justify-content:center}",
   ".u9-pri{background:var(--acc);color:#fff;border:none;border-radius:7px;padding:7px 12px;cursor:pointer}.u9-body button{background:var(--inp);color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:6px 10px;cursor:pointer;font:inherit}.u9-body button.u9-pri{background:var(--acc);border:none;color:#fff}",
   ".u9-body input,.u9-body select,.u9-body textarea{background:var(--inp);color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:7px 9px;font:inherit}",
   ".u9-term{display:flex;flex-direction:column;height:100%}.u9-out{flex:1;margin:0;overflow:auto;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;white-space:pre-wrap;background:#160f1c;border-radius:6px;padding:8px;color:#f0e8f4}",
-  ".u9-trow{display:flex;gap:6px;align-items:center;margin-top:6px}.u9-ps{font-family:ui-monospace,monospace;color:var(--acc);font-size:12px}.u9-trow input{flex:1;font-family:ui-monospace,monospace}.u9-enc{flex:0 0 auto}",
+  ".u9-trow{display:flex;gap:6px;align-items:center;margin-top:6px}.u9-ps{font-family:ui-monospace,monospace;color:var(--acc);font-size:12px;white-space:pre}.u9-trow input{flex:1;font-family:ui-monospace,monospace}.u9-enc,.u9-sh{flex:0 0 auto}",
+  ".u9-tbar{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--mut);margin-bottom:4px;flex-wrap:wrap}.u9-tbar select{padding:2px 4px;font-size:11px}",
+  ".u9-vim{display:flex;flex-direction:column;height:100%}.u9-vtop{font-size:11px;color:var(--mut);margin-bottom:4px}",
+  ".u9-vbuf{flex:1;margin:0;overflow:auto;outline:none;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.45;white-space:pre-wrap;background:#0f0a14;border:1px solid #3a2f42;border-radius:4px;padding:6px 8px;color:#e9e0ef}",
+  ".u9-vln{color:#6b5a73;user-select:none}.u9-vcur{background:var(--acc);color:#fff;border-radius:1px}",
+  ".u9-vstat{font-family:ui-monospace,monospace;font-size:12px;color:#f4c9b9;background:#1b1420;padding:3px 8px;margin-top:4px;border-radius:3px;min-height:20px}",
   ".u9-file{display:flex;justify-content:space-between;align-items:center;padding:7px 9px;border:1px solid var(--line);border-radius:8px;margin:5px 0}.u9-file button{margin-left:5px;padding:4px 8px}",
   ".u9-pad{width:100%;height:calc(100% - 44px);resize:none;font:inherit}",
   ".u9-disp{width:100%;text-align:right;font-size:25px;padding:9px;font-variant-numeric:tabular-nums}.u9-keys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}.u9-keys button{padding:13px 0;font-size:16px}.u9-keys .u9-eq{background:var(--acc);color:#fff;border:none}",
@@ -391,6 +519,9 @@ function verifyUbuntu9wm(html, bada) {
   add("オフライン動作 (外部読み込みなし)", ext.length === 0, ext.length ? ext[0] : "外部 URL 0 件");
   add("w9wm の操作 (ルートメニュー・掃いて作成・current・ボタンバー)", /u9-menu/.test(html) && /sweepNew/.test(html) && /u9-rubber/.test(html) && /\.cur\b/.test(html) && /data-vd/.test(html) && /u9-vds/.test(html), "root menu / sweep / current / virtual-desktop bar");
   add("mlterm (多言語端末)", /mlterm/.test(html) && /多言語端末/.test(html) && /Mlterm::open/.test(bada), "mlterm + encodings");
+  add("mlterm のシェル (tcsh / zsh / bash)", /SHELLS/.test(html) && /tcsh/.test(html) && /zsh/.test(html) && /bash/.test(html) && /Shell::available/.test(bada), "tcsh / zsh / bash + command-not-found");
+  add("vim がシェルから起動できる", /function openVim/.test(html) && /u9-vim/.test(html) && /-- 挿入 \(INSERT\) --/.test(html) && /Edit::vim/.test(bada), "vim <file>: i/Esc/:w/:q/hjkl");
+  add("純 w9wm: 閉じるボタンなし・current だけ実線枠", html.indexOf("u9-x") < 0 && /u9-handle/.test(html) && /\.u9-win\.cur\{border:2px solid/.test(html), "タイトルバーに ✕ なし、Delete はメニュー");
   var ids = ["files", "editor", "calc", "image", "monitor", "software", "settings", "web", "clocks", "calendar"];
   var missing = ids.filter(function (i) { return html.indexOf('"' + i + '"') < 0; });
   add("Ubuntu 標準アプリ一式 (メニューから起動)", !missing.length, missing.length ? "不足: " + missing.join(",") : ids.length + " アプリ + mlterm/端末");

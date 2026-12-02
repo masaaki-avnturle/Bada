@@ -502,6 +502,12 @@ section("BadaOS Ubuntu × w9wm (Ubuntu のアプリ一式を w9wm で)");
   const v = call("verifyUbuntu9wm", g.html, g.bada);
   ok(v.ok && v.checks.length >= 9 && v.checks.every((c) => c.ok), "w9wm 版の機械検証にすべて合格 (" + v.checks.length + " 項目)");
   ok(!call("verifyUbuntu9wm", g.html.replace(/sweepNew/g, "sweepX").replace(/u9-rubber/g, "x-rubber"), g.bada).ok, "検証器は w9wm 操作のない版を検出する");
+  /* mlterm のシェル (tcsh / zsh / bash) と vim、純 w9wm のウィンドウ */
+  ok(/SHELLS/.test(g.html) && /command not found/.test(g.html) && /Command not found\./.test(g.html) && /Shell::available/.test(bada), "mlterm のシェル: tcsh / zsh / bash とシェル別の command-not-found");
+  ok(/function openVim/.test(g.html) && /function saveVim/.test(g.html) && /-- 挿入 \(INSERT\) --/.test(g.html) && /E492/.test(g.html) && /Edit::vim/.test(bada), "vim: モード・保存・:w/:q/:wq/:q!・エラーメッセージ");
+  ok(g.html.indexOf("u9-x") < 0 && /u9-handle/.test(g.html) && /\.u9-win\.cur\{border:2px solid/.test(g.html), "純 w9wm: 閉じるボタンなし・current だけ実線枠・移動タグ");
+  ok(cmds.includes("Shell::available") && cmds.includes("Edit::vim"), "Bada ソースにシェルと vim の宣言");
+  ok(!call("verifyUbuntu9wm", g.html.replace(/function openVim/g, "function openX").replace(/u9-vim/g, "u9-xx"), g.bada).ok, "検証器は vim のない版を検出する");
   ok(fs.readFileSync(path.join(root, "src/ubuntu9wm.js"), "utf8").indexOf("<" + "/script>") < 0, "ubuntu9wm.js のソースに実体の </script> がない");
 }
 

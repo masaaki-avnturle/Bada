@@ -99,7 +99,7 @@ GPT::paper                   # 論文
 | `src/quantumos.js` | 359 | BadaOS 14 (Bada 量子OSソース生成・自己完結デスクトップ環境・検証) — カード ⑪ |
 | `src/longhorn9wm.js` | 324 | BadaOS Longhorn (Longhorn 風 × 9wm/w9wm の操作: ルートメニュー・掃いて作成・current・仮想デスクトップ) — カード ⑪ |
 | `src/ubuntugnome.js` | 374 | BadaOS Ubuntu (GNOME 風シェル · mlterm + Ubuntu 標準アプリ一式に着想) — カード ⑪ |
-| `src/ubuntu9wm.js` | 403 | BadaOS Ubuntu × w9wm (mlterm + Ubuntu アプリ一式を w9wm の操作で: ルートメニュー・掃いて作成・仮想デスクトップ) — カード ⑪ |
+| `src/ubuntu9wm.js` | 534 | BadaOS Ubuntu × w9wm (純 w9wm のウィンドウ · mlterm に tcsh/zsh/bash シェルと vim · Ubuntu アプリ一式) — カード ⑪ |
 | `src/telephacy.js` | 216 | Ω-Telephacy (無音の口形認識・辞書・共鳴 7 帯・Jones 熱経路・イメージ入力・チャット) |
 | `src/bio.js` | 124 | 体のサイン (本人の PPG 心拍・呼吸 → 気分の tone アトムのみ) |
 | `src/bci.js` | 213 | 思考だけで (脳波 BCI: 集中度 / SSVEP・Muse / OpenBCI 復号・スキャン選択) |
@@ -108,7 +108,7 @@ GPT::paper                   # 論文
 | `src/paper.js` | 449 | 論文の自動執筆、ビルド一式、Claude (任意) |
 | `src/ledger.js` | 195 | 会話台帳 (追記のみの TupleSpace・発話の読み取り・投影・差分) — 第 2 版 |
 | `src/ui.js` | 1078 | 画面 |
-| `tools/engine-test.js` | 686 | 単体テスト 314 件 |
+| `tools/engine-test.js` | 692 | 単体テスト 319 件 |
 | `tools/evaluate.js` | 114 | 第 7 章の評価の再現 |
 | `tools/evolve-eval.js` | 97 | 第 2 版 (会話台帳) の多ターン評価 (進化論文 [26] 表 2) |
 | `tools/osgen.js` | 43 | BadaOS を Bada ソースから生成して `os/` に書き出す |
@@ -287,13 +287,15 @@ ChatGPT のように続けて話すほど仕様が研ぎ澄まされるよう、
 
 「w9wm で」という要望に応え、6.15 の Ubuntu のアプリ一式を、Linux のウィンドウ・マネージャ **w9wm** (9wm + 仮想デスクトップのボタンバー) の操作で動かす版を作った (`src/ubuntu9wm.js`)。`ubuntu9wmBadaSource` は Bada で `badaos-ubuntu-w9wm.bada` を書き出す: `Rio::start`、`W9wm::buttons` (仮想デスクトップ)、`Menu::item` (9wm のルートメニュー項目)、`Menu::app` (アプリの起動項目)、`Mlterm::open`。`generateUbuntu9wm` は自己完結 HTML を書き出す。**6.14 の w9wm 操作に、6.15 の Ubuntu アプリ一式を載せた**: 何もない所を押す (または上の「☰ メニュー」) とルートメニューが出て、9wm の New/Reshape/Move/Delete/Hide に加えて mlterm と各アプリ (端末・ファイル・テキストエディタ・電卓・画像ビューア・システムモニタ・ソフトウェア・設定・ウェブ・時計・カレンダー) を起動できる。「New」でマウスを掃くとその矩形の大きさの mlterm ができ、current のウィンドウだけ枠が太く、上のボタンバーで仮想デスクトップ (w9wm) を切り替える。`verifyUbuntu9wm` は 9 項目を機械検証する。カード ⑪ の「スタイル」で選ぶか、チャットで「w9wm で」で生成する。**正直な範囲.** 本物の w9wm / Ubuntu / GNOME / mlterm ではない。各アプリは着想を得た独自実装で、CPU/メモリ・ウェブ閲覧などはモデル (ふり) である。ハードウェアを起動する OS でもなく、ブラウザ上の概念実装である。実ブラウザで、ブート → mlterm の自動起動、ルートメニューからの電卓 (9×9=81)、New → 掃いて指定した大きさの mlterm の生成、current の強調、仮想デスクトップの切り替え、実行時エラー 0 を確認した。
 
+**mlterm のシェルと vim、純 w9wm のウィンドウ (追補).** mlterm に**シェル**を入れ、**tcsh / zsh / bash** を選べるようにした。プロンプトと「コマンドが無いとき」の言い方がシェルごとに変わる (bash `bash: foo: command not found`、zsh `zsh: command not found: foo`、tcsh `foo: Command not found.`)。組み込みコマンド (ls・cat・touch・rm・echo [> file]・pwd・cd・whoami・uname・which・env・date・clear) に加えて、`vim <file>` / `vi` で**モード付きの vim** が端末を占有して起動する: ノーマル (hjkl 移動・0/$/gg/G・x・dd・i/a/o/O/A/I) と挿入 (Esc で戻る) の 2 モード、`:w` 保存・`:q` 終了 (変更があれば E37)・`:wq` / `:x` 保存終了・`:q!` 破棄、ステータス行に `-- 挿入 (INSERT) --` やファイル名・位置を表示する。ファイルはファイル・アプリと同じ端末内ストアを共有し、vim で保存したものが `cat` やファイル・アプリに現れる。併せてウィンドウ・マネージャを**より純粋な w9wm** にした: ウィンドウにタイトルバーの閉じる/最小化/最大化ボタンを持たせず (飾りのない細い枠)、**current のウィンドウだけ実線の太い枠**、移動は左上のタグ、閉じるはルートメニューの **Delete**、退避は **Hide** かタグのダブルクリックとした。実ブラウザで、シェル切り替え (bash → tcsh で command-not-found の言い方が変わる)、`vim memo.txt` での 2 行の入力・`:w` 保存・`:q` 終了、`cat` での保存内容の確認、閉じるボタンのない純 w9wm のウィンドウを確認した。**正直な範囲.** 本物の tcsh / zsh / bash / vim / w9wm ではなく、着想を得た独自の最小実装である。
+
 ---
 
 ## 7. 評価
 
 ### 7.1 単体テスト
 
-`tools/engine-test.js` の 314 件 (BadaOS 14 の量子スケジューラ、BadaOS Longhorn の 9wm 操作、BadaOS Ubuntu の GNOME 風シェル・mlterm・アプリ一式、BadaOS Ubuntu × w9wm の w9wm 操作へのアプリ一式の統合の検証、会話台帳の追記のみ・投影・除外・やり直し・未知事前、位相核の大域的部分積分・N(T)・単位位相・位相融合の零保存と調子の読み出し・標識表・文献 17 本、Ω-Telephacy の口形認識と辞書往復、脳波 BCI の集中度・SSVEP・機器復号・スキャン選択、自動コンパイルの偽 GitHub API 検証、体のサインの信号処理と不変条件、サイレント・トークのトランスフォーマー、ソースコード化 (Python/Node の構文検査と実行)、Bada インタプリタ、Ξ・Jones・モールス、FSK の往復・雑音下・256 バイト超、全体把握、14 部品の単独生成と全部入り、`</script>` を含む題名、検証器の検出能力、論文の章立て、ZIP / PDF の構造、Claude リクエストと SSE 解析) はすべて合格した。
+`tools/engine-test.js` の 319 件 (BadaOS 14 の量子スケジューラ、BadaOS Longhorn の 9wm 操作、BadaOS Ubuntu の GNOME 風シェル・mlterm・アプリ一式、BadaOS Ubuntu × w9wm の w9wm 操作・mlterm のシェル (tcsh/zsh/bash)・vim・純 w9wm のウィンドウの検証、会話台帳の追記のみ・投影・除外・やり直し・未知事前、位相核の大域的部分積分・N(T)・単位位相・位相融合の零保存と調子の読み出し・標識表・文献 17 本、Ω-Telephacy の口形認識と辞書往復、脳波 BCI の集中度・SSVEP・機器復号・スキャン選択、自動コンパイルの偽 GitHub API 検証、体のサインの信号処理と不変条件、サイレント・トークのトランスフォーマー、ソースコード化 (Python/Node の構文検査と実行)、Bada インタプリタ、Ξ・Jones・モールス、FSK の往復・雑音下・256 バイト超、全体把握、14 部品の単独生成と全部入り、`</script>` を含む題名、検証器の検出能力、論文の章立て、ZIP / PDF の構造、Claude リクエストと SSE 解析) はすべて合格した。
 
 ### 7.2 開発用の依頼集合 (24 件)
 
@@ -404,7 +406,7 @@ BADA グラビトン電信の電信エンジンの上に、依頼の全節を仕
 
 ```sh
 node bada_gpt_telegraph/tools/build.js              # src/ → index.html
-node bada_gpt_telegraph/tools/engine-test.js        # 単体テスト 314 件
+node bada_gpt_telegraph/tools/engine-test.js        # 単体テスト 319 件
 node bada_gpt_telegraph/tools/osgen.js              # BadaOS 14 を os/ に生成 (量子OS)
 node bada_gpt_telegraph/tools/evolve-eval.js        # 第 2 版 (会話台帳) の多ターン評価
 node bada_gpt_telegraph/tools/evaluate.js           # 7.2 開発用の依頼集合
