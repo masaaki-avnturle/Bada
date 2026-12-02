@@ -3371,6 +3371,273 @@ def circ_decode(s) {
 }
 
 # ============================================================
+# thermofield.bada -- 2 次元の熱の場による思考入力の中核 (純 Bada)
+#
+# 1 次元の熱ブロック分析器を、赤外線カメラの模擬 (10×10 の熱の場) に進化させたもの。
+# 考え方:
+#   1. 思考そのものは直接測れない。そこで、観測できる「熱の場」を模擬して、間接的に推定する。
+#   2. 応答の時間の形は、ガンマ関数で表した核 (th_kernel)。その核の正規化はガンマ関数の
+#      部分積分の関係 Γ(z+1)=z·Γ(z) による。これに、三葉結び目の Jones 多項式の熱の重み
+#      |V(e^-β)| (jones_thermal) を大域的な重みとして掛ける (ガンマ → Jones への道)。
+#   3. 選びたい選択肢が示されている間だけ、その場所に熱が湧き出す (箱形 ⊛ ガンマ核)。
+#   4. 熱は、熱エネルギーの拡散の式 (∂T/∂t = α∇²T − λ(T−T0)) で場の中を流れる (流体の解析)。
+#      これにより場はぼやけ、隣へ漏れる。本物の赤外線カメラに近い観測になる。
+#   5. 各選択肢の場所の平均温度の時間変化を取り出し、一般線形モデルで t 値を求める。
+#      いちばん大きく、2 番目と差があれば、その場所 (= イメージ) を選ばれたものと判定する。
+#   6. 判定した場所を、その選択肢の語 (= 言語) に直して入力欄に入れる (言語とイメージの対応)。
+#
+# 皮膚や頭の外の温度から思考や脳活動は読めない。これは、観測できる量を模擬して解析の筋道を
+# 見せるシミュレーションであり、思考を読み取るものではない。
+# ============================================================
+
+TF_G := 10
+TF_CELLS := 100
+TF_POS := [[2, 2], [7, 2], [2, 7], [7, 7]]
+TF_ALPHA := 0.18
+TF_COOL := 0.02
+TF_T0 := 34
+TF_AMP := 0.9
+TF_BETA := 1
+TF_THR := 5
+TF_MARGIN := 2
+
+def tf_idx(x, y) { return y * TF_G + x }
+def tf_jones() { return jones_thermal(TF_BETA) }
+def tf_gamma_norm() { return gamma_ibp(3) }
+
+# 選択肢 m を意図したときの、熱源の時間変化 (箱形 ⊛ ガンマ核 × 振幅 × Jones の重み)
+def tf_source(sched, m, dt) {
+    n := len(sched)
+    src := zeros(n)
+    if (m < 0) { return src }
+    h := th_kernel(dt, 3, 1.5)
+    i := 0
+    while (i < n) {
+        if (sched[i] == m) {
+            j := 0
+            lim := min2(len(h), n - i)
+            while (j < lim) { src[i + j] = src[i + j] + h[j]; j := j + 1 }
+        }
+        i := i + 1
+    }
+    w := TF_AMP * jones_thermal(TF_BETA)
+    i := 0
+    while (i < n) { src[i] = src[i] * w; i := i + 1 }
+    return src
+}
+# 範囲の外は、その場所の値 (端で熱が逃げない境界)
+def tf_neighbor(T, x, y, i) {
+    if (x < 0) { return T[i] }
+    if (x >= TF_G) { return T[i] }
+    if (y < 0) { return T[i] }
+    if (y >= TF_G) { return T[i] }
+    return T[tf_idx(x, y)]
+}
+# 熱の場を 1 ステップ進める (拡散 + 冷却、そのあと意図した場所に湧き出し)
+def tf_step(T, srcv, m) {
+    Tn := zeros(TF_CELLS)
+    y := 0
+    while (y < TF_G) {
+        x := 0
+        while (x < TF_G) {
+            i := tf_idx(x, y)
+            lap := tf_neighbor(T, x - 1, y, i) + tf_neighbor(T, x + 1, y, i) + tf_neighbor(T, x, y - 1, i) + tf_neighbor(T, x, y + 1, i) - 4 * T[i]
+            Tn[i] = T[i] + TF_ALPHA * lap - TF_COOL * (T[i] - TF_T0)
+            x := x + 1
+        }
+        y := y + 1
+    }
+    if (m >= 0) {
+        if (srcv != 0) {
+            cx := TF_POS[m][0]
+            cy := TF_POS[m][1]
+            dy := 0 - 1
+            while (dy <= 1) {
+                dx := 0 - 1
+                while (dx <= 1) {
+                    x := cx + dx
+                    y := cy + dy
+                    if (x >= 0 && x < TF_G) {
+                        if (y >= 0 && y < TF_G) {
+                            Tn[tf_idx(x, y)] = Tn[tf_idx(x, y)] + srcv * exp(0 - (dx * dx + dy * dy) / 2)
+                        }
+                    }
+                    dx := dx + 1
+                }
+                dy := dy + 1
+            }
+        }
+    }
+    return Tn
+}
+# 選択肢 k の場所の、3×3 の平均温度 (関心領域 ROI)
+def tf_roi(T, k) {
+    cx := TF_POS[k][0]
+    cy := TF_POS[k][1]
+    sum := 0
+    c := 0
+    dy := 0 - 1
+    while (dy <= 1) {
+        dx := 0 - 1
+        while (dx <= 1) {
+            x := cx + dx
+            y := cy + dy
+            if (x >= 0 && x < TF_G) {
+                if (y >= 0 && y < TF_G) { sum := sum + T[tf_idx(x, y)]; c := c + 1 }
+            }
+            dx := dx + 1
+        }
+        dy := dy + 1
+    }
+    return sum / c
+}
+# シミュレート: 各ステップの、各選択肢の場所の平均温度 (ROI) の列を返す
+def tf_simulate(sched, nOpt, intend, dt, noise, seed0) {
+    src := tf_source(sched, intend, dt)
+    n := len(sched)
+    T := []
+    i := 0
+    while (i < TF_CELLS) { T <- TF_T0; i := i + 1 }
+    seed := seed0
+    roi := []
+    prev := zeros(nOpt)
+    k := 0
+    while (k < nOpt) { roi <- []; k := k + 1 }
+    t := 0
+    while (t < n) {
+        sv := 0
+        if (intend >= 0) { sv := src[t] }
+        T := tf_step(T, sv, intend)
+        k := 0
+        while (k < nOpt) {
+            seed := (seed * 1664525 + 1013904223) % 4294967296
+            u1 := seed / 4294967296
+            seed := (seed * 1664525 + 1013904223) % 4294967296
+            u2 := seed / 4294967296
+            prev[k] = 0.6 * prev[k] + 0.8 * noise * sqrt(0 - 2 * log(u1 + 0.000000000001)) * cos(2 * PI * u2)
+            rk := roi[k]
+            rk <- tf_roi(T, k) + prev[k]
+            k := k + 1
+        }
+        t := t + 1
+    }
+    return roi
+}
+# シミュレートして、各マスが到達した最高温の場も返す (画面の表示用。どこが温まったかが見やすい)。[roi, 最高温の場]
+def tf_simulate_field(sched, nOpt, intend, dt, noise, seed0) {
+    src := tf_source(sched, intend, dt)
+    n := len(sched)
+    T := []
+    hot := []
+    i := 0
+    while (i < TF_CELLS) { T <- TF_T0; hot <- TF_T0; i := i + 1 }
+    seed := seed0
+    roi := []
+    prev := zeros(nOpt)
+    k := 0
+    while (k < nOpt) { roi <- []; k := k + 1 }
+    t := 0
+    while (t < n) {
+        sv := 0
+        if (intend >= 0) { sv := src[t] }
+        T := tf_step(T, sv, intend)
+        i := 0
+        while (i < TF_CELLS) {
+            if (T[i] > hot[i]) { hot[i] = T[i] }
+            i := i + 1
+        }
+        k := 0
+        while (k < nOpt) {
+            seed := (seed * 1664525 + 1013904223) % 4294967296
+            u1 := seed / 4294967296
+            seed := (seed * 1664525 + 1013904223) % 4294967296
+            u2 := seed / 4294967296
+            prev[k] = 0.6 * prev[k] + 0.8 * noise * sqrt(0 - 2 * log(u1 + 0.000000000001)) * cos(2 * PI * u2)
+            rk := roi[k]
+            rk <- tf_roi(T, k) + prev[k]
+            k := k + 1
+        }
+        t := t + 1
+    }
+    return [roi, hot]
+}
+# 1 つの場所の温度の時間変化に、箱形 ⊛ ガンマ核 を当てはめた t 値 (基線・直線のずれも入れる)
+def tf_tstat(signal, box, dt) {
+    h := th_kernel(dt, 3, 1.5)
+    n := len(signal)
+    r := zeros(n)
+    i := 0
+    while (i < n) {
+        if (box[i] == 1) {
+            j := 0
+            lim := min2(len(h), n - i)
+            while (j < lim) { r[i + j] = r[i + j] + h[j]; j := j + 1 }
+        }
+        i := i + 1
+    }
+    XtX := [zeros(3), zeros(3), zeros(3)]
+    Xty := zeros(3)
+    i := 0
+    while (i < n) {
+        row := [r[i], 1, i / n - 0.5]
+        a := 0
+        while (a < 3) {
+            Xty[a] = Xty[a] + row[a] * signal[i]
+            b := 0
+            while (b < 3) { XtX[a][b] = XtX[a][b] + row[a] * row[b]; b := b + 1 }
+            a := a + 1
+        }
+        i := i + 1
+    }
+    beta := th_solve(XtX, Xty)
+    if (beta == nil) { return 0 }
+    rss := 0
+    i := 0
+    while (i < n) {
+        f := beta[0] * r[i] + beta[1] + beta[2] * (i / n - 0.5)
+        rss := rss + (signal[i] - f) * (signal[i] - f)
+        i := i + 1
+    }
+    s2 := rss / (n - 3)
+    col := th_solve(XtX, [1, 0, 0])
+    return beta[0] / sqrt(max2(0.000000000000000001, s2 * col[0]))
+}
+# 判定する → [選ばれた番号 (−1 = 判定できない), t 値の並び, 最大の番号, 2 番目の番号]
+def tf_analyze(roi, sched, nOpt, dt) {
+    tv := []
+    k := 0
+    while (k < nOpt) {
+        box := zeros(len(sched))
+        i := 0
+        while (i < len(sched)) {
+            if (sched[i] == k) { box[i] = 1 }
+            i := i + 1
+        }
+        tv <- tf_tstat(roi[k], box, dt)
+        k := k + 1
+    }
+    b1 := 0
+    i := 1
+    while (i < nOpt) {
+        if (tv[i] > tv[b1]) { b1 := i }
+        i := i + 1
+    }
+    b2 := 0 - 1
+    i := 0
+    while (i < nOpt) {
+        if (i != b1) {
+            if (b2 < 0) { b2 := i } else if (tv[i] > tv[b2]) { b2 := i }
+        }
+        i := i + 1
+    }
+    chosen := 0 - 1
+    if (tv[b1] >= TF_THR) {
+        if (nOpt < 2) { chosen := b1 } else if (tv[b1] - tv[b2] >= TF_MARGIN) { chosen := b1 }
+    }
+    return [chosen, tv, b1, b2]
+}
+
+# ============================================================
 # link.bada -- 思念リンクの中核 (純 Bada)
 #
 # コンピュータ同士が、文字 (文字コード) を送らずに、数だけを送り合うための枠組み。
@@ -5067,6 +5334,286 @@ def lk_event(name, a, v) {
     lk_show()
 }
 plugin_register("link", "🛰 思念リンク", "コンピュータ同士が、文字を送らずに数で交信する", lk_view, lk_mount, lk_event, lk_close)
+
+# ============================================================
+# plugin_thermofield.bada -- プラグイン: Ω 熱場テレパシー (純 Bada)
+# 赤外線カメラの模擬 (10×10 の熱の場) を見ながら、どの場所が温まったかを一般線形モデルで
+# 判定し、その場所の語を入力欄に入れる。1 次元の熱ブロック分析器を 2 次元に進化させたもの。
+# ============================================================
+
+TFP_DT := 0.25
+TFP_REST := 3
+TFP_OPTS := [["yes", "no", "help", "water"]]
+TFP_SRC := ["sim"]
+TFP_BLOCK := [6]
+TFP_CYCLES := [3]
+TFP_INTEND := [0]
+TFP_NOISE := [0.05]
+TFP_SCHED := [[]]
+TFP_ROI := [[]]
+TFP_FIELD := [[]]
+TFP_CAM := [[]]
+TFP_I := [0]
+TFP_LABELS := ["左上", "右上", "左下", "右下"]
+
+def tfp_opts() {
+    r := []
+    i := 0
+    while (i < 4) {
+        w := trim(TFP_OPTS[0][i])
+        if (len(w) > 0) { r <- w }
+        i := i + 1
+    }
+    return r
+}
+def tfp_plan() { return th_schedule(len(tfp_opts()), TFP_CYCLES[0], TFP_BLOCK[0], TFP_REST, TFP_DT) }
+def tfp_intend_options() {
+    o := tfp_opts()
+    if (TFP_INTEND[0] >= len(o)) { TFP_INTEND[0] = 0 }
+    kids := [el("option", ["value", "-1", "selected", is_eq(TFP_INTEND[0], 0 - 1)], ["なし（何もしない）"])]
+    i := 0
+    while (i < len(o)) {
+        kids <- el("option", ["value", "" + i, "selected", is_eq(TFP_INTEND[0], i)], [o[i] + "（" + TFP_LABELS[i] + "）"])
+        i := i + 1
+    }
+    return kids
+}
+def tfp_rows() {
+    if (TFP_SRC[0] == "sim") { set_style("tfsimrow", "display", "") } else { set_style("tfsimrow", "display", "none") }
+}
+# 温度 → 色 (青 = 冷たい、赤 = 熱い)。基準 34℃ から +3℃ の範囲
+def tfp_color(temp) {
+    d := (temp - TF_T0) / 1.5
+    if (d < 0) { d := 0 }
+    if (d > 1) { d := 1 }
+    hue := floor(240 - 240 * d)
+    light := floor(22 + 26 * d)
+    return "hsl(" + hue + ",85%," + light + "%)"
+}
+# 熱の場を描く (10×10 のマス目 + 選択肢の場所の枠と語)
+def tfp_draw(T) {
+    ops := [["clear", "#05070d"]]
+    cell := 23
+    x0 := 14
+    y0 := 12
+    y := 0
+    while (y < TF_G) {
+        x := 0
+        while (x < TF_G) {
+            ops <- ["rect", tfp_color(T[tf_idx(x, y)]), x0 + x * cell, y0 + y * cell, cell - 1, cell - 1]
+            x := x + 1
+        }
+        y := y + 1
+    }
+    o := tfp_opts()
+    k := 0
+    while (k < len(o)) {
+        cx := TF_POS[k][0]
+        cy := TF_POS[k][1]
+        px := x0 + (cx - 1) * cell
+        py := y0 + (cy - 1) * cell
+        sz := cell * 3 - 1
+        ops <- ["path", "#e6ecf5", 2, [px, py, px + sz, py, px + sz, py + sz, px, py + sz, px, py]]
+        lx := x0 + TF_G * cell + 12
+        ly := y0 + 18 + k * 24
+        ops <- ["rect", tfp_color(tf_roi(T, k)), lx, ly - 11, 14, 14]
+        ops <- ["label", "#cfe", "13px monospace", o[k] + " (" + TFP_LABELS[k] + ")", lx + 20, ly]
+        k := k + 1
+    }
+    ops <- ["label", "#7cd", "11px monospace", "赤外線カメラの模擬 (青=冷 / 赤=温)", x0, y0 + TF_G * cell + 16]
+    emit(["draw", "tffield", ops])
+}
+def tfp_flat0() {
+    T := []
+    i := 0
+    while (i < TF_CELLS) { T <- TF_T0; i := i + 1 }
+    return T
+}
+def tfp_view() {
+    o := TFP_OPTS[0]
+    return [
+        el("div", ["class", "stat", "style", "margin-bottom:8px"], [
+            "⚠ ", el("b", [], ["思考も脳活動も読み取れません。"]), "皮膚や頭の外の温度から「何を思っているか」は分かりません。これは、", el("b", [], ["直接は測れない思考の代わりに、観測できる熱の場を模擬して"]),
+            "、解析の筋道を見せるものです。", el("br", [], []),
+            "選びたい選択肢が示されている間だけ、その場所に熱が湧き出し（ガンマ核 × 三葉結び目の Jones 多項式の重み）、", el("b", [], ["熱の拡散の式"]),
+            "で場の中を流れます。各場所の温度の時間変化を一般線形モデルで調べ、どの場所（＝イメージ）が温まったかを判定して、その語（＝言語）を入力欄に入れます。"]),
+        el("div", ["class", "row"], [
+            el("label", [], ["選択肢:"]),
+            el("input", ["class", "tfopt", "value", o[0], "size", "6", "aria-label", "選択肢 1 (左上)", "on:input", "thermofield.opt|0"], []),
+            el("input", ["class", "tfopt", "value", o[1], "size", "6", "aria-label", "選択肢 2 (右上)", "on:input", "thermofield.opt|1"], []),
+            el("input", ["class", "tfopt", "value", o[2], "size", "6", "aria-label", "選択肢 3 (左下)", "on:input", "thermofield.opt|2"], []),
+            el("input", ["class", "tfopt", "value", o[3], "size", "6", "aria-label", "選択肢 4 (右下)", "on:input", "thermofield.opt|3"], [])]),
+        el("div", ["class", "row", "style", "margin-top:8px"], [
+            el("label", [], ["信号源: ", el("select", ["id", "tfsrc", "aria-label", "信号源", "on:change", "thermofield.src"], [
+                el("option", ["value", "sim", "selected", is_eq(TFP_SRC[0], "sim")], ["シミュレーション（合成した熱の場）"]),
+                el("option", ["value", "cam", "selected", is_eq(TFP_SRC[0], "cam")], ["カメラの明るさ（温度ではない相対値の擬似赤外線）"])])]),
+            el("label", [], ["1 区間 ", el("input", ["id", "tfblock", "type", "number", "min", "3", "max", "20", "value", "" + TFP_BLOCK[0], "style", "width:52px", "aria-label", "1 区間の秒数", "on:input", "thermofield.block"], []), " 秒"]),
+            el("label", [], ["くり返し ", el("input", ["id", "tfcycles", "type", "number", "min", "1", "max", "6", "value", "" + TFP_CYCLES[0], "style", "width:46px", "aria-label", "くり返しの回数", "on:input", "thermofield.cycles"], []), " 回"])]),
+        el("div", ["class", "row", "id", "tfsimrow", "style", "margin-top:8px"], [
+            el("label", [], ["シミュレーションで意図する選択肢: ", el("select", ["id", "tfintend", "aria-label", "シミュレーションで意図する選択肢", "on:change", "thermofield.intend"], tfp_intend_options())]),
+            el("label", [], ["雑音 ", el("input", ["id", "tfnoise", "type", "number", "min", "0", "max", "1", "step", "0.01", "value", "" + TFP_NOISE[0], "style", "width:60px", "aria-label", "雑音の大きさ", "on:input", "thermofield.noise"], []), " ℃"])]),
+        el("canvas", ["id", "tffield", "width", "440", "height", "260", "style", "height:auto;aspect-ratio:440/260;margin-top:8px"], []),
+        el("div", ["class", "row", "style", "margin-top:8px"], [
+            el("button", ["id", "tfstart", "on:click", "thermofield.start"], ["測定して判定"]),
+            el("button", ["class", "sec", "id", "tffast", "on:click", "thermofield.fast"], ["シミュレーションを一瞬で実行"]),
+            el("button", ["class", "sec", "id", "tfstop", "on:click", "thermofield.stop"], ["中止"]),
+            el("span", ["class", "stat", "id", "tfnow"], [""])]),
+        el("div", ["class", "stat", "id", "tfresult", "style", "margin-top:6px;white-space:pre-wrap"], ["選択肢を順に、その場所に示します。選びたいものの場所が示されている間だけ、そこを温めてください。"])]
+}
+def tfp_mount() {
+    TFP_SCHED[0] = tfp_plan()
+    tfp_rows()
+    tfp_draw(tfp_flat0())
+}
+def tfp_stop() {
+    emit(["timer", "thermofield.tick", "", 0 - 1, 0])
+    emit(["camera", "thermofield.cam", "stop"])
+}
+def tfp_prepare() {
+    tfp_stop()
+    TFP_I[0] = 0
+    TFP_CAM[0] = []
+    TFP_SCHED[0] = tfp_plan()
+    o := tfp_opts()
+    if (len(o) < 2) {
+        set_text("tfresult", "選択肢を 2 つ以上入れてください。")
+        return 0
+    }
+    roi := []
+    k := 0
+    while (k < len(o)) { roi <- []; k := k + 1 }
+    TFP_ROI[0] = roi
+    return 1
+}
+def tfp_finish() {
+    o := tfp_opts()
+    r := tf_analyze(TFP_ROI[0], TFP_SCHED[0], len(o), TFP_DT)
+    lines := []
+    if (r[0] >= 0) {
+        s := th_sentence(o[r[0]])
+        msg_line(s)
+        commit("thermofield", o[r[0]] + "（" + TFP_LABELS[r[0]] + "・t = " + fixed(r[1][r[0]], 2) + "）")
+        lines <- "判定: " + TFP_LABELS[r[0]] + "の場所（" + o[r[0]] + "）が、その選択肢の時間帯に温まりました。語を入力欄に 1 行足しました: " + s
+    } else {
+        lines <- "判定できません: はっきり温まった場所がありません。入力欄には何も足しません。"
+    }
+    i := 0
+    while (i < len(o)) {
+        mark := "  "
+        if (i == r[0]) { mark := "▶ " }
+        tv := "—"
+        if (i < len(r[1])) { tv := fixed(r[1][i], 2) }
+        lines <- mark + o[i] + "（" + TFP_LABELS[i] + "）  t = " + tv
+        i := i + 1
+    }
+    lines <- "大域的な重み: ガンマ核の正規化 Γ(3) = " + tf_gamma_norm() + " / 三葉結び目の Jones 多項式の熱の重み |V(e^−1)| = " + fixed(tf_jones(), 4)
+    lines <- "熱の拡散の係数 α = " + TF_ALPHA + "、冷却 λ = " + TF_COOL + "（熱エネルギーが場の中を流れ、隣へぼやけます）"
+    lines <- "※ 判定しているのは熱の場の時間変化で、思考の内容ではありません。思考や脳活動は測っていません。"
+    set_text("tfresult", join(lines, "\n"))
+    set_text("tfnow", "")
+    if (len(TFP_FIELD[0]) == TF_CELLS) { tfp_draw(TFP_FIELD[0]) }
+}
+# カメラの 32×32 の明るさ → 10×10 の擬似赤外線の場 (基準 34℃ + 明るさ×3)
+def tfp_cam_field() {
+    cam := TFP_CAM[0]
+    T := tfp_flat0()
+    if (len(cam) != 1024) { return T }
+    y := 0
+    while (y < TF_G) {
+        x := 0
+        while (x < TF_G) {
+            sx := floor((x + 0.5) * 32 / TF_G)
+            sy := floor((y + 0.5) * 32 / TF_G)
+            T[tf_idx(x, y)] = TF_T0 + cam[sy * 32 + sx] / 255 * 3
+            x := x + 1
+        }
+        y := y + 1
+    }
+    return T
+}
+def tfp_tick() {
+    sched := TFP_SCHED[0]
+    i := TFP_I[0]
+    o := tfp_opts()
+    if (i >= len(sched)) {
+        tfp_stop()
+        tfp_finish()
+        return 0
+    }
+    if (TFP_SRC[0] == "cam") {
+        T := tfp_cam_field()
+        TFP_FIELD[0] = T
+        roi := TFP_ROI[0]
+        k := 0
+        while (k < len(o)) {
+            rk := roi[k]
+            rk <- tf_roi(T, k)
+            k := k + 1
+        }
+        if (i % 2 == 0) { tfp_draw(T) }
+    }
+    k := sched[i]
+    if (k < 0) { set_text("tfnow", "（休み）") } else {
+        set_text("tfnow", "いま示している場所: " + TFP_LABELS[k] + "（" + o[k] + "）— これを選ぶなら、いまそこを温めてください")
+    }
+    TFP_I[0] = i + 1
+    return 1
+}
+def tfp_run_sim() {
+    o := tfp_opts()
+    res := tf_simulate_field(TFP_SCHED[0], len(o), TFP_INTEND[0], TFP_DT, TFP_NOISE[0], NOW[0] % 65536 + 1)
+    TFP_ROI[0] = res[0]
+    TFP_FIELD[0] = res[1]
+}
+def tfp_event(name, a, v) {
+    if (name == "opt") {
+        TFP_OPTS[0][to_num(a)] = v
+        set_children("tfintend", tfp_intend_options())
+    }
+    else if (name == "src") {
+        TFP_SRC[0] = v
+        tfp_rows()
+    }
+    else if (name == "block") { th_set_num(TFP_BLOCK, v, 1, 60) }
+    else if (name == "cycles") { th_set_num(TFP_CYCLES, v, 1, 12) }
+    else if (name == "noise") { th_set_num(TFP_NOISE, v, 0, 5) }
+    else if (name == "intend") { th_set_num(TFP_INTEND, v, 0 - 1, 3) }
+    else if (name == "fast") {
+        if (tfp_prepare() == 1) {
+            TFP_SRC[0] = "sim"
+            set_prop("tfsrc", "value", "sim")
+            tfp_rows()
+            tfp_run_sim()
+            tfp_finish()
+        }
+    }
+    else if (name == "start") {
+        if (tfp_prepare() == 1) {
+            set_text("tfresult", "測定中…")
+            if (TFP_SRC[0] == "cam") {
+                emit(["camera", "thermofield.cam", "start", 250, "frac", 0.6, 0.299, 0.587, 0.114])
+                emit(["timer", "thermofield.tick", "", TFP_DT * 1000, 1])
+            } else {
+                tfp_run_sim()
+                emit(["timer", "thermofield.tick", "", TFP_DT * 1000, 1])
+            }
+        }
+    }
+    else if (name == "tick") { tfp_tick() }
+    else if (name == "cam") {
+        if (a == "frame") { TFP_CAM[0] = v }
+        else if (a == "error") {
+            tfp_stop()
+            set_text("tfresult", "カメラを使えません: " + v)
+        }
+    }
+    else if (name == "stop") {
+        tfp_stop()
+        set_text("tfnow", "")
+        set_text("tfresult", "中止しました。")
+    }
+}
+plugin_register("thermofield", "🌡 Ω 熱場テレパシー", "赤外線カメラの模擬（2 次元の熱の場）で、温まった場所の語を入れる", tfp_view, tfp_mount, tfp_event, tfp_stop)
 
 </script>
 <!-- ホスト: ブラウザの機能への取り次ぎだけ -->

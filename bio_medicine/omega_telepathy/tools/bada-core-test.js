@@ -3,7 +3,7 @@
 // Bada のコード (src/bada/*.bada) を Bada の処理系で動かし、1.3.0 の JavaScript 実装 (tools/reference/) の結果と比べる。
 const fs = require("fs"), path = require("path"), cp = require("child_process");
 const root = path.join(__dirname, ".."), rd = p => fs.readFileSync(path.join(root, p), "utf8");
-const B = require("../src/bada.js"), E = require("./reference/engine.js"), S = require("./reference/silent.js"), T = require("./reference/thermal.js");
+const B = require("../src/bada.js"), E = require("./reference/engine.js"), S = require("./reference/silent.js"), T = require("./reference/thermal.js"), TF = require("./reference/thermofield.js");
 const { MODULES } = require("./build.js");
 let pass = 0, fail = 0; const ok = (c, n, x) => { c ? pass++ : fail++; console.log((c ? "✓ " : "✗ ") + n + (c || x === undefined ? "" : " → " + JSON.stringify(x))); };
 const neg = a => JSON.stringify(a).replace(/-/g, "0-");
@@ -155,10 +155,38 @@ ok(q("json(lk_pick([0-90, 0-91, 0-89]))") === "-1" && q("json(lk_pick([0-40, 0-4
 ok(q('circ_encode(lk_unpack_circuit(lk_pack_circuit(circ_decode("H0 C01 T3 C32 Z2 X1 S2"))))') === "H0 C01 T3 C32 Z2 X1 S2" && q("json(lk_unpack_state([1, 2, 3]))") === "null", "量子状態 (64 バイト) と配線 (1 ゲート 1 バイト) の詰め方が往復で一致");
 ok(JSON.stringify(J('lk_line_to_addrs("Hello  thank you xyz water", ["hello", "help", "water", "", "thank you"])')) === '[[0,4,2],["xyz"]]', "行 → 番地の並び (2 語の句は 1 つの番地、辞書に無い語は別に返す)");
 
+// ---- 2 次元の熱の場による思考入力 (赤外線カメラの模擬。元の thermofield.js と照合) ----
+ok(Math.abs(+q("tf_jones() * 100000") - TF.jonesThermal(1) * 1e5) < 1 && +q("tf_gamma_norm()") === 6, "ガンマ核の正規化 Γ(3) = 2·1 = 6 と、三葉結び目の Jones の熱の重みが一致");
+s.eval("TSC := th_schedule(4,3,6,3,0.25)");
+let tfSame = 0, tfRight = 0, tfN = 0, tfFP = 0, worstT = 0;
+for (let k = 0; k < 12; k++) {
+  const intend = k % 5 - 1, seed = 101 + k * 37, noise = 0.08;
+  const ref = TF.simulate(sched, 4, intend, { dt: 0.25, noise, seed }), a = TF.analyze(ref.roi, sched, 4, {});
+  s.eval("ROI := tf_simulate(TSC,4," + (intend < 0 ? "0-1" : intend) + ",0.25," + noise + "," + seed + ")");
+  const md = +q("md := 0\nr0 := " + neg(ref.roi) + "\nk := 0\nwhile (k < len(ROI)) { i := 0\n while (i < len(ROI[k])) { md := max2(md, abs(ROI[k][i]-r0[k][i])); i := i+1 }\n k := k+1 }\nmd * 1000000000");
+  const out = J("tf_analyze(ROI,TSC,4,0.25)"); tfN++;
+  out[1].forEach((t, i) => worstT = Math.max(worstT, Math.abs(t - a.t[i])));
+  if (md < 1e-3 && out[0] === a.chosen) tfSame++;
+  if (out[0] === intend) tfRight++; else if (intend < 0 && out[0] >= 0) tfFP++;
+}
+ok(tfSame === tfN && worstT < 1e-3, "熱の場の進化 (拡散) と t 値が元の実装と一致: " + tfSame + "/" + tfN + " (t 差 " + worstT.toExponential(1) + ")");
+ok(tfRight === tfN && tfFP === 0, "拡散でぼやけても、意図した場所を当て、何もしないときは判定しない: " + tfRight + "/" + tfN);
+// 熱の場の構造: 意図した場所の中心が、いちばん温まる
+s.eval("RF := tf_simulate_field(TSC,4,2,0.25,0.02,9)\nHOT := RF[1]");
+const hotRef = TF.simulate(sched, 4, 2, { dt: 0.25, noise: 0.02, seed: 9 }).hot;
+const hot = J("HOT"), c2 = TF.POS[2][1] * 10 + TF.POS[2][0], c1 = TF.POS[1][1] * 10 + TF.POS[1][0];
+ok(hot.length === 100 && hot.every((v, i) => Math.abs(v - hotRef[i]) < 1e-3), "各マスの最高温の場が、元の実装と一致 (差 < 0.001℃)");
+ok(hot[c2] > 35 && hot[c2] > hot[c1] + 0.8 && Math.abs(hot[c1] - 34) < 0.1, "意図した場所 (左下) は温まり (最高温 > 35℃)、反対側 (右上) は基準温度のまま (熱が局在する)", [hot[c2].toFixed(3), hot[c1].toFixed(3)]);
+ok(J("tf_simulate_field(TSC,4,0-1,0.25,0,1)")[1].every(v => Math.abs(v - 34) < 1e-9), "何も意図しなければ、場は基準温度 (34℃) のまま");
+// 単一選択肢や強い雑音
+s.eval("ROI := tf_simulate(TSC,4,3,0.25,0.3,5)");
+const tnoisy = J("tf_analyze(ROI,TSC,4,0.25)"), nref2 = TF.analyze(TF.simulate(sched, 4, 3, { dt: 0.25, noise: 0.3, seed: 5 }).roi, sched, 4, {});
+ok(tnoisy[0] === nref2.chosen && tnoisy[1].every((t, i) => Math.abs(t - nref2.t[i]) < 1e-3), "熱の場: 雑音が大きいときの判定も一致", [tnoisy[0], nref2.chosen]);
+
 // ---- アプリ (画面なしで出来事を流す) ----
 const ev = (h, a, v) => JSON.parse(q("dispatch(" + JSON.stringify(h) + "," + JSON.stringify(a) + "," + JSON.stringify(v) + ",1700000000000)"));
 const init = JSON.parse(q('dispatch("host.init",[],"",1700000000000)'));
-ok(init[0][0] === "children" && init[0][1] === "root" && init[0][2].length === 5, "host.init で画面の部品 (5 枚) を返す");
+ok(init[0][0] === "children" && init[0][1] === "root" && init[0][2].length === 5, "host.init で画面の部品 (5 枚: 本体・プラグイン置き場・末尾 3 枚) を返す");
 const led0 = +q("len(Omega)");
 "HI".split("").forEach(c => ev("core.keydown", c, "BODY")); ev("core.keydown", "Enter", "BODY"); ev("core.key", "0", "");
 ok(q("MSG[0]") === "HI\nA" && +q("len(Omega)") === led0 + 1, "キーの出来事で複数行を書け、確定した語が台帳に 1 件入る", q("MSG[0]"));

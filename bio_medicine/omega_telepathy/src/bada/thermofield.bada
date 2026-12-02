@@ -1,0 +1,266 @@
+# ============================================================
+# thermofield.bada -- 2 次元の熱の場による思考入力の中核 (純 Bada)
+#
+# 1 次元の熱ブロック分析器を、赤外線カメラの模擬 (10×10 の熱の場) に進化させたもの。
+# 考え方:
+#   1. 思考そのものは直接測れない。そこで、観測できる「熱の場」を模擬して、間接的に推定する。
+#   2. 応答の時間の形は、ガンマ関数で表した核 (th_kernel)。その核の正規化はガンマ関数の
+#      部分積分の関係 Γ(z+1)=z·Γ(z) による。これに、三葉結び目の Jones 多項式の熱の重み
+#      |V(e^-β)| (jones_thermal) を大域的な重みとして掛ける (ガンマ → Jones への道)。
+#   3. 選びたい選択肢が示されている間だけ、その場所に熱が湧き出す (箱形 ⊛ ガンマ核)。
+#   4. 熱は、熱エネルギーの拡散の式 (∂T/∂t = α∇²T − λ(T−T0)) で場の中を流れる (流体の解析)。
+#      これにより場はぼやけ、隣へ漏れる。本物の赤外線カメラに近い観測になる。
+#   5. 各選択肢の場所の平均温度の時間変化を取り出し、一般線形モデルで t 値を求める。
+#      いちばん大きく、2 番目と差があれば、その場所 (= イメージ) を選ばれたものと判定する。
+#   6. 判定した場所を、その選択肢の語 (= 言語) に直して入力欄に入れる (言語とイメージの対応)。
+#
+# 皮膚や頭の外の温度から思考や脳活動は読めない。これは、観測できる量を模擬して解析の筋道を
+# 見せるシミュレーションであり、思考を読み取るものではない。
+# ============================================================
+
+TF_G := 10
+TF_CELLS := 100
+TF_POS := [[2, 2], [7, 2], [2, 7], [7, 7]]
+TF_ALPHA := 0.18
+TF_COOL := 0.02
+TF_T0 := 34
+TF_AMP := 0.9
+TF_BETA := 1
+TF_THR := 5
+TF_MARGIN := 2
+
+def tf_idx(x, y) { return y * TF_G + x }
+def tf_jones() { return jones_thermal(TF_BETA) }
+def tf_gamma_norm() { return gamma_ibp(3) }
+
+# 選択肢 m を意図したときの、熱源の時間変化 (箱形 ⊛ ガンマ核 × 振幅 × Jones の重み)
+def tf_source(sched, m, dt) {
+    n := len(sched)
+    src := zeros(n)
+    if (m < 0) { return src }
+    h := th_kernel(dt, 3, 1.5)
+    i := 0
+    while (i < n) {
+        if (sched[i] == m) {
+            j := 0
+            lim := min2(len(h), n - i)
+            while (j < lim) { src[i + j] = src[i + j] + h[j]; j := j + 1 }
+        }
+        i := i + 1
+    }
+    w := TF_AMP * jones_thermal(TF_BETA)
+    i := 0
+    while (i < n) { src[i] = src[i] * w; i := i + 1 }
+    return src
+}
+# 範囲の外は、その場所の値 (端で熱が逃げない境界)
+def tf_neighbor(T, x, y, i) {
+    if (x < 0) { return T[i] }
+    if (x >= TF_G) { return T[i] }
+    if (y < 0) { return T[i] }
+    if (y >= TF_G) { return T[i] }
+    return T[tf_idx(x, y)]
+}
+# 熱の場を 1 ステップ進める (拡散 + 冷却、そのあと意図した場所に湧き出し)
+def tf_step(T, srcv, m) {
+    Tn := zeros(TF_CELLS)
+    y := 0
+    while (y < TF_G) {
+        x := 0
+        while (x < TF_G) {
+            i := tf_idx(x, y)
+            lap := tf_neighbor(T, x - 1, y, i) + tf_neighbor(T, x + 1, y, i) + tf_neighbor(T, x, y - 1, i) + tf_neighbor(T, x, y + 1, i) - 4 * T[i]
+            Tn[i] = T[i] + TF_ALPHA * lap - TF_COOL * (T[i] - TF_T0)
+            x := x + 1
+        }
+        y := y + 1
+    }
+    if (m >= 0) {
+        if (srcv != 0) {
+            cx := TF_POS[m][0]
+            cy := TF_POS[m][1]
+            dy := 0 - 1
+            while (dy <= 1) {
+                dx := 0 - 1
+                while (dx <= 1) {
+                    x := cx + dx
+                    y := cy + dy
+                    if (x >= 0 && x < TF_G) {
+                        if (y >= 0 && y < TF_G) {
+                            Tn[tf_idx(x, y)] = Tn[tf_idx(x, y)] + srcv * exp(0 - (dx * dx + dy * dy) / 2)
+                        }
+                    }
+                    dx := dx + 1
+                }
+                dy := dy + 1
+            }
+        }
+    }
+    return Tn
+}
+# 選択肢 k の場所の、3×3 の平均温度 (関心領域 ROI)
+def tf_roi(T, k) {
+    cx := TF_POS[k][0]
+    cy := TF_POS[k][1]
+    sum := 0
+    c := 0
+    dy := 0 - 1
+    while (dy <= 1) {
+        dx := 0 - 1
+        while (dx <= 1) {
+            x := cx + dx
+            y := cy + dy
+            if (x >= 0 && x < TF_G) {
+                if (y >= 0 && y < TF_G) { sum := sum + T[tf_idx(x, y)]; c := c + 1 }
+            }
+            dx := dx + 1
+        }
+        dy := dy + 1
+    }
+    return sum / c
+}
+# シミュレート: 各ステップの、各選択肢の場所の平均温度 (ROI) の列を返す
+def tf_simulate(sched, nOpt, intend, dt, noise, seed0) {
+    src := tf_source(sched, intend, dt)
+    n := len(sched)
+    T := []
+    i := 0
+    while (i < TF_CELLS) { T <- TF_T0; i := i + 1 }
+    seed := seed0
+    roi := []
+    prev := zeros(nOpt)
+    k := 0
+    while (k < nOpt) { roi <- []; k := k + 1 }
+    t := 0
+    while (t < n) {
+        sv := 0
+        if (intend >= 0) { sv := src[t] }
+        T := tf_step(T, sv, intend)
+        k := 0
+        while (k < nOpt) {
+            seed := (seed * 1664525 + 1013904223) % 4294967296
+            u1 := seed / 4294967296
+            seed := (seed * 1664525 + 1013904223) % 4294967296
+            u2 := seed / 4294967296
+            prev[k] = 0.6 * prev[k] + 0.8 * noise * sqrt(0 - 2 * log(u1 + 0.000000000001)) * cos(2 * PI * u2)
+            rk := roi[k]
+            rk <- tf_roi(T, k) + prev[k]
+            k := k + 1
+        }
+        t := t + 1
+    }
+    return roi
+}
+# シミュレートして、各マスが到達した最高温の場も返す (画面の表示用。どこが温まったかが見やすい)。[roi, 最高温の場]
+def tf_simulate_field(sched, nOpt, intend, dt, noise, seed0) {
+    src := tf_source(sched, intend, dt)
+    n := len(sched)
+    T := []
+    hot := []
+    i := 0
+    while (i < TF_CELLS) { T <- TF_T0; hot <- TF_T0; i := i + 1 }
+    seed := seed0
+    roi := []
+    prev := zeros(nOpt)
+    k := 0
+    while (k < nOpt) { roi <- []; k := k + 1 }
+    t := 0
+    while (t < n) {
+        sv := 0
+        if (intend >= 0) { sv := src[t] }
+        T := tf_step(T, sv, intend)
+        i := 0
+        while (i < TF_CELLS) {
+            if (T[i] > hot[i]) { hot[i] = T[i] }
+            i := i + 1
+        }
+        k := 0
+        while (k < nOpt) {
+            seed := (seed * 1664525 + 1013904223) % 4294967296
+            u1 := seed / 4294967296
+            seed := (seed * 1664525 + 1013904223) % 4294967296
+            u2 := seed / 4294967296
+            prev[k] = 0.6 * prev[k] + 0.8 * noise * sqrt(0 - 2 * log(u1 + 0.000000000001)) * cos(2 * PI * u2)
+            rk := roi[k]
+            rk <- tf_roi(T, k) + prev[k]
+            k := k + 1
+        }
+        t := t + 1
+    }
+    return [roi, hot]
+}
+# 1 つの場所の温度の時間変化に、箱形 ⊛ ガンマ核 を当てはめた t 値 (基線・直線のずれも入れる)
+def tf_tstat(signal, box, dt) {
+    h := th_kernel(dt, 3, 1.5)
+    n := len(signal)
+    r := zeros(n)
+    i := 0
+    while (i < n) {
+        if (box[i] == 1) {
+            j := 0
+            lim := min2(len(h), n - i)
+            while (j < lim) { r[i + j] = r[i + j] + h[j]; j := j + 1 }
+        }
+        i := i + 1
+    }
+    XtX := [zeros(3), zeros(3), zeros(3)]
+    Xty := zeros(3)
+    i := 0
+    while (i < n) {
+        row := [r[i], 1, i / n - 0.5]
+        a := 0
+        while (a < 3) {
+            Xty[a] = Xty[a] + row[a] * signal[i]
+            b := 0
+            while (b < 3) { XtX[a][b] = XtX[a][b] + row[a] * row[b]; b := b + 1 }
+            a := a + 1
+        }
+        i := i + 1
+    }
+    beta := th_solve(XtX, Xty)
+    if (beta == nil) { return 0 }
+    rss := 0
+    i := 0
+    while (i < n) {
+        f := beta[0] * r[i] + beta[1] + beta[2] * (i / n - 0.5)
+        rss := rss + (signal[i] - f) * (signal[i] - f)
+        i := i + 1
+    }
+    s2 := rss / (n - 3)
+    col := th_solve(XtX, [1, 0, 0])
+    return beta[0] / sqrt(max2(0.000000000000000001, s2 * col[0]))
+}
+# 判定する → [選ばれた番号 (−1 = 判定できない), t 値の並び, 最大の番号, 2 番目の番号]
+def tf_analyze(roi, sched, nOpt, dt) {
+    tv := []
+    k := 0
+    while (k < nOpt) {
+        box := zeros(len(sched))
+        i := 0
+        while (i < len(sched)) {
+            if (sched[i] == k) { box[i] = 1 }
+            i := i + 1
+        }
+        tv <- tf_tstat(roi[k], box, dt)
+        k := k + 1
+    }
+    b1 := 0
+    i := 1
+    while (i < nOpt) {
+        if (tv[i] > tv[b1]) { b1 := i }
+        i := i + 1
+    }
+    b2 := 0 - 1
+    i := 0
+    while (i < nOpt) {
+        if (i != b1) {
+            if (b2 < 0) { b2 := i } else if (tv[i] > tv[b2]) { b2 := i }
+        }
+        i := i + 1
+    }
+    chosen := 0 - 1
+    if (tv[b1] >= TF_THR) {
+        if (nOpt < 2) { chosen := b1 } else if (tv[b1] - tv[b2] >= TF_MARGIN) { chosen := b1 }
+    }
+    return [chosen, tv, b1, b2]
+}

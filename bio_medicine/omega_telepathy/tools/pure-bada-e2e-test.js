@@ -10,7 +10,7 @@ const { chromium } = require("playwright"), path = require("path"), E = require(
     const bada = s => p.evaluate(s => OmegaBada.eval(s).value, s), ms = Date.now() - t0;
     ok((await p.locator("script").count()) === 3 && (await p.locator('script[type="text/bada"]').count()) === 1, vp.width + "px: ページのスクリプトは 処理系・Bada のアプリ・ホスト の 3 つ");
     ok(!(await p.locator("#bada-error").isVisible()) && ms < 5000, "Bada のアプリが問題なく立ち上がる (" + ms + " ms)");
-    ok((await p.locator(".card").count()) === 8 && (await p.locator(".key").count()) === 30, "画面 (カード 8 枚・キー 30 個) は Bada が組み立てる");
+    ok((await p.locator(".card").count()) === 9 && (await p.locator(".key").count()) === 30, "画面 (カード 9 枚・キー 30 個) は Bada が組み立てる");
     ok(/量子計算機は使っていません/.test(await p.locator("main").innerText()) && /Bada \d/.test(await p.locator("footer").innerText()), "Bada で動いていること・量子計算機は使っていないことを画面に明記");
     await p.keyboard.type("th");
     ok(/予測語: the, think, thought/.test(await p.locator("#decstat").innerText()) && /予測の迷い H = 0\.\d\d/.test(await p.locator("#decstat").innerText()), "予測語と、その迷い (Bada の entropy) を表示", await p.locator("#decstat").innerText());
