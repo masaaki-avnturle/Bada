@@ -210,6 +210,7 @@ function kmMostik(t, notes){
     "「橋で送る」と、" + a + " の隠れ状態は観測されずに " + b + " の隠れ状態へ写り、" + b + " が仕上げをして読む。「文字で送る」は、" + a + " が観測して単語にしてから渡すので、重ね合わせが失われる。当たった回数で比べられる。",
     "「波束を書き出す」は、隠れ状態を数値だけのバイト列 (文字を含まない) にする。別の端末の同じアプリで読み込むと、端末をまたいで考えを渡せる。「別の窓へ送る」は同じ端末の別の窓へ直接渡す。",
     "「思念波で送る」は文章を渡す。文章を文字のまま渡さず、0/1 の符号のままでも渡さない。文章を " + n + " ビットずつの考えのかけらに分け、かけらごとに " + a + " が位相に刻み、そのときの隠れ状態 (複素振幅 " + (1 << n) + " 個) を " + (1 << n) + " 本の搬送波の振幅と位相に載せた連続の波形にする。" + b + " の側は波形を周波数ごとに分けて隠れ状態に戻し、橋に通して読む。波形は音として聞け、WAV のファイルで別の端末へ渡せる。",
+    "「スピーカーで流す」と「マイクで聞く」は、同じ隠れ状態を空中で渡す。受け手の端末が先に「マイクで聞く」を押し、送り手の端末が「スピーカーで流す」を押す。空中では始まりの時刻も、部屋や機器の癖も分からないので、先頭に始まりの合図 (1000 Hz から 2500 Hz へ滑る音) と中身の分かっている基準の波 2 個を置き、どの波にも目印の音 (1250 Hz と 2250 Hz) を添える。隠れ状態は 1375 Hz から 2031 Hz の " + (1 << n) + " 本の音の強さと位相に載り、波 1 個は 0.048 秒。静かな場所で、音量を大きめに、端末どうしを近づけて使う。うるさい場所や離れすぎたときは読み違える。",
     "思念波という名前は波形で考えを渡すことからの呼び名で、脳波や念力のことではない。機械は古典計算機の上の厳密な模擬で、実機の量子計算機や大きな言語モデルではない。"];
   return { program: prog, how: how };
 }
@@ -252,7 +253,7 @@ function kmSpecParse(md){
 function kmCore(env){
   if (!env || !env.rtSrc) throw new Error("組み立てのアプリには実行部 (kumitate.js) が要ります");
   var src = env.rtSrc.split("/* ── 画面 ──")[0];
-  return new Function(KK_REC_CORE + "\n" + src + "\nreturn { add: recAdd, remove: recRemove, toggle: recToggle, filter: recFilter, sum: recSum, csv: recCsv, parse: kmParseExpr, vars: kmVars, ev: kmEval, fmt: kmFmt, calc: kmCalc, group: kmGroup, month: kmMonth, ymd: kmYmd, dur: kmDur, clock: kmClock, linkSplit: kmLinkSplit, linkLoad: kmLinkLoad, waveEncode: kmWaveEncode, waveDecode: kmWaveDecode, textChunks: kmTextChunks, chunksText: kmChunksText, wav: kmWav, wavRead: kmWavRead, thoughts: kmThoughts, receive: kmReceive, WAVE_N: KM_WAVE_N, WAVE_RATE: KM_WAVE_RATE, rng: kmRng, shuffle: kmShuffle, quizOk: kmQuizOk, fns: KM_FN };")();
+  return new Function(KK_REC_CORE + "\n" + src + "\nreturn { add: recAdd, remove: recRemove, toggle: recToggle, filter: recFilter, sum: recSum, csv: recCsv, parse: kmParseExpr, vars: kmVars, ev: kmEval, fmt: kmFmt, calc: kmCalc, group: kmGroup, month: kmMonth, ymd: kmYmd, dur: kmDur, clock: kmClock, linkSplit: kmLinkSplit, linkLoad: kmLinkLoad, waveEncode: kmWaveEncode, waveDecode: kmWaveDecode, textChunks: kmTextChunks, chunksText: kmChunksText, wav: kmWav, wavRead: kmWavRead, thoughts: kmThoughts, receive: kmReceive, WAVE_N: KM_WAVE_N, WAVE_RATE: KM_WAVE_RATE, airEncode: kmAirEncode, airDecode: kmAirDecode, rng: kmRng, shuffle: kmShuffle, quizOk: kmQuizOk, fns: KM_FN };")();
 }
 function kmCalcSpec(arg, sub, C, where){
   var all = [arg].concat(sub || []).join(" ; "), cut = all.indexOf("=>"), ins = cut >= 0 ? all.slice(0, cut) : "", outs = cut >= 0 ? all.slice(cut + 2) : all, inputs = [], outputs = [], known = {};
@@ -601,6 +602,18 @@ function kmFacts(plan, env, f, check){
         check(tag + "思念波: 波形の中に文章の文字列は入っていない", !found);
         check(tag + "文字の回線 (観測して単語にする) では同じ文章は届かない", viaText !== sent, "読み「" + viaText.slice(0, 24).replace(/[^\u0020-\u007e\u3000-\u30ff\u4e00-\u9fff]/g, "?") + "」");
         f.rows.push([tag + "思念波: 文章「" + sent + "」のかけら × 繰り返し", chs.length + " × " + p.reps + " = " + sts.length + " 波"], [tag + "思念波の長さ", (sts.length * C.WAVE_N / C.WAVE_RATE).toFixed(2) + " 秒 (" + wavBuf.byteLength + " バイトの WAV)"], [tag + "思念波: 波形から戻した隠れ状態の忠実度 (最小)", worst.toFixed(6)]);
+        /* 空中: スピーカーの音がマイクに入るまでを模擬する (遅れ・反響・こもり・雑音・二台の時計のずれ) */
+        var rs = 16000, rr = 14700, airW = C.airEncode(sts, rs), ratio = rs / rr * (1 + 120e-6), lead = Math.round(0.4 * rr), an = Math.floor(airW.length / ratio), rec = new Float32Array(lead + an + rr / 2 | 0), rnd = C.rng(7), eco = Math.round(0.007 * rr), lp = 0, ai;
+        for (ai = 0; ai < an; ai++){ var ax = ai * ratio, aj = Math.floor(ax), af = ax - aj; rec[lead + ai] = (airW[aj] || 0) * (1 - af) + (airW[aj + 1] || 0) * af; }
+        for (ai = rec.length - 1; ai >= eco; ai--) rec[ai] += 0.35 * rec[ai - eco];
+        for (ai = 0; ai < rec.length; ai++){ lp += 0.6 * (rec[ai] - lp); rec[ai] = 0.2 * lp + 0.004 * (rnd() + rnd() + rnd() - 1.5); }
+        var airR = C.airDecode(rec, rr, dd), airWorst = 1, airHeard = ""; airR.states.forEach(function(v, i){ if (sts[i]) airWorst = Math.min(airWorst, HH.cvFid(v, sts[i])); });
+        if (airR.states.length === sts.length) airHeard = C.chunksText(C.receive(HH, e2, airR.states, p.reps, "bridge"));
+        var silent = false; try { C.airDecode(new Float32Array(rr * 2).map(function(){ return 0.01 * (rnd() - 0.5); }), rr, dd); } catch (eAir){ silent = true; }
+        check(tag + "空中 (模擬): 遅れ・反響・こもり・雑音・時計のずれ (120 ppm) を通しても隠れ状態が戻る (忠実度 > 0.95)", airR.states.length === sts.length && airWorst > 0.95, airR.states.length + " 波、最小 " + airWorst.toFixed(4));
+        check(tag + "空中 (模擬): 別の端末がマイクの音から読むと、文章「" + sent + "」がそのまま届く", airHeard === sent, "読み「" + airHeard.slice(0, 24) + "」");
+        check(tag + "空中: 合図の無い雑音だけの音は、思念波として読まない", silent);
+        f.rows.push([tag + "空中の思念波の長さ", (airW.length / rs).toFixed(1) + " 秒 (波 1 個 0.048 秒)"], [tag + "空中 (模擬) で戻した隠れ状態の忠実度 (最小)", airWorst.toFixed(4)]);
       }
     } else f.untested.push(KM_PARTS[p.type][0] + "「" + (p.title || sc.title) + "」");
   }); });
@@ -628,7 +641,8 @@ function kkKit(plan){
   var id = plan.slug.replace(/[^a-z0-9]/g, ""), prod = "Kikaku" + id.charAt(0).toUpperCase() + id.slice(1), files = {};
   if (!/^[a-z]/.test(id)) id = "app" + id;
   var desc = (plan.name + " — " + (plan.purpose || "")).slice(0, 180);
-  files["cordova/config.xml"] = "<?xml version='1.0' encoding='utf-8'?>\n<widget id=\"io.github.kikaku." + id + "\" version=\"" + plan.version + "\" xmlns=\"http://www.w3.org/ns/widgets\">\n  <name>" + prod + "</name>\n  <description>" + kkEsc(desc) + "</description>\n  <content src=\"index.html\" />\n  <preference name=\"android-minSdkVersion\" value=\"24\" />\n  <preference name=\"Orientation\" value=\"default\" />\n  <platform name=\"android\">\n    <preference name=\"AndroidXEnabled\" value=\"true\" />\n  </platform>\n</widget>\n";
+  var air = plan.kind === "compose" && (plan.screens || []).some(function(s){ return (s.parts || []).some(function(p){ return p.type === "link"; }); }); /* 交信はマイクを使う */
+  files["cordova/config.xml"] = "<?xml version='1.0' encoding='utf-8'?>\n<widget id=\"io.github.kikaku." + id + "\" version=\"" + plan.version + "\" xmlns=\"http://www.w3.org/ns/widgets\"" + (air ? " xmlns:android=\"http://schemas.android.com/apk/res/android\"" : "") + ">\n  <name>" + prod + "</name>\n  <description>" + kkEsc(desc) + "</description>\n  <content src=\"index.html\" />\n  <preference name=\"android-minSdkVersion\" value=\"24\" />\n  <preference name=\"Orientation\" value=\"default\" />\n" + (air ? "  <plugin name=\"cordova-plugin-android-permissions\" spec=\"1.1.5\" />\n" : "") + "  <platform name=\"android\">\n" + (air ? "    <config-file target=\"AndroidManifest.xml\" parent=\"/*\">\n      <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n      <uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\" />\n    </config-file>\n" : "") + "    <preference name=\"AndroidXEnabled\" value=\"true\" />\n  </platform>\n</widget>\n";
   files["electron/package.json"] = JSON.stringify({ name: "kikaku-" + plan.slug, productName: prod, version: plan.version, description: desc, author: plan.author || "unknown", homepage: plan.homepage || "https://example.com/" + plan.slug, license: "MIT", main: "main.js",
     scripts: { start: "electron .", dist: "electron-builder --win --x64", "dist:linux": "electron-builder --linux --x64" },
     devDependencies: { electron: "^31.0.0", "electron-builder": "^24.13.3" },
@@ -681,7 +695,7 @@ function kmPaperBlocks(plan, facts, voice){
   code(kmSpecMd(plan.screens).join("\n").replace(/\n+$/, ""));
   var links = []; cfg.screens.forEach(function(sc){ sc.parts.forEach(function(x){ if (x.type === "link" || x.type === "bridge") links.push(x); }); });
   if (links.length){
-    p("交信の部分は次の考え方による。機械は n 量子ビットのレジスタと、種から決まる固有のユニタリ U を持つ。意味 |x⟩ は機械の中で隠れ状態 U|x⟩ として存在する。文字の回線は、送り手が状態を観測して単語にし、受け手がその単語を埋め込み直すものである。橋は Rz・Ry・Rz と CNOT の層からなるパラメータ付きの回路 W(θ) で、同じ刺激に対する両機の隠れ状態の対だけを見て、忠実度が上がるように θ を調整する。二台の U には触れない。端末をまたぐときは、隠れ状態の振幅を数値だけのバイト列 (波束) にして渡す。文章を渡すときは、文章を n ビットずつのかけらに分け、かけらごとに送り手が位相に刻んだ隠れ状態 (複素振幅 d = 2^n 個) を、d 本の搬送波の振幅と位相に載せた連続の波形 (本稿では思念波と呼ぶ。1 かけら 128 標本、8000 Hz) にして渡す。受け手は波形を搬送波ごとに分けて (離散フーリエ変換) 隠れ状態を取り戻し、橋に通して読む。回線を流れるのは波形だけで、文章の文字も、その符号の 0/1 の列も流れない。同じかけらを奇数回送って多いものを採る。「思念波」は波形で渡すことからの呼び名であり、脳波などの生体の信号とは関係がない。この考え方は Mostik が公表した「モデル同士を文字を介さずに交信させる」という方針に着想を得ているが、同社の方式の詳細は公開されておらず、本稿の実装はそれとは独立のものである。機械は古典計算機の上の厳密な模擬であり、実機の量子計算機や大規模な言語モデルではない。実行したプログラムは次のとおりである。");
+    p("交信の部分は次の考え方による。機械は n 量子ビットのレジスタと、種から決まる固有のユニタリ U を持つ。意味 |x⟩ は機械の中で隠れ状態 U|x⟩ として存在する。文字の回線は、送り手が状態を観測して単語にし、受け手がその単語を埋め込み直すものである。橋は Rz・Ry・Rz と CNOT の層からなるパラメータ付きの回路 W(θ) で、同じ刺激に対する両機の隠れ状態の対だけを見て、忠実度が上がるように θ を調整する。二台の U には触れない。端末をまたぐときは、隠れ状態の振幅を数値だけのバイト列 (波束) にして渡す。文章を渡すときは、文章を n ビットずつのかけらに分け、かけらごとに送り手が位相に刻んだ隠れ状態 (複素振幅 d = 2^n 個) を、d 本の搬送波の振幅と位相に載せた連続の波形 (本稿では思念波と呼ぶ。1 かけら 128 標本、8000 Hz) にして渡す。受け手は波形を搬送波ごとに分けて (離散フーリエ変換) 隠れ状態を取り戻し、橋に通して読む。回線を流れるのは波形だけで、文章の文字も、その符号の 0/1 の列も流れない。同じかけらを奇数回送って多いものを採る。スピーカーとマイクで空中を渡すときは、同じ隠れ状態を 1375 Hz から 2031 Hz の d 本の音に載せ (波 1 個は前置き 16 ms と本体 32 ms)、先頭に始まりの合図 (1000 Hz から 2500 Hz へ滑る音) と既知の基準の波 2 個を置く。受け手は合図との相関で始まりを見つけ、基準の波から通り道 (スピーカー・部屋・マイク) の周波数ごとの癖を測り、どの波にも添えた 2 本の目印の音から二台の時計のずれを波ごとに直す。生成時の検査はこの通り道の模擬 (遅れ・反響・こもり・雑音・時計のずれ) で行っており、本物の空気を通した検査ではない。「思念波」は波形で渡すことからの呼び名であり、脳波などの生体の信号とは関係がない。この考え方は Mostik が公表した「モデル同士を文字を介さずに交信させる」という方針に着想を得ているが、同社の方式の詳細は公開されておらず、本稿の実装はそれとは独立のものである。機械は古典計算機の上の厳密な模擬であり、実機の量子計算機や大規模な言語モデルではない。実行したプログラムは次のとおりである。");
     code(links[0].program.replace(/\n+$/, ""));
   }
   p("記録・式の計算・集計・暦・出題などの処理は、画面から切り離した関数 (中核) として書いた。式は構文木に直してから計算し、文字列をそのまま実行すること (eval) はしない。入力した内容は端末の保存領域 (localStorage) に置く。保存できない環境でも動き、その旨を表示する。");

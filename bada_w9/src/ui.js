@@ -292,7 +292,9 @@ function w9Boot(root, cfg){
   /* 作ったアプリや論文を窓で開く */
   function openView(o){
     var url = URL.createObjectURL(new Blob([o.html], { type: "text/html" })), f = document.createElement("iframe");
-    f.className = "w9-frame"; f.title = o.title; f.src = url;
+    f.className = "w9-frame"; f.title = o.title; f.allow = "microphone"; f.src = url; /* 交信の「マイクで聞く」のため */
+    /* Android の APK では、窓の中のアプリがマイクの許可を求められるように cordova.js を読んでおく */
+    if (!window.cordova && !openView.cdv && /Android/.test(navigator.userAgent) && location.protocol === "https:" && location.hostname === "localhost"){ openView.cdv = 1; var cs = document.createElement("script"); cs.src = "cordova.js"; cs.onerror = function(){}; document.head.appendChild(cs); }
     var s = wm.size(), w = Math.min(760, s.w - 16), h = Math.min(s.h - 70, 760);
     return wm.open({ title: o.title, body: f, rect: { x: Math.max(8, s.w - w - 8), y: 8, w: w, h: h }, onClose: function(){ URL.revokeObjectURL(url); } });
   }

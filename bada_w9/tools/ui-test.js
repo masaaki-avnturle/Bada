@@ -342,6 +342,33 @@ async function shot(page, name){ if (SHOTS) await page.screenshot({ path: path.j
       const live = await pg2.waitForFunction(() => /別の窓から波束を受け取りました/.test(document.querySelector(".part-link .note").textContent), null, { timeout: 5000 }).then(() => true, () => false);
       if (live){ await pg2.locator(".part-link").getByRole("button", { name: "橋で送る", exact: true }).click(); ok("別の窓へ送る: 開いている別の窓に波束が届き、橋で渡すと 100 を読む", (await pg2.locator(".part-link .big").textContent()) === "100"); }
       else ok("別の窓へ送る: この環境では窓どうしの回線が無く、その旨を言う", /使えません|送りました/.test(await L.locator(".note").textContent()), await L.locator(".note").textContent());
+      /* 空中: 送り手がスピーカーへ出した音を録り、別の環境の (偽の) マイクへ流す */
+      await one.pg.evaluate(() => { const st = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function(){ window.__air = { rate: this.buffer.sampleRate, w: Array.from(this.buffer.getChannelData(0)) }; return st.apply(this, arguments); }; });
+      await L.locator("textarea[aria-label='渡す文章']").fill("明日の朝、橋で会おう");
+      await L.getByRole("button", { name: "スピーカーで流す (空中へ)", exact: true }).click();
+      const air = await one.pg.evaluate(() => window.__air);
+      ok("スピーカーで流す: 合図と基準の波つきの音を出す (文章のかけら 80 × 3 回 + 基準 2 波)", !!air && /スピーカーで流しています/.test(await L.locator(".wnote").textContent()) && Math.abs(air.w.length / air.rate - (0.4 + 242 * 0.048 + 0.3)) < 0.01 && air.w.reduce((m, x) => Math.max(m, Math.abs(x)), 0) < 0.95, air && [air.rate, air.w.length]);
+      if (air){
+        /* 空気の代わり: 前後の無音、小さめの音量、弱い雑音。16 ビットの WAV にして偽のマイクの入力にする */
+        const pre = Math.round(1.5 * air.rate), post = Math.round(2.5 * air.rate), pcm = Buffer.alloc(44 + 2 * (pre + air.w.length + post)); let sd = 12345;
+        pcm.write("RIFF", 0); pcm.writeUInt32LE(pcm.length - 8, 4); pcm.write("WAVEfmt ", 8); pcm.writeUInt32LE(16, 16); pcm.writeUInt16LE(1, 20); pcm.writeUInt16LE(1, 22); pcm.writeUInt32LE(air.rate, 24); pcm.writeUInt32LE(air.rate * 2, 28); pcm.writeUInt16LE(2, 32); pcm.writeUInt16LE(16, 34); pcm.write("data", 36); pcm.writeUInt32LE(pcm.length - 44, 40);
+        for (let i = 0; i < pre + air.w.length + post; i++){ sd = (sd * 1664525 + 1013904223) >>> 0; const x = 0.4 * (air.w[i - pre] || 0) + 0.003 * (sd / 4294967296 - 0.5); pcm.writeInt16LE(Math.round(x * 32767), 44 + 2 * i); }
+        const mw = path.join(dir, "air.wav"); fs.writeFileSync(mw, pcm);
+        const b2 = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-file-for-fake-audio-capture=" + mw + "%noloop"] });
+        const c2 = await b2.newContext({ viewport: { width: 800, height: 1280 }, permissions: ["microphone"] }), pm = await c2.newPage(), er2 = []; pm.on("pageerror", (e) => er2.push(e.message));
+        await pm.goto("file://" + mf); await pm.locator(".part-link button").first().click(); await pm.waitForFunction(() => /橋ができました/.test(document.querySelector(".part-link .note").textContent), null, { timeout: 30000 });
+        await pm.locator(".part-link").getByRole("button", { name: "マイクで聞く", exact: true }).click();
+        const heard = await pm.waitForFunction(() => /空中から思念波|誤りがあります|使えません/.test(document.querySelector(".part-link .wnote").textContent), null, { timeout: 60000 }).then(() => true, () => false);
+        ok("マイクで聞く: 別の端末がマイクの音から思念波を取り出し、流し終わると自動で読んで、送り手の文章を受け手が読む", heard && (await pm.locator(".part-link .got").textContent()) === "明日の朝、橋で会おう" && /240 波/.test(await pm.locator(".part-link .wnote").textContent()) && er2.length === 0, [await pm.locator(".part-link .wnote").textContent(), er2]);
+        await b2.close();
+        /* 合図の無い音 (無音) を聞いたときは、読めないと言う */
+        const b3 = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-file-for-fake-audio-capture=" + path.join(dir, "shinenha.wav") + "%noloop"] });
+        const c3 = await b3.newContext({ permissions: ["microphone"] }), pn = await c3.newPage(); await pn.goto("file://" + mf); await pn.locator(".part-link button").first().click(); await pn.waitForFunction(() => /橋ができました/.test(document.querySelector(".part-link .note").textContent), null, { timeout: 30000 });
+        await pn.locator(".part-link").getByRole("button", { name: "マイクで聞く", exact: true }).click(); await pn.waitForTimeout(1500); await pn.locator(".part-link").getByRole("button", { name: "聞き終わる", exact: true }).click();
+        await pn.waitForFunction(() => /誤りがあります|空中から思念波/.test(document.querySelector(".part-link .wnote").textContent), null, { timeout: 20000 }).catch(() => {});
+        ok("マイクで聞く: 合図の無い音は読まず、聞き取れなかったと言う", /始まりの合図が聞き取れませんでした|途中で切れています/.test(await pn.locator(".part-link .wnote").textContent()), await pn.locator(".part-link .wnote").textContent());
+        await b3.close();
+      }
       await one.pg.locator(".tabs button").nth(1).click();
       ok("仕組みの画面に、読み取った仕組みの説明が載る", /種 5・9/.test(await one.pg.locator(".part-text").textContent()) && /6 層/.test(await one.pg.locator(".part-text").textContent()));
       await one.pg.locator(".tabs button").nth(0).click(); await shot(one.pg, "compose-mostik");
