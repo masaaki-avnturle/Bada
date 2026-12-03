@@ -313,13 +313,29 @@ async function shot(page, name){ if (SHOTS) await page.screenshot({ path: path.j
       ok("波束を書き出す: 144 バイトの数値だけのファイル (魔法数 BADA0B1D、考えの文字列は入っていない)", wd.suggestedFilename() === "hashi.badawave" && wb.length === 144 && wb.readUInt32LE(0) === 0xBADA0B1D && wb.indexOf("011") < 0, [wd.suggestedFilename(), wb.length]);
       const wf = path.join(dir, "thought.badawave"); fs.writeFileSync(wf, wb);
       const two = await open(), R = two.pg.locator(".part-link");
-      await R.locator("input[type=file]").setInputFiles(wf);
+      await R.locator("input[aria-label='波束のファイル']").setInputFiles(wf);
       await two.pg.waitForFunction(() => /波束を受け取りました/.test(document.querySelector(".part-link .note").textContent));
       await R.getByRole("button", { name: "橋で送る", exact: true }).click();
       ok("別の端末で波束を読み込み、橋で渡すと、送り手の考え 011 を受け手が読む", (await R.locator(".big").textContent()) === "011", await R.locator(".note").textContent());
       const junk = path.join(dir, "junk.badawave"); const jb = Buffer.from(wb); jb[30] ^= 255; fs.writeFileSync(junk, jb);
-      await R.locator("input[type=file]").setInputFiles(junk); await two.pg.waitForFunction(() => /波束を読めません/.test(document.querySelector(".part-link .note").textContent));
+      await R.locator("input[aria-label='波束のファイル']").setInputFiles(junk); await two.pg.waitForFunction(() => /波束を読めません/.test(document.querySelector(".part-link .note").textContent));
       ok("壊れた波束は検査和で弾く", /検査和不一致/.test(await R.locator(".note").textContent()));
+      /* 文章を思念波で: この端末の中で → WAV で別の端末へ */
+      await L.locator("textarea[aria-label='渡す文章']").fill("明日の朝、橋で会おう");
+      await L.getByRole("button", { name: "思念波で送る", exact: true }).click();
+      ok("思念波で送る: 文章がそのまま受け手に届く", (await L.locator(".got").textContent()) === "明日の朝、橋で会おう" && /文字も 0\/1 の符号も渡していません。 受け手は同じ文章を読みました ✓/.test(await L.locator(".wnote").textContent()), await L.locator(".wnote").textContent());
+      ok("思念波の波形が描かれる", await L.locator("canvas.wave").evaluate((c) => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n > 500; }));
+      await L.getByRole("button", { name: "文字の回線で送る (比べる)", exact: true }).click();
+      ok("文字の回線で送ると、同じ文章は届かない", (await L.locator(".got").textContent()) !== "明日の朝、橋で会おう", await L.locator(".got").textContent());
+      const [sd] = await Promise.all([one.pg.waitForEvent("download"), L.getByRole("button", { name: "思念波を書き出す", exact: true }).click()]);
+      const sb2 = fs.readFileSync(await sd.path()), sw = path.join(dir, "shinenha.wav"); fs.writeFileSync(sw, sb2);
+      ok("思念波を書き出す: 波形のファイル (WAV) で、文章の文字列は入っていない", sd.suggestedFilename() === "hashi-shinenha.wav" && sb2.slice(0, 4).toString() === "RIFF" && sb2.indexOf(Buffer.from("明日の朝")) < 0 && sb2.length === 44 + 2 * 128 * 80 * 3, [sd.suggestedFilename(), sb2.length]);
+      await R.locator("input[aria-label='思念波のファイル']").setInputFiles(sw);
+      await two.pg.waitForFunction(() => document.querySelector(".part-link .got").textContent !== "—", null, { timeout: 15000 });
+      ok("別の端末で思念波を読み込むと、送り手の文章を受け手が読む", (await R.locator(".got").textContent()) === "明日の朝、橋で会おう", await R.locator(".wnote").textContent());
+      await R.locator("input[aria-label='思念波のファイル']").setInputFiles(wf);
+      await two.pg.waitForFunction(() => /WAV\) ではありません/.test(document.querySelector(".part-link").textContent), null, { timeout: 5000 });
+      ok("思念波でないファイルは断る", true);
       /* 同じ端末の別の窓へ: 同じ環境の 2 ページで BroadcastChannel */
       const pg2 = await one.c.newPage(); await pg2.goto("file://" + mf); await pg2.locator(".part-link button").first().click(); await pg2.waitForFunction(() => /橋ができました/.test(document.querySelector(".part-link .note").textContent), null, { timeout: 30000 });
       await L.locator("input[type=text]").fill("100"); await L.getByRole("button", { name: "別の窓へ送る", exact: true }).click();

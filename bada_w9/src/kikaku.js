@@ -209,7 +209,8 @@ function kmMostik(t, notes){
     "「考えを刻む」と、" + a + " が 0 と 1 の並びを位相に刻む。まだ観測していない「考えかけ」で、観測すると壊れる。",
     "「橋で送る」と、" + a + " の隠れ状態は観測されずに " + b + " の隠れ状態へ写り、" + b + " が仕上げをして読む。「文字で送る」は、" + a + " が観測して単語にしてから渡すので、重ね合わせが失われる。当たった回数で比べられる。",
     "「波束を書き出す」は、隠れ状態を数値だけのバイト列 (文字を含まない) にする。別の端末の同じアプリで読み込むと、端末をまたいで考えを渡せる。「別の窓へ送る」は同じ端末の別の窓へ直接渡す。",
-    "機械は古典計算機の上の厳密な模擬で、実機の量子計算機や大きな言語モデルではない。"];
+    "「思念波で送る」は文章を渡す。文章を文字のまま渡さず、0/1 の符号のままでも渡さない。文章を " + n + " ビットずつの考えのかけらに分け、かけらごとに " + a + " が位相に刻み、そのときの隠れ状態 (複素振幅 " + (1 << n) + " 個) を " + (1 << n) + " 本の搬送波の振幅と位相に載せた連続の波形にする。" + b + " の側は波形を周波数ごとに分けて隠れ状態に戻し、橋に通して読む。波形は音として聞け、WAV のファイルで別の端末へ渡せる。",
+    "思念波という名前は波形で考えを渡すことからの呼び名で、脳波や念力のことではない。機械は古典計算機の上の厳密な模擬で、実機の量子計算機や大きな言語モデルではない。"];
   return { program: prog, how: how };
 }
 function kmNorm2(s){ return String(s).replace(/[０-９Ａ-Ｚａ-ｚ]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }); }
@@ -251,7 +252,7 @@ function kmSpecParse(md){
 function kmCore(env){
   if (!env || !env.rtSrc) throw new Error("組み立てのアプリには実行部 (kumitate.js) が要ります");
   var src = env.rtSrc.split("/* ── 画面 ──")[0];
-  return new Function(KK_REC_CORE + "\n" + src + "\nreturn { add: recAdd, remove: recRemove, toggle: recToggle, filter: recFilter, sum: recSum, csv: recCsv, parse: kmParseExpr, vars: kmVars, ev: kmEval, fmt: kmFmt, calc: kmCalc, group: kmGroup, month: kmMonth, ymd: kmYmd, dur: kmDur, clock: kmClock, linkSplit: kmLinkSplit, linkLoad: kmLinkLoad, rng: kmRng, shuffle: kmShuffle, quizOk: kmQuizOk, fns: KM_FN };")();
+  return new Function(KK_REC_CORE + "\n" + src + "\nreturn { add: recAdd, remove: recRemove, toggle: recToggle, filter: recFilter, sum: recSum, csv: recCsv, parse: kmParseExpr, vars: kmVars, ev: kmEval, fmt: kmFmt, calc: kmCalc, group: kmGroup, month: kmMonth, ymd: kmYmd, dur: kmDur, clock: kmClock, linkSplit: kmLinkSplit, linkLoad: kmLinkLoad, waveEncode: kmWaveEncode, waveDecode: kmWaveDecode, textChunks: kmTextChunks, chunksText: kmChunksText, wav: kmWav, wavRead: kmWavRead, thoughts: kmThoughts, receive: kmReceive, WAVE_N: KM_WAVE_N, WAVE_RATE: KM_WAVE_RATE, rng: kmRng, shuffle: kmShuffle, quizOk: kmQuizOk, fns: KM_FN };")();
 }
 function kmCalcSpec(arg, sub, C, where){
   var all = [arg].concat(sub || []).join(" ; "), cut = all.indexOf("=>"), ins = cut >= 0 ? all.slice(0, cut) : "", outs = cut >= 0 ? all.slice(cut + 2) : all, inputs = [], outputs = [], known = {};
@@ -327,6 +328,8 @@ function kmResolve(plan, env){
       var su = q.program.split(/\n\s*(?:secret|秘密)\s/i)[0];
       ["machine|機械", "bridge|橋", "calibrate|較正", "train|訓練"].forEach(function(k){ if (!new RegExp("^\\s*(?:" + k + ")\\s", "im").test(su)) throw new Error(where + ": プログラムの準備 (最初の secret より前) に " + k.split("|")[0] + " の行が要ります"); });
       m = q.program.match(/^\s*(?:secret|秘密)\s+\w+\s+([01]+)/im); q.secret = m ? m[1] : "";
+      m = p.arg.match(/(\d+)/); q.reps = m ? Math.min(9, Math.max(1, +m[1])) : 3; if (q.reps % 2 === 0) q.reps++;
+      q.message = ""; (p.sub || []).forEach(function(x){ var mm = x.match(/^文章\s*[:：]\s*(.+)$/); if (mm) q.message = mm[1].slice(0, 120); });
     }
     else if (p.type === "bridge"){ if (!env.hashiSrc) throw new Error("橋の部品には Bada 橋エンジンが要ります"); q.program = p.program || KK_BRIDGE_PROGRAM; }
   }); });
@@ -387,7 +390,11 @@ function kmFromRequest(t, preset, notes){
   }
   if (isBridge){
     var mk = kmMostik(t, notes);
-    out.push({ screen: "交信", part: { type: "link", title: "", arg: "", sub: [], program: mk.program } });
+    var rp = t.match(/(\d+)\s*回ずつ/), sm = t.match(/(?:文章|メッセージ|言葉|伝言)\s*(?:は|を|として|[:：])?\s*[「『]([^」』]{1,120})[」』]/), reps = rp ? Math.min(9, Math.max(1, +rp[1])) : 3;
+    if (reps % 2 === 0) reps++;
+    if (rp) notes.read.push("思念波は考えのかけらを " + reps + " 回ずつ送る"); else notes.assumed.push("思念波で同じかけらを送る回数が書かれていないので 3 回ずつ (多いものを採る) にした");
+    if (sm) notes.read.push("最初に渡す文章は「" + sm[1] + "」"); else notes.assumed.push("最初に渡す文章が書かれていないので「こんにちは」にした (アプリの中で打ち替えられる)");
+    out.push({ screen: "交信", part: { type: "link", title: "", arg: "繰り返し " + reps, sub: ["文章: " + (sm ? sm[1] : "こんにちは")], program: mk.program } });
     add("text", "仕組み", "", "", mk.how);
   }
   var tu = isBridge ? t.replace(/通信|送信|共有/g, "") : t;
@@ -452,13 +459,14 @@ var KK_CSS = "*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple
   "textarea.prog{font-family:ui-monospace,Menlo,Consolas,monospace;min-height:16em;white-space:pre}footer{color:#77746b;font-size:.8rem;margin-top:18px}" +
   "@media (prefers-color-scheme:dark){body{background:#17181c;color:#ecebe6}form,.card{background:#202227;border-color:#3a3d45}input[type=text],input[type=number],input[type=date],input[type=search],textarea{background:#17181c;border-color:#4a4d57}button.sub,button.del{background:#202227}button.sub{color:#7fd0b3}th,td{border-color:#33363d}p.lead,label>span,th,#cnt,#empty{color:#a9a69c}}";
 var KM_CSS = "h2{font-size:1.05rem;margin:0 0 .5em}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.tabs button{background:#fff;color:#1f5f4a}.tabs button[aria-pressed=true]{background:#1f5f4a;color:#fff}" +
-  ".card form{border:0;padding:0;margin:0 0 10px;background:none}.cnt,.note{font-size:.9rem;color:#5b5952}.note.bad,.clock.done{color:#a23b2a}.note.good{color:#1f5f4a}.empty{color:#5b5952;padding:12px 0}tr.total td{font-weight:700;border-top:2px solid #b9b5a8}th.num{text-align:right}" +
+  ".card form{border:0;padding:0;margin:0 0 10px;background:none}.cnt,.note,.wnote{font-size:.9rem;color:#5b5952}.note.bad,.wnote.bad,.clock.done{color:#a23b2a}.note.good{color:#1f5f4a}.empty{color:#5b5952;padding:12px 0}tr.total td{font-weight:700;border-top:2px solid #b9b5a8}th.num{text-align:right}" +
   ".big{font-size:2.4rem;font-weight:700;text-align:center;padding:.4em 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.hist .item,.day-list .item{padding:4px 0;border-bottom:1px solid #e6e3da;overflow-wrap:anywhere}" +
   ".outs{margin-top:8px}.out{display:flex;gap:8px;align-items:baseline;padding:6px 0;border-top:1px solid #e6e3da}.out .k{flex:1;color:#5b5952}.out strong{font-size:1.4rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}" +
   ".chart .row{display:grid;grid-template-columns:minmax(4em,9em) 1fr minmax(3em,auto);gap:8px;align-items:center;padding:3px 0}.chart .k{overflow-wrap:anywhere;font-size:.9rem}.chart .track{background:#e6e3da;border-radius:4px;height:18px;overflow:hidden}.chart .bar-fill{display:block;height:100%;background:#1f5f4a}.chart .bar-fill.neg{background:#a23b2a}.chart .v{text-align:right;font-variant-numeric:tabular-nums}" +
   ".cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cal .wd{text-align:center;font-size:.8rem;color:#5b5952}.cal .d{background:#fff;color:inherit;border-color:#d9d6cc;padding:4px 2px;min-height:52px;display:flex;flex-direction:column;align-items:center}.cal .d small{font-size:.7rem;color:#1f5f4a;min-height:1em}.cal .d.has{border-color:#1f5f4a}.cal .d.today{font-weight:700;text-decoration:underline}.cal .d.sel{background:#dcebe5}.ym{flex:1;text-align:center}" +
   ".count{display:flex;gap:10px;align-items:center;padding:6px 0}.count .k{flex:1}.count strong{font-size:1.6rem;min-width:2.5em;text-align:center;font-variant-numeric:tabular-nums}label.ck.on>span{text-decoration:line-through;color:#77746b}" +
   ".q{font-size:1.15rem}.choices{display:grid;gap:8px;margin-bottom:8px}.choice{text-align:left}.choice.good{background:#1f5f4a;color:#fff}.choice.bad{background:#a23b2a;color:#fff;border-color:#a23b2a}button:disabled{opacity:.75;cursor:default}" +
+  ".got{font-size:1.5rem;font-weight:700;padding:.3em 0;overflow-wrap:anywhere;min-height:1.6em}canvas.wave{display:block;width:100%;height:auto;background:#fff;border:1px solid #d9d6cc;border-radius:6px;margin:8px 0}" +
   ".linklog{max-height:14em;overflow:auto;font-size:.8rem}details{margin-top:10px}summary{cursor:pointer;color:#5b5952;padding:6px 0}.part-link .chart{margin-bottom:10px}" +
   ".flash{display:block;width:100%;min-height:8em;font-size:1.6rem;background:#fff;color:inherit;border-color:#b9b5a8;margin-bottom:8px;overflow-wrap:anywhere}.flash.back{background:#dcebe5}[hidden]{display:none!important}" +
   "@media (prefers-color-scheme:dark){.tabs button,.cal .d,.flash{background:#202227;color:#ecebe6;border-color:#4a4d57}.tabs button[aria-pressed=true]{background:#7fd0b3;color:#17181c}.cnt,.note,.empty,.out .k,.cal .wd{color:#a9a69c}.chart .track{background:#33363d}.chart .bar-fill{background:#7fd0b3}.cal .d.sel,.flash.back{background:#2c4a40}.cal .d small,.note.good{color:#7fd0b3}.hist .item,.day-list .item,.out{border-color:#33363d}}";
@@ -583,6 +591,16 @@ function kmFacts(plan, env, f, check){
         check(tag + "波束: 書き出して読み戻すと状態が一致し、壊れた波束は検査和で弾かれる", rt && !HH.decodeFrame(broken.buffer, 0).ok, bytes + " バイト");
         check(tag + "二台の端末: 送り手の波束を受け手が読み込み、橋で渡して読むと考えが届く (全 " + dd + " 通り × 5 回、正答率 > 0.9)", hit / tot > 0.9, hit + " / " + tot);
         f.rows.push([tag + "波束の大きさ (" + nq + " 量子ビットの思考 1 個)", bytes + " バイト"], [tag + "端末をまたいだ受け渡しの正答", hit + " / " + tot]);
+        /* 思念波: 送り手の端末が文章を波形 (WAV) にし、受け手の端末が波形から読む */
+        var sent = p.message || "こんにちは", chs = C.textChunks(sent, nq), sts = C.thoughts(HH, e1, chs, p.reps), wavBuf = C.wav(C.waveEncode(sts)), back2 = C.waveDecode(C.wavRead(wavBuf), dd), worst = 1;
+        back2.forEach(function(v, i){ worst = Math.min(worst, HH.cvFid(v, sts[i])); });
+        var heard = C.chunksText(C.receive(HH, e2, back2, p.reps, "bridge")), viaText = C.chunksText(C.receive(HH, e2, back2, p.reps, "text")), raw = new Uint8Array(wavBuf), needle = new TextEncoder().encode(sent), found = false;
+        for (var o1 = 44; o1 + needle.length <= raw.length && !found; o1++){ found = true; for (var o2 = 0; o2 < needle.length; o2++) if (raw[o1 + o2] !== needle[o2]){ found = false; break; } }
+        check(tag + "思念波: 波形 (16 ビットの WAV) にしても隠れ状態が戻る (忠実度 > 0.9999)", back2.length === sts.length && worst > 0.9999, "最小 " + worst.toFixed(6));
+        check(tag + "思念波: 別の端末が波形から読むと、文章「" + sent + "」がそのまま届く", heard === sent, "読み「" + heard + "」");
+        check(tag + "思念波: 波形の中に文章の文字列は入っていない", !found);
+        check(tag + "文字の回線 (観測して単語にする) では同じ文章は届かない", viaText !== sent, "読み「" + viaText.slice(0, 24).replace(/[^\u0020-\u007e\u3000-\u30ff\u4e00-\u9fff]/g, "?") + "」");
+        f.rows.push([tag + "思念波: 文章「" + sent + "」のかけら × 繰り返し", chs.length + " × " + p.reps + " = " + sts.length + " 波"], [tag + "思念波の長さ", (sts.length * C.WAVE_N / C.WAVE_RATE).toFixed(2) + " 秒 (" + wavBuf.byteLength + " バイトの WAV)"], [tag + "思念波: 波形から戻した隠れ状態の忠実度 (最小)", worst.toFixed(6)]);
       }
     } else f.untested.push(KM_PARTS[p.type][0] + "「" + (p.title || sc.title) + "」");
   }); });
@@ -663,7 +681,7 @@ function kmPaperBlocks(plan, facts, voice){
   code(kmSpecMd(plan.screens).join("\n").replace(/\n+$/, ""));
   var links = []; cfg.screens.forEach(function(sc){ sc.parts.forEach(function(x){ if (x.type === "link" || x.type === "bridge") links.push(x); }); });
   if (links.length){
-    p("交信の部分は次の考え方による。機械は n 量子ビットのレジスタと、種から決まる固有のユニタリ U を持つ。意味 |x⟩ は機械の中で隠れ状態 U|x⟩ として存在する。文字の回線は、送り手が状態を観測して単語にし、受け手がその単語を埋め込み直すものである。橋は Rz・Ry・Rz と CNOT の層からなるパラメータ付きの回路 W(θ) で、同じ刺激に対する両機の隠れ状態の対だけを見て、忠実度が上がるように θ を調整する。二台の U には触れない。端末をまたぐときは、隠れ状態の振幅を数値だけのバイト列 (波束) にして渡す。この考え方は Mostik が公表した「モデル同士を文字を介さずに交信させる」という方針に着想を得ているが、同社の方式の詳細は公開されておらず、本稿の実装はそれとは独立のものである。機械は古典計算機の上の厳密な模擬であり、実機の量子計算機や大規模な言語モデルではない。実行したプログラムは次のとおりである。");
+    p("交信の部分は次の考え方による。機械は n 量子ビットのレジスタと、種から決まる固有のユニタリ U を持つ。意味 |x⟩ は機械の中で隠れ状態 U|x⟩ として存在する。文字の回線は、送り手が状態を観測して単語にし、受け手がその単語を埋め込み直すものである。橋は Rz・Ry・Rz と CNOT の層からなるパラメータ付きの回路 W(θ) で、同じ刺激に対する両機の隠れ状態の対だけを見て、忠実度が上がるように θ を調整する。二台の U には触れない。端末をまたぐときは、隠れ状態の振幅を数値だけのバイト列 (波束) にして渡す。文章を渡すときは、文章を n ビットずつのかけらに分け、かけらごとに送り手が位相に刻んだ隠れ状態 (複素振幅 d = 2^n 個) を、d 本の搬送波の振幅と位相に載せた連続の波形 (本稿では思念波と呼ぶ。1 かけら 128 標本、8000 Hz) にして渡す。受け手は波形を搬送波ごとに分けて (離散フーリエ変換) 隠れ状態を取り戻し、橋に通して読む。回線を流れるのは波形だけで、文章の文字も、その符号の 0/1 の列も流れない。同じかけらを奇数回送って多いものを採る。「思念波」は波形で渡すことからの呼び名であり、脳波などの生体の信号とは関係がない。この考え方は Mostik が公表した「モデル同士を文字を介さずに交信させる」という方針に着想を得ているが、同社の方式の詳細は公開されておらず、本稿の実装はそれとは独立のものである。機械は古典計算機の上の厳密な模擬であり、実機の量子計算機や大規模な言語モデルではない。実行したプログラムは次のとおりである。");
     code(links[0].program.replace(/\n+$/, ""));
   }
   p("記録・式の計算・集計・暦・出題などの処理は、画面から切り離した関数 (中核) として書いた。式は構文木に直してから計算し、文字列をそのまま実行すること (eval) はしない。入力した内容は端末の保存領域 (localStorage) に置く。保存できない環境でも動き、その旨を表示する。");

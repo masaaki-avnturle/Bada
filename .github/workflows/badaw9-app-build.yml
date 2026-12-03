@@ -276,7 +276,7 @@ jobs:
           PY
           ls -la out electron/dist
       - name: Also generate the BadaClaude sample (bridge) and check it
-        run: node bada_w9/tools/kit-sample.js "$RUNNER_TEMP/kit/hashi" claude "「橋の実験」Mostik 型の橋で、テキストを介さずにコンピューター同士が交信するアプリ。機械 A と機械 B はそれぞれ3量子ビットで種は 11 と 22。橋は6層。較正は24個の刺激で、300歩訓練する。考え 101 を A から B へ橋で渡す。"
+        run: node bada_w9/tools/kit-sample.js "$RUNNER_TEMP/kit/hashi" claude "「橋の実験」Mostik 型の橋で、テキストを介さずにコンピューター同士が交信するアプリ。機械 A と機械 B はそれぞれ3量子ビットで種は 11 と 22。橋は6層。較正は24個の刺激で、300歩訓練する。考え 101 を A から B へ橋で渡す。伝言「明日の朝、橋で会おう」を思念波で3回ずつ送る。"
       - name: Also generate a request-driven sample (compose kind, screens and parts read from the request)
         run: node bada_w9/tools/kit-sample.js "$RUNNER_TEMP/kit/karada" gpt "体重を記録してグラフとカレンダーで見たい。BMIも計算したい。3分のタイマーも。ログインと通知もほしい"
       - name: Collect sample outputs

@@ -1,7 +1,7 @@
 {
   "name": "bada-w9",
   "productName": "BadaW9",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Bada w9 — a w9wm-style desktop filling the whole screen. An mlterm-like terminal runs a bash-compatible shell, from which BadaMostik (text-free machine-to-machine communication), BadaGPT, the Bada quantum language, vim and Bada Zone Studio are launched. Self-contained HTML app.",
   "author": "Masaaki Yamaguchi",
   "license": "MIT",

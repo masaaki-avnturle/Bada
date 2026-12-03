@@ -152,6 +152,81 @@ function kmLinkLoad(H, env, buf){
   A.h = f.v; return "";
 }
 
+/* ── 中核 4: 思念波 ─────────────────────────────────────────────
+ * 文章を文字のまま渡さず、符号 (0/1 の列) のままでも渡さない。文章を小さな考えのかけらに分け、
+ * かけらごとに送り手の機械が位相に刻む。渡すのは、そのときの隠れ状態 (複素振幅 d 個) を
+ * d 本の搬送波の「振幅と位相」に載せた連続の波形だけ。受け手は波形を周波数ごとに分けて
+ * 隠れ状態を取り戻し、橋に通して自分の表し方に直し、読む。 */
+var KM_WAVE_N = 128, KM_WAVE_RATE = 8000, KM_WAVE_BIN = 4;
+function kmWaveEncode(states){
+  var N = KM_WAVE_N, out = new Float32Array(states.length * N);
+  states.forEach(function(v, i){
+    var d = v.re.length, g = 0.9 / Math.sqrt(d);
+    for (var t = 0; t < N; t++){ var x = 0; for (var k = 0; k < d; k++){ var w = 2 * Math.PI * (KM_WAVE_BIN + k) * t / N; x += v.re[k] * Math.cos(w) - v.im[k] * Math.sin(w); } out[i * N + t] = g * x; }
+  });
+  return out;
+}
+function kmWaveDecode(samples, d){
+  var N = KM_WAVE_N, n = Math.floor(samples.length / N), out = [];
+  for (var i = 0; i < n; i++){
+    var re = new Float64Array(d), im = new Float64Array(d), norm = 0;
+    for (var k = 0; k < d; k++){ var a = 0, b = 0; for (var t = 0; t < N; t++){ var w = 2 * Math.PI * (KM_WAVE_BIN + k) * t / N, x = samples[i * N + t]; a += x * Math.cos(w); b -= x * Math.sin(w); } re[k] = a; im[k] = b; norm += a * a + b * b; }
+    norm = Math.sqrt(norm) || 1; for (k = 0; k < d; k++){ re[k] /= norm; im[k] /= norm; }
+    out.push({ re: re, im: im });
+  }
+  return out;
+}
+function kmTextChunks(text, n){
+  var by = new TextEncoder().encode(String(text)), bits = "", out = [];
+  for (var i = 0; i < by.length; i++) bits += ("0000000" + by[i].toString(2)).slice(-8);
+  while (bits.length % n) bits += "0";
+  for (i = 0; i < bits.length; i += n) out.push(bits.slice(i, i + n));
+  return out;
+}
+function kmChunksText(chunks){
+  var bits = chunks.join(""), by = [];
+  for (var i = 0; i + 8 <= bits.length; i += 8) by.push(parseInt(bits.slice(i, i + 8), 2));
+  while (by.length && by[by.length - 1] === 0) by.pop();
+  return new TextDecoder("utf-8").decode(new Uint8Array(by));
+}
+function kmWav(samples){
+  var n = samples.length, buf = new ArrayBuffer(44 + 2 * n), dv = new DataView(buf);
+  function tag(o, t){ for (var i = 0; i < 4; i++) dv.setUint8(o + i, t.charCodeAt(i)); }
+  tag(0, "RIFF"); dv.setUint32(4, 36 + 2 * n, true); tag(8, "WAVE"); tag(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, KM_WAVE_RATE, true); dv.setUint32(28, KM_WAVE_RATE * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); tag(36, "data"); dv.setUint32(40, 2 * n, true);
+  for (var i = 0; i < n; i++) dv.setInt16(44 + 2 * i, Math.max(-32767, Math.min(32767, Math.round(samples[i] * 32767))), true);
+  return buf;
+}
+function kmWavRead(buf){
+  var dv = new DataView(buf), o = 12;
+  function tag(p){ return String.fromCharCode(dv.getUint8(p), dv.getUint8(p + 1), dv.getUint8(p + 2), dv.getUint8(p + 3)); }
+  if (buf.byteLength < 44 || tag(0) !== "RIFF" || tag(8) !== "WAVE") throw new Error("思念波のファイル (WAV) ではありません");
+  if (dv.getUint16(22, true) !== 1 || dv.getUint16(34, true) !== 16 || dv.getUint32(24, true) !== KM_WAVE_RATE) throw new Error("このアプリが書き出した思念波ではありません (1 チャンネル・16 ビット・" + KM_WAVE_RATE + " Hz が要ります)");
+  while (o + 8 <= buf.byteLength && tag(o) !== "data") o += 8 + dv.getUint32(o + 4, true);
+  if (o + 8 > buf.byteLength) throw new Error("思念波のファイルに波形がありません");
+  var n = Math.min(dv.getUint32(o + 4, true), buf.byteLength - o - 8) >> 1, out = new Float32Array(n);
+  for (var i = 0; i < n; i++) out[i] = dv.getInt16(o + 8 + 2 * i, true) / 32767;
+  return out;
+}
+/* 送り手: かけらごとに考えを刻み、そのときの隠れ状態を並べる (reps 回ずつ) */
+function kmThoughts(H, env, chunks, reps){
+  var A = env.machines[env.from], out = [];
+  chunks.forEach(function(c){ for (var r = 0; r < reps; r++){ var x = H.hashiInterpret("secret " + env.from + " " + c, { env: env }); if (x.error) throw new Error(x.error); out.push({ re: Float64Array.from(A.h.re), im: Float64Array.from(A.h.im) }); } });
+  H.hashiInterpret(env.from + ": reset", { env: env });
+  return out;
+}
+/* 受け手: 隠れ状態を一つずつ受け取り、橋 (または文字) で渡して読む。reps 回のうち多いものを採る。 */
+function kmReceive(H, env, states, reps, via){
+  var A = env.machines[env.from], out = [], votes = {};
+  states.forEach(function(v, i){
+    A.h = { re: Float64Array.from(v.re), im: Float64Array.from(v.im) };
+    var x = H.hashiInterpret("send " + env.from + " -> " + env.to + " via " + via + "\n" + env.to + ": head\n" + env.to + ": measure", { env: env }); if (x.error) throw new Error(x.error);
+    var b = env.lastMeasure.bits; votes[b] = (votes[b] || 0) + 1;
+    if ((i + 1) % reps === 0){ var best = ""; for (var k in votes) if (!best || votes[k] > votes[best]) best = k; out.push(best); votes = {}; }
+  });
+  return out;
+}
+
 /* ── 画面 ───────────────────────────────────────────────────── */
 function kmStart(CFG, HASHI){
   var KEY = "kikaku." + CFG.slug, S = {}, draws = [], st = document.getElementById("st");
@@ -408,7 +483,7 @@ function kmStart(CFG, HASHI){
           held = ""; tally = { bridge: [0, 0], text: [0, 0] }; res.textContent = "—";
           if (!bits.value) bits.value = p.secret && p.secret.length === e.machines[e.from].n ? p.secret : new Array(e.machines[e.from].n + 1).join("1");
           say("橋ができました (" + (Date.now() - t0) + " ms)。機械の中身は変えず、動いたのは橋だけです。考えを刻んで送ってみてください。"); draw();
-          try { if (!chan && typeof BroadcastChannel !== "undefined"){ chan = new BroadcastChannel("kikaku." + CFG.slug + ".wave"); chan.onmessage = function(ev){ if (env && ev.data instanceof ArrayBuffer) take(ev.data, "別の窓から"); }; } } catch (x){ chan = null; }
+          try { if (!chan && typeof BroadcastChannel !== "undefined"){ chan = new BroadcastChannel("kikaku." + CFG.slug + ".wave"); chan.onmessage = function(ev){ if (!env) return; if (ev.data instanceof ArrayBuffer) take(ev.data, "別の窓から"); else if (ev.data && ev.data.wave) try { readWave(new Float32Array(ev.data.wave), "別の窓から"); } catch (x){ wsay("誤りがあります: " + x.message, true); } }; } } catch (x){ chan = null; }
         }, 30);
       }
       function take(buf, from){ var why = kmLinkLoad(HASHI, env, buf); if (why){ say(why, true); return; } held = "?"; res.textContent = "—"; log.textContent += "受信: " + from + " 波束 " + buf.byteLength + " バイト (数値のみ) を機械 " + env.from + " の隠れ状態に入れた\n"; say(from + "波束を受け取りました (" + buf.byteLength + " バイト)。中身は観測するまで分かりません。「橋で送る」で " + env.to + " に渡して読みます。"); draw(); }
@@ -434,6 +509,40 @@ function kmStart(CFG, HASHI){
       card.appendChild(el("label", {}, [el("span", { text: "考え (0 と 1 の並び)" }), bits]));
       card.appendChild(el("div", { class: "bar" }, acts.slice(0, 3))); card.appendChild(el("div", { class: "cnt", text: "受け手が読んだ結果" })); card.appendChild(res); card.appendChild(score);
       card.appendChild(el("div", { class: "bar" }, acts.slice(3).concat([file])));
+      /* 文章を思念波で渡す */
+      var msg = el("textarea", { rows: 2, maxlength: "120", "aria-label": "渡す文章" }), got = el("div", { class: "got", "aria-live": "polite", text: "—" }), wnote = el("div", { class: "wnote", role: "status" }), cv = el("canvas", { class: "wave", width: "720", height: "120", role: "img", "aria-label": "思念波の波形" }), wfile = el("input", { type: "file", accept: ".wav,audio/wav", hidden: "hidden", "aria-label": "思念波のファイル" }), lastWave = null;
+      msg.value = p.message || "こんにちは";
+      function wsay(t, bad){ wnote.textContent = t; wnote.className = "wnote" + (bad ? " bad" : ""); }
+      function plot(w){
+        var g = cv.getContext && cv.getContext("2d"); if (!g) return; var W = cv.width, Hh = cv.height, n = Math.min(w.length, KM_WAVE_N * 6);
+        g.clearRect(0, 0, W, Hh); g.strokeStyle = "#1f5f4a"; g.lineWidth = 1.5; g.beginPath();
+        for (var i = 0; i < n; i++){ var x = i / (n - 1) * W, y = Hh / 2 - w[i] * Hh * 0.48; if (i) g.lineTo(x, y); else g.moveTo(x, y); }
+        g.stroke();
+      }
+      function makeWave(){
+        if (!msg.value.trim()){ wsay("渡す文章を書いてください", true); return null; }
+        var ch = kmTextChunks(msg.value, env.machines[env.from].n), w = kmWaveEncode(kmThoughts(HASHI, env, ch, p.reps)); held = ""; lastWave = w; plot(w); return w;
+      }
+      function readWave(w, from){
+        var d = 1 << env.machines[env.from].n, st = kmWaveDecode(w, d);
+        if (!st.length || st.length % p.reps){ wsay("思念波の長さが合いません (このアプリは考えのかけらを " + p.reps + " 回ずつ送ります)", true); return; }
+        var text = kmChunksText(kmReceive(HASHI, env, st, p.reps, "bridge")); lastWave = w; plot(w); got.textContent = text || "(空)"; draw();
+        wsay(from + "思念波 " + st.length + " 波 (" + (w.length / KM_WAVE_RATE).toFixed(1) + " 秒) を受け取り、周波数ごとに分けて隠れ状態に戻し、橋に通して読みました。");
+      }
+      function guard(f){ return function(){ if (!env) return; try { f(); } catch (e){ wsay("誤りがあります: " + e.message, true); } }; }
+      wfile.addEventListener("change", function(){ var f = wfile.files && wfile.files[0]; if (!f) return; var fr = new FileReader(); fr.onload = guard(function(){ readWave(kmWavRead(fr.result), "ファイルから"); }); fr.readAsArrayBuffer(f); wfile.value = ""; });
+      var wacts = [
+        btn("思念波で送る", guard(function(){ var w = makeWave(); if (!w) return; readWave(w, ""); wsay("文章を " + (w.length / KM_WAVE_N / p.reps) + " 個の考えのかけらに分け、" + (w.length / KM_WAVE_N) + " 波の思念波 (" + (w.length / KM_WAVE_RATE).toFixed(1) + " 秒) にして渡しました。文字も 0/1 の符号も渡していません。" + (got.textContent === msg.value ? " 受け手は同じ文章を読みました ✓" : " 受け手の読みが元とちがいます ✗"), got.textContent !== msg.value); })),
+        btn("文字の回線で送る (比べる)", guard(function(){ if (!msg.value.trim()) return; var st = kmThoughts(HASHI, env, kmTextChunks(msg.value, env.machines[env.from].n), p.reps); held = ""; got.textContent = kmChunksText(kmReceive(HASHI, env, st, p.reps, "text")) || "(読めない)"; draw(); wsay("かけらごとに観測して単語にしてから渡しました。考えかけが壊れるので、文章は届きません。", true); }), "sub"),
+        btn("思念波を聞く", guard(function(){ var w = lastWave || makeWave(); if (!w) return; var AC = window.AudioContext || window.webkitAudioContext; if (!AC){ wsay("この環境では音を出せません", true); return; } var ac = new AC(), b = ac.createBuffer(1, w.length, KM_WAVE_RATE); b.getChannelData(0).set(w); var src = ac.createBufferSource(); src.buffer = b; src.connect(ac.destination); src.start(); wsay("思念波を音にして流しています (" + (w.length / KM_WAVE_RATE).toFixed(1) + " 秒)。"); }), "sub"),
+        btn("思念波を書き出す", guard(function(){ var w = makeWave(); if (!w) return; var a = el("a", { href: URL.createObjectURL(new Blob([kmWav(w)], { type: "audio/wav" })), download: CFG.slug + "-shinenha.wav" }); document.body.appendChild(a); a.click(); a.remove(); wsay("思念波を波形のファイル (WAV、" + (w.length / KM_WAVE_RATE).toFixed(1) + " 秒) に書き出しました。別の端末の同じアプリで「思念波を読み込む」。"); }), "sub"),
+        btn("思念波を読み込む", function(){ if (env) wfile.click(); }, "sub"),
+        btn("思念波を別の窓へ", guard(function(){ if (!chan){ wsay("この環境では窓どうしの回線が使えません。「思念波を書き出す」を使ってください。", true); return; } var w = makeWave(); if (!w) return; chan.postMessage({ wave: w.buffer.slice(0) }); wsay("同じアプリを開いている別の窓へ、思念波 " + (w.length / KM_WAVE_N) + " 波を送りました。"); }), "sub")];
+      acts = acts.concat(wacts);
+      card.appendChild(el("h2", { text: "文章を思念波で渡す" }));
+      card.appendChild(el("label", {}, [el("span", { text: "渡す文章 (文字のままでも、0/1 の符号のままでも渡さない)" }), msg]));
+      card.appendChild(el("div", { class: "bar" }, wacts.slice(0, 2))); card.appendChild(el("div", { class: "cnt", text: "受け手が読んだ文章" })); card.appendChild(got);
+      card.appendChild(cv); card.appendChild(el("div", { class: "bar" }, wacts.slice(2).concat([wfile]))); card.appendChild(wnote);
       card.appendChild(capA); card.appendChild(boxA); card.appendChild(capB); card.appendChild(boxB);
       card.appendChild(el("details", {}, [el("summary", { text: "準備のプログラムと実行の記録" }), ta, log]));
       draw();
