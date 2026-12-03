@@ -28,6 +28,16 @@ on:
   push:
     tags:
       - 'zonestudio-v*'
+    # ブランチへの push でもビルドし、app/electron/package.json の版から
+    # 決めたタグ (zonestudio-v<版>) の Release に添付する。
+    branches:
+      - main
+      - 'ccr-*'
+    paths:
+      - 'bada_zone_studio/**'
+      - 'bada_hashi/**'
+      - 'bada_gui_ide/www/bada.js'
+      - '.github/workflows/zonestudio-app-build.yml'
 
 permissions:
   contents: write
@@ -35,8 +45,23 @@ permissions:
 jobs:
   test-core:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      version: ${{ steps.v.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+      - name: Decide the Release tag
+        id: v
+        env:
+          INPUT_TAG: ${{ github.event.inputs.release_tag }}
+        run: |
+          VER="$(node -p 'require("./bada_zone_studio/app/electron/package.json").version')"
+          if [ -n "$INPUT_TAG" ]; then TAG="$INPUT_TAG"
+          elif [ "${GITHUB_REF#refs/tags/}" != "$GITHUB_REF" ]; then TAG="$GITHUB_REF_NAME"
+          else TAG="zonestudio-v$VER"; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "release tag: $TAG (version $VER)"
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -59,6 +84,28 @@ jobs:
           set -e
           node bada_hashi/tools/engine-test.js
           node bada_zone_studio/tools/studio-test.js
+      - name: Collect the single-file app (runs in any browser, no install)
+        run: |
+          mkdir -p out
+          cp bada_zone_studio/index.html "out/BadaZoneStudio-${{ steps.v.outputs.version }}.html"
+      - name: Upload single-file app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zonestudio-html
+          path: out/*.html
+      - name: Create the Release and attach the single-file app
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.v.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Bada 橋工房 ${{ steps.v.outputs.version }} (BadaMostik × zone:// — 画面は w9wm)
+          body: |
+            zone:// ウルトラネットワークと BadaMostik (Bada 橋) を結合した、アプリケーションソフト開発のアプリケーションソフト。画面は w9wm 方式。
+            - `BadaZoneStudio-*.html` … 一枚の HTML。落としてブラウザで開くだけ
+            - `*.exe` … Windows 10/11 (インストーラ / ポータブル)
+            - `*.AppImage` / `*.deb` … Ubuntu
+            - `*.apk` … Android
+          files: out/*.html
 
   android-apk:
     runs-on: ubuntu-latest
@@ -118,10 +165,10 @@ jobs:
           name: zonestudio-android
           path: out/*.apk
       - name: Attach APK to Release
-        if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          tag_name: ${{ needs.test-core.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           files: out/*.apk
 
   windows-exe:
@@ -148,10 +195,10 @@ jobs:
           name: zonestudio-windows
           path: bada_zone_studio/app/electron/dist/*.exe
       - name: Attach EXE to Release
-        if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          tag_name: ${{ needs.test-core.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           files: bada_zone_studio/app/electron/dist/*.exe
 
   linux-app:
@@ -179,10 +226,10 @@ jobs:
             bada_zone_studio/app/electron/dist/*.AppImage
             bada_zone_studio/app/electron/dist/*.deb
       - name: Attach Linux builds to Release
-        if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          tag_name: ${{ needs.test-core.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           files: |
             bada_zone_studio/app/electron/dist/*.AppImage
             bada_zone_studio/app/electron/dist/*.deb
