@@ -100,7 +100,7 @@ ok(d.audit.ok && d.audit.checks.length === 10 && /\| G10 \| アプリの計算 \
 console.log("製作 (企画が決まったあと): BadaClaude のアプリ本体と、BadaGPT のビルド一式の検査");
 {
   const plan = reps[0].plan, mk = L.claudeMake(plan), html = d.files["index.html"];
-  ok(mk.ok && mk.html === html && html !== base.files["index.html"] && /^BadaClaude \(Bada の生成プログラム/.test(d.source) && d.files["audit/maker.bada"] === fs.readFileSync(path.join(__dirname, "..", "src", "maker.bada"), "utf8"), "アプリ本体は BadaClaude が maker.bada を実行して作ったもの", mk.error || d.source);
+  ok(mk.ok && mk.html === html && html !== base.files["index.html"] && /^BadaClaude \(Bada の生成プログラム/.test(d.source) && d.files["audit/maker.bada"] === fs.readFileSync(path.join(__dirname, "..", "src", "reader.bada"), "utf8") + "\n" + fs.readFileSync(path.join(__dirname, "..", "src", "maker.bada"), "utf8"), "アプリ本体は BadaClaude が maker.bada を実行して作ったもの", mk.error || d.source);
   ok(L.claudeMake(plan).html === mk.html && mk.steps > 100, "同じ企画からは同じアプリ本体 (" + mk.steps + " ステップ)");
   ok(K.verifyApp(html, plan, checkScript).ok && !/fetch\(|XMLHttpRequest|WebSocket|https?:\/\//.test(html), "アプリ本体は Mostik の検査に通り、通信も外部の資源も無い");
   ok(plan.features.every(f => html.includes(f.name)) && plan.milestones.every(m => html.includes(m.phase)) && ["tab-main", "tab-features", "tab-plan", "tab-export"].every(t => html.includes("id='" + t + "'")), "企画の機能・工程と、4 つの画面が入っている");
@@ -174,6 +174,39 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
   ok(!made[0].files["index.html"].includes("正しい? "), "見本の問題は、学習の型のアプリにだけ入る");
   const mp = L.plugins().filter(p => p.id === "mostik")[0], kindsText = mp.onCommand("型", { meeting: hold("予約アプリ") });
   ok(Kinds.LIST.every(k => kindsText.includes("● " + k.name + " — ")) && /13 種類/.test(kindsText), "/mostik 型: 13 種類の型と手がかりの言葉が出る");
+
+  console.log("一覧に無いアプリ: 機能の説明から読み取って組み立てる");
+  const book = "読書記録アプリを作りたい。本の題名、著者、読んだ日、評価(1〜5)、感想を記録して、月ごとの冊数と平均の評価を見たい";
+  const sp = L.readSpec(book), sig = x => x.fields.map(f => f.name + ":" + f.type).join(" ") + " | " + x.features.concat(x.widgets).sort().join(",");
+  ok(sp.name === "読書記録" && sig(sp) === "本の題名:text 著者:text 読んだ日:date 評価:number 感想:memo | avg,month,sum" && sp.unread.length === 0 && sp.given === 5, "説明文から、名前・項目と型・集計を読み取る (BadaClaude が reader.bada を実行)", sig(sp));
+  const reads = [["筋トレ記録アプリ。項目: 種目、回数、重さ(kg)、日付。種目ごとの合計とグラフがほしい", "種目:text 回数:number 重さ:number 日付:date | avg,chart,group,sum"], ["ポモドーロタイマーのアプリ", " | timer"], ["飲み会の幹事を抽選で決めるアプリ", "名前:text | random"],
+    ["試験までのカウントダウン。試験の名前と期限を登録して、あと何日か表示する", "試験の名前:text 期限:date | countdown"], ["ワインの記録。銘柄と産地と値段と評価をメモして、高い順に並べたい", "銘柄:text 産地:text 値段:money 評価:number | avg,rank,sum"],
+    ["来客の人数を数えるカウンターアプリ", " | counter"], ["買い物リスト。品名、個数、買ったかどうかを入力する", "品名:text 個数:number 買ったかどうか:check | avg,done,sum"], ["映画の感想アプリで題名・ジャンル・観た日・点数・ひとことを残す。ジャンルごとの平均を出す", "題名:text ジャンル:choice 観た日:date 点数:number ひとこと:text | avg,group,sum"]];
+  ok(reads.every(([t, w]) => sig(L.readSpec(t)) === w), "いろいろな言い回し (「A、B を記録」「項目: A、B」「A と B を登録」「A・B を残す」) と部品 (タイマー・抽選・数取り)", reads.map(([t]) => sig(L.readSpec(t))).join(" / "));
+  const lost = L.readSpec("宇宙の果てまで行けるアプリ。重力を制御する");
+  ok(lost.fields.length === 0 && lost.widgets.length === 0 && lost.unread.join() === "重力を制御する", "読み取れない説明は、読み取れなかった文として返す (作ったふりをしない)", JSON.stringify(lost));
+  const cwant = [book].concat(reads.slice(0, 7).map(r => r[0])), cm = cwant.map(a => L.deliverables(hold(a), null, { checkScript }));
+  ok(cm.every(x => x.audit.made.ok && x.audit.made.kind.id === "custom"), "一覧に無い 8 つの説明は、どれも組み立てになる", cm.map(x => x.audit.made.ok ? x.audit.made.kind.id : x.audit.made.error).join());
+  ok(cm.every(x => x.audit.ok && x.audit.logic && x.audit.logic.ok && x.audit.checks.length === 10 && L.verifyKit(x.files).ok && K.verifyApp(x.files["index.html"], x.plan, checkScript).ok && x.files["index.html"].length < 40000), "組み立てたアプリも、検算 10 項目・アプリの計算・封印・Mostik の検査が合う", cm.map(x => x.audit.checks.filter(c => !c.ok).map(c => c.id).join("+")).join());
+  const h0 = cm[0].files["index.html"], plan0 = JSON.parse(h0.match(/\nvar PLAN = (.*);\n/)[1]);
+  ok(/<title>読書記録アプリ<\/title>/.test(h0) && plan0.kind === "custom" && plan0.spec.fields.length === 5 && plan0.spec.fields[2].type === "date" && h0.includes("読み取った項目: 本の題名 (文字)、著者 (文字)、読んだ日 (日付)、評価 (数)、感想 (長い文)") && h0.includes("一覧の型ではありません"), "アプリに、読み取った項目と、組み立てたものであることが書いてある");
+  const lg0 = cm[0].audit.logic, lgT = cm[2].audit.logic, lgR = cm[3].audit.logic;
+  ok(lg0.cases.length === 3 && lg0.cases[1].exact === "27/2" && lg0.cases.every(r => r.app_ok && r.bada_ok && r.status === "proved") && lg0.behaviors.length >= 5 && lgT.cases[0].exact === "1530" && lgR.behaviors.some(b => /抽選/.test(b.title)), "検算の仕様は、読み取った項目と部品から決まる (読書: 合計・平均 27/2・日数、タイマー: 1530 秒、抽選)");
+  const ct = (i, from, to) => { const h = cm[i].files["index.html"]; return h.includes(from) ? L.logicCheck(h.replace(from, to), "custom") : null; };
+  const c1 = ct(0, "return [LOGIC.sum(list), list.length];", "return [LOGIC.sum(list), list.length + 1];"), c2 = ct(2, "return min * 60 + sec;", "return min * 100 + sec;"), c3 = ct(3, "* 48271 %", "* 48272 %"), c4 = ct(4, "return targetNum - todayNum;", "return todayNum - targetNum;"), c5 = ct(5, "(+b[key] || 0) - (+a[key] || 0)", "(+a[key] || 0) - (+b[key] || 0)");
+  ok(c1 && !c1.ok && !c1.cases[1].app_ok && c2 && !c2.ok && c3 && !c3.ok && c4 && !c4.ok && c5 && !c5.ok, "平均・タイマー・抽選・残りの日数・並べ替えを書き換えると、それぞれ気づく");
+  const certC = JSON.parse(cm[0].files["audit/certificate.json"]);
+  ok(certC.app_kind.id === "custom" && certC.app_kind.name === "読書記録" && certC.app_kind.spec.fields.length === 5 && /読み取った項目「本の題名 \(文字\)/.test(certC.app_kind.chosen_by) && /機能の説明から読み取った部品で組み立てた「読書記録」/.test(cm[0].files["paper/paper.md"]) && /文の意味を理解したのではない/.test(cm[0].files["paper/paper.md"]), "証明書と論文に、読み取った内容と、読み取りの限界が入る");
+  const ids = cm.map(x => x.packages.id);
+  ok(new Set(ids).size === 8 && ids.every(i => /^bada-custom[0-9a-f]{8}$/.test(i)) && cm.every(x => /^io\.github\.badamostik\.custom[0-9a-f]{8}$/.test(x.packages.android_id) && x.packages.files.length === 3) && L.deliverables(hold(book), null, { checkScript }).packages.id === ids[0], "組み立てたアプリのパッケージは、名前ごとに別の ID (同じ説明なら同じ ID)", ids.join());
+  // 一覧の型との住み分け
+  const pick = a => L.chooseKind(K.planOf(hold(a)));
+  ok(pick("猫の体重管理アプリ。体重と日付を記録してグラフで見たい").id === "health" && pick("家計簿アプリを 2か月で作りたい").id === "ledger" && pick("家計簿アプリ。項目: 店、金額、日付").id === "custom" && pick("宇宙の果てまで行けるアプリ。重力を制御する").id === "records" && pick(K.canonicalAgenda(book)).id !== "custom",
+    "一覧の言葉があり項目が 2 つ以下なら一覧の型、「項目:」と書くか 3 つ以上並べれば組み立て、読み取れなければ分野の型 (思念波では説明が伝わらない)");
+  const rt = mp.onCommand("読む " + book, {}), rt2 = mp.onCommand("読む 予約アプリ", {}), rt3 = mp.onCommand("読む", {});
+  ok(/項目: 本の題名 \(文字\)、著者 \(文字\)/.test(rt) && /集計と部品: 平均・月ごとの集計・合計/.test(rt) && /一覧に無いアプリとして/.test(rt) && /一覧の「予約」の型になります/.test(rt2) && /例: \/mostik 読む/.test(rt3) && /文の意味は分かりません/.test(rt), "/mostik 読む: 説明文の読み取りを、会議の前に試せる");
+  const dm = cm[0].meeting || hold(book), dec = dm.msgs.filter(m => m.kind === "decide")[0], note = mp.onMessage(dec, { msgs: dm.msgs.slice(0, dec.seq + 1) });
+  ok(/作るアプリ: 「読書記録」\(一覧に無いので組み立てる\)/.test(note) && /一覧に無いアプリ: 議題に機能の説明を書くと/.test(kindsText), "決定の注記と /mostik 型 に、組み立てのことが出る", note);
 }
 
 console.log("パッケージ: アプリの中で作る APK・EXE・deb");

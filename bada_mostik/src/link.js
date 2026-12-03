@@ -33,7 +33,7 @@
   var K = req("BadaMostik", "../../bada_meeting/src/mostik.js");
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
   var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js");
-  var VERSION = "2.1.0", BRAID = [1, 1, 1];
+  var VERSION = "2.2.0", BRAID = [1, 1, 1];
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)
   var PLATFORM_STEP = "0.35", PHASES = [["要件定義", "0.15"], ["設計", "0.15"], ["実装", "1"], ["試験", "0.25"], ["公開準備", "0.05"]];
 
@@ -133,8 +133,8 @@
     if (global.BADA_MOSTIK_MAKER) return (makerCache = global.BADA_MOSTIK_MAKER);
     if (typeof require === "undefined") throw new Error("生成プログラムが同梱されていません");
     var fs = require("fs"), path = require("path"), rd = function (f) { return fs.readFileSync(path.join(__dirname, f), "utf8"); };
-    var kinds = {}; Kinds.LIST.forEach(function (k) { kinds[k.id] = rd("kinds/" + k.id + ".js"); });
-    return (makerCache = { bada: rd("maker.bada"), js: rd("app_runtime.js"), css: rd("app_runtime.css"), kinds: kinds });
+    var kinds = {}; Kinds.LIST.map(function (k) { return k.id; }).concat("custom").forEach(function (id) { kinds[id] = rd("kinds/" + id + ".js"); });
+    return (makerCache = { bada: rd("reader.bada") + "\n" + rd("maker.bada"), js: rd("app_runtime.js"), css: rd("app_runtime.css"), kinds: kinds });
   }
   // 学習の型の見本の問題: 未知事前エンジンが命題を想像し (真偽を混ぜる)、検証器が判定したもの
   var deckCache = null;
@@ -157,18 +157,38 @@
     return I;
   }
   // 議題と分野から、アプリの型を選ぶ (maker.bada の choose_kind を BadaClaude の処理系で実行) → {id, name, score, hits, scores} か null
+  function kindOf(r) {
+    var k = { id: String(r.id), name: String(r.name), score: r.score, hits: [].concat(r.hits || []), scores: String(r.scores), does: String(r.does), lacks: String(r.lacks) };
+    if (k.id === "custom") { k.spec = JSON.parse(JSON.stringify(r.spec)); k.fields = String(r.fields); k.parts = String(r.parts); }
+    return k;
+  }
   function chooseKind(plan) {
-    try { var I = makerInterp(), r = I.call(I.global.get("choose_kind"), [JSON.parse(JSON.stringify(plan))]); return { id: String(r.id), name: String(r.name), score: r.score, hits: [].concat(r.hits || []), scores: String(r.scores) }; }
+    try { var I = makerInterp(); return kindOf(I.call(I.global.get("choose_kind"), [JSON.parse(JSON.stringify(plan))])); }
     catch (e) { return null; }
   }
-  function kindReason(k) { return k.hits && k.hits.length ? "議題の「" + k.hits.join("」「") + "」から" : k.score > 0 ? "会議が決めた分野から" : "議題に手がかりが無いので、どの企画にも使える型"; }
+  // 説明文を読み取る (reader.bada の read_spec を BadaClaude の処理系で実行) → {name, fields, features, widgets, unread, explicit} か null
+  function readSpec(text) {
+    try { var I = makerInterp(); return JSON.parse(JSON.stringify(I.call(I.global.get("read_spec"), [String(text)]))); }
+    catch (e) { return null; }
+  }
+  var TYPE_JA = { text: "文字", memo: "長い文", number: "数", money: "お金", date: "日付", time: "時刻", choice: "分類", check: "チェック" };
+  var PART_JA = { sum: "合計", avg: "平均", minmax: "最小と最大", chart: "グラフ", month: "月ごとの集計", group: "分類ごとの集計", countdown: "残りの日数", rank: "順位", done: "済みの割合", random: "抽選", timer: "タイマー", counter: "数取り" };
+  function specText(s) {
+    var parts = s.features.concat(s.widgets).map(function (p) { return PART_JA[p]; });
+    return ["  名前: " + s.name, "  項目: " + (s.fields.length ? s.fields.map(function (f) { return f.name + " (" + TYPE_JA[f.type] + ")"; }).join("、") : "(読み取れず)"),
+      "  集計と部品: " + (parts.length ? parts.join("・") : "(なし)"), "  読み取れなかった文: " + (s.unread.length ? "「" + s.unread.join("」「") + "」" : "なし")].join("\n");
+  }
+  function kindLabel(k) { return k.id === "custom" ? "「" + k.name + "」(一覧に無いので組み立てる)" : k.name; }
+  function kindReason(k) {
+    if (k.id === "custom") return "議題の説明から読み取った" + (k.fields ? "項目「" + k.fields + "」" : "") + (k.fields && k.parts ? "と" : "") + (k.parts ? "部品「" + k.parts + "」" : "") + "から組み立て" + (k.spec && k.spec.unread.length ? "。読み取れなかった文: 「" + k.spec.unread.join("」「") + "」" : "");
+    return k.hits && k.hits.length ? "議題の「" + k.hits.join("」「") + "」から" : k.score > 0 ? "会議が決めた分野から" : "議題に手がかりが無いので、どの企画にも使える型"; }
   // 企画からアプリ本体を作る: 生成プログラム maker.bada を、BadaClaude の Bada 処理系で実行する
   function claudeMake(plan) {
     try {
       var src = makerSource(), I = makerInterp();
       var r = I.call(I.global.get("make_app"), [JSON.parse(JSON.stringify(plan)), K.kitFiles(plan, "")["app/electron/package.json"].match(/"name": "([^"]+)"/)[1] + ":state"]);
       if (!r || typeof r.html !== "string") throw new Error("結果の形が違います");
-      var kind = { id: String(r.kind.id), name: String(r.kind.name), score: r.kind.score, hits: [].concat(r.kind.hits || []), scores: String(r.kind.scores) };
+      var kind = kindOf(r.kind);
       return { ok: true, html: r.html, kind: kind, version: String(r.version), screens: r.screens, entities: r.entities, features: r.features, later: r.later, steps: I.steps, program: src.bada };
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   }
@@ -204,6 +224,8 @@
   // アプリ本体から LOGIC を取り出して動かし、型の仕様と比べる。LOGIC の印が無いアプリ (外部の生成 AI など) は null
   function logicCheck(html, kindId) {
     var spec = Kinds.byId(kindId), m = String(html || "").match(/\/\*LOGIC\*\/([\s\S]*?)\/\*END LOGIC\*\//);
+    // 組み立てたアプリは、アプリ本体に書かれた項目と機能 (PLAN.spec) から検算の仕様を作る
+    if (kindId === "custom") { try { var pl = JSON.parse(String(html).match(/\nvar PLAN = (.*);\n/)[1]); spec = Kinds.customSpec(pl.spec, pl.kind_name); } catch (e) { spec = null; } }
     if (!spec || !m) return null;
     var rep = { kind: spec.id, name: spec.name, ok: false, cases: [], laws: [], behaviors: [], bada: logicBada(spec), error: null }, L, bv = null;
     try { L = new Function(m[1] + "\nreturn LOGIC;")(); } catch (e) { rep.error = "LOGIC を読めない: " + e.message; return rep; }
@@ -370,7 +392,7 @@
        "- 未知事前エンジンが判定したのは、厳密値が式どおりかどうかである。小数 1 桁への丸めは、命題の型に無いので判定していない。", "- 封印は改変に気づくためのもので、秘密を守るものではない (鍵は公開の組みひも [" + BRAID.join(",") + "] から決まる)。", ""]).join("\n");
   }
   function paperSection(rep) {
-    var mk = rep.made, ks = mk && mk.ok ? Kinds.byId(mk.kind.id) : null, made = mk && mk.ok ? "BadaClaude が Bada の生成プログラム (`audit/maker.bada`) を自分の Bada 処理系で実行して作った (" + mk.steps + " ステップ)。アプリの型は「" + mk.kind.name + "」(" + kindReason(mk.kind) + "。点数: " + mk.kind.scores + ")。画面は " + mk.screens.join("・") + " の " + mk.screens.length + " つ。できること: " + ks.does + "。実装していないもの: " + ks.lacks + "。"
+    var mk = rep.made, ks = mk && mk.ok ? mk.kind : null, made = mk && mk.ok ? "BadaClaude が Bada の生成プログラム (`audit/maker.bada`) を自分の Bada 処理系で実行して作った (" + mk.steps + " ステップ)。" + (mk.kind.id === "custom" ? "一覧の型ではなく、機能の説明から読み取った部品で組み立てた「" + mk.kind.name + "」(" + kindReason(mk.kind) + "。一覧の型の点数: " + mk.kind.scores + ")。読み取りは決まった言い回しと言葉を探すだけで、文の意味を理解したのではない。" : "アプリの型は「" + mk.kind.name + "」(" + kindReason(mk.kind) + "。点数: " + mk.kind.scores + ")。") + "画面は " + mk.screens.join("・") + " の " + mk.screens.length + " つ。できること: " + ks.does + "。実装していないもの: " + ks.lacks + "。"
       : mk ? "BadaClaude の生成プログラムが使えなかった (" + mk.error + ") ので、Mostik の同梱の雛形を使った。" : "作成元は「" + rep.source + "」。BadaClaude は作っていない。";
     var g9 = rep.checks.filter(function (c) { return c.id === "G9"; })[0];
     var md = ["## 8. 製作・検算・封印 (BadaGPT・BadaClaude・未知事前エンジン)", "", "企画が決まったあと、Mostik (橋) につないだローカルのエンジンが製作と検算を受け持った。", "",
@@ -447,7 +469,7 @@
     var paperSeal = sealText(files["paper/paper.md"]), hashes = {};
     Object.keys(files).sort().forEach(function (n) { hashes[n] = E.hex(E.sha256(files[n])); });
     var cert = sealCert({ issuer: "BadaMostik " + VERSION + " (Mostik + BadaGPT + BadaClaude + 未知事前エンジン " + U.VERSION + ")", kit: d.name, agenda: rep.plan.agenda,
-      app_made_by: d.source, app_kind: made && made.ok ? { id: made.kind.id, name: made.kind.name, chosen_by: kindReason(made.kind), scores: made.kind.scores } : null,
+      app_made_by: d.source, app_kind: made && made.ok ? { id: made.kind.id, name: made.kind.name, chosen_by: kindReason(made.kind), scores: made.kind.scores, spec: made.kind.spec || null } : null,
       app_logic: rep.logic ? { ok: rep.logic.ok, cases: rep.logic.cases.map(function (r) { return { id: r.id, claim: r.expr + " = " + r.exact, app: r.app, status: r.status, ok: r.ok }; }),
         laws: rep.logic.laws.map(function (r) { return { id: r.id, claim: r.claim, status: r.status, ok: r.ok }; }), behaviors: rep.logic.behaviors } : null,
       verdict: rep.ok ? "consistent" : "inconsistent", checks: rep.checks.map(function (c) { return { id: c.id, title: c.title, ok: c.ok }; }),
@@ -592,14 +614,25 @@
           var docs; try { docs = brain ? brain.docs : null; } catch (e) { docs = null; }
           if (/^(型|かた|kinds?)$/i.test(String(args || "").trim())) return ["BadaClaude が作れるアプリの型 (" + Kinds.LIST.length + " 種類)。議題に手がかりの言葉があると、その型になります。", ""].concat(Kinds.LIST.map(function (k) {
             return "  ● " + k.name + " — " + k.does + "。\n      手がかり: " + (k.keys.length ? k.keys.join("・") : "(ほかの型に当てはまらないとき)") + " / 検算: 数値 " + k.cases.length + " 件・閉じた式 " + k.laws.length + " 件・動作 " + k.behaviors.length + " 件";
-          }), ["", "思念波 (文字を送らない) の会議では、議題が分野の番号になるので、型は分野から決まります。"]).join("\n");
+          }), ["", "一覧に無いアプリ: 議題に機能の説明を書くと (例: 「読書記録アプリ。本の題名、著者、読んだ日、評価、感想を記録して、月ごとの冊数と平均を見たい」)、読み取った項目と部品から組み立てます。",
+            "  項目の型: 文字・長い文・数・お金・日付・時刻・分類・チェック / 集計と部品: 合計・平均・最小と最大・グラフ・月ごと・分類ごと・残りの日数・順位・済みの割合・抽選・タイマー・数取り",
+            "  読み取りを試すには /mostik 読む <説明>", "", "思念波 (文字を送らない) の会議では、議題が分野の番号になるので、型は分野から決まります (説明は伝わりません)。"]).join("\n");
+          var rd = String(args || "").trim().match(/^(?:読む|よむ|read)\s*([\s\S]*)$/i);
+          if (rd) {
+            if (!rd[1].trim()) return "/mostik 読む <アプリの説明> — 説明文から、どんな項目と機能を読み取るかを表示します (会議を始める前に試せます)。\n  例: /mostik 読む 読書記録アプリ。本の題名、著者、読んだ日、評価、感想を記録して、月ごとの冊数と平均を見たい";
+            var sp = readSpec(rd[1]), kd0 = chooseKind({ agenda: rd[1], domain: "" });
+            if (!sp || !kd0) return "説明を読み取れませんでした。";
+            return ["BadaClaude が Bada のプログラム (reader.bada) で読み取った結果:", specText(sp), "",
+              kd0.id === "custom" ? "→ この説明を議題にすると、一覧に無いアプリとして、上の項目と部品から組み立てます。" : kd0.score > 0 ? "→ この説明を議題にすると、一覧の「" + kd0.name + "」の型になります (" + kindReason(kd0) + ")。説明のとおりに組み立てたいときは、「項目: A、B、C」の形で書くか、項目を 3 つ以上並べてください。" : "→ 項目も部品も読み取れないので、会議が決めた分野の型 (どれでもなければ「記録」) になります。",
+              "", "読み取りは、決まった言い回し (「A、B、C を記録」「項目: A、B」) と言葉 (合計・平均・グラフ・月ごと・期限・ランキング・抽選・タイマー・カウンター など) を探すだけです。文の意味は分かりません。"].join("\n");
+          }
           var rep = crossCheck(shim(ctx)), kd = rep ? chooseKind(rep.plan) : null;
           return ["BadaMostik " + VERSION + " — Mostik (橋) につないだエンジン", "  ● BadaGPT — 検証役: 見積りとアプリの計算の厳密な検算、ビルド一式の検査、証明書の封印 (命令 /gpt)",
             "  ● BadaClaude — 製作と照合の役: アプリの型を選んで本体を作る、Bada での再計算、論文の封印の確認、相談 (命令 /claude)。頭脳は" + (docs ? "起動済み (文書 " + docs + " 件)" : "まだ起動していません (初めての /claude で起動します)"),
             "  ● 未知事前エンジン " + U.VERSION + " — 判定役: 見積りの厳密値とアプリの式を命題にして 証明 / 反証 / 不明 を決める、学習の型の見本の問題を想像する、二進のフレームでの交信 (命令 /prior)",
-            "", rep ? "この会議の検算: " + summary(rep) : "この会議は、まだ決定していません。", kd ? "この会議で作るアプリの型: " + kd.name + " (" + kindReason(kd) + ")" : "", "型の一覧は /mostik 型"].join("\n");
+            "", rep ? "この会議の検算: " + summary(rep) : "この会議は、まだ決定していません。", kd ? "この会議で作るアプリ: " + kindLabel(kd) + " (" + kindReason(kd) + ")" : "", "型の一覧は /mostik 型 · 説明文の読み取りを試すには /mostik 読む <説明>"].join("\n");
         },
-        onMessage: function (m, ctx) { if (m.kind !== "decide") return null; var rep = crossCheck(shim(ctx)), kd = rep ? chooseKind(rep.plan) : null; return rep ? summary(rep) + (kd ? " · 作るアプリの型: " + kd.name + " (" + kindReason(kd) + ")" : "") : null; },
+        onMessage: function (m, ctx) { if (m.kind !== "decide") return null; var rep = crossCheck(shim(ctx)), kd = rep ? chooseKind(rep.plan) : null; return rep ? summary(rep) + (kd ? " · 作るアプリ: " + kindLabel(kd) + " (" + kindReason(kd) + ")" : "") : null; },
         onMinutes: function (ctx) {
           var rep = crossCheck(shim(ctx)); if (!rep) return null;
           return [summary(rep), "", "| 番号 | 項目 | 結果 |", "|:--|:--|:--|"].concat(rep.checks.map(function (c) { return "| " + c.id + " | " + c.title + " | " + (c.ok ? "○ 一致" : "× 不一致") + " |"; })).join("\n");
@@ -607,7 +640,7 @@
     ];
   }
 
-  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
+  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
     priorClaims: priorClaims, priorJudge: priorJudge, sealText: sealText, sealCert: sealCert, claudeCheckSeal: claudeCheckSeal, crossCheck: crossCheck, summary: summary, auditMd: auditMd, deliverables: deliverables, verifyKit: verifyKit, kitNote: kitNote,
     downloads: downloads, askGpt: askGpt, askClaude: askClaude, bootClaude: bootClaude, plugins: plugins };
   if (typeof module !== "undefined" && module.exports) module.exports = global.BadaMostikLink;

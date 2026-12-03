@@ -58,6 +58,8 @@
     var t = String(html), m = t.match(/<title>([^<]*)<\/title>/i), k = t.match(/"kind":"([a-z]{2,20})"/);
     var title = (m ? m[1] : "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/[\x00-\x1f]/g, " ").trim().slice(0, 60) || "Bada App";
     var kind = k ? k[1] : "app";
+    // 組み立てたアプリは、名前ごとに別の ID にする (別のアプリを入れても、置き換わらないように)
+    if (kind === "custom") kind += (crc32(utf8(title)) >>> 0).toString(16).padStart(8, "0");
     return { id: "bada-" + kind, title: title, android_id: "io.github.badamostik." + kind };
   }
 

@@ -1,0 +1,232 @@
+# ══════════════════════════════════════════════════════════════════
+# reader.bada — アプリの説明文を読んで、組み立てる部品を決める
+#
+# BadaMostik が BadaClaude の Bada 処理系で実行する (maker.bada の前に読み込む)。
+#   read_spec(text)  →  {name, fields: [{name, type}], features: [id…], widgets: [id…], unread: [文…], explicit, given, group_by}
+#                       given は、説明文から読み取った項目の数 (あとで足した「名前」「済み」を除く)
+#
+# 言語モデルではない。文の意味は分からず、決まった言い回しと言葉を探すだけである:
+#   項目    「A、B、C を記録 (入力・登録・管理・保存 …)」「項目: A、B、C」の A・B・C
+#   型      項目の名前にある言葉から (日 → 日付、金額 → お金、評価・回数 → 数、感想 → 長い文、種類 → 分類、済み → チェック)
+#   機能    「合計」「平均」「グラフ」「月ごと」「期限」「ランキング」「抽選」「タイマー」「カウンター」などの言葉
+# 読み取れなかった文は unread に入れて、利用者に見せる。
+# ══════════════════════════════════════════════════════════════════
+READER_VERSION := "1.0.0"
+
+# 「〜を記録」の形で、項目の並びの終わりを示す言い回し
+FIELD_VERBS := ["を記録", "を入力", "を登録", "を管理", "を保存", "を書", "を残", "を追加", "を入れ", "をメモ", "を付け", "をつけ", "を控え"]
+# 「項目: A、B」の形
+FIELD_HEADS := ["項目:", "項目：", "項目は", "入力項目は", "記録するのは", "記録する項目は"]
+
+# 型を決める言葉 (上から順に調べる)
+TYPE_WORDS := [
+  {type: "choice", words: ["種類", "分類", "カテゴリ", "ジャンル", "状態", "区分", "タイプ", "場所", "担当", "曜日", "天気", "気分", "相手", "店"]},
+  {type: "memo", words: ["メモ", "感想", "内容", "詳細", "備考", "コメント", "説明", "理由", "日記", "本文", "反省", "気づき"]},
+  {type: "check", words: ["済", "完了", "チェック", "かどうか", "達成", "したか"]},
+  {type: "money", words: ["金額", "値段", "価格", "費用", "料金", "代金", "予算", "給料", "収入", "支出", "円"]},
+  {type: "date", words: ["日付", "年月日", "期限", "締め切り", "締切", "誕生日", "記念日", "いつ", "予定日"]},
+  {type: "time", words: ["時刻", "何時"]},
+  {type: "number", words: ["数", "回", "冊", "点", "評価", "スコア", "距離", "体重", "身長", "量", "時間", "分", "歩", "温度", "体温", "血圧", "年齢", "ページ", "個", "枚", "km", "kg", "率", "星", "ランク", "レベル", "杯", "カロリー"]}
+]
+
+# 機能を決める言葉
+FEATURE_WORDS := [
+  {id: "sum", words: ["合計", "総額", "累計", "トータル", "総数"]},
+  {id: "avg", words: ["平均"]},
+  {id: "minmax", words: ["最大", "最小", "最高", "最低", "ベスト"]},
+  {id: "chart", words: ["グラフ", "推移", "変化を見"]},
+  {id: "month", words: ["月ごと", "月別", "毎月の", "月単位"]},
+  {id: "group", words: ["ごと", "別に", "内訳", "分類して"]},
+  {id: "countdown", words: ["あと何日", "残り日数", "カウントダウン", "期限", "締め切り", "締切", "何日前"]},
+  {id: "rank", words: ["ランキング", "順位", "多い順", "高い順", "大きい順", "順に並"]},
+  {id: "done", words: ["チェック", "済み", "完了", "達成"]}
+]
+WIDGET_WORDS := [
+  {id: "random", words: ["ランダム", "抽選", "くじ", "ルーレット", "選んでくれ", "無作為"]},
+  {id: "timer", words: ["タイマー", "ストップウォッチ", "ポモドーロ", "時間を計", "時間を測"]},
+  {id: "counter", words: ["カウンター", "数える", "数取", "カウントする", "回数を数"]}
+]
+
+fn has_any(text, words) {
+  for w in words {
+    if contains(text, w) { return true }
+  }
+  return false
+}
+
+# 文に分ける
+fn clauses_of(text) {
+  t := replace(replace(replace(replace(replace(str(text), "\n", "。"), "．", "。"), "！", "。"), "!", "。"), "？", "。")
+  return filter(map(split(t, "。"), |c| trim(c)), |c| len(c) > 0)
+}
+
+# いちばん手前にある言い回しの位置。無ければ -1
+fn first_index(clause, marks) {
+  best := -1
+  for m in marks {
+    i := index_of(clause, m)
+    if i >= 0 {
+      if best < 0 || i < best { best = i }
+    }
+  }
+  return best
+}
+
+# 文から、項目の並びの部分を取り出す。無ければ ""
+fn field_part(clause) {
+  for hd in FIELD_HEADS {
+    i := index_of(clause, hd)
+    if i >= 0 { return slice(clause, i + len(hd), len(clause)) }
+  }
+  j := first_index(clause, FIELD_VERBS)
+  if j > 0 { return slice(clause, 0, j) }
+  return ""
+}
+
+# 並びの最初の項目の前に付いた言葉 (「読書アプリで」「毎日」など) を落とす
+fn strip_lead(token) {
+  t := token
+  for m in ["アプリで", "アプリでは", "アプリに", "アプリには", "ツールで", "ごとに", "毎日の", "毎日", "毎回の", "毎回", "では", "には", "は、", "は"] {
+    i := index_of(t, m)
+    if i >= 0 { t = slice(t, i + len(m), len(t)) }
+  }
+  return t
+}
+
+# 項目の名前を整える: かっこの中、終わりの「など」、前後の空白を落とす
+fn clean_name(token) {
+  t := trim(token)
+  for open in ["(", "（", "["] {
+    i := index_of(t, open)
+    if i > 0 { t = slice(t, 0, i) }
+  }
+  for tail in ["など", "等", "とか"] {
+    if endswith(t, tail) { t = slice(t, 0, len(t) - len(tail)) }
+  }
+  return trim(t)
+}
+
+# 「A と B」を分ける。分けたどちらかが 1 文字なら、分けない (「ひとこと」など)
+fn split_to(token) {
+  parts := split(token, "と")
+  if len(parts) < 2 { return [token] }
+  for p in parts {
+    if len(trim(p)) < 2 { return [token] }
+  }
+  return parts
+}
+
+fn tokens_of(part) {
+  t := replace(replace(replace(replace(replace(part, "・", "、"), "，", "、"), ",", "、"), "／", "、"), "/", "、")
+  out := []
+  for piece in split(t, "、") {
+    for q in split_to(piece) { out <- q }
+  }
+  return out
+}
+
+fn type_of(raw) {
+  if endswith(clean_name(raw), "曜日") { return "choice" }
+  for row in TYPE_WORDS {
+    if has_any(raw, row.words) { return row.type }
+  }
+  nm := clean_name(raw)
+  if endswith(nm, "日") || endswith(nm, "日時") { return "date" }
+  return "text"
+}
+
+fn field_of(name, raw) { return {name: name, type: type_of(raw)} }
+
+# アプリの名前: 「〜アプリ」「〜ツール」の前の言葉
+fn name_of(text) {
+  first := clauses_of(text)[0]
+  i := first_index(first, ["のアプリ", "アプリ", "ツール", "を作", "が欲しい", "がほしい"])
+  nm := first
+  if i > 0 { nm = slice(first, 0, i) }
+  for m in ["向けの", "向けに", "用の", "で使う", "で使える"] {
+    k := index_of(nm, m)
+    if k >= 0 { nm = slice(nm, k + len(m), len(nm)) }
+  }
+  nm = trim(nm)
+  if len(nm) < 1 || len(nm) > 16 { return "記録" }
+  return nm
+}
+
+fn read_spec(text) {
+  cls := clauses_of(text)
+  fields := []
+  seen := []
+  unread := []
+  explicit := false
+  features := []
+  widgets := []
+  nm0 := name_of(text)
+  for c, ci in cls {
+    used := false
+    # 最初の文がそのままアプリの名前になったときは、読み取れたものとする
+    if ci == 0 && nm0 == c { used = true }
+    part := field_part(c)
+    if len(part) > 0 {
+      toks := tokens_of(part)
+      first := true
+      for raw in toks {
+        r := raw
+        if first { r = strip_lead(raw) }
+        first = false
+        nm := clean_name(r)
+        if len(nm) >= 1 && len(nm) <= 12 && len(fields) < 8 && index_of(seen, nm) < 0 {
+          fields <- field_of(nm, r)
+          seen <- nm
+          used = true
+        }
+      }
+      if has_any(c, FIELD_HEADS) { explicit = true }
+    }
+    for row in FEATURE_WORDS {
+      if has_any(c, row.words) {
+        used = true
+        if index_of(features, row.id) < 0 { features <- row.id }
+      }
+    }
+    for row in WIDGET_WORDS {
+      if has_any(c, row.words) {
+        used = true
+        if index_of(widgets, row.id) < 0 { widgets <- row.id }
+      }
+    }
+    if used == false {
+      if has_any(c, ["アプリ", "ツール", "作りたい", "作って", "欲しい", "ほしい"]) == false { unread <- c }
+    }
+  }
+  # 「カウントダウン」は数取りではない
+  if index_of(features, "countdown") >= 0 && has_any(text, ["カウンター", "数える", "数取", "回数を数"]) == false {
+    widgets = filter(widgets, |w| w != "counter")
+  }
+  given := len(fields)
+  types := map(fields, |f| f.type)
+  has_num := index_of(types, "number") >= 0 || index_of(types, "money") >= 0
+  # 項目に合わない機能は外す。数の項目があれば、頼まれていなくても合計と平均は出す
+  if has_num {
+    if index_of(features, "sum") < 0 { features <- "sum" }
+    if index_of(features, "avg") < 0 { features <- "avg" }
+  } else {
+    features = filter(features, |f| f != "sum" && f != "avg" && f != "minmax" && f != "chart" && f != "rank")
+  }
+  if index_of(types, "date") < 0 { features = filter(features, |f| f != "month" && f != "countdown" && f != "chart") }
+  # 「種目ごと」「店別」のように、項目の名前に「ごと」「別」が付いていれば、その項目でまとめる
+  group_by := ""
+  for f in fields {
+    if len(group_by) == 0 && (contains(text, f.name + "ごと") || contains(text, f.name + "別")) { group_by = f.name }
+  }
+  if len(group_by) > 0 && index_of(features, "group") < 0 { features <- "group" }
+  if index_of(types, "choice") < 0 && len(group_by) == 0 { features = filter(features, |f| f != "group") }
+  if index_of(types, "check") >= 0 && index_of(features, "done") < 0 { features <- "done" }
+  if index_of(features, "done") >= 0 && index_of(types, "check") < 0 && len(fields) > 0 && len(fields) < 8 { fields <- {name: "済み", type: "check"} }
+  # 抽選には、選ぶ相手の一覧が要る
+  if index_of(widgets, "random") >= 0 && len(fields) == 0 { fields <- {name: "名前", type: "text"} }
+  # 見出しになる文字の項目が無ければ、先頭に「名前」を足す
+  if len(fields) > 0 && index_of(map(fields, |f| f.type), "text") < 0 && len(fields) < 8 {
+    fields = [{name: "名前", type: "text"}] + fields
+  }
+  return {name: nm0, given: given, group_by: group_by, fields: fields, features: features, widgets: widgets, unread: unread, explicit: explicit, version: READER_VERSION}
+}

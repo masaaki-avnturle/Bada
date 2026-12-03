@@ -88,7 +88,35 @@
       cases: [], laws: [],
       behaviors: [{ title: "名前・メモ・機能で検索する", fn: "filter", args: [[{ title: "田中", memo: "", feature: "通知" }, { title: "佐藤", memo: "午後", feature: "設定" }], "午後"], expect: [{ title: "佐藤", memo: "午後", feature: "設定" }] }] }
   ];
-  var api = { LIST: LIST, byId: function (id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; return null; } };
+  // 組み立てたアプリ (kinds/custom.js) の検算の仕様を、読み取った項目と機能から作る
+  function customSpec(spec, name) {
+    var F = (spec && spec.fields) || [], feats = (spec && spec.features) || [], wids = (spec && spec.widgets) || [], of = function (t) { return F.filter(function (f) { return f.type === t; }); };
+    var nums = F.filter(function (f) { return f.type === "number" || f.type === "money"; }), text = of("text")[0] || F[0], group = of("choice")[0] || text, cases = [], behaviors = [], row = function (pairs) { var r = {}; pairs.forEach(function (p) { if (p[0]) r[p[0].name] = p[1]; }); return r; };
+    if (nums.length) {
+      cases.push({ title: "「" + nums[0].name + "」の合計 (12、7、30、5)", fn: "sum", args: [[12, 7, 30, 5]], expr: "12 + 7 + 30 + 5" });
+      cases.push({ title: "「" + nums[0].name + "」の平均 (12、7、30、5)", fn: "meanRatio", args: [[12, 7, 30, 5]], expr: "(12 + 7 + 30 + 5) / 4" });
+      behaviors.push({ title: "最小", fn: "min", args: [[12, 7, 30, 5]], expect: 5 }, { title: "最大", fn: "max", args: [[12, 7, 30, 5]], expect: 30 });
+      if (feats.indexOf("rank") >= 0) { var a = row([[text, "あ"], [nums[0], 300]]), b = row([[text, "い"], [nums[0], 1200]]), c = row([[text, "う"], [nums[0], 700]]); behaviors.push({ title: "「" + nums[0].name + "」の大きい順に並べる", fn: "sortDesc", args: [[a, b, c], nums[0].name], expect: [b, c, a] }); }
+    }
+    if (of("check").length) cases.push({ title: "済みの割合 (4 件のうち 3 件、百分率)", fn: "percentRatio", args: [3, 4], expr: "3*100/4" });
+    if (of("date").length) {
+      var d = of("date")[0];
+      behaviors.push({ title: "日付を通し番号にする (2026-03-01)", fn: "dayNum", args: ["2026-03-01"], expect: 20513 }, { title: "月を取り出す", fn: "monthOf", args: ["2026-03-01"], expect: "2026-03" });
+      cases.push({ title: "残りの日数 (1 月 1 日から 3 月 1 日まで)", fn: "daysUntil", args: [20454, 20513], expr: "20513 - 20454" });
+      if (feats.indexOf("countdown") >= 0) { var e1 = row([[text, "あ"], [d, "2026-05-01"]]), e2 = row([[text, "い"], [d, "2026-03-01"]]); behaviors.push({ title: "「" + d.name + "」の早い順に並べる", fn: "sortAsc", args: [[e1, e2], d.name], expect: [e2, e1] }); }
+    }
+    if (F.length) {
+      var r1 = row([[text, "田中"], [nums[0], 3]]), r2 = row([[text, "佐藤"], [nums[0], 5]]);
+      behaviors.push({ title: "記録を検索する", fn: "filter", args: [[r1, r2], "佐藤"], expect: [r2] });
+      if (group) { var g1 = row([[group, "A"], [nums[0], 3]]), g2 = row([[group, "B"], [nums[0], 5]]), g3 = row([[group, "A"], [nums[0], 4]]); behaviors.push({ title: "「" + group.name + "」ごとにまとめる (件数と合計)", fn: "groupBy", args: [[g1, g2, g3], group.name, nums[0] && nums[0] !== group ? nums[0].name : null], expect: [["A", 2, nums[0] && nums[0] !== group ? 7 : 0], ["B", 1, nums[0] && nums[0] !== group ? 5 : 0]] }); }
+    }
+    if (wids.indexOf("timer") >= 0) { cases.push({ title: "タイマー: 25 分 30 秒を秒にする", fn: "seconds", args: [25, 30], expr: "25*60 + 30" }); behaviors.push({ title: "秒を「分:秒」にする", fn: "clock", args: [1530], expect: "25:30" }, { title: "1 桁の秒は 0 を付ける", fn: "clock", args: [65], expect: "1:05" }); }
+    if (wids.indexOf("random") >= 0) behaviors.push({ title: "抽選: 種 0・5 件 → 1 番", fn: "pick", args: [0, 5], expect: 1 }, { title: "抽選: 種 123456・7 件", fn: "pick", args: [123456, 7], expect: PICK_123456_7 });
+    return { id: "custom", name: name || "組み立て", keys: [], domains: [], does: "", lacks: "", cases: cases, laws: [], behaviors: behaviors };
+  }
+  // (123456 + 1) × 48271 を 2147483647 で割った余りを、さらに 7 で割った余り。任意の桁の整数で計算する
+  var PICK_123456_7 = Number(BigInt(123457) * BigInt(48271) % BigInt(2147483647) % BigInt(7));
+  var api = { LIST: LIST, customSpec: customSpec, byId: function (id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; return null; } };
   global.BadaMostikKinds = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

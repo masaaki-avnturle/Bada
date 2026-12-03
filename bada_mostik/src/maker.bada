@@ -2,7 +2,9 @@
 # maker.bada — 会議で決まった企画から、アプリ本体 (自己完結の HTML) を作る
 #
 # BadaMostik が BadaClaude の Bada 処理系 (bada_claude/src/engine.js) で実行する。
-#   choose_kind(plan)     →  {id, name, score, hits, scores}   議題と分野から、アプリの型を選ぶ
+#   choose_kind(plan)     →  {id, name, score, hits, scores}   議題と分野から、アプリの型を選ぶ。
+#                            議題が機能の説明になっていれば (reader.bada の read_spec が項目や部品を読み取れれば)、
+#                            一覧に無いアプリを、読み取った部品から組み立てる (id は "custom")
 #   make_app(plan, key)   →  {html, kind, screens, entities, features, later}
 #
 # 呼び出し側から受け取るもの:
@@ -16,7 +18,7 @@
 # できあがるアプリ: 型の画面 (予約・販売・学習・家計簿など)・機能の進み具合・日程・書き出し。
 # 型の画面で動くこと以外 (通知や決済、ほかの端末との共有など) は実装しない。
 # ══════════════════════════════════════════════════════════════════
-MAKER_VERSION := "2.0.0"
+MAKER_VERSION := "2.2.0"
 
 fn esc(s) {
   return replace(replace(replace(replace(replace(str(s), "&", "&amp;"), "<", "&lt;"), ">", "&gt;"), "\"", "&quot;"), "'", "&#39;")
@@ -72,7 +74,37 @@ fn score_kind(kd, text, domain) {
   return {id: kd.id, name: kd.name, score: s, hits: hits, by_domain: by_domain, does: kd.does, lacks: kd.lacks}
 }
 
-# いちばん点の高い型を選ぶ。同点なら一覧で先のもの。どれも 0 点なら「記録」
+# ── 組み立て: 説明文から読み取った部品 (reader.bada の read_spec) を、型の代わりに使う ──
+TYPE_JA := {text: "文字", memo: "長い文", number: "数", money: "お金", date: "日付", time: "時刻", choice: "分類", check: "チェック"}
+FEATURE_JA := {sum: "合計", avg: "平均", minmax: "最小と最大", chart: "グラフ", month: "月ごとの集計", group: "分類ごとの集計", countdown: "残りの日数", rank: "順位", done: "済みの割合"}
+WIDGET_JA := {random: "抽選", timer: "タイマー", counter: "数取り"}
+
+fn field_label(f) { return f.name + " (" + TYPE_JA[f.type] + ")" }
+
+fn custom_does(spec) {
+  parts := []
+  if len(spec.fields) > 0 { parts <- "「" + join(map(spec.fields, |f| f.name), "」「") + "」を記録して検索する" }
+  if len(spec.features) > 0 { parts <- join(map(spec.features, |f| FEATURE_JA[f]), "・") + "を出す" }
+  if len(spec.widgets) > 0 { parts <- join(map(spec.widgets, |w| WIDGET_JA[w]), "・") + "が使える" }
+  return join(parts, "。")
+}
+
+fn custom_lacks(spec) {
+  base := "通知、ほかの端末との共有、アカウント、写真や音声"
+  if len(spec.unread) > 0 { return "説明のうち読み取れなかった部分 (「" + join(spec.unread, "」「") + "」)、" + base }
+  return "説明に書かれていても、読み取った項目と機能のほかのこと (" + base + " など)"
+}
+
+fn custom_kind(spec, scores) {
+  return {id: "custom", name: spec.name, score: 0, hits: [], by_domain: false, does: custom_does(spec), lacks: custom_lacks(spec), spec: spec,
+          fields: join(map(spec.fields, field_label), "、"), parts: join(map(spec.features, |f| FEATURE_JA[f]) + map(spec.widgets, |w| WIDGET_JA[w]), "・"), scores: scores}
+}
+
+# 型を選ぶ。
+#   1. 議題が「項目: A、B」の形か、項目を 3 つ以上読み取れた → 説明のとおりに組み立てる
+#   2. 一覧の型の手がかりの言葉が議題にある → いちばん点の高い型 (同点なら一覧で先のもの)
+#   3. 項目か部品 (タイマー・数取り・抽選) を 1 つでも読み取れた → 組み立てる
+#   4. 会議が決めた分野の型。どれも 0 点なら「記録」
 fn choose_kind(plan) {
   scores := map(KINDS, |kd| score_kind(kd, plan.agenda, plan.domain))
   best := scores[len(scores) - 1]
@@ -84,6 +116,10 @@ fn choose_kind(plan) {
     }
   }
   best.scores = join(map(scores, |s| s.id + " " + str(s.score)), "、")
+  spec := read_spec(plan.agenda)
+  listed := spec.given >= 3 || (spec.explicit && spec.given >= 1)
+  any := len(spec.fields) > 0 || len(spec.widgets) > 0
+  if listed || (top < 2 && any) { return custom_kind(spec, best.scores) }
   return best
 }
 
@@ -102,6 +138,7 @@ fn make_app(plan, key) {
   if kind.id == "learn" { deck = DECK }
   data := {key: key, title: title, kind: kind.id, kind_name: kind.name, deck: deck, features: map(plan.features, feature_data), later: later, entities: entities,
            milestones: map(plan.milestones, milestone_data), total_weeks: plan.total_weeks, team: plan.team}
+  if kind.id == "custom" { data.spec = {fields: kind.spec.fields, features: kind.spec.features, widgets: kind.spec.widgets, group_by: kind.spec.group_by} }
   data_json := replace(json(data), "<", "\\u003c")
 
   h := []
@@ -119,7 +156,11 @@ fn make_app(plan, key) {
   h <- "<main>"
   h <- "<h1>" + esc(title) + "</h1>"
   h <- "<p class='note'>" + esc(plan.value) + "。対象: " + esc(plan.target) + "。</p>"
-  h <- "<p class='note'>会議の決定から BadaClaude が Bada のプログラムで作った「" + esc(kind.name) + "」の型のアプリです。できること: " + esc(kind.does) + "。まだ無いもの: " + esc(kind.lacks) + "。</p>"
+  if kind.id == "custom" {
+    h <- "<p class='note'>BadaClaude が、機能の説明から読み取った部品で組み立てたアプリです (一覧の型ではありません)。読み取った項目: " + esc(kind.fields) + "。部品と集計: " + esc(kind.parts) + "。できること: " + esc(kind.does) + "。まだ無いもの: " + esc(kind.lacks) + "。</p>"
+  } else {
+    h <- "<p class='note'>会議の決定から BadaClaude が Bada のプログラムで作った「" + esc(kind.name) + "」の型のアプリです。できること: " + esc(kind.does) + "。まだ無いもの: " + esc(kind.lacks) + "。</p>"
+  }
   h <- "<nav><button type='button' data-tab='main'>" + esc(kind.name) + "</button><button type='button' data-tab='features'>機能</button><button type='button' data-tab='plan'>日程</button><button type='button' data-tab='export'>書き出し</button></nav>"
 
   h <- "<section id='tab-main'>"

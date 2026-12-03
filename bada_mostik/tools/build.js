@@ -29,7 +29,7 @@ const linkLibs = [gpt("chat.js"), "window.BadaEngine = (function () {\n" + claud
   // 未知事前エンジンは window.BadaClaude という名前で自分を登録する書き方なので、関数で包んで BadaUnknownPrior という名前で受け取る
   "window.BadaUnknownPrior = (function (self, module) {\n" + fs.readFileSync(path.join(root, "vendor", "unknown_prior_engine.js"), "utf8") + "\nreturn self.BadaClaude;\n})({}, undefined);",
   // BadaClaude が実行する生成プログラムと、作るアプリの決まった部分 (見た目と動作)
-  "var BADA_MOSTIK_MAKER = " + lit({ bada: fs.readFileSync(path.join(root, "src", "maker.bada"), "utf8"), js: fs.readFileSync(path.join(root, "src", "app_runtime.js"), "utf8"), css: fs.readFileSync(path.join(root, "src", "app_runtime.css"), "utf8"),
+  "var BADA_MOSTIK_MAKER = " + lit({ bada: fs.readFileSync(path.join(root, "src", "reader.bada"), "utf8") + "\n" + fs.readFileSync(path.join(root, "src", "maker.bada"), "utf8"), js: fs.readFileSync(path.join(root, "src", "app_runtime.js"), "utf8"), css: fs.readFileSync(path.join(root, "src", "app_runtime.css"), "utf8"),
     kinds: Object.fromEntries(fs.readdirSync(path.join(root, "src", "kinds")).filter(f => f.endsWith(".js")).sort().map(f => [f.slice(0, -3), fs.readFileSync(path.join(root, "src", "kinds", f), "utf8")])) }) + ";",
   fs.readFileSync(path.join(root, "src", "kinds.js"), "utf8"),
   // アプリの中で APK・EXE・deb を作るための土台 (前もって作ってある classes.dex と stub.exe、公開の署名の鍵) と、組み立ての部品
