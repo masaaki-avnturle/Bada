@@ -1,0 +1,165 @@
+/*
+ * test.js — BadaMostik の単体テスト (Node だけで動く)
+ *   node bada_mostik/tools/test.js
+ */
+"use strict";
+const fs = require("fs"), path = require("path"), vm = require("vm");
+const repo = path.join(__dirname, "..", "..");
+const M = require("../../bada_meeting/src/meeting.js"), Ag = require("../../bada_meeting/src/agents.js"), K = require("../../bada_meeting/src/mostik.js"), Plug = require("../../bada_meeting/src/plugins.js");
+const E = require("../../bada_gpt/src/engine.js"), Lab = require("../../bada_claude/src/lab.js"), L = require("../src/link.js");
+let pass = 0, fail = 0;
+const ok = (c, name, extra) => { if (c) { pass++; console.log("  ✓ " + name); } else { fail++; console.log("  ✗ " + name + (extra !== undefined ? "  → " + String(extra).slice(0, 400) : "")); } };
+const checkScript = src => { try { new vm.Script(src); return null; } catch (e) { return e.message; } };
+// 1 台で会議を最後 (納品) まで進める
+function hold(agenda) {
+  const mt = new M.Meeting(); mt.build = true; let seq = 0;
+  mt.add({ seq: seq++, role: "host", kind: "agenda", text: agenda });
+  for (let g = 0; g < 60 && !mt.done(); g++) for (const role of M.ORDER) { const d = mt.next(role); if (d) { mt.add(Object.assign({ seq: seq++, role }, d)); break; } }
+  return mt;
+}
+const clone = mt => ({ msgs: JSON.parse(JSON.stringify(mt.msgs)) });
+const lastOf = (mt, kinds) => mt.msgs.filter(m => kinds.includes(m.kind)).pop();
+const failedIds = rep => rep.checks.filter(c => !c.ok).map(c => c.id).join(",");
+
+console.log("BadaGPT: 厳密な有理数");
+ok(E.poly.fStr(L.frac("13.5")) === "27/2" && E.poly.fStr(L.frac(0.35)) === "7/20" && E.poly.fStr(L.frac(12)) === "12", "小数を分数に読む");
+let threw = false; try { L.frac("1e-7"); } catch (e) { threw = true; }
+ok(threw, "読めない表記は例外にする");
+ok(L.show(E.poly.F(297n, 20n)) === "297/20 (= 14.85)" && L.show(E.poly.F(891n, 800n)) === "891/800 (≈ 1.1137)" && L.show(E.poly.F(6n, 2n)) === "3", "分数の表示 (割り切れるかどうかを区別)");
+ok(L.roundsTo(12.3, E.poly.F(1225n, 100n)) && L.roundsTo(12.2, E.poly.F(1225n, 100n)) && !L.roundsTo(12.4, E.poly.F(1225n, 100n)), "丸めの判定: 差が 1/20 以下 (境目はどちらも認める)");
+
+console.log("検算 (会議の決定)");
+const AGENDAS = ["スマホ向けの予約アプリを\n3か月で作りたい", "チャットのアプリを作りたい", "Windows と Linux とスマホ向けの通販アプリを 6 週間で", "学習アプリを Web で 10 週間", "業務管理のアプリを Android で 4 週間"];
+const meetings = AGENDAS.map(hold);
+ok(meetings.every(mt => mt.delivered()), "どの議題も納品まで進む");
+const reps = meetings.map(mt => L.crossCheck(mt));
+ok(reps.every(r => r && r.ok && r.checks.length === 7 && r.rows.length === 8), "どの会議も、検算 7 項目と突き合わせ 8 行がすべて合う", reps.map(r => r && failedIds(r)).join(" | "));
+ok(reps[1].deadline === null && /期限の指定なし/.test(reps[1].checks[5].detail) && reps[0].deadline === 13, "期限の有無を読み取る");
+ok(reps[2].plan.later.length > 0, "範囲を絞った会議 (次期に回した機能がある) も合う");
+ok(L.crossCheck({ msgs: meetings[0].msgs.filter(m => m.kind !== "decide" && m.kind !== "order" && m.kind !== "deliver") }) === null && L.crossCheck({ msgs: [] }) === null, "決定していない会議は検算しない");
+ok(/8 \/ 8/.test(L.summary(L.crossCheck(meetings[0], K.appHtml(reps[0].plan), checkScript))), "アプリ本体を渡すと 8 項目になる");
+
+console.log("検算が不一致を見つける");
+const tamper = (fn) => { const c = clone(meetings[0]); fn(c); return L.crossCheck(c); };
+let r = tamper(c => { lastOf(c, ["estimate"]).data.estimate.person_weeks += 1; });
+ok(!r.ok && failedIds(r) === "G2", "合計の工数を書き換えると G2 が不一致", failedIds(r));
+r = tamper(c => { lastOf(c, ["estimate"]).data.estimate.impl -= 0.2; });
+ok(!r.ok && failedIds(r) === "G1" && !r.rows[0].ok, "実装工数を書き換えると G1 と突き合わせが不一致", failedIds(r));
+r = tamper(c => { lastOf(c, ["schedule"]).data.milestones[2].weeks += 0.5; });
+ok(!r.ok && failedIds(r) === "G4", "工程の期間を書き換えると G4 が不一致", failedIds(r));
+r = tamper(c => { lastOf(c, ["schedule"]).data.milestones[1].end_week = 0.5; });
+ok(!r.ok && failedIds(r) === "G5", "日程の積み上げを崩すと G5 が不一致", failedIds(r));
+r = tamper(c => { lastOf(c, ["schedule"]).data.deadline_weeks = 10; });
+ok(!r.ok && failedIds(r) === "G6", "期限を超えていると G6 が不一致", failedIds(r));
+r = tamper(c => { const p = lastOf(c, ["propose", "revise"]).data; p.later.push(p.features[0]); });
+ok(!r.ok && failedIds(r) === "G7", "最重要の機能が次期にあると G7 が不一致", failedIds(r));
+r = tamper(c => { lastOf(c, ["propose", "revise"]).data.features.pop(); });
+ok(!r.ok && /G1/.test(failedIds(r)), "機能を減らしたのに見積りがそのままだと不一致", failedIds(r));
+r = tamper(c => { lastOf(c, ["propose", "revise"]).data.features[0].weeks = "abc"; });
+ok(!r.ok && /G0/.test(failedIds(r)) && r.rows.length === 0, "数として読めない値は、落ちずに不一致として報告", failedIds(r));
+
+console.log("BadaClaude: Bada での再計算");
+const c0 = L.claudeRecompute(reps[0].plan), e0 = reps[0].plan.estimate;
+ok(c0.ok && c0.values.impl === e0.impl && c0.values.person_weeks === e0.person_weeks && c0.values.calendar_weeks === e0.calendar_weeks, "Bada の結果がエンジニアの見積りと同じ", JSON.stringify(c0.values));
+ok(/^weeks := \[2, 2\.5, 1, 2\.5, 3\]/m.test(c0.src) && /fn r1\(x\)/.test(c0.src), "プログラムは企画の値から作る");
+let seed = 12345, bad = 0; const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+for (let i = 0; i < 150; i++) {
+  const features = Array.from({ length: 1 + rnd(6) }, (_, k) => ({ name: "f" + k, priority: 1 + rnd(3), weeks: (1 + rnd(12)) / 2 })), platforms = ["Android", "iOS", "Windows", "Linux", "Web"].slice(0, 1 + rnd(5)), team = 1 + rnd(4);
+  const est = Ag.estimate(features, platforms, team), plan = { features, later: [], platforms, estimate: est, team, total_weeks: est.calendar_weeks, milestones: est.phases.map(p => ({ phase: p[0], weeks: p[1], end_week: 0 })) };
+  const g = L.gptAudit(plan, null), c = L.claudeRecompute(plan);
+  const vals = [[est.impl, c.values.impl, g.exact.impl], [est.person_weeks, c.values.person_weeks, g.exact.person_weeks], [est.calendar_weeks, c.values.calendar_weeks, g.exact.calendar_weeks]].concat(est.phases.map((p, k) => [p[1], c.values.phases[k], g.exact.phases[k]]));
+  if (!c.ok || !vals.every(v => L.roundsTo(v[0], v[2]) && L.roundsTo(v[1], v[2])) || g.checks.slice(0, 4).some(x => !x.ok)) bad++;
+}
+ok(bad === 0, "無作為の企画 150 件で、公表値・厳密値・Bada の値が合う", bad);
+
+console.log("成果物");
+const d = L.deliverables(meetings[0], null, { checkScript }), base = K.deliverables(meetings[0]);
+ok(d && Object.keys(base.files).every(n => n in d.files) && ["audit/audit.md", "audit/estimate.bada", "audit/certificate.json"].every(n => n in d.files), "Mostik の成果物に audit/ の 3 つが加わる");
+ok(d.files["index.html"] === base.files["index.html"] && d.files[".github/workflows/build.yml"] === base.files[".github/workflows/build.yml"], "アプリ本体とビルドの設定は Mostik のまま");
+ok(/## 8\. 検算と封印/.test(d.files["paper/paper.md"]) && /\\section\{検算と封印\}[\s\S]*\\end\{document\}\s*$/.test(d.files["paper/paper.tex"]), "論文に 1 節が加わる (LaTeX は文書の終わりの前)");
+ok(d.audit.ok && d.audit.checks.length === 8 && /\| G8 \| アプリ本体 \| ○ 一致/.test(d.files["audit/audit.md"]), "検算の報告は 8 項目");
+const cert = JSON.parse(d.files["audit/certificate.json"]);
+ok(cert.verdict === "consistent" && cert.three_way_agreement === true && cert.paper_seal_checked_by_badaclaude === true, "証明書: 一致・3 者の合意・論文の封印の確認");
+ok(E.checkSeal(cert) && E.checkSeal(cert, [1, 1, 1]) && !E.checkSeal(cert, [1, -2, 1, -2]), "証明書の封印は BadaGPT の checkSeal で開く (鍵が違えば開かない)");
+ok(Lab.checkSealText(d.files["paper/paper.md"], cert.paper_seal) && !Lab.checkSealText(d.files["paper/paper.md"] + " ", cert.paper_seal), "論文の封印は BadaClaude の証明ラボで確かめられる");
+ok(Object.keys(cert.files).length === Object.keys(d.files).length - 1 && cert.files["index.html"] === E.hex(E.sha256(d.files["index.html"])), "証明書に各ファイルの SHA-256 がある");
+const d2 = L.deliverables(hold(AGENDAS[0]), null, { checkScript });
+ok(d2.sha256 === d.sha256 && d.sha256 === E.hex(E.sha256(d.zip)), "同じ会議なら、どの端末でも同じ ZIP になる (封印に乱数を使わない)");
+ok(E.hex(E.sha256(K.zip(d.files))) === d.sha256, "受け取った側がファイルから作り直した ZIP も同じ");
+const v = L.verifyKit(d.files);
+ok(v.ok && v.certSeal && v.paperSeal && !v.changed.length && /一致。封印を確認/.test(L.kitNote(d.files)), "成果物の確認: 封印とハッシュが合う");
+ok(L.downloads(d).length === 3 && L.downloads(base).length === 0, "保存ボタンに足すもの 3 つ (Mostik だけの成果物には無い)");
+
+console.log("成果物の改変に気づく");
+const mod = fn => { const f = Object.assign({}, d.files); fn(f); return f; };
+let f = mod(x => { x["index.html"] = x["index.html"].replace("記録", "きろく"); });
+ok(!L.verifyKit(f).ok && L.verifyKit(f).changed.join() === "index.html" && /⚠/.test(L.kitNote(f)), "アプリ本体を書き換えると、そのファイルを指摘する");
+f = mod(x => { x["paper/paper.md"] += "追記"; });
+ok(!L.verifyKit(f).paperSeal && L.verifyKit(f).changed.join() === "paper/paper.md", "論文を書き換えると、論文の封印が合わない");
+f = mod(x => { x["audit/certificate.json"] = x["audit/certificate.json"].replace('"consistent"', '"inconsistent"'); });
+ok(!L.verifyKit(f).certSeal && !L.verifyKit(f).ok, "証明書を書き換えると、証明書の封印が開かない");
+f = mod(x => { const c = JSON.parse(x["audit/certificate.json"]); c.files["index.html"] = E.hex(E.sha256("x")); x["audit/certificate.json"] = JSON.stringify(c); });
+ok(!L.verifyKit(f).certSeal, "証明書のハッシュだけを書き換えても、封印が開かない");
+f = mod(x => { x["extra.js"] = "alert(1)"; });
+ok(L.verifyKit(f).changed.join() === "extra.js", "証明書に無いファイルが増えていれば指摘する");
+ok(!L.verifyKit(base.files).hasCert && /証明書はありません/.test(L.kitNote(base.files)) && !L.verifyKit(null).ok && !L.verifyKit(mod(x => { x["audit/certificate.json"] = "{"; })).hasCert, "証明書が無い・壊れている成果物");
+
+console.log("外部の生成 AI が作ったアプリ本体も検算に通す");
+const goodHtml = K.appHtml(reps[0].plan).replace("<h1>", "<h1>AI: ");
+let da = L.deliverables(meetings[0], { html: goodHtml, source: "生成 AI: test" }, { checkScript });
+ok(da.audit.ok && da.files["index.html"] === goodHtml && da.source === "生成 AI: test" && L.verifyKit(da.files).ok, "検査に通るアプリ本体はそのまま納品");
+da = L.deliverables(meetings[0], { html: "<!doctype html><html><body>" + "x".repeat(400) + "<script>fetch('/a')</" + "script></body></html>", source: "生成 AI: bad" }, { checkScript });
+ok(!da.audit.ok && failedIds(da.audit) === "G8" && JSON.parse(da.files["audit/certificate.json"]).verdict === "inconsistent" && /不一致あり/.test(L.kitNote(da.files)) && L.verifyKit(da.files).ok,
+  "検査に通らないアプリ本体は、不一致として証明書に残る (封印そのものは正しい)", failedIds(da.audit));
+
+console.log("相談の窓口 (プラグイン)");
+const P = L.plugins(), byId = id => P.filter(p => p.id === id)[0], ctx = { msgs: meetings[0].msgs }, early = { msgs: meetings[0].msgs.slice(0, 3) };
+ok(P.map(p => p.id).join() === "gpt,claude,mostik" && P.every(p => p.name && p.description && p.onCommand), "3 つのプラグイン: /gpt /claude /mostik");
+ok(/BadaGPT につながっています/.test(byId("gpt").onCommand("", ctx)) && /BadaClaude につながっています/.test(byId("claude").onCommand("")), "引数なしで使い方");
+ok(/まだ決定していません/.test(byId("gpt").onCommand("検算", early)) && /7 \/ 7 項目が一致[\s\S]*○ G1 実装工数[\s\S]*weeks := \[/.test(byId("gpt").onCommand("検算", ctx)), "/gpt 検算: 決定の前後");
+ok(/1\.64493406685/.test(byId("gpt").onCommand("ζ(2)", ctx)), "/gpt ζ(2)");
+ok(/まだ起動していません/.test(byId("mostik").onCommand("", ctx)), "/mostik: BadaClaude の頭脳は、使うまで起動しない");
+let t = byId("gpt").onCommand("Σ k^2 = n(n+1)(2n+1)/5", ctx);
+ok(/反証/.test(t) && /証明完了/.test(t) && /BadaClaude に引き継げます/.test(t), "/gpt Σ の等式: 反証して修正し、引き継ぎを案内");
+t = byId("claude").onCommand("論文を作成して");
+ok(/BadaGPT で扱った主張を引き継ぎました/.test(t) && /# 定理/.test(t) && /\(1\/3\)·n\^3/.test(t) && /作ったファイル: paper\.md、paper\.tex/.test(t), "/claude 論文を作成して: BadaGPT の主張が橋を渡って届く", t.slice(0, 200));
+ok(/\\begin\{theorem\}/.test(byId("claude").onCommand("file paper.tex")) && /そのファイルはありません。あるのは: paper\.md/.test(byId("claude").onCommand("file none.txt")), "/claude file: 作ったファイルの中身");
+t = byId("claude").onCommand("rust でコードを生成して");
+ok(!/引き継ぎました/.test(t) && /rigor_sum\.rs/.test(t) && /fn /.test(byId("claude").onCommand("file rigor_sum.rs")), "/claude コード生成: 引き継ぎは 1 回だけ。8 言語のファイル");
+ok(/1\.64493/.test(byId("claude").onCommand("計算 zeta(2)")) && /BadaClaude/.test(byId("claude").onCommand("あなたは誰?")), "/claude 計算・自己紹介 (頭脳 brain.bada)");
+ok(/起動済み \(文書 \d+ 件\)/.test(byId("mostik").onCommand("", ctx)) && /この会議の検算: BadaGPT の検算 7 \/ 7/.test(byId("mostik").onCommand("", ctx)) && /まだ決定していません/.test(byId("mostik").onCommand("", early)), "/mostik: 接続の状態と、この会議の検算");
+const decide = meetings[0].msgs.find(m => m.kind === "decide");
+ok(/7 \/ 7 項目が一致/.test(byId("mostik").onMessage(decide, { msgs: meetings[0].msgs.slice(0, decide.seq + 1) })) && byId("mostik").onMessage(meetings[0].msgs[1], early) === null, "決定の発言にだけ注記が付く");
+ok(/\| G7 \| 初版の範囲 \| ○ 一致 \|/.test(byId("mostik").onMinutes(ctx)) && byId("mostik").onMinutes(early) === null, "議事録の節");
+// 思念会議のプラグイン機構に載せる
+const host = new Plug.Host({ run: () => ({ ok: true, output: "" }) }); P.forEach(p => host.addNative(p));
+const plain = { msgs: meetings[0].msgs.map(m => { const c = Object.assign({}, m); delete c.measure; return c; }) };
+ok(host.command("/gpt 検算", plain).name === "BadaGPT" && /7 \/ 7/.test(host.command("/gpt 検算", plain).text) && host.command("/claude 計算 2+3", plain).name === "BadaClaude", "プラグイン機構から命令として呼べる");
+ok(/## プラグイン: Mostik \(橋\)/.test(host.minutes(plain)) && host.notes(decide, { msgs: plain.msgs.slice(0, decide.seq + 1) }).some(n => n.id === "mostik"), "プラグイン機構から注記と議事録の節が出る");
+
+console.log("配布する HTML");
+const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+const built = require("child_process").spawnSync(process.execPath, [path.join(__dirname, "build.js"), "--check"], { encoding: "utf8" });
+ok(built.status === 0, "index.html は src/ から作ったものと同じ", built.stderr);
+ok(/<title>BadaMostik<\/title>/.test(html) && /<h1>BadaMostik<\/h1>/.test(html) && !/badameeting:plugins/.test(html) && /BadaMostikLink\.deliverables\(meeting, app, \{ checkScript: checkScript \}\)/.test(html) && /id="linkinfo"/.test(html), "画面への差分が入っている");
+const scripts = Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g), m => m[1]);
+ok(scripts.length === 2 && scripts.every(s => checkScript(s) === null), "スクリプトの構文", scripts.map(checkScript).join(" / "));
+// 画面なしで、同梱したライブラリだけを動かす (ブラウザと同じ読み込み方)
+const sb = { console, TextEncoder, TextDecoder, btoa, atob, setTimeout, clearTimeout, performance, crypto: globalThis.crypto };
+sb.window = sb; vm.createContext(sb);
+let loadErr = null; try { vm.runInContext(scripts[0], sb); } catch (e) { loadErr = e; }
+ok(!loadErr && sb.BadaMostikLink && sb.BadaEngine && sb.BadaLab && sb.BadaGPTChat && sb.BadaMostik && sb.BADA_CLAUDE_KB.equations.length > 2000, "同梱したライブラリが読み込める (BadaGPT・BadaClaude・Mostik・接続層)", loadErr && loadErr.message);
+if (!loadErr) {
+  sb.agenda = AGENDAS[0];
+  const res = vm.runInContext(`(function () {
+    var mt = new BadaMeeting.Meeting(), seq = 0; mt.build = true; mt.add({ seq: seq++, role: "host", kind: "agenda", text: agenda });
+    for (var g = 0; g < 60 && !mt.done(); g++) for (var k = 0; k < 3; k++) { var x = mt.next(BadaMeeting.ORDER[k]); if (x) { mt.add(Object.assign({ seq: seq++, role: BadaMeeting.ORDER[k] }, x)); break; } }
+    var d = BadaMostikLink.deliverables(mt, null, { checkScript: function (s) { try { new Function(s); return null; } catch (e) { return e.message; } } });
+    return { sha: d.sha256, note: BadaMostikLink.kitNote(d.files), docs: BadaMostikLink.bootClaude(), calc: BadaMostikLink.askClaude("計算 zeta(2)").text };
+  })()`, sb);
+  ok(res.sha === d.sha256 && /一致。封印を確認/.test(res.note), "配布版で作った成果物は、Node で作ったものと同じ ZIP");
+  ok(res.docs > 2000 && /1\.64493/.test(res.calc), "配布版で BadaClaude の頭脳が起動して答える (文書 " + res.docs + " 件)");
+}
+
+console.log("\n" + pass + " passed, " + fail + " failed");
+process.exit(fail ? 1 : 0);
