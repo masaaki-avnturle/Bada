@@ -1,0 +1,94 @@
+/*
+ * kinds.js — BadaMostik が作れるアプリの「型」の一覧と、型ごとの検算の仕様
+ *
+ *   keys     議題にこの言葉があれば、その型を選ぶ (BadaClaude が maker.bada で点を付ける。1 語につき 2 点)
+ *   domains  会議が決めた分野がこれなら 1 点 (議題に手がかりが無いとき、分野から選ぶ)
+ *   cases    数値の検算: アプリの LOGIC[fn](args) の値を、式 expr の値と比べる。
+ *            式は BadaGPT が厳密な有理数で、BadaClaude が Bada で計算し、未知事前エンジンが「式 = 値」を証明する
+ *   laws     アプリが使う閉じた式: LOGIC[closed](n) と、足し上げ LOGIC[loop](n) を比べ (n = 0〜40)、
+ *            BadaClaude が Bada で足し上げ、未知事前エンジンが claim をすべての n について証明する
+ *   behaviors 数値でない動作の確認: LOGIC[fn](args) が expect と同じか
+ *
+ * 型の本体 (画面と計算) は kinds/<id>.js にある。
+ */
+(function (global) {
+  "use strict";
+  var TRI = { claim: "sum(k=1..n, k) = n(n+1)/2", term: "k" }, PAIR = { claim: "sum(k=1..n, k-1) = n(n-1)/2", term: "k - 1" };
+  var LIST = [
+    { id: "booking", name: "予約", keys: ["予約", "スケジュール", "カレンダー", "シフト", "来店", "受付"], domains: ["予約・日程"],
+      does: "日時の重なる予約を受け付けず、その日の空き枠を表示する", lacks: "ほかの端末との共有、リマインド通知、決済",
+      cases: [{ title: "9:00〜18:00 を 30 分で区切った枠の数", fn: "slotCount", args: [540, 1080, 30], expr: "(18*60 - 9*60) / 30" }],
+      laws: [{ title: "n 件の予約を総当たりで確かめる組の数", claim: PAIR.claim, term: PAIR.term, closed: "pairCount", loop: "pairLoop" }],
+      behaviors: [{ title: "10:00 から 60 分と 10:30 から 30 分は重なる", fn: "overlaps", args: [{ date: "2027-01-04", start: 600, len: 60 }, { date: "2027-01-04", start: 630, len: 30 }], expect: true },
+                  { title: "10:00 から 60 分と 11:00 から 30 分は重ならない", fn: "overlaps", args: [{ date: "2027-01-04", start: 600, len: 60 }, { date: "2027-01-04", start: 660, len: 30 }], expect: false },
+                  { title: "順番を入れ替えても同じ (11:00 から 30 分と 10:00 から 60 分は重ならない)", fn: "overlaps", args: [{ date: "2027-01-04", start: 660, len: 30 }, { date: "2027-01-04", start: 600, len: 60 }], expect: false },
+                  { title: "日付が違えば重ならない", fn: "overlaps", args: [{ date: "2027-01-04", start: 600, len: 60 }, { date: "2027-01-05", start: 600, len: 60 }], expect: false }] },
+    { id: "shop", name: "販売", keys: ["ショップ", "通販", "販売", "注文", "カート", "店舗", "レジ"], domains: ["販売・注文"],
+      does: "商品を登録し、カートの税込みの合計を出し、注文で在庫を引いて履歴に残す", lacks: "決済、会員登録、ほかの端末からの注文",
+      cases: [{ title: "120 円 × 3 と 250 円 × 2 の税込み (10%)", fn: "totalRatio", args: [[{ price: 120, qty: 3 }, { price: 250, qty: 2 }], 10], expr: "(120*3 + 250*2) * (100 + 10) / 100" },
+              { title: "99 円 × 1 の税込み (8%)。切り捨て前の値", fn: "totalRatio", args: [[{ price: 99, qty: 1 }], 8], expr: "99 * (100 + 8) / 100" }],
+      laws: [],
+      behaviors: [{ title: "99 円の税 8% は 7 円 (1 円未満は切り捨て)、合計 106 円", fn: "total", args: [[{ price: 99, qty: 1 }], 8], expect: { subtotal: 99, tax: 7, total: 106 } },
+                  { title: "在庫 2 に対して 3 は注文できない", fn: "canOrder", args: [2, 3], expect: false }] },
+    { id: "learn", name: "学習", keys: ["学習", "勉強", "クイズ", "単語", "暗記", "教材", "英語", "講座"], domains: ["学習"],
+      does: "カードを出題して採点し、正解するほど間隔をあけて復習に出す", lacks: "教材の配信、ランキング、リマインド通知",
+      cases: [{ title: "8 問中 6 問正解の正答率 (%)", fn: "percentRatio", args: [6, 8], expr: "6 * 100 / 8" }],
+      laws: [{ title: "復習の間隔 1, 3, 5 … 日を n 回たどった日数", claim: "sum(k=1..n, 2k-1) = n^2", term: "2*k - 1", closed: "daysToMaster", loop: "daysLoop" }],
+      behaviors: [{ title: "箱 3 のカードは 5 日後", fn: "interval", args: [3], expect: 5 }, { title: "間違えると箱 1 に戻る", fn: "next", args: [4, false], expect: 1 }] },
+    { id: "health", name: "健康の記録", keys: ["健康", "体重", "運動", "歩数", "睡眠", "体調", "血圧", "食事", "ヘルス"], domains: ["健康記録"],
+      does: "日々の数値を記録して、グラフと平均・最小・最大を出す", lacks: "端末のセンサーとの連携、家族との共有、診断",
+      cases: [{ title: "62, 64, 63, 61 の平均", fn: "meanRatio", args: [[62, 64, 63, 61]], expr: "(62 + 64 + 63 + 61) / 4" }],
+      laws: [{ title: "毎日 1 ずつ増やしたときの n 日間の累計", claim: TRI.claim, term: TRI.term, closed: "rampTotal", loop: "rampLoop" }],
+      behaviors: [{ title: "最大", fn: "max", args: [[62, 64, 63, 61]], expect: 64 }] },
+    { id: "ledger", name: "家計簿", keys: ["家計簿", "会計", "お金", "収支", "支出", "貯金", "経費", "予算", "こづかい"], domains: [],
+      does: "収入と支出を記録して、月ごとの残高と分類ごとの支出、積立の見通しを出す", lacks: "銀行やカードとの連携、複数人での共有",
+      cases: [{ title: "収入 250000 円から 80000・12500・3980 円を引いた残高", fn: "balance", args: [[250000, -80000, -12500, -3980]], expr: "250000 - 80000 - 12500 - 3980" }],
+      laws: [{ title: "最初 10000 円、毎月 500 円ずつ増やす積立の n か月の合計", claim: "sum(k=1..n, 500k + 9500) = 250n^2 + 9750n", term: "500*k + 9500", closed: "savingsStd", loop: "savingsStdLoop" }],
+      behaviors: [{ title: "分類ごとの支出を多い順に並べる", fn: "byCategory", args: [[{ cat: "食費", amount: -3000 }, { cat: "給料", amount: 200000 }, { cat: "家賃", amount: -70000 }, { cat: "食費", amount: -1200 }]], expect: [["家賃", 70000], ["食費", 4200]] }] },
+    { id: "todo", name: "タスク", keys: ["タスク", "ToDo", "TODO", "todo", "やること", "進捗", "かんばん", "プロジェクト"], domains: [],
+      does: "タスクを やること・作業中・完了 の 3 列で動かし、進み具合を出す", lacks: "担当者の割り当て、ほかの端末との共有、通知",
+      cases: [{ title: "やること 1・作業中 1・完了 3 の進み具合", fn: "progressRatio", args: [1, 1, 3], expr: "(2*3 + 1) / (2 * (1 + 1 + 3))" }],
+      laws: [],
+      behaviors: [{ title: "完了より先には進まない", fn: "move", args: [2, 1], expect: 2 }, { title: "列ごとの件数", fn: "counts", args: [[{ col: 0 }, { col: 2 }, { col: 2 }]], expect: [1, 0, 2] }] },
+    { id: "habit", name: "習慣", keys: ["習慣", "トラッカー", "日課", "継続", "毎日"], domains: [],
+      does: "毎日のチェックを記録して、連続日数とポイントを出す", lacks: "リマインド通知、ほかの人との共有",
+      cases: [{ title: "7 日続けたときのポイント", fn: "points", args: [7], expr: "7 * (7 + 1) / 2" }],
+      laws: [{ title: "連続 k 日目に k ポイントのとき、n 日の合計", claim: TRI.claim, term: TRI.term, closed: "points", loop: "pointsLoop" }],
+      behaviors: [{ title: "今日まで 4 日連続", fn: "streak", args: [[100, 97, 98, 99], 100], expect: 4 }, { title: "今日がまだでも、昨日までの連続を数える", fn: "streak", args: [[98, 99], 100], expect: 2 },
+                  { title: "日付と通し番号の行き来", fn: "ymd", args: [20822], expect: "2027-01-04" }] },
+    { id: "game", name: "ゲーム", keys: ["ゲーム", "パズル", "遊", "スコア"], domains: ["ゲーム"],
+      does: "「合計あて」で遊べる: マスの数を選んで、目標の合計をちょうど作る", lacks: "ステージの追加、ランキング、対戦、効果音",
+      cases: [{ title: "毎回 3 マスで 4 回続けて解いたときの得点", fn: "runScore", args: [3, 4], expr: "10*3*4 + 4*(4 + 1)/2" }],
+      laws: [{ title: "連続 n 回目までの連続ボーナスの合計", claim: TRI.claim, term: TRI.term, closed: "bonus", loop: "bonusLoop" }],
+      behaviors: [{ title: "選んだマスの合計", fn: "sumOf", args: [[5, 1, 9, 3], [0, 2]], expect: 14 }, { title: "1 回の得点: 3 マス・連続 4 回目", fn: "roundScore", args: [3, 4], expect: 34 }] },
+    { id: "board", name: "掲示板", keys: ["チャット", "メッセージ", "掲示板", "会話", "コミュニティ", "SNS", "sns"], domains: ["メッセージング"],
+      does: "部屋ごとに書き込みを残して、検索する (この端末の中だけ)", lacks: "ほかの端末への送信、通知、ファイルの共有",
+      cases: [{ title: "6 人のあいだの 1 対 1 の組の数", fn: "pairs", args: [6], expr: "6 * (6 - 1) / 2" }],
+      laws: [{ title: "n 人のあいだの 1 対 1 の組の数", claim: PAIR.claim, term: PAIR.term, closed: "pairs", loop: "pairsLoop" }],
+      behaviors: [{ title: "書いた人を重複なく数える", fn: "members", args: [[{ who: "A", text: "x" }, { who: "B", text: "y" }, { who: "A", text: "z" }]], expect: ["A", "B"] }] },
+    { id: "calc", name: "電卓", keys: ["電卓", "計算", "分数", "換算"], domains: [],
+      does: "分数のまま正確に計算する (小数に丸めない)", lacks: "関数、変数、単位の換算",
+      cases: [{ title: "1/3 + 1/6", fn: "calc", args: ["1/3 + 1/6"], expr: "1/3 + 1/6" }, { title: "(2/3) * (9/4) - 5/6", fn: "calc", args: ["(2/3) * (9/4) - 5/6"], expr: "(2/3) * (9/4) - 5/6" },
+              { title: "7 / (1/2 + 1/3)", fn: "calc", args: ["7 / (1/2 + 1/3)"], expr: "7 / (1/2 + 1/3)" }, { title: "3 - 10/4", fn: "calc", args: ["3 - 10/4"], expr: "3 - 10/4" }],
+      laws: [],
+      behaviors: [{ title: "答えを約分して表示する", fn: "show", args: [[-5, 2]], expect: "-5/2" }] },
+    { id: "notes", name: "メモ", keys: ["メモ", "ノート", "日記", "備忘"], domains: [],
+      does: "メモを書いて、# のタグと検索で探す", lacks: "ほかの端末との同期、画像の添付",
+      cases: [], laws: [],
+      behaviors: [{ title: "# のタグを重複なく取り出す", fn: "tags", args: ["買い物 #家 と #仕事 と #家"], expect: ["#家", "#仕事"] },
+                  { title: "タグで絞り込む", fn: "search", args: [[{ title: "a", body: "#家" }, { title: "b", body: "#仕事" }], "", "#家"], expect: [{ title: "a", body: "#家" }] }] },
+    { id: "table", name: "台帳", keys: ["在庫", "顧客", "台帳", "名簿", "日報", "勤怠", "備品"], domains: ["業務管理"],
+      does: "行を登録して絞り込み、数量と金額を集計し、CSV で書き出し・読み込みをする", lacks: "権限と承認の流れ、複数人での同時編集、通知",
+      cases: [{ title: "数量 × 単価の合計 (12 × 300、40 × 25、7 × 1200)", fn: "totalAmount", args: [[{ qty: 12, unit: 300 }, { qty: 40, unit: 25 }, { qty: 7, unit: 1200 }]], expr: "12*300 + 40*25 + 7*1200" }],
+      laws: [],
+      behaviors: [{ title: "カンマや引用符のある値を CSV にして、元に戻せる", fn: "parseCsv", args: ["名前,区分,数量,単価\n\"ねじ, M3\",\"部品 \"\"A\"\"\",12,300"], expect: [{ name: "ねじ, M3", group: "部品 \"A\"", qty: 12, unit: 300 }] },
+                  { title: "CSV の 1 行", fn: "toCsv", args: [[{ name: "ねじ, M3", group: "部品", qty: 12, unit: 300 }]], expect: "名前,区分,数量,単価\n\"ねじ, M3\",部品,12,300" }] },
+    { id: "records", name: "記録", keys: [], domains: ["一般"],
+      does: "データの種類ごとに記録を追加・検索し、済みの印を付ける", lacks: "企画に書かれた機能そのもの (通知やアカウントなど)",
+      cases: [], laws: [],
+      behaviors: [{ title: "名前・メモ・機能で検索する", fn: "filter", args: [[{ title: "田中", memo: "", feature: "通知" }, { title: "佐藤", memo: "午後", feature: "設定" }], "午後"], expect: [{ title: "佐藤", memo: "午後", feature: "設定" }] }] }
+  ];
+  var api = { LIST: LIST, byId: function (id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; return null; } };
+  global.BadaMostikKinds = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof window !== "undefined" ? window : globalThis);

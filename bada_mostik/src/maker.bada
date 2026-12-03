@@ -2,16 +2,21 @@
 # maker.bada — 会議で決まった企画から、アプリ本体 (自己完結の HTML) を作る
 #
 # BadaMostik が BadaClaude の Bada 処理系 (bada_claude/src/engine.js) で実行する。
-#   make_app(plan, key)  →  {html, screens, entities, features, later}
+#   choose_kind(plan)     →  {id, name, score, hits, scores}   議題と分野から、アプリの型を選ぶ
+#   make_app(plan, key)   →  {html, kind, screens, entities, features, later}
 #
-# このプログラムが作るのは、企画ごとに変わる部分: 題名、データの種類、機能の一覧と工数、
-# 日程の表、リスク、そしてアプリが読むデータ PLAN。
-# 画面の見た目 APP_CSS と動作 APP_JS は、どの企画でも同じものを呼び出し側から受け取って埋め込む。
+# 呼び出し側から受け取るもの:
+#   KINDS     型の一覧 (src/kinds.js)。型ごとに、議題の手がかりの言葉 keys と、分野 domains
+#   KIND_JS   型ごとの本体 (src/kinds/<id>.js: 画面と計算 LOGIC)
+#   APP_CSS / APP_JS   どの型でも同じ、画面の枠 (見た目、保存、タブ、機能、日程、書き出し)
+#   DECK      学習の型の見本の問題 (未知事前エンジンが想像し、検証器が判定したもの)
 #
-# できあがるアプリ: 記録 (データの種類ごと)・機能の進み具合・日程 (開始日から各工程の日付)・書き出し。
-# 決済や通知のような機能そのものは実装しない。その機能に関する記録と進み具合を管理する道具である。
+# このプログラムが決めるのは、どの型にするかと、企画ごとに変わる部分: 題名、機能の一覧と工数、
+# 日程の表、リスク、アプリが読むデータ PLAN。
+# できあがるアプリ: 型の画面 (予約・販売・学習・家計簿など)・機能の進み具合・日程・書き出し。
+# 型の画面で動くこと以外 (通知や決済、ほかの端末との共有など) は実装しない。
 # ══════════════════════════════════════════════════════════════════
-MAKER_VERSION := "1.0.0"
+MAKER_VERSION := "2.0.0"
 
 fn esc(s) {
   return replace(replace(replace(replace(replace(str(s), "&", "&amp;"), "<", "&lt;"), ">", "&gt;"), "\"", "&quot;"), "'", "&#39;")
@@ -47,15 +52,55 @@ fn risk_items(risks) {
 fn feature_data(f) { return {name: f.name, priority: f.priority, weeks: f.weeks} }
 fn milestone_data(m) { return {phase: m.phase, weeks: m.weeks, end_week: m.end_week} }
 
+# 型に点を付ける: 議題に手がかりの言葉があれば 1 語につき 2 点、会議が決めた分野が合えば 1 点
+fn score_kind(kd, text, domain) {
+  s := 0
+  hits := []
+  by_domain := false
+  for w in kd.keys {
+    if contains(text, w) {
+      s = s + 2
+      hits <- w
+    }
+  }
+  for d in kd.domains {
+    if d == domain {
+      s = s + 1
+      by_domain = true
+    }
+  }
+  return {id: kd.id, name: kd.name, score: s, hits: hits, by_domain: by_domain, does: kd.does, lacks: kd.lacks}
+}
+
+# いちばん点の高い型を選ぶ。同点なら一覧で先のもの。どれも 0 点なら「記録」
+fn choose_kind(plan) {
+  scores := map(KINDS, |kd| score_kind(kd, plan.agenda, plan.domain))
+  best := scores[len(scores) - 1]
+  top := 0
+  for s in scores {
+    if s.score > top {
+      top = s.score
+      best = s
+    }
+  }
+  best.scores = join(map(scores, |s| s.id + " " + str(s.score)), "、")
+  return best
+}
+
 fn make_app(plan, key) {
+  kind := choose_kind(plan)
+  # 題名は会議が決めた分野から。型が分野と別のもの (議題の言葉から選んだもの) なら、型の名前にする
   title := plan.domain + "アプリ"
+  if kind.by_domain == false { title = kind.name + "アプリ" }
   names := map(plan.features, |f| f.name)
   later := map(plan.later, |f| f.name)
   entities := plan.entities
   if len(entities) == 0 { entities = ["記録"] }
 
   # アプリが読むデータ。スクリプトの中に置くので、< は < にする
-  data := {key: key, title: title, features: map(plan.features, feature_data), later: later, entities: entities,
+  deck := []
+  if kind.id == "learn" { deck = DECK }
+  data := {key: key, title: title, kind: kind.id, kind_name: kind.name, deck: deck, features: map(plan.features, feature_data), later: later, entities: entities,
            milestones: map(plan.milestones, milestone_data), total_weeks: plan.total_weeks, team: plan.team}
   data_json := replace(json(data), "<", "\\u003c")
 
@@ -74,22 +119,11 @@ fn make_app(plan, key) {
   h <- "<main>"
   h <- "<h1>" + esc(title) + "</h1>"
   h <- "<p class='note'>" + esc(plan.value) + "。対象: " + esc(plan.target) + "。</p>"
-  h <- "<p class='note'>会議の決定から BadaClaude が Bada のプログラムで作ったアプリです。機能に関する記録と進み具合、日程を管理します。下の機能そのもの (通知や決済など) は、まだ実装されていません。</p>"
-  h <- "<nav><button type='button' data-tab='records'>記録</button><button type='button' data-tab='features'>機能</button><button type='button' data-tab='plan'>日程</button><button type='button' data-tab='export'>書き出し</button></nav>"
+  h <- "<p class='note'>会議の決定から BadaClaude が Bada のプログラムで作った「" + esc(kind.name) + "」の型のアプリです。できること: " + esc(kind.does) + "。まだ無いもの: " + esc(kind.lacks) + "。</p>"
+  h <- "<nav><button type='button' data-tab='main'>" + esc(kind.name) + "</button><button type='button' data-tab='features'>機能</button><button type='button' data-tab='plan'>日程</button><button type='button' data-tab='export'>書き出し</button></nav>"
 
-  h <- "<section id='tab-records'>"
-  h <- "<h2>記録を追加</h2>"
-  h <- "<form id='f'>"
-  h <- "<select id='entity' aria-label='データの種類'>" + options(entities) + "</select>"
-  h <- "<select id='feature' aria-label='関係する機能'>" + options(names) + "</select>"
-  h <- "<input id='title' class='wide' placeholder='名前' required aria-label='名前'>"
-  h <- "<textarea id='memo' class='wide' rows='2' placeholder='メモ' aria-label='メモ'></textarea>"
-  h <- "<button class='primary wide'>追加</button>"
-  h <- "</form>"
-  h <- "<h2>記録</h2>"
-  h <- "<input id='q' class='wide' type='search' placeholder='検索' aria-label='検索'>"
-  h <- "<ul id='list' style='margin-top:8px'></ul>"
-  h <- "<p class='note' id='count'></p>"
+  h <- "<section id='tab-main'>"
+  h <- "<div id='main'></div>"
   h <- "</section>"
 
   h <- "<section id='tab-features' hidden>"
@@ -128,10 +162,11 @@ fn make_app(plan, key) {
   h <- "</main>"
   h <- "<script>"
   h <- "var PLAN = " + data_json + ";"
+  h <- KIND_JS[kind.id]
   h <- APP_JS
   h <- "</script>"
   h <- "</body>"
   h <- "</html>"
   h <- ""
-  return {html: join(h, "\n"), version: MAKER_VERSION, screens: ["記録", "機能", "日程", "書き出し"], entities: len(entities), features: len(names), later: len(later)}
+  return {html: join(h, "\n"), version: MAKER_VERSION, kind: kind, screens: [kind.name, "機能", "日程", "書き出し"], entities: len(entities), features: len(names), later: len(later)}
 }

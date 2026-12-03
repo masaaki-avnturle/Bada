@@ -95,7 +95,7 @@ const d = L.deliverables(meetings[0], null, { checkScript }), base = K.deliverab
 ok(d && Object.keys(base.files).every(n => n in d.files) && ["audit/audit.md", "audit/estimate.bada", "audit/certificate.json"].every(n => n in d.files), "Mostik の成果物に audit/ の 3 つが加わる");
 ok(d.files[".github/workflows/build.yml"] === base.files[".github/workflows/build.yml"] && d.files["app/cordova/config.xml"] === base.files["app/cordova/config.xml"] && d.files["app/electron/package.json"] === base.files["app/electron/package.json"], "ビルドの設定は Mostik のまま");
 ok(/## 8\. 製作・検算・封印/.test(d.files["paper/paper.md"]) && /\\section\{製作・検算・封印\}[\s\S]*\\end\{document\}\s*$/.test(d.files["paper/paper.tex"]), "論文に 1 節が加わる (LaTeX は文書の終わりの前)");
-ok(d.audit.ok && d.audit.checks.length === 9 && /\| G8 \| アプリ本体 \| ○ 一致/.test(d.files["audit/audit.md"]) && /\| G9 \| ビルド一式 \| ○ 一致/.test(d.files["audit/audit.md"]), "検算の報告は 9 項目");
+ok(d.audit.ok && d.audit.checks.length === 10 && /\| G10 \| アプリの計算 \| ○ 一致/.test(d.files["audit/audit.md"]) && /\| G8 \| アプリ本体 \| ○ 一致/.test(d.files["audit/audit.md"]) && /\| G9 \| ビルド一式 \| ○ 一致/.test(d.files["audit/audit.md"]), "検算の報告は 10 項目");
 
 console.log("製作 (企画が決まったあと): BadaClaude のアプリ本体と、BadaGPT のビルド一式の検査");
 {
@@ -103,7 +103,7 @@ console.log("製作 (企画が決まったあと): BadaClaude のアプリ本体
   ok(mk.ok && mk.html === html && html !== base.files["index.html"] && /^BadaClaude \(Bada の生成プログラム/.test(d.source) && d.files["audit/maker.bada"] === fs.readFileSync(path.join(__dirname, "..", "src", "maker.bada"), "utf8"), "アプリ本体は BadaClaude が maker.bada を実行して作ったもの", mk.error || d.source);
   ok(L.claudeMake(plan).html === mk.html && mk.steps > 100, "同じ企画からは同じアプリ本体 (" + mk.steps + " ステップ)");
   ok(K.verifyApp(html, plan, checkScript).ok && !/fetch\(|XMLHttpRequest|WebSocket|https?:\/\//.test(html), "アプリ本体は Mostik の検査に通り、通信も外部の資源も無い");
-  ok(plan.features.every(f => html.includes(f.name)) && plan.milestones.every(m => html.includes(m.phase)) && plan.entities.every(e => html.includes("<option>" + e + "</option>")) && ["tab-records", "tab-features", "tab-plan", "tab-export"].every(t => html.includes("id='" + t + "'")), "企画の機能・工程・データの種類と、4 つの画面が入っている");
+  ok(plan.features.every(f => html.includes(f.name)) && plan.milestones.every(m => html.includes(m.phase)) && ["tab-main", "tab-features", "tab-plan", "tab-export"].every(t => html.includes("id='" + t + "'")), "企画の機能・工程と、4 つの画面が入っている");
   const pm = html.match(/var PLAN = (\{.*\});/), data = pm && JSON.parse(pm[1]);
   ok(data && data.features.length === plan.features.length && data.milestones.length === plan.milestones.length && data.total_weeks === plan.total_weeks && data.team === plan.team, "アプリが読むデータ PLAN は企画と同じ");
   const made = meetings.map(m => L.deliverables(m, null, { checkScript }));
@@ -133,7 +133,48 @@ ok(d2.sha256 === d.sha256 && d.sha256 === E.hex(E.sha256(d.zip)), "同じ会議�
 ok(E.hex(E.sha256(K.zip(d.files))) === d.sha256, "受け取った側がファイルから作り直した ZIP も同じ");
 const v = L.verifyKit(d.files);
 ok(v.ok && v.certSeal && v.paperSeal && !v.changed.length && /一致。封印を確認/.test(L.kitNote(d.files)), "成果物の確認: 封印とハッシュが合う");
-ok(L.downloads(d).length === 4 && L.downloads(base).length === 0, "保存ボタンに足すもの 4 つ (Mostik だけの成果物には無い)");
+ok(L.downloads(d).length === 5 && L.downloads(base).length === 0, "保存ボタンに足すもの 5 つ (Mostik だけの成果物には無い)");
+
+console.log("いろいろな型のアプリ: 型の選び方と、アプリの計算の検算 (4 者)");
+{
+  const Kinds = require("../src/kinds.js"), U = (function (self, module) { return require("../vendor/unknown_prior_engine.js"); })();
+  const hold = text => { const mt = new M.Meeting(); mt.build = true; let seq = 0; mt.add({ seq: seq++, role: "host", kind: "agenda", text }); for (let g = 0; g < 60 && !mt.done(); g++) for (const role of M.ORDER) { const x = mt.next(role); if (x) { mt.add(Object.assign({ seq: seq++, role }, x)); break; } } return mt; };
+  const want = [["スマホ向けの予約アプリを 3か月で作りたい", "booking"], ["ネットショップを作りたい", "shop"], ["英単語の学習アプリ", "learn"], ["体重の記録アプリ", "health"], ["家計簿アプリを 2か月で作りたい", "ledger"], ["タスク管理アプリを作りたい", "todo"],
+    ["習慣トラッカー", "habit"], ["パズルゲーム", "game"], ["社内のチャット", "board"], ["分数の電卓", "calc"], ["日記とメモのアプリ", "notes"], ["在庫管理", "table"], ["便利な道具", "records"]];
+  const made = want.map(([a]) => L.deliverables(hold(a), null, { checkScript }));
+  ok(Kinds.LIST.length === 13 && new Set(want.map(w => w[1])).size === 13 && made.every((x, i) => x.audit.made.ok && x.audit.made.kind.id === want[i][1]), "13 の議題から 13 種類の型が選ばれる", made.map(x => x.audit.made.ok ? x.audit.made.kind.id : x.audit.made.error).join());
+  ok(made.every(x => x.audit.ok && x.audit.logic && x.audit.logic.ok && x.audit.checks.length === 10 && L.verifyKit(x.files).ok), "どの型でも、検算 10 項目・アプリの計算・封印が合う", made.map(x => x.audit.checks.filter(c => !c.ok).map(c => c.id).join("+")).join());
+  ok(made.every(x => K.verifyApp(x.files["index.html"], x.plan, checkScript).ok && x.files["index.html"].length < 40000 && x.files["index.html"].split("</script>").length === 2), "どの型のアプリ本体も Mostik の検査に通る (1 つ 40 KB 未満)");
+  ok(made.every((x, i) => { const k = Kinds.byId(want[i][1]), h = x.files["index.html"]; return h.includes("data-tab='main'>" + k.name + "<") && h.includes('"kind":"' + k.id + '"') && h.includes(k.does); }), "アプリに型の名前と、できること・無いものが書いてある");
+  const lg = made.map(x => x.audit.logic), nc = lg.reduce((s, x) => s + x.cases.length, 0), nl = lg.reduce((s, x) => s + x.laws.length, 0), nb = lg.reduce((s, x) => s + x.behaviors.length, 0);
+  ok(nc >= 14 && nl >= 6 && nb >= 21 && lg.every(x => x.cases.every(r => r.app_ok && r.bada_ok && r.status === "proved") && x.laws.every(r => r.app_ok && r.bada_ok && r.status === "proved")), "数値 " + nc + " 件・閉じた式 " + nl + " 件・動作 " + nb + " 件: アプリ・BadaGPT・BadaClaude・未知事前エンジンが合う");
+  ok(made[1].audit.logic.cases[1].exact === "2673/25" && made[1].audit.logic.cases[1].app === "2673/25" && made[9].audit.logic.cases[2].exact === "42/5", "整数にならない値も分数のまま合う (99 円の税込み 8% = 2673/25、7 / (1/2 + 1/3) = 42/5)");
+  ok(E.poly.fStr(L.evalExact("(2/3) * (9/4) - 5/6")) === "2/3" && E.poly.fStr(L.evalExact("-3 - -1/2")) === "-5/2" && (() => { try { L.evalExact("1 + x"); return false; } catch (e) { return true; } })(), "式の厳密な計算 (BadaGPT の分数)");
+  const cert3 = JSON.parse(made[2].files["audit/certificate.json"]);
+  ok(cert3.app_kind.id === "learn" && /学習/.test(cert3.app_kind.chosen_by) && cert3.app_logic.ok && cert3.app_logic.laws[0].claim === "sum(k=1..n, 2k-1) = n^2" && cert3.app_logic.laws[0].status === "proved" && "audit/logic.bada" in cert3.files, "証明書に、型・選んだ理由・アプリの計算の判定が入る");
+  ok(/## 4\. アプリの計算 \(学習 の型\)/.test(made[2].files["audit/audit.md"]) && /\| L1 \|[^\n]*∎ 証明/.test(made[2].files["audit/audit.md"]) && /アプリの型は「学習」\(議題の「学習」「単語」から/.test(made[2].files["paper/paper.md"]), "検算の報告と論文に、型とアプリの計算が入る");
+  { const I = new (require("../../bada_claude/src/engine.js").Interp)({ host: {}, maxSteps: 2e6 }); I.run(made[4].files["audit/logic.bada"]); const o = JSON.parse(I.out[I.out.length - 1]);
+    ok(o.values[0] === 153520 && o.laws[0][11] === 153000, "logic.bada は BadaClaude の処理系でそのまま動く (家計簿: 残高 153520、積立 12 か月 153000)"); }
+  // 思念波の会議では議題が分野の番号になるので、型は分野から決まる
+  const viaDomain = [["スマホ向けの予約アプリ", "booking"], ["英単語の学習アプリ", "learn"], ["パズルゲーム", "game"], ["家計簿アプリ", "records"]].map(([a, id]) => [L.chooseKind(K.planOf(hold(K.canonicalAgenda(a)))), id]);
+  ok(viaDomain.every(([k, id]) => k && k.id === id) && /分野から/.test(L.kindReason(viaDomain[3][0])), "議題が分野だけになっても (思念波)、分野から型が決まる。分野に無い型は「記録」になる", viaDomain.map(([k]) => k && k.id).join());
+  // アプリの計算を書き換えると G10 が気づく
+  const tamper = (i, from, to) => { const h = made[i].files["index.html"]; if (!h.includes(from)) return null; return L.logicCheck(h.replace(from, to), want[i][1]); };
+  const t1 = tamper(2, "daysToMaster: function (n) { return n * n; }", "daysToMaster: function (n) { return n * n + 1; }"), t2 = tamper(1, "[LOGIC.subtotal(lines) * (100 + taxPct), 100]", "[LOGIC.subtotal(lines) * (101 + taxPct), 100]"),
+    t3 = tamper(0, "a.start < b.start + b.len", "a.start <= b.start + b.len"), t4 = tamper(9, "v[0] * w[1] + w[0] * v[1]", "v[0] * w[1] + w[0]"), t5 = tamper(4, "return n * a + d * n * (n - 1) / 2;", "return n * a + d * n * n / 2;");
+  ok(t1 && !t1.ok && !t1.laws[0].app_ok && t1.laws[0].status === "proved", "学習: 閉じた式を n² + 1 に書き換えると、足し上げと合わない (命題そのものは証明されたまま)");
+  ok(t2 && !t2.ok && !t2.cases[0].app_ok && t3 && !t3.ok && t3.behaviors.some(b => !b.ok) && t4 && !t4.ok && t5 && !t5.ok && !t5.laws[0].app_ok, "販売の税・予約の重なり・電卓の足し算・家計簿の積立を書き換えると、それぞれ気づく");
+  const broken = L.logicCheck(made[0].files["index.html"].replace("/*LOGIC*/", "/*LOGIC*/ }"), "booking");
+  ok(broken && !broken.ok && /LOGIC を読めない/.test(broken.error) && L.logicCheck(K.appHtml(reps[0].plan), "booking") === null, "LOGIC が壊れていれば不一致、印の無いアプリ (雛形や外部の生成 AI) は検算の対象外");
+  const wrongLaw = L.priorJudge([{ id: "X", title: "誤った式", claim: "sum(k=1..n, 2k-1) = n^2 + 1" }]);
+  ok(!wrongLaw.ok && wrongLaw.claims[0].status === "disproved", "未知事前エンジンは、誤った閉じた式を反証する");
+  const deck = L.sampleDeck();
+  ok(deck.length >= 8 && deck.some(c => /^○/.test(c.back)) && deck.some(c => /^×/.test(c.back)) && deck.every(c => { const v = U.verify(c.front.replace("正しい? ", "")); return /^○/.test(c.back) ? v.status === "proved" : v.status === "disproved"; }) && made[2].files["index.html"].includes(JSON.stringify(deck[0].front).slice(1, -1).replace(/</g, "\\u003c")),
+    "学習の型の見本: 未知事前エンジンが想像した " + deck.length + " 問。○ は証明、× は反証されたもの (真偽が混ざる)");
+  ok(!made[0].files["index.html"].includes("正しい? "), "見本の問題は、学習の型のアプリにだけ入る");
+  const mp = L.plugins().filter(p => p.id === "mostik")[0], kindsText = mp.onCommand("型", { meeting: hold("予約アプリ") });
+  ok(Kinds.LIST.every(k => kindsText.includes("● " + k.name + " — ")) && /13 種類/.test(kindsText), "/mostik 型: 13 種類の型と手がかりの言葉が出る");
+}
 
 console.log("成果物の改変に気づく");
 const mod = fn => { const f = Object.assign({}, d.files); fn(f); return f; };

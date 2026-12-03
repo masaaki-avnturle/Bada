@@ -8,7 +8,7 @@ const M = require("../../bada_meeting/src/meeting.js"), K = require("../../bada_
 const out = process.argv[2], agenda = process.argv[3] || process.env.BADA_AGENDA || "スマホ向けの予約アプリを\n3か月で作りたい";
 if (!out) { console.error("usage: make-kit.js <出力先> [議題]"); process.exit(2); }
 const mt = new M.Meeting(); mt.build = true; let seq = 0;
-mt.add({ seq: seq++, role: "host", kind: "agenda", text: K.canonicalAgenda(agenda) });
+mt.add({ seq: seq++, role: "host", kind: "agenda", text: agenda });
 for (let g = 0; g < 60 && !mt.done(); g++) for (const role of M.ORDER) { const d = mt.next(role); if (d) { mt.add(Object.assign({ seq: seq++, role }, d)); break; } }
 const d = L.deliverables(mt, null, { checkScript: src => { try { new vm.Script(src); return null; } catch (e) { return e.message; } } });
 if (!d) { console.error("会議が決定に至りませんでした"); process.exit(1); }

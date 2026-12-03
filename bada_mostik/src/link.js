@@ -32,7 +32,8 @@
   var B = req("BadaEngine", "../../bada_claude/src/engine.js"), Lab = req("BadaLab", "../../bada_claude/src/lab.js");
   var K = req("BadaMostik", "../../bada_meeting/src/mostik.js");
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
-  var VERSION = "1.2.0", BRAID = [1, 1, 1];
+  var Kinds = req("BadaMostikKinds", "./kinds.js");
+  var VERSION = "2.0.0", BRAID = [1, 1, 1];
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)
   var PLATFORM_STEP = "0.35", PHASES = [["要件定義", "0.15"], ["設計", "0.15"], ["実装", "1"], ["試験", "0.25"], ["公開準備", "0.05"]];
 
@@ -132,18 +133,113 @@
     if (global.BADA_MOSTIK_MAKER) return (makerCache = global.BADA_MOSTIK_MAKER);
     if (typeof require === "undefined") throw new Error("生成プログラムが同梱されていません");
     var fs = require("fs"), path = require("path"), rd = function (f) { return fs.readFileSync(path.join(__dirname, f), "utf8"); };
-    return (makerCache = { bada: rd("maker.bada"), js: rd("app_runtime.js"), css: rd("app_runtime.css") });
+    var kinds = {}; Kinds.LIST.forEach(function (k) { kinds[k.id] = rd("kinds/" + k.id + ".js"); });
+    return (makerCache = { bada: rd("maker.bada"), js: rd("app_runtime.js"), css: rd("app_runtime.css"), kinds: kinds });
   }
+  // 学習の型の見本の問題: 未知事前エンジンが命題を想像し (真偽を混ぜる)、検証器が判定したもの
+  var deckCache = null;
+  function sampleDeck() {
+    if (deckCache) return deckCache;
+    var out = [];
+    U.imagine("badamostik-deck", 12).forEach(function (it) {
+      var v = U.verify(it.claim);
+      if (v.status === "proved") out.push({ front: "正しい? " + it.claim, back: "○ 正しい (" + v.method + ")" });
+      else if (v.status === "disproved") out.push({ front: "正しい? " + it.claim, back: "× 誤り" + (v.counterexample ? " (反例: " + v.counterexample + ")" : "") });
+    });
+    return (deckCache = out);
+  }
+  function makerInterp() {
+    var src = makerSource(), I = new B.Interp({ host: {}, maxSteps: 5e6, seed: 7 }), trim = function (t) { return t.replace(/\s+$/, ""); }, kjs = {};
+    Object.keys(src.kinds).forEach(function (k) { kjs[k] = trim(src.kinds[k]); });
+    I.global.def("APP_CSS", trim(src.css)); I.global.def("APP_JS", trim(src.js)); I.global.def("KIND_JS", kjs); I.global.def("DECK", sampleDeck());
+    I.global.def("KINDS", Kinds.LIST.map(function (k) { return { id: k.id, name: k.name, keys: k.keys, domains: k.domains, does: k.does, lacks: k.lacks }; }));
+    I.run(src.bada);
+    return I;
+  }
+  // 議題と分野から、アプリの型を選ぶ (maker.bada の choose_kind を BadaClaude の処理系で実行) → {id, name, score, hits, scores} か null
+  function chooseKind(plan) {
+    try { var I = makerInterp(), r = I.call(I.global.get("choose_kind"), [JSON.parse(JSON.stringify(plan))]); return { id: String(r.id), name: String(r.name), score: r.score, hits: [].concat(r.hits || []), scores: String(r.scores) }; }
+    catch (e) { return null; }
+  }
+  function kindReason(k) { return k.hits && k.hits.length ? "議題の「" + k.hits.join("」「") + "」から" : k.score > 0 ? "会議が決めた分野から" : "議題に手がかりが無いので、どの企画にも使える型"; }
   // 企画からアプリ本体を作る: 生成プログラム maker.bada を、BadaClaude の Bada 処理系で実行する
   function claudeMake(plan) {
     try {
-      var src = makerSource(), I = new B.Interp({ host: {}, maxSteps: 5e6, seed: 7 });
-      I.global.def("APP_CSS", src.css.replace(/\s+$/, "")); I.global.def("APP_JS", src.js.replace(/\s+$/, ""));
-      I.run(src.bada);
+      var src = makerSource(), I = makerInterp();
       var r = I.call(I.global.get("make_app"), [JSON.parse(JSON.stringify(plan)), K.kitFiles(plan, "")["app/electron/package.json"].match(/"name": "([^"]+)"/)[1] + ":state"]);
       if (!r || typeof r.html !== "string") throw new Error("結果の形が違います");
-      return { ok: true, html: r.html, version: String(r.version), screens: r.screens, entities: r.entities, features: r.features, later: r.later, steps: I.steps, program: src.bada };
+      var kind = { id: String(r.kind.id), name: String(r.kind.name), score: r.kind.score, hits: [].concat(r.kind.hits || []), scores: String(r.kind.scores) };
+      return { ok: true, html: r.html, kind: kind, version: String(r.version), screens: r.screens, entities: r.entities, features: r.features, later: r.later, steps: I.steps, program: src.bada };
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  }
+
+  /* ───────────── アプリの計算の検算 (4 者: アプリ・BadaGPT・BadaClaude・未知事前エンジン) ───────────── */
+  // 整数と + − * / とかっこの式を、厳密な有理数で計算する (BadaGPT の分数)
+  function evalExact(text) {
+    var s = String(text).replace(/\s+/g, ""), i = 0;
+    function atom() {
+      if (s[i] === "(") { i++; var v = expr(); if (s[i] !== ")") throw new Error("かっこが閉じていない"); i++; return v; }
+      if (s[i] === "-") { i++; return sub(F(0n, 1n), atom()); }
+      var st = i; while (i < s.length && s[i] >= "0" && s[i] <= "9") i++;
+      if (st === i) throw new Error("式が読めない: " + text);
+      return F(BigInt(s.slice(st, i)), 1n);
+    }
+    function term() { var v = atom(); while (s[i] === "*" || s[i] === "/") { var op = s[i++], w = atom(); v = op === "*" ? mul(v, w) : div(v, w); } return v; }
+    function expr() { var v = term(); while (s[i] === "+" || s[i] === "-") { var op = s[i++], w = term(); v = op === "+" ? add(v, w) : sub(v, w); } return v; }
+    var r = expr(); if (i < s.length) throw new Error("式が読めない: " + text); return r;
+  }
+  var LAW_N = 12;
+  // BadaClaude が実行する検算のプログラム: 式の値と、閉じた式のもとになる足し上げ (n = 1〜12)
+  function logicBada(spec) {
+    var out = ["# logic.bada — アプリ (" + spec.name + " の型) の計算の検算", "# BadaMostik が型の仕様から作り、BadaClaude の Bada 処理系 (bada_claude/src/engine.js) で実行したもの。", "", "values := []"];
+    spec.cases.forEach(function (c) { out.push("values <- (" + c.expr + ")      # " + c.title); });
+    out.push("laws := []");
+    spec.laws.forEach(function (l, i) {
+      out.push("", "# " + l.title + ": " + l.claim, "fn law_" + (i + 1) + "(n) {", "  s := 0", "  for k in range(1, n + 1) { s = s + (" + l.term + ") }", "  return s", "}", "laws <- map(range(1, " + (LAW_N + 1) + "), law_" + (i + 1) + ")");
+    });
+    out.push("", "print(json({values: values, laws: laws}))", "");
+    return out.join("\n");
+  }
+  var same = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); };
+  // アプリ本体から LOGIC を取り出して動かし、型の仕様と比べる。LOGIC の印が無いアプリ (外部の生成 AI など) は null
+  function logicCheck(html, kindId) {
+    var spec = Kinds.byId(kindId), m = String(html || "").match(/\/\*LOGIC\*\/([\s\S]*?)\/\*END LOGIC\*\//);
+    if (!spec || !m) return null;
+    var rep = { kind: spec.id, name: spec.name, ok: false, cases: [], laws: [], behaviors: [], bada: logicBada(spec), error: null }, L, bv = null;
+    try { L = new Function(m[1] + "\nreturn LOGIC;")(); } catch (e) { rep.error = "LOGIC を読めない: " + e.message; return rep; }
+    try { var I = new B.Interp({ host: {}, maxSteps: 2e6, seed: 7 }); I.run(rep.bada); bv = JSON.parse(I.out[I.out.length - 1]); } catch (e) { rep.error = "Bada の検算を実行できない: " + e.message; }
+    var claims = [];
+    spec.cases.forEach(function (c, i) {
+      var row = { id: "C" + (i + 1), title: c.title, expr: c.expr, app: "—", exact: "—", bada: bv ? bv.values[i] : "—", app_ok: false, bada_ok: false, status: "unknown", method: "", ok: false };
+      try {
+        var exact = evalExact(c.expr), v = L[c.fn].apply(L, JSON.parse(JSON.stringify(c.args))), pair = Array.isArray(v) ? v : [v, 1];
+        if (!Number.isSafeInteger(pair[0]) || !Number.isSafeInteger(pair[1]) || pair[1] === 0) throw new Error("アプリの値が整数の組でない");
+        var av = F(BigInt(pair[0]), BigInt(pair[1])), x = Number(exact.n) / Number(exact.d);
+        row.app = fStr(av); row.exact = fStr(exact); row.app_ok = cmp(av, exact) === 0;
+        row.bada_ok = !!bv && typeof bv.values[i] === "number" && Math.abs(bv.values[i] - x) <= 1e-9 * Math.max(1, Math.abs(x));
+        claims.push({ id: row.id, title: c.title, claim: c.expr + " = " + fStr(exact), row: row });
+      } catch (e) { row.app = "実行できない: " + e.message; }
+      rep.cases.push(row);
+    });
+    spec.laws.forEach(function (l, i) {
+      var row = { id: "L" + (i + 1), title: l.title, claim: l.claim, app_ok: false, bada_ok: false, status: "unknown", method: "", ok: false };
+      try {
+        row.app_ok = true; for (var n = 0; n <= 40; n++) if (L[l.closed](n) !== L[l.loop](n)) row.app_ok = false;
+        row.bada_ok = !!bv && Array.isArray(bv.laws[i]) && bv.laws[i].length === LAW_N && bv.laws[i].every(function (x, j) { return x === L[l.closed](j + 1); });
+      } catch (e) { row.app_ok = false; }
+      claims.push({ id: row.id, title: l.title, claim: l.claim, row: row }); rep.laws.push(row);
+    });
+    if (claims.length) priorJudge(claims.map(function (c) { return { id: c.id, title: c.title, claim: c.claim }; })).claims.forEach(function (p, i) { var r = claims[i].row; r.status = p.status; r.method = p.method; r.ok = r.app_ok && r.bada_ok && p.status === "proved" && p.agree; });
+    spec.behaviors.forEach(function (b) {
+      var ok = false; try { ok = same(L[b.fn].apply(L, JSON.parse(JSON.stringify(b.args))), b.expect); } catch (e) { }
+      rep.behaviors.push({ title: b.title, ok: ok });
+    });
+    rep.ok = !rep.error && rep.cases.concat(rep.laws, rep.behaviors).every(function (r) { return r.ok; });
+    return rep;
+  }
+  function logicLine(lg) {
+    var good = function (a) { return a.filter(function (r) { return r.ok; }).length + " / " + a.length; };
+    return "「" + lg.name + "」の型: " + (lg.error ? lg.error + "。" : "") + "数値の検算 " + good(lg.cases) + " 件 (アプリ・BadaGPT の厳密値・BadaClaude の Bada・未知事前エンジンの証明が合う)、閉じた式 " + good(lg.laws) + " 件 (すべての n について証明)、動作の確認 " + good(lg.behaviors) + " 件";
   }
 
   /* ───────────── BadaClaude: Bada での再計算 ───────────── */
@@ -222,10 +318,12 @@
 
   /* ───────────── 突き合わせ ───────────── */
   // 会議の決定について、エンジニアの公表値・BadaGPT の厳密値・BadaClaude の再計算を比べる。未決定なら null
-  function crossCheck(meeting, html, checkScript, files) {
+  function crossCheck(meeting, html, checkScript, files, kindId) {
     var inp = inputs(meeting); if (!inp) return null;
     var plan = inp.plan, g = gptAudit(plan, inp.deadline, html, checkScript);
     if (files) { var kc = kitCheck(files); g.checks.push({ id: "G9", title: "ビルド一式", ok: kc.ok, detail: kc.detail }); }
+    var logic = kindId ? logicCheck(html, kindId) : null;
+    if (logic) g.checks.push({ id: "G10", title: "アプリの計算", ok: logic.ok, detail: logicLine(logic) });
     var c = claudeRecompute(plan), est = plan.estimate, rows = [];
     var row = function (name, pub, exact, cv) {
       var okE = exact ? roundsTo(pub, exact) : false, okC = exact && c.ok && typeof cv === "number" && isFinite(cv) ? roundsTo(cv, exact) : false;
@@ -239,7 +337,7 @@
     }
     var failed = g.checks.filter(function (x) { return !x.ok; }), agree = rows.length > 0 && rows.every(function (r) { return r.ok; });
     var prior = g.exact ? priorJudge(priorClaims(plan, g.exact)) : { ok: false, claims: [] };
-    return { plan: plan, deadline: inp.deadline, checks: g.checks, claude: c, rows: rows, agree: agree, prior: prior, failed: failed.length, ok: !failed.length && agree && prior.ok };
+    return { plan: plan, deadline: inp.deadline, checks: g.checks, logic: logic, claude: c, rows: rows, agree: agree, prior: prior, failed: failed.length, ok: !failed.length && agree && prior.ok };
   }
   function summary(rep) {
     var n = rep.checks.length;
@@ -259,17 +357,26 @@
        "## 3. 未知事前エンジンの判定", "", "BadaGPT の厳密値を「式 = 値」の命題にして、未知事前エンジン " + U.VERSION + " に二進のフレームで渡した。エンジンは送り手の判定を信用せず、自分で式を展開して判定し直す。", "",
        "| 番号 | 項目 | 命題 | 判定 | 手法 | フレーム |", "|:--|:--|:--|:--|:--|:--|"],
       rep.prior.claims.map(function (p) { return "| " + p.id + " | " + p.title + " | `" + p.claim + "` | " + STATUS_JA[p.status] + " | " + p.method + " | " + p.bytes + " バイト |"; }),
-      ["", "## 4. 限界", "", "- 確かめたのは、公表された数値が計算式どおりかどうか (つじつま) である。工数の元の値や計算式そのものが妥当かどうかは、確かめていない。",
+      ["", "## 4. アプリの計算 (" + (rep.logic ? rep.logic.name + " の型" : "検算なし") + ")", ""],
+      !rep.logic ? ["アプリ本体に計算の印 (LOGIC) が無いので、アプリの計算は検算していない。", ""] : [
+        "アプリ本体から計算の部分 (`LOGIC`) を取り出して実際に動かし、4 者を比べた: アプリの値、BadaGPT の厳密値 (有理数)、BadaClaude が Bada (`logic.bada`) で計算した値、未知事前エンジンの判定。", "",
+        "| 番号 | 内容 | 式・命題 | アプリ | BadaGPT | BadaClaude | 未知事前エンジン | 結果 |", "|:--|:--|:--|:--|:--|:--|:--|:--|"].concat(
+        rep.logic.cases.map(function (r) { return "| " + r.id + " | " + r.title + " | `" + r.expr + "` | " + r.app + " | " + r.exact + " | " + r.bada + " | " + STATUS_JA[r.status] + " | " + (r.ok ? "○" : "×") + " |"; }),
+        rep.logic.laws.map(function (r) { return "| " + r.id + " | " + r.title + " | `" + r.claim + "` | " + (r.app_ok ? "閉じた式と足し上げが n = 0〜40 で同じ" : "合わない") + " | — | " + (r.bada_ok ? "足し上げ (n = 1〜" + LAW_N + ") が同じ" : "合わない") + " | " + STATUS_JA[r.status] + " (" + r.method + ") | " + (r.ok ? "○" : "×") + " |"; }),
+        ["", "動作の確認 (数値でないもの): " + (rep.logic.behaviors.length ? rep.logic.behaviors.map(function (b) { return (b.ok ? "○ " : "× ") + b.title; }).join(" / ") : "なし"), "",
+         "未知事前エンジンが証明したのは式と命題であり、アプリのプログラムそのものではない。プログラムは、上の例と n = 0〜40 の範囲で、式と同じ値を返すことを確かめた。", ""]),
+      ["## 5. 限界", "", "- 確かめたのは、公表された数値が計算式どおりかどうか (つじつま) である。工数の元の値や計算式そのものが妥当かどうかは、確かめていない。",
        "- BadaGPT・BadaClaude・未知事前エンジンは言語モデルではない。どれも決まった計算を実行する。",
        "- 未知事前エンジンが判定したのは、厳密値が式どおりかどうかである。小数 1 桁への丸めは、命題の型に無いので判定していない。", "- 封印は改変に気づくためのもので、秘密を守るものではない (鍵は公開の組みひも [" + BRAID.join(",") + "] から決まる)。", ""]).join("\n");
   }
   function paperSection(rep) {
-    var mk = rep.made, made = mk && mk.ok ? "BadaClaude が Bada の生成プログラム (`audit/maker.bada`) を自分の Bada 処理系で実行して作った (" + mk.steps + " ステップ)。画面は " + mk.screens.join("・") + " の " + mk.screens.length + " つ、データの種類 " + mk.entities + "、初版の機能 " + mk.features + " 件。機能そのもの (通知や決済など) は実装せず、その記録と進み具合、日程を管理する。"
+    var mk = rep.made, ks = mk && mk.ok ? Kinds.byId(mk.kind.id) : null, made = mk && mk.ok ? "BadaClaude が Bada の生成プログラム (`audit/maker.bada`) を自分の Bada 処理系で実行して作った (" + mk.steps + " ステップ)。アプリの型は「" + mk.kind.name + "」(" + kindReason(mk.kind) + "。点数: " + mk.kind.scores + ")。画面は " + mk.screens.join("・") + " の " + mk.screens.length + " つ。できること: " + ks.does + "。実装していないもの: " + ks.lacks + "。"
       : mk ? "BadaClaude の生成プログラムが使えなかった (" + mk.error + ") ので、Mostik の同梱の雛形を使った。" : "作成元は「" + rep.source + "」。BadaClaude は作っていない。";
     var g9 = rep.checks.filter(function (c) { return c.id === "G9"; })[0];
     var md = ["## 8. 製作・検算・封印 (BadaGPT・BadaClaude・未知事前エンジン)", "", "企画が決まったあと、Mostik (橋) につないだローカルのエンジンが製作と検算を受け持った。", "",
       "- アプリ本体: " + made,
       "- ビルド一式 (Android の APK・Windows の EXE・Ubuntu の AppImage / deb): " + (g9 ? (g9.ok ? "BadaGPT が検査した。" + g9.detail + "。" : "BadaGPT の検査で不一致: " + g9.detail + "。") : "検査していない。") + "実際のパッケージは、この一式を GitHub Actions に通すと出来る。",
+      "- アプリの計算: " + (rep.logic ? logicLine(rep.logic) + "。" : "検算していない (アプリ本体に計算の印が無い)。"),
       "- BadaGPT (厳密な有理数): 検算 " + (rep.checks.length - rep.failed) + " / " + rep.checks.length + " 項目が一致。" + (rep.failed ? "不一致: " + rep.checks.filter(function (x) { return !x.ok; }).map(function (x) { return x.title; }).join("、") + "。" : ""),
       "- BadaClaude (Bada での再計算): " + (rep.claude.ok ? "実装 " + rep.claude.values.impl + " 人週、合計 " + rep.claude.values.person_weeks + " 人週、期間 " + rep.claude.values.calendar_weeks + " 週間。" : "実行できなかった。"),
       "- 突き合わせ: " + (rep.agree ? "エンジニアの公表値、BadaGPT の厳密値、BadaClaude の値が合う。" : "値が合わないものがある。"),
@@ -291,7 +398,7 @@
       if (made.ok) { var mv = K.verifyApp(made.html, plan0, checkScript); if (mv.ok) appSource = { html: made.html, source: "BadaClaude (Bada の生成プログラム maker.bada " + made.version + ")" }; else made = { ok: false, error: "検査に通らない: " + mv.problems.join(" / ") }; }
     }
     var d = K.deliverables(meeting, appSource); if (!d) return null;
-    var files = d.files, rep = crossCheck(meeting, files["index.html"], checkScript, files);
+    var files = d.files, rep = crossCheck(meeting, files["index.html"], checkScript, files, made && made.ok ? made.kind.id : null);
     rep.made = made; rep.source = d.source;
     var sec = paperSection(rep);
     if (made && made.ok) files["audit/maker.bada"] = made.program;
@@ -299,10 +406,14 @@
     files["paper/paper.tex"] = files["paper/paper.tex"].replace("\\end{document}", function () { return sec.tex + "\n\\end{document}"; });
     files["audit/audit.md"] = auditMd(rep);
     files["audit/estimate.bada"] = rep.claude.src;
+    if (rep.logic) files["audit/logic.bada"] = rep.logic.bada;
     var paperSeal = sealText(files["paper/paper.md"]), hashes = {};
     Object.keys(files).sort().forEach(function (n) { hashes[n] = E.hex(E.sha256(files[n])); });
     var cert = sealCert({ issuer: "BadaMostik " + VERSION + " (Mostik + BadaGPT + BadaClaude + 未知事前エンジン " + U.VERSION + ")", kit: d.name, agenda: rep.plan.agenda,
-      app_made_by: d.source, verdict: rep.ok ? "consistent" : "inconsistent", checks: rep.checks.map(function (c) { return { id: c.id, title: c.title, ok: c.ok }; }),
+      app_made_by: d.source, app_kind: made && made.ok ? { id: made.kind.id, name: made.kind.name, chosen_by: kindReason(made.kind), scores: made.kind.scores } : null,
+      app_logic: rep.logic ? { ok: rep.logic.ok, cases: rep.logic.cases.map(function (r) { return { id: r.id, claim: r.expr + " = " + r.exact, app: r.app, status: r.status, ok: r.ok }; }),
+        laws: rep.logic.laws.map(function (r) { return { id: r.id, claim: r.claim, status: r.status, ok: r.ok }; }), behaviors: rep.logic.behaviors } : null,
+      verdict: rep.ok ? "consistent" : "inconsistent", checks: rep.checks.map(function (c) { return { id: c.id, title: c.title, ok: c.ok }; }),
       recomputed_in_bada: rep.claude.ok ? rep.claude.values : null, three_way_agreement: rep.agree,
       unknown_prior: rep.prior.claims.map(function (p) { return { id: p.id, claim: p.claim, status: p.status }; }),
       paper_seal: paperSeal, paper_seal_checked_by_badaclaude: claudeCheckSeal(files["paper/paper.md"], paperSeal), files: hashes,
@@ -337,6 +448,7 @@
     var f = d && d.files || {}, out = [];
     if (f["audit/audit.md"]) out.push(["検算の報告 (Markdown)", d.name + "-audit.md", f["audit/audit.md"], "text/markdown;charset=utf-8"]);
     if (f["audit/estimate.bada"]) out.push(["再計算 (Bada)", d.name + "-estimate.bada", f["audit/estimate.bada"], "text/plain;charset=utf-8"]);
+    if (f["audit/logic.bada"]) out.push(["アプリの検算 (Bada)", d.name + "-logic.bada", f["audit/logic.bada"], "text/plain;charset=utf-8"]);
     if (f["audit/maker.bada"]) out.push(["生成プログラム (Bada)", d.name + "-maker.bada", f["audit/maker.bada"], "text/plain;charset=utf-8"]);
     if (f["audit/certificate.json"]) out.push(["証明書 (JSON)", d.name + "-certificate.json", f["audit/certificate.json"], "application/json"]);
     return out;
@@ -440,13 +552,16 @@
       { id: "mostik", name: "Mostik (橋)", description: "BadaGPT・BadaClaude・未知事前エンジンの接続。決定の発言に検算の結果を注記し、議事録に 1 節を加える。/mostik で状態を表示",
         onCommand: function (args, ctx) {
           var docs; try { docs = brain ? brain.docs : null; } catch (e) { docs = null; }
-          var rep = crossCheck(shim(ctx));
-          return ["BadaMostik " + VERSION + " — Mostik (橋) につないだエンジン", "  ● BadaGPT — 検証役: 厳密な有理数の検算、証明書の封印 (命令 /gpt)",
-            "  ● BadaClaude — 計算と照合の役: Bada での再計算、論文の封印の確認、相談 (命令 /claude)。頭脳は" + (docs ? "起動済み (文書 " + docs + " 件)" : "まだ起動していません (初めての /claude で起動します)"),
-            "  ● 未知事前エンジン " + U.VERSION + " — 判定役: 厳密値を命題にして 証明 / 反証 / 不明 を決める、二進のフレームでの交信 (命令 /prior)",
-            "", rep ? "この会議の検算: " + summary(rep) : "この会議は、まだ決定していません。"].join("\n");
+          if (/^(型|かた|kinds?)$/i.test(String(args || "").trim())) return ["BadaClaude が作れるアプリの型 (" + Kinds.LIST.length + " 種類)。議題に手がかりの言葉があると、その型になります。", ""].concat(Kinds.LIST.map(function (k) {
+            return "  ● " + k.name + " — " + k.does + "。\n      手がかり: " + (k.keys.length ? k.keys.join("・") : "(ほかの型に当てはまらないとき)") + " / 検算: 数値 " + k.cases.length + " 件・閉じた式 " + k.laws.length + " 件・動作 " + k.behaviors.length + " 件";
+          }), ["", "思念波 (文字を送らない) の会議では、議題が分野の番号になるので、型は分野から決まります。"]).join("\n");
+          var rep = crossCheck(shim(ctx)), kd = rep ? chooseKind(rep.plan) : null;
+          return ["BadaMostik " + VERSION + " — Mostik (橋) につないだエンジン", "  ● BadaGPT — 検証役: 見積りとアプリの計算の厳密な検算、ビルド一式の検査、証明書の封印 (命令 /gpt)",
+            "  ● BadaClaude — 製作と照合の役: アプリの型を選んで本体を作る、Bada での再計算、論文の封印の確認、相談 (命令 /claude)。頭脳は" + (docs ? "起動済み (文書 " + docs + " 件)" : "まだ起動していません (初めての /claude で起動します)"),
+            "  ● 未知事前エンジン " + U.VERSION + " — 判定役: 見積りの厳密値とアプリの式を命題にして 証明 / 反証 / 不明 を決める、学習の型の見本の問題を想像する、二進のフレームでの交信 (命令 /prior)",
+            "", rep ? "この会議の検算: " + summary(rep) : "この会議は、まだ決定していません。", kd ? "この会議で作るアプリの型: " + kd.name + " (" + kindReason(kd) + ")" : "", "型の一覧は /mostik 型"].join("\n");
         },
-        onMessage: function (m, ctx) { if (m.kind !== "decide") return null; var rep = crossCheck(shim(ctx)); return rep ? summary(rep) : null; },
+        onMessage: function (m, ctx) { if (m.kind !== "decide") return null; var rep = crossCheck(shim(ctx)), kd = rep ? chooseKind(rep.plan) : null; return rep ? summary(rep) + (kd ? " · 作るアプリの型: " + kd.name + " (" + kindReason(kd) + ")" : "") : null; },
         onMinutes: function (ctx) {
           var rep = crossCheck(shim(ctx)); if (!rep) return null;
           return [summary(rep), "", "| 番号 | 項目 | 結果 |", "|:--|:--|:--|"].concat(rep.checks.map(function (c) { return "| " + c.id + " | " + c.title + " | " + (c.ok ? "○ 一致" : "× 不一致") + " |"; })).join("\n");
@@ -454,7 +569,7 @@
     ];
   }
 
-  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, claudeMake: claudeMake, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
+  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, claudeMake: claudeMake, chooseKind: chooseKind, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
     priorClaims: priorClaims, priorJudge: priorJudge, sealText: sealText, sealCert: sealCert, claudeCheckSeal: claudeCheckSeal, crossCheck: crossCheck, summary: summary, auditMd: auditMd, deliverables: deliverables, verifyKit: verifyKit, kitNote: kitNote,
     downloads: downloads, askGpt: askGpt, askClaude: askClaude, bootClaude: bootClaude, plugins: plugins };
   if (typeof module !== "undefined" && module.exports) module.exports = global.BadaMostikLink;

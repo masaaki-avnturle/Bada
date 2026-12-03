@@ -28,13 +28,13 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
   await delivered(p);
   ok(await p.evaluate(() => BadaMostikApp.meeting().msgs.map(m => m.kind).join(" ")) === "agenda propose estimate concern revise estimate schedule agree agree decide order deliver", "会議が納品まで進む");
   const note = await p.evaluate(() => { return Array.from(document.querySelectorAll("#log .msg.decide .plug"), e => e.textContent).filter(t => /Mostik/.test(t)).join(""); });
-  ok(/Mostik \(橋\)/.test(note) && /BadaGPT の検算 7 \/ 7 項目が一致/.test(note) && /3 者の値が合う/.test(note) && /未知事前エンジン: 命題 3 \/ 3 を証明/.test(note), "決定の発言に、検算の注記が付く", note);
+  ok(/Mostik \(橋\)/.test(note) && /BadaGPT の検算 7 \/ 7 項目が一致/.test(note) && /3 者の値が合う/.test(note) && /未知事前エンジン: 命題 3 \/ 3 を証明/.test(note) && /作るアプリの型: 予約 \(議題の「予約」から\)/.test(note), "決定の発言に、検算の注記が付く", note);
   const info = await p.textContent("#delivinfo");
   ok(/検算 \(BadaGPT・BadaClaude・未知事前エンジン\): 一致。封印を確認/.test(info) && /鍵指紋 0661037b539b7507/.test(info), "成果物の欄に、検算と封印の確認が出る", info);
   const btns = await p.$$eval("#delivbtns button", bs => bs.map(b => b.textContent));
-  ok(btns.length === 8 && btns.some(t => /生成プログラム \(Bada\)/.test(t)) && btns.some(t => /検算の報告/.test(t)) && btns.some(t => /再計算 \(Bada\)/.test(t)) && btns.some(t => /証明書/.test(t)), "保存ボタンに 4 つ加わる", btns.join(" / "));
+  ok(btns.length === 9 && btns.some(t => /アプリの検算 \(Bada\)/.test(t)) && btns.some(t => /生成プログラム \(Bada\)/.test(t)) && btns.some(t => /検算の報告/.test(t)) && btns.some(t => /再計算 \(Bada\)/.test(t)) && btns.some(t => /証明書/.test(t)), "保存ボタンに 5 つ加わる", btns.join(" / "));
   const kit = await p.evaluate(() => { const d = BadaMostikApp.delivery(); return { sha: d.sha256, names: Object.keys(d.files).sort(), verify: BadaMostikLink.verifyKit(d.files), cert: JSON.parse(d.files["audit/certificate.json"]), app: d.files["index.html"] }; });
-  ok(kit.verify.ok && kit.cert.verdict === "consistent" && kit.cert.checks.length === 9 && /^BadaClaude/.test(kit.cert.app_made_by) && kit.cert.unknown_prior.every(x => x.status === "proved") && kit.names.includes("audit/estimate.bada"), "成果物: 証明書は 9 項目とも一致、封印とハッシュが合う。アプリ本体は BadaClaude が作った");
+  ok(kit.verify.ok && kit.cert.verdict === "consistent" && kit.cert.checks.length === 10 && kit.cert.app_kind.id === "booking" && kit.cert.app_logic.ok && /^BadaClaude/.test(kit.cert.app_made_by) && kit.cert.unknown_prior.every(x => x.status === "proved") && kit.names.includes("audit/estimate.bada"), "成果物: 証明書は 10 項目とも一致、封印とハッシュが合う。アプリ本体は BadaClaude が作った「予約」の型");
   ok(/作成元: BadaClaude \(Bada の生成プログラム/.test(info) || /BadaClaude \(Bada の生成プログラム/.test(info), "成果物の欄に、アプリ本体の作成元 (BadaClaude) が出る", info);
   const dl = p.waitForEvent("download"); await p.click("#delivbtns button:has-text('検算の報告')"); const file = await dl;
   ok(file.suggestedFilename() === "bada-booking-audit.md" && /BadaClaude \(Bada で再計算\)/.test(fs.readFileSync(await file.path(), "utf8")), "検算の報告を保存できる");
@@ -78,9 +78,11 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
   ok(["gpt", "claude", "prior", "mostik"].every(id => plugs.includes(id)), "プラグインの一覧に 4 つある", plugs.join());
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mostik-")), appFile = path.join(tmp, "app.html"); fs.writeFileSync(appFile, kit.app);
   const app = await open({ width: 420, height: 800 }); await app.goto("file://" + appFile);
-  await app.fill("#title", "田中様 10 時"); await app.click("button.primary");
-  ok(/田中様 10 時/.test(await app.textContent("#list")) && /1 件/.test(await app.textContent("#count")), "納品されたアプリ本体を開いて、記録を追加できる");
-  ok(/予約.*アプリ/.test(await app.textContent("h1")) && /BadaClaude が Bada のプログラムで作った/.test(await app.textContent("main")), "アプリ本体は BadaClaude が作ったもの (企画の題名が入る)");
+  await app.fill("#title", "田中様"); await app.click("button.primary");
+  ok(/田中様/.test(await app.textContent("#list")) && /受け付けました/.test(await app.textContent("#msg")) && (await app.$$("#slots .taken")).length === 1, "納品されたアプリ本体 (予約の型): 予約を受け付けて、空き枠が埋まる");
+  await app.fill("#title", "佐藤様"); await app.click("button.primary");
+  ok(/「田中様」の予約と重なるので、受け付けません/.test(await app.textContent("#msg")) && /予約 1 件/.test(await app.textContent("#count")), "同じ時間の予約は受け付けない");
+  ok(/予約.*アプリ/.test(await app.textContent("h1")) && /BadaClaude が Bada のプログラムで作った「予約」の型/.test(await app.textContent("main")), "アプリ本体は BadaClaude が作ったもの (企画の題名と型が入る)");
   await app.click("nav button[data-tab='features']");
   const nf = await app.$$eval("#features button", b => b.length);
   await app.click("#features button >> nth=0"); await app.click("#features button >> nth=0");
@@ -90,12 +92,56 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
   ok(dates.length >= 4 && dates.every(x => /^2027-\d\d-\d\d$/.test(x)) && dates.join() === dates.slice().sort().join(), "日程の画面: 開始日から各工程の日付が出る", dates.join(" "));
   await app.click("nav button[data-tab='export']"); await app.click("#dump");
   const dump = JSON.parse(await app.inputValue("#io"));
-  ok(dump.saved.start === "2027-01-04" && Object.values(dump.saved.records)[0][0].title === "田中様 10 時" && Object.values(dump.saved.status)[0] === 2, "書き出しの画面: 記録・進み具合・開始日が JSON になる");
+  ok(dump.kind === "booking" && dump.saved.start === "2027-01-04" && dump.saved.main.bookings[0].name === "田中様" && Object.values(dump.saved.status)[0] === 2, "書き出しの画面: 予約・進み具合・開始日が JSON になる");
   await app.reload();
-  await app.click("nav button[data-tab='features']");
-  ok(await app.textContent("#features button >> nth=0") === "完了", "開き直しても記録が残る (端末の中に保存)");
-  if (shots) { await app.screenshot({ path: path.join(shots, "mostik-4-app-features.png") }); await app.click("nav button[data-tab='plan']"); await app.screenshot({ path: path.join(shots, "mostik-5-app-plan.png") }); }
+  ok(/田中様/.test(await app.textContent("#list")), "開き直しても記録が残る (端末の中に保存)");
+  if (shots) { await app.screenshot({ path: path.join(shots, "mostik-4-app-booking.png"), fullPage: true }); }
   await app.close();
+
+  console.log("いろいろな型のアプリ (配布版の画面の中で作って、開いて動かす)");
+  const KINDS = [
+    ["ネットショップを作りたい", "shop", async a => { await a.fill("#title", "ノート"); await a.fill("input[aria-label='値段']", "120"); await a.fill("input[aria-label='在庫']", "5"); await a.click("button.primary >> nth=0");
+      for (let i = 0; i < 3; i++) await a.click("#list button:has-text('カートへ')"); const total = await a.textContent("#total"); await a.click("#order");
+      return total === "396 円" && /注文 1 件 · 売上の合計 396 円/.test(await a.textContent("#count")) && /在庫 2/.test(await a.textContent("#list")); }],
+    ["英単語の学習アプリ", "learn", async a => { await a.click("#sample"); const n = (await a.$$("#list li")).length; await a.click("#reveal"); const back = await a.textContent("#back"); await a.click("#right");
+      return n >= 8 && /^[○×]/.test(back) && /答えた回数 1 · 正答率 100%/.test(await a.textContent("#count")) && /箱 2 · 3 日後/.test(await a.textContent("#list")); }],
+    ["体重の記録アプリ", "health", async a => { for (const [d, v] of [["2027-01-04", "62"], ["2027-01-05", "64.5"], ["2027-01-06", "63"]]) { await a.fill("input[type=date]", d); await a.fill("#title", v); await a.click("button.primary"); }
+      return !!(await a.$("#chart polyline")) && /記録 3 件 · 平均 63\.17 · 最小 62 · 最大 64\.5/.test(await a.textContent("#count")) && /累計 465/.test(await a.textContent("#ramp")); }],
+    ["家計簿アプリを 2か月で作りたい", "ledger", async a => { await a.fill("input[aria-label='分類']", "食費"); await a.fill("#title", "3000"); await a.click("button.primary");
+      await a.selectOption("select[aria-label='収入か支出か']", "1"); await a.fill("input[aria-label='分類']", "給料"); await a.fill("#title", "200000"); await a.click("button.primary");
+      return await a.textContent("#balance") === "197000 円" && /食費/.test(await a.textContent("#cats")) && /12 か月の合計は 153000 円/.test(await a.textContent("#savings")); }],
+    ["タスク管理アプリを作りたい", "todo", async a => { for (const t of ["設計", "実装"]) { await a.fill("#title", t); await a.click("button.primary"); }
+      await a.click("[data-col='0'] li >> nth=0 >> button[aria-label='進める']"); await a.click("[data-col='1'] li >> nth=0 >> button[aria-label='進める']"); await a.click("[data-col='0'] li >> nth=0 >> button[aria-label='進める']");
+      return /進み具合 75% · やること 0 · 作業中 1 · 完了 1/.test(await a.textContent("#count")); }],
+    ["習慣トラッカー", "habit", async a => { await a.fill("#title", "読書"); await a.click("button.primary"); await a.click("#list button:has-text('今日やった')");
+      return /連続 1 日 · 1 ポイント · 全部で 1 日/.test(await a.textContent("#list")) && (await a.$$("#list .chip.on")).length === 1; }],
+    ["パズルゲーム", "game", async a => { const ans = await a.evaluate(() => LOGIC.board(state.main.seed).answer); for (const i of ans) await a.click("#cells button >> nth=" + i);
+      return /できました。\+31 点 \(連続 1 回\)/.test(await a.textContent("#msg")) && /得点 31 · 連続 1 回 · 解いた数 1/.test(await a.textContent("#count")); }],
+    ["社内のチャット", "board", async a => { await a.fill("input[aria-label='名前']", "田中"); await a.fill("#title", "明日は 10 時から"); await a.click("button.primary"); await a.fill("input[aria-label='名前']", "佐藤"); await a.fill("#title", "了解です"); await a.click("button.primary");
+      await a.fill("input[type=search]", "了解"); return /1 件 \(全 2 件\) · 書いた人 2 人 \(1 対 1 の組は 1 通り\)/.test(await a.textContent("#count")) && /ほかの端末には届きません/.test(await a.textContent("#count")); }],
+    ["分数の電卓", "calc", async a => { await a.fill("#title", "1/3 + 1/6"); await a.click("button.primary"); const r1 = await a.textContent("#result"); await a.fill("#title", "7 ÷ (1/2 + 1/3)"); await a.click("button.primary"); const r2 = await a.textContent("#result");
+      await a.fill("#title", "1/0"); await a.click("button.primary"); return r1 === "1/2" && r2 === "42/5" && /0 では割れません/.test(await a.textContent("#msg")); }],
+    ["日記とメモのアプリ", "notes", async a => { await a.fill("#title", "買い物"); await a.fill("textarea", "牛乳 #家"); await a.click("button.primary"); await a.fill("#title", "会議"); await a.fill("textarea", "資料 #仕事"); await a.click("button.primary");
+      await a.click("#tags button:has-text('#家')"); return /1 件 \(全 2 件\)/.test(await a.textContent("#count")) && /買い物/.test(await a.textContent("#list")); }],
+    ["在庫管理", "table", async a => { await a.fill("#title", "ねじ, M3"); await a.fill("input[aria-label='区分']", "部品"); await a.fill("input[aria-label='数量']", "12"); await a.fill("input[aria-label='単価']", "300"); await a.click("button.primary");
+      await a.click("#csvout"); const csv = await a.inputValue("#csv"); await a.click("#csvin");
+      return csv === '名前,区分,数量,単価\n"ねじ, M3",部品,12,300' && /2 行 \(全 2 行\) · 数量の合計 24 · 金額の合計 7200 円/.test(await a.textContent("#count")); }],
+    ["便利な道具", "records", async a => { await a.fill("#title", "田中様 10 時"); await a.click("button.primary"); return /田中様 10 時/.test(await a.textContent("#list")) && /1 件 \(全 1 件・済み 0 件\)/.test(await a.textContent("#count")); }]
+  ];
+  for (const [agenda, id, drive] of KINDS) {
+    const q = await open(); await send(q, agenda); await delivered(q);
+    const got = await q.evaluate(() => { const d = BadaMostikApp.delivery(); return { html: d.files["index.html"], kind: d.audit.made && d.audit.made.kind && d.audit.made.kind.id, ok: d.audit.ok, logic: d.audit.logic && d.audit.logic.ok, kit: BadaMostikLink.verifyKit(d.files).ok }; });
+    await q.close();
+    const f = path.join(tmp, id + ".html"); fs.writeFileSync(f, got.html);
+    const a = await open({ width: 420, height: 800 }); a.setDefaultTimeout(5000); await a.goto("file://" + f);
+    let worked = false, err = ""; try { worked = await drive(a); } catch (e) { err = e.message; }
+    await a.reload(); const kept = (await a.textContent("#main")).length > 40;
+    ok(got.kind === id && got.ok && got.logic && got.kit && worked && kept, "「" + agenda + "」→ " + id + " の型: 検算と封印が合い、画面が動き、開き直しても残る", [got.kind, got.ok, got.logic, got.kit, worked, kept, err].join(" "));
+    if (shots) await a.screenshot({ path: path.join(shots, "kind-" + id + ".png"), fullPage: true });
+    await a.close();
+  }
+  await send(p, "/mostik 型");
+  ok(/作れるアプリの型 \(13 種類\)/.test(await lastLocal(p)) && /● 家計簿 — /.test(await lastLocal(p)), "/mostik 型: 型の一覧");
 
   console.log("思念波 (文字を送らない) でも同じ成果物");
   const w = await open();
