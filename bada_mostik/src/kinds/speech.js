@@ -154,6 +154,8 @@ function spStart(mode, onUtt) {
   }).catch(function (err) { spMode = ""; spMsg = "マイクを使えません: " + (err && err.name || err) + "。マイクの許可を確かめてください。"; redraw(); });
   redraw();
 }
+// ほかの画面に切り替えるとき (いくつかの型をまとめたアプリ) は、マイクを止める
+function leaveMain() { spStop(); spMsg = ""; if (spDict) { try { spDict.stop(); } catch (e) { } spDict = null; } }
 function mountMain(root) {
   var M = store({ words: [], text: "", limit: 11 }), labels = M.words.map(function (w) { return w.label; }).filter(function (l, i, a) { return a.indexOf(l) === i; });
   /* 聞く */
@@ -182,7 +184,7 @@ function mountMain(root) {
   } }, name, h("button", { class: "primary", id: "learn", text: spMode === "learn" ? "やめる" : "録音して登録" })));
   root.appendChild(h("ul", { id: "list" }, labels.map(function (l) {
     var n = M.words.filter(function (w) { return w.label === l; }).length;
-    return h("li", {}, h("span", { class: "t", text: l }), h("span", { class: "m", text: "登録 " + n + " 回" }), h("button", { text: "削除", onclick: function () { M.words = M.words.filter(function (w) { return w.label !== l; }); state.main.words = M.words; redraw(); } }));
+    return h("li", {}, h("span", { class: "t", text: l }), h("span", { class: "m", text: "登録 " + n + " 回" }), h("button", { text: "削除", onclick: function () { M.words = M.words.filter(function (w) { return w.label !== l; }); redraw(); } }));
   })));
   root.appendChild(h("p", { class: "note", id: "count", text: "言葉 " + labels.length + " 個 · 登録 " + M.words.length + " 回。登録した人の声で、静かな場所で、1 語ずつ区切って話すと聞き分けられます。ほかの人の声や、登録していない言葉、続けて話した文は聞き分けられません。音はこの端末の中で処理し、保存するのは特徴の数値だけです。" }));
 

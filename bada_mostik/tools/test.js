@@ -215,6 +215,30 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
     const apkS = sp8.packages.files[0].bytes, apkR = made[14].packages.files[0].bytes;
     ok(sp8.packages.id === "bada-speech" && has(apkS, "android.permission.RECORD_AUDIO") && has(apkS, "uses-permission") && !has(apkR, "RECORD_AUDIO") && !has(apkR, "uses-permission") && !has(made[0].packages.files[0].bytes, "uses-permission") && Pk.identify(h).perms.length === 1, "APK: マイクの権限を持つのは音声認識の型だけ。ほかの型は権限を何も持たない");
   }
+  console.log("要望どおりに作る: いくつかのアプリをまとめる、作れないものを知らせる");
+  {
+    const pk = (a, dom) => L.chooseKind({ agenda: a, domain: dom || "一般" });
+    const two = pk("音声認識アプリとリーマン予想解析アプリを作ってください"), rev = pk("リーマン予想の解析と、音声認識ができるアプリ"), three = pk("タスク管理と習慣トラッカーと電卓");
+    ok(two.id === "suite" && two.suite.map(x => x.id).join() === "speech,riemann" && two.name === "音声認識・リーマン予想解析" && rev.suite.map(x => x.id).join() === "riemann,speech" && three.suite.map(x => x.id).join() === "todo,habit,calc", "議題を「と」「、」で区切って、要望ごとの型を、書かれた順にまとめる", [two, rev, three].map(k => k.suite && k.suite.map(x => x.id).join()).join(" / "));
+    ok(want.every(([a, id]) => pk(a, "").id === id || id === "records") && pk("日記とメモのアプリ").id === "notes" && pk("毎日の体重を記録するアプリ").id === "health" && pk("名前と日時を登録する予約アプリ").id === "booking", "要望が 1 つなら、これまでどおり 1 つの型 (同じ型が 2 回出ても、まとめない)");
+    ok(pk("話した言葉を文字にするアプリ").id === "speech" && pk("しゃべった内容をテキストにしたい").id === "speech" && pk("RH の検証ツール").id === "riemann" && pk("小遣いの管理").id === "ledger" && pk("フラッシュカードで復習").id === "learn", "言い回しを広げた (話した・しゃべった → 音声認識、RH → リーマン予想解析 など)");
+    const wx = pk("天気予報アプリ"), pay = pk("予約と決済ができるアプリ"), plain = pk("スマホ向けの予約アプリを 3か月で作りたい");
+    ok(wx.id === "records" && wx.fallback && wx.cannot.length === 1 && wx.cannot[0].word === "天気" && /外部のデータや通信/.test(wx.cannot[0].why) && pay.id === "booking" && !pay.fallback && pay.cannot.map(c => c.word).join() === "決済" && !plain.fallback && plain.cannot.length === 0 && /⚠ 作れない部分: 「決済」/.test(L.kindLabel(pay)) && /汎用の型にした/.test(L.cannotText(wx)) && L.cannotText(plain) === "",
+      "作れない言葉 (天気・決済 など) は理由つきで cannot に入り、何も読み取れなければ fallback になる", JSON.stringify([wx.cannot, pay.cannot]));
+    const sd = L.deliverables(hold("音声認識アプリとリーマン予想解析アプリを作ってください"), null, { checkScript }), sh = sd.files["index.html"], slg = sd.audit.logic, plan = JSON.parse(sh.match(/\nvar PLAN = (.*);\n/)[1]);
+    ok(sd.audit.ok && sd.audit.checks.length === 10 && L.verifyKit(sd.files).ok && K.verifyApp(sh, sd.plan, checkScript).ok && sh.split("</script>").length === 2 && sh.length < 60000 && plan.kind === "suite" && plan.parts.map(x => x.kind).join() === "speech,riemann" && (sh.match(/\/\*LOGIC\*\//g) || []).length === 2 && /<title>音声認識・リーマン予想解析アプリ<\/title>/.test(sh),
+      "2 つをまとめたアプリ: 検算 10 項目・封印・Mostik の検査が合う。型ごとに関数で包んで 1 つの HTML にする", sd.audit.checks.filter(c => !c.ok).map(c => c.id).join());
+    ok(slg.ok && slg.kind === "suite" && slg.cases.length === 6 && slg.behaviors.length === 13 && slg.parts.every(x => x.ok) && slg.cases.every(r => r.app_ok && r.bada_ok && r.status === "proved") && /^【音声認識】/.test(slg.cases[0].title) && /^【リーマン予想解析】/.test(slg.cases[3].title) && slg.cases[3].id === "C2-1" && /════ リーマン予想解析 ════/.test(sd.files["audit/logic.bada"]),
+      "アプリの計算の検算は、型ごとの仕様をすべて通す (数値 6 件・動作 13 件。BadaGPT・未知事前エンジンとの零点の照合を含む)");
+    const st1 = L.logicCheck(sh.replace("[-1, 30]", "[-1, 31]"), "suite"), st2 = L.logicCheck(sh.replace("prev[j - 1] + 2 * d", "prev[j - 1] + 3 * d"), "suite"), st3 = L.logicCheck(sh.replace("/*LOGIC*/", "/*LOGIX*/"), "suite");
+    ok(!st1.ok && st1.parts[0].ok && !st1.parts[1].ok && !st2.ok && !st2.parts[0].ok && st2.parts[1].ok && st3 === null, "まとめたアプリでも、どちらの型の計算を書き換えても、その型で気づく");
+    const scert = JSON.parse(sd.files["audit/certificate.json"]), has = (apk, t) => Buffer.from(apk).includes(Buffer.from(t, "utf16le"));
+    ok(scert.app_kind.id === "suite" && scert.app_kind.parts.map(x => x.id).join() === "speech,riemann" && /2 つの要望/.test(scert.app_kind.chosen_by) && /^bada-suite[0-9a-f]{8}$/.test(sd.packages.id) && has(sd.packages.files[0].bytes, "android.permission.RECORD_AUDIO") && /いくつかの型を 1 つにまとめたアプリ「音声認識・リーマン予想解析」/.test(sd.files["paper/paper.md"]), "証明書・論文・パッケージ: まとめたことが書かれ、音声認識を含むので APK はマイクの権限を持つ");
+    const wd = L.deliverables(hold("天気予報アプリ"), null, { checkScript }), wh = wd.files["index.html"], mi = L.madeInfo(wh), mi2 = L.madeInfo(sh), wcert = JSON.parse(wd.files["audit/certificate.json"]);
+    ok(wd.audit.ok && /id='fallback'>要望から、作るアプリを読み取れませんでした/.test(wh) && /id='cannot'>要望のうち、作れなかったもの: 「天気」\(外部のデータや通信が要る\)/.test(wh) && mi.fallback && mi.cannot[0].word === "天気" && mi.title === "一般アプリ" && wcert.app_kind.fallback === true && wcert.app_kind.cannot.length === 1 && /要望から作るアプリを読み取れなかった/.test(wd.files["paper/paper.md"]) && /作れなかったもの: 「天気」/.test(wd.files["paper/paper.md"]),
+      "作れない要望は、アプリ・証明書・論文に「作れなかった」と書く (作ったふりをしない)");
+    ok(mi2.title === "音声認識・リーマン予想解析アプリ" && mi2.parts.join() === "音声認識,リーマン予想解析" && !mi2.fallback && mi2.cannot.length === 0 && L.madeInfo(made[0].files["index.html"]).parts.join() === "予約" && L.madeInfo("<title>x</title>").ours === false && L.present(sd, null) === null, "作ったアプリの説明は、アプリ本体から読む (受け取った成果物でも同じ)");
+  }
   console.log("一覧に無いアプリ: 機能の説明から読み取って組み立てる");
   const book = "読書記録アプリを作りたい。本の題名、著者、読んだ日、評価(1〜5)、感想を記録して、月ごとの冊数と平均の評価を見たい";
   const sp = L.readSpec(book), sig = x => x.fields.map(f => f.name + ":" + f.type).join(" ") + " | " + x.features.concat(x.widgets).sort().join(",");

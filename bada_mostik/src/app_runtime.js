@@ -15,17 +15,32 @@ function h(tag, a) {
   return e;
 }
 /* 型の部品が使う保存場所。無い項目は def で埋める */
-function store(def) { for (var k in def) if (!(k in state.main)) state.main[k] = def[k]; return state.main; }
+/* いくつかの型をまとめたアプリ (PARTS がある) では、型ごとに保存場所を分け、選んだ型の画面だけを描く */
+var MANY = typeof PARTS !== "undefined" && PARTS.length > 0, curPart = 0;
+function store(def) {
+  var bag = state.main;
+  if (MANY) { if (!bag["p" + curPart] || typeof bag["p" + curPart] !== "object") bag["p" + curPart] = {}; bag = bag["p" + curPart]; }
+  for (var k in def) if (!(k in bag)) bag[k] = def[k];
+  return bag;
+}
 function pad2(n) { return String(n).padStart(2, "0"); }
 function today() { var d = new Date(); return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
-function redraw() { save(); var r = $("main"); r.textContent = ""; mountMain(r); }
+function redraw() { save(); var r = $("main"); r.textContent = ""; (MANY ? PARTS[curPart].mount : mountMain)(r); }
 
 /* タブ */
 var tabs = document.querySelectorAll("nav button");
 function show(name) {
-  for (var i = 0; i < tabs.length; i++) { var on = tabs[i].getAttribute("data-tab") === name; tabs[i].setAttribute("aria-selected", String(on)); $("tab-" + tabs[i].getAttribute("data-tab")).hidden = !on; }
+  for (var i = 0; i < tabs.length; i++) {
+    var on = tabs[i].getAttribute("data-tab") === name, part = tabs[i].getAttribute("data-part");
+    tabs[i].setAttribute("aria-selected", String(on && (part === null || +part === curPart)));
+    $("tab-" + tabs[i].getAttribute("data-tab")).hidden = !on;
+  }
 }
-for (var t = 0; t < tabs.length; t++) tabs[t].addEventListener("click", function () { show(this.getAttribute("data-tab")); });
+for (var t = 0; t < tabs.length; t++) tabs[t].addEventListener("click", function () {
+  var part = this.getAttribute("data-part");
+  if (part !== null && +part !== curPart) { if (PARTS[curPart].leave) PARTS[curPart].leave(); curPart = +part; redraw(); }   // 型を切り替える (マイクなどは止める)
+  show(this.getAttribute("data-tab"));
+});
 
 /* 機能: 進み具合を 未着手 → 作業中 → 完了 と切り替える。進捗は工数で重みを付ける */
 function renderFeatures() {

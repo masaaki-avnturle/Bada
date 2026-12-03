@@ -234,6 +234,59 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
     if (shots) await a.screenshot({ path: path.join(shots, "custom-" + id + ".png"), fullPage: true });
     await a.close();
   }
+  console.log("要望どおりに作る: 2 つのアプリを 1 つに、作ったアプリをその場で開く、作れないものは知らせる");
+  {
+    const q = await open(); await send(q, "音声認識アプリとリーマン予想解析アプリを作ってください"); await delivered(q);
+    const got = await q.evaluate(() => { const d = BadaMostikApp.delivery(), k = d.audit.made.kind; return { kind: k.id, parts: k.suite.map(x => x.id).join(), ok: d.audit.ok, logic: d.audit.logic && d.audit.logic.ok, nc: d.audit.logic.cases.length, nb: d.audit.logic.behaviors.length, kit: BadaMostikLink.verifyKit(d.files).ok, pk: d.packages.id, mic: BadaMostikPackager.identify(d.files["index.html"]).perms.length }; });
+    ok(got.kind === "suite" && got.parts === "speech,riemann" && got.ok && got.logic && got.nc === 6 && got.nb === 13 && got.kit && /^bada-suite[0-9a-f]{8}$/.test(got.pk) && got.mic === 1, "「音声認識アプリとリーマン予想解析アプリを作ってください」→ 2 つをまとめた 1 つのアプリ。どちらの検算も合い、封印も合う", JSON.stringify(got));
+    const title = await q.textContent("#madetitle"), line = await q.textContent("#madeline0"), said = await lastLocal(q), top = await q.evaluate(() => document.getElementById("deliv").firstElementChild.id);
+    ok(title === "✅ アプリが出来ました: 音声認識・リーマン予想解析アプリ" && /要望の 2 つを 1 つにまとめました: 音声認識、リーマン予想解析/.test(line) && top === "madebox" && /アプリが出来ました: 「音声認識・リーマン予想解析アプリ」/.test(said) && /▶ アプリを開く/.test(said), "納品されると、成果物の欄の先頭と記録に、何が出来たかが出る", [title, line, top, said].join(" | "));
+    await q.click("#madeopen"); const f = q.frameLocator("#appframe");
+    const tabsText = await f.locator("nav button").allTextContents();
+    ok(await q.isVisible("#appview") && tabsText.join() === "音声認識,リーマン予想解析,機能,日程,書き出し" && await f.locator("#listen").isVisible() && !(await f.locator("#from").count()), "▶ アプリを開く: その場でアプリが開き、最初の型 (音声認識) の画面が出る", tabsText.join());
+    await f.locator("nav button[data-part='1']").click(); await f.locator("#main form button.primary").click();
+    const c1 = await f.locator("#count").textContent(), sel = await f.locator("nav button[aria-selected='true']").allTextContents();
+    ok(/零点 29 個 \(0 < t < 100\)/.test(c1) && sel.join() === "リーマン予想解析" && !(await f.locator("#listen").count()), "ボタンでリーマン予想解析に切り替えて、零点 29 個を求める", c1 + " " + sel.join());
+    await f.locator("#title").fill("50"); await f.locator("#main form button.primary").click(); await f.locator("nav button[data-part='0']").click();
+    const back = await f.locator("#count").textContent(); await f.locator("nav button[data-tab='features']").click(); const feat = await f.locator("#tab-main").isHidden();
+    await f.locator("nav button[data-part='1']").click(); const kept = await f.locator("#title").inputValue();
+    ok(/言葉 0 個/.test(back) && feat && kept === "50" && await f.locator("#tab-main").isVisible(), "型ごとに記録が別々に残り、機能・日程・書き出しの画面とも行き来できる", [back, feat, kept].join(" | "));
+    if (shots) await q.screenshot({ path: path.join(shots, "mostik-5-open-app.png") });
+    await q.click("#appviewclose");
+    ok(!(await q.isVisible("#appview")) && await q.isVisible("#madeopen"), "閉じると元の画面に戻る");
+    if (shots) { await q.locator("#madebox").scrollIntoViewIfNeeded(); await q.screenshot({ path: path.join(shots, "mostik-6-made.png") }); }
+    await q.close();
+
+    const many = [["電卓と家計簿が一緒になったアプリ", "calc,ledger", "電卓・家計簿アプリ"], ["タスク管理と習慣トラッカーと電卓", "todo,habit,calc", "タスク・習慣・電卓アプリ"]];
+    for (const [agenda, parts, name] of many) {
+      const m = await makeApp(agenda, "suite-" + parts.replace(/,/g, "-")), a = await open({ width: 420, height: 800 }); a.setDefaultTimeout(5000); await a.goto("file://" + m.file);
+      let worked = false, err = "";
+      try {
+        const n = parts.split(",").length; let seen = 0;
+        for (let i = 0; i < n; i++) { await a.click("nav button[data-part='" + i + "']"); if ((await a.textContent("#main")).length > 20) seen++; }
+        await a.click("nav button[data-part='" + parts.split(",").indexOf("calc") + "']"); await a.fill("#title", "1/3 + 1/6"); await a.click("#main button.primary"); const r = await a.textContent("#result");
+        await a.reload(); worked = seen === n && r === "1/2" && await a.title() === name && await a.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+      } catch (e) { err = e.message.split("\n")[0]; }
+      ok(m.kind === "suite" && m.ok && m.logic && m.kit && worked, "「" + agenda + "」→ " + parts + " をまとめたアプリ: 検算と封印が合い、どの型の画面も動く", [m.kind, m.ok, m.logic, m.kit, worked, err].join(" "));
+      if (shots) await a.screenshot({ path: path.join(shots, "suite-" + parts.replace(/,/g, "-") + ".png"), fullPage: true });
+      await a.close();
+    }
+
+    for (const [agenda, want] of [["話した言葉を文字にするアプリ", "speech"], ["しゃべった内容をテキストにしたい", "speech"], ["RH の検証ツール", "riemann"], ["日記とメモのアプリ", "notes"], ["毎日の体重を記録するアプリ", "health"]]) {
+      const k = await p.evaluate(a => { const k = BadaMostikLink.chooseKind({ agenda: a, domain: "一般" }); return k && k.id; }, agenda);
+      ok(k === want, "言い回し: 「" + agenda + "」→ " + want, k);
+    }
+
+    const w = await open(); await send(w, "天気予報アプリ"); await delivered(w);
+    const wt = await w.textContent("#madetitle"), wl = await w.textContent("#madebox"), ws = await lastLocal(w), wh = await w.evaluate(() => BadaMostikApp.delivery().files["index.html"]);
+    ok(/^⚠ 要望どおりには作れませんでした/.test(wt) && /作れなかった部分: 「天気」\(外部のデータや通信が要る\)/.test(wl) && /要望から、作るアプリを読み取れませんでした/.test(wl) && /生成 AI \(F10\)/.test(wl) && /要望どおりには作れませんでした/.test(ws) && /id='fallback'/.test(wh) && /id='cannot'/.test(wh), "作れない要望 (天気予報アプリ) は、作ったふりをせず、作れないことと理由を知らせる", wt + " | " + wl.slice(0, 200));
+    await w.close();
+    const y = await open(); await send(y, "予約と決済ができるアプリ"); await delivered(y);
+    const yt = await y.textContent("#madetitle"), yl = await y.textContent("#madebox"), yn = await y.evaluate(() => Array.from(document.querySelectorAll("#log .msg.decide .plug"), e => e.textContent).filter(t => /Mostik/.test(t)).join(""));
+    ok(/^✅ アプリが出来ました: 予約/.test(yt) && /作れなかった部分: 「決済」\(サーバーやほかの端末との通信が要る\)/.test(yl) && /⚠ 作れない部分: 「決済」/.test(yn), "作れる部分は作り、作れない部分 (決済) は知らせる。決定の注記にも出る", yt + " | " + yn);
+    await y.close();
+  }
+
   await send(p, "/mostik 読む 映画の感想アプリで題名・ジャンル・観た日・点数・ひとことを残す。ジャンルごとの平均を出す");
   ok(/項目: 題名 \(文字\)、ジャンル \(分類\)、観た日 \(日付\)、点数 \(数\)、ひとこと \(文字\)/.test(await lastLocal(p)) && /一覧に無いアプリとして/.test(await lastLocal(p)), "/mostik 読む: 説明文の読み取りを表示する");
   await send(p, "/mostik 型");

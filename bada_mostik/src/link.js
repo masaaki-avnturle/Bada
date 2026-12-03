@@ -33,7 +33,7 @@
   var K = req("BadaMostik", "../../bada_meeting/src/mostik.js");
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
   var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js");
-  var VERSION = "2.3.0", BRAID = [1, 1, 1];
+  var VERSION = "2.4.0", BRAID = [1, 1, 1];
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)
   var PLATFORM_STEP = "0.35", PHASES = [["要件定義", "0.15"], ["設計", "0.15"], ["実装", "1"], ["試験", "0.25"], ["公開準備", "0.05"]];
 
@@ -160,6 +160,8 @@
   function kindOf(r) {
     var k = { id: String(r.id), name: String(r.name), score: r.score, hits: [].concat(r.hits || []), scores: String(r.scores), does: String(r.does), lacks: String(r.lacks) };
     if (k.id === "custom") { k.spec = JSON.parse(JSON.stringify(r.spec)); k.fields = String(r.fields); k.parts = String(r.parts); }
+    if (k.id === "suite") k.suite = JSON.parse(JSON.stringify(r.parts)).map(function (p) { return { id: String(p.id), name: String(p.name), hits: [].concat(p.hits || []) }; });
+    k.cannot = JSON.parse(JSON.stringify(r.cannot || [])); k.fallback = r.fallback === true;
     return k;
   }
   function chooseKind(plan) {
@@ -178,8 +180,14 @@
     return ["  名前: " + s.name, "  項目: " + (s.fields.length ? s.fields.map(function (f) { return f.name + " (" + TYPE_JA[f.type] + ")"; }).join("、") : "(読み取れず)"),
       "  集計と部品: " + (parts.length ? parts.join("・") : "(なし)"), "  読み取れなかった文: " + (s.unread.length ? "「" + s.unread.join("」「") + "」" : "なし")].join("\n");
   }
-  function kindLabel(k) { return k.id === "custom" ? "「" + k.name + "」(一覧に無いので組み立てる)" : k.name; }
+  function kindLabel(k) { return (k.id === "custom" ? "「" + k.name + "」(一覧に無いので組み立てる)" : k.id === "suite" ? k.suite.map(function (p) { return p.name; }).join(" と ") + " (" + k.suite.length + " つを 1 つのアプリにまとめる)" : k.name) + cannotText(k); }
+  // 作れなかった部分と、要望を読み取れなかったことを、短い文にする
+  function cannotText(k) {
+    var c = k && k.cannot || [];
+    return (c.length ? " ⚠ 作れない部分: " + c.map(function (x) { return "「" + x.word + "」(" + x.why + ")"; }).join("、") : "") + (k && k.fallback ? " ⚠ 要望から作るものを読み取れなかったので、汎用の型にした" : "");
+  }
   function kindReason(k) {
+    if (k.id === "suite") return "議題に " + k.suite.length + " つの要望 (" + k.suite.map(function (p) { return p.name + ":「" + p.hits.join("」「") + "」"; }).join("、") + ") があるので、1 つのアプリにまとめた";
     if (k.id === "custom") return "議題の説明から読み取った" + (k.fields ? "項目「" + k.fields + "」" : "") + (k.fields && k.parts ? "と" : "") + (k.parts ? "部品「" + k.parts + "」" : "") + "から組み立て" + (k.spec && k.spec.unread.length ? "。読み取れなかった文: 「" + k.spec.unread.join("」「") + "」" : "");
     return k.hits && k.hits.length ? "議題の「" + k.hits.join("」「") + "」から" : k.score > 0 ? "会議が決めた分野から" : "議題に手がかりが無いので、どの企画にも使える型"; }
   // 企画からアプリ本体を作る: 生成プログラム maker.bada を、BadaClaude の Bada 処理系で実行する
@@ -191,6 +199,57 @@
       var kind = kindOf(r.kind);
       return { ok: true, html: r.html, kind: kind, version: String(r.version), screens: r.screens, entities: r.entities, features: r.features, later: r.later, steps: I.steps, program: src.bada };
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  }
+
+  /* ───────────── 作ったアプリを見せる ───────────── */
+  // アプリ本体 (HTML) から、何を作ったかを読む (受け取った成果物でも同じように読める)
+  function madeInfo(html) {
+    var t = String(html || ""), title = (t.match(/<title>([^<]*)<\/title>/) || [])[1] || "アプリ", plan = null;
+    try { plan = JSON.parse(t.match(/\nvar PLAN = (.*);\n/)[1]); } catch (e) { }
+    var rep = plan && plan.report || {}, parts = plan && plan.parts ? plan.parts.map(function (p) { return p.name; }) : plan ? [plan.kind_name] : [];
+    return { title: title.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">"), kind: plan ? plan.kind : "", parts: parts, cannot: rep.cannot || [], fallback: rep.fallback === true, ours: !!plan };
+  }
+  // 成果物の欄の先頭に「作ったアプリ」の箱を出す: 何を作ったか、作れなかったもの、その場で開くボタン。say は記録に 1 行足す関数
+  function present(d, box, say) {
+    if (typeof document === "undefined" || !box) return null;
+    var old = document.getElementById("madebox"); if (old) old.remove();
+    if (!d || !d.files || !d.files["index.html"]) return null;
+    var html = d.files["index.html"], info = madeInfo(html), el = function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    var wrap = el("div"); wrap.id = "madebox"; wrap.setAttribute("style", "border:2px solid #7ab0ff;border-radius:10px;padding:10px;margin:0 0 10px");
+    var head = el("div", "", (info.fallback ? "⚠ 要望どおりには作れませんでした: " : "✅ アプリが出来ました: ") + info.title); head.id = "madetitle"; head.setAttribute("style", "font-weight:700;font-size:15px"); wrap.appendChild(head);
+    var lines = [];
+    if (info.parts.length > 1) lines.push("要望の " + info.parts.length + " つを 1 つにまとめました: " + info.parts.join("、") + " (アプリの上のボタンで切り替えます)");
+    if (info.fallback) lines.push("要望から、作るアプリを読み取れませんでした。汎用の「" + info.parts.join("") + "」の型になっています。作れる型は /mostik 型、説明の読み取りは /mostik 読む <説明> で確かめられます。どんな要望でも作るには、生成 AI (F10) の設定が要ります。");
+    if (info.cannot.length) lines.push("作れなかった部分: " + info.cannot.map(function (x) { return "「" + x.word + "」(" + x.why + ")"; }).join("、"));
+    lines.forEach(function (t, i) { var p = el("div", "note", t); p.id = "madeline" + i; if (/作れ|読み取れ/.test(t) && !/まとめました/.test(t)) p.setAttribute("style", "color:#ffb86b"); wrap.appendChild(p); });
+    var row = el("div", "row"); row.setAttribute("style", "margin-top:8px");
+    var openBtn = el("button", "ctl", "▶ アプリを開く"); openBtn.id = "madeopen"; openBtn.setAttribute("style", "font-weight:700;border-color:#7ab0ff");
+    openBtn.onclick = function () { openApp(html, info.title); };
+    var tabBtn = el("button", "ctl", "新しいタブで開く"); tabBtn.id = "madetab";
+    tabBtn.onclick = function () { try { var w = window.open(URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" })), "_blank"); if (!w) openApp(html, info.title); } catch (e) { openApp(html, info.title); } };
+    row.appendChild(openBtn); row.appendChild(tabBtn); wrap.appendChild(row);
+    wrap.appendChild(el("div", "note", "下の 📦 のボタンで、このアプリの APK (Android)・EXE (Windows)・deb (Ubuntu) を保存できます。"));
+    box.insertBefore(wrap, box.firstChild);
+    try { wrap.scrollIntoView({ block: "nearest" }); } catch (e) { }
+    if (say) say((info.fallback ? "要望どおりには作れませんでした。" : "アプリが出来ました: 「" + info.title + "」。") + (lines.length ? " " + lines.join(" ") : "") + " 右の「成果物」の ▶ アプリを開く で、いま動かせます。📦 のボタンで APK・EXE・deb を保存できます。");
+    return info;
+  }
+  // 作ったアプリを、この画面の上に重ねて開く (マイクも使えるようにする)
+  function openApp(html, title) {
+    var dlg = document.getElementById("appview");
+    if (!dlg) {
+      dlg = document.createElement("dialog"); dlg.id = "appview"; dlg.setAttribute("style", "width:min(980px,calc(100vw - 16px));max-width:none;height:calc(100vh - 16px);max-height:none;padding:8px;display:none;flex-direction:column;gap:6px");
+      var bar = document.createElement("div"); bar.setAttribute("style", "display:flex;gap:8px;align-items:center");
+      var name = document.createElement("b"); name.id = "appviewtitle"; name.setAttribute("style", "flex:1");
+      var close = document.createElement("button"); close.className = "ctl"; close.id = "appviewclose"; close.textContent = "閉じる";
+      close.onclick = function () { dlg.querySelector("iframe").removeAttribute("srcdoc"); dlg.style.display = "none"; dlg.close(); };
+      bar.appendChild(name); bar.appendChild(close); dlg.appendChild(bar);
+      var fr = document.createElement("iframe"); fr.id = "appframe"; fr.setAttribute("allow", "microphone"); fr.setAttribute("style", "flex:1;width:100%;border:1px solid #2a3142;border-radius:8px;background:#0e1117"); dlg.appendChild(fr);
+      dlg.addEventListener("close", function () { dlg.style.display = "none"; fr.removeAttribute("srcdoc"); });
+      document.body.appendChild(dlg);
+    }
+    document.getElementById("appviewtitle").textContent = title; dlg.querySelector("iframe").srcdoc = html; dlg.style.display = "flex";
+    if (!dlg.open) dlg.showModal();
   }
 
   /* ───────────── アプリの計算の検算 (4 者: アプリ・BadaGPT・BadaClaude・未知事前エンジン) ───────────── */
@@ -222,10 +281,32 @@
   }
   var same = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); };
   // アプリ本体から LOGIC を取り出して動かし、型の仕様と比べる。LOGIC の印が無いアプリ (外部の生成 AI など) は null
+  // いくつかの型をまとめたアプリ: 型ごとの LOGIC を順に取り出して、それぞれの仕様で検算し、結果をつなぐ
+  function logicSuite(html, plan) {
+    var blocks = String(html).match(/\/\*LOGIC\*\/[\s\S]*?\/\*END LOGIC\*\//g) || [], parts = plan.parts || [];
+    if (!parts.length || blocks.length !== parts.length) return null;
+    var rep = { kind: "suite", name: plan.kind_name, ok: true, cases: [], laws: [], behaviors: [], bada: "", error: null, parts: [] }, badas = [];
+    parts.forEach(function (p, i) {
+      var one = logicOne(Kinds.byId(p.kind), blocks[i]);
+      if (!one) { rep.ok = false; rep.error = (rep.error ? rep.error + " / " : "") + "「" + p.name + "」の検算の仕様が無い"; return; }
+      var tag = function (r, pre) { var c = {}; for (var k in r) c[k] = r[k]; c.title = "【" + p.name + "】" + r.title; if (r.id) c.id = pre + (i + 1) + "-" + r.id.slice(1); return c; };
+      rep.cases = rep.cases.concat(one.cases.map(function (r) { return tag(r, "C"); })); rep.laws = rep.laws.concat(one.laws.map(function (r) { return tag(r, "L"); })); rep.behaviors = rep.behaviors.concat(one.behaviors.map(function (r) { return tag(r, ""); }));
+      if (one.error) rep.error = (rep.error ? rep.error + " / " : "") + "【" + p.name + "】" + one.error;
+      rep.ok = rep.ok && one.ok; rep.parts.push({ kind: p.kind, name: p.name, ok: one.ok }); badas.push("# ════ " + p.name + " ════ (型ごとに、別々に実行する)\n" + one.bada);
+    });
+    rep.bada = badas.join("\n# ---- ここで区切る ----\n");
+    return rep;
+  }
   function logicCheck(html, kindId) {
-    var spec = Kinds.byId(kindId), m = String(html || "").match(/\/\*LOGIC\*\/([\s\S]*?)\/\*END LOGIC\*\//);
+    var spec = Kinds.byId(kindId), m = String(html || "").match(/\/\*LOGIC\*\/[\s\S]*?\/\*END LOGIC\*\//), pl = null;
+    if (kindId === "custom" || kindId === "suite") { try { pl = JSON.parse(String(html).match(/\nvar PLAN = (.*);\n/)[1]); } catch (e) { return null; } }
+    if (kindId === "suite") return logicSuite(html, pl);
     // 組み立てたアプリは、アプリ本体に書かれた項目と機能 (PLAN.spec) から検算の仕様を作る
-    if (kindId === "custom") { try { var pl = JSON.parse(String(html).match(/\nvar PLAN = (.*);\n/)[1]); spec = Kinds.customSpec(pl.spec, pl.kind_name); } catch (e) { spec = null; } }
+    if (kindId === "custom") spec = Kinds.customSpec(pl.spec, pl.kind_name);
+    return m ? logicOne(spec, m[0]) : null;
+  }
+  function logicOne(spec, block) {
+    var m = String(block || "").match(/\/\*LOGIC\*\/([\s\S]*?)\/\*END LOGIC\*\//);
     if (!spec || !m) return null;
     var rep = { kind: spec.id, name: spec.name, ok: false, cases: [], laws: [], behaviors: [], bada: logicBada(spec), error: null }, L, bv = null;
     try { L = new Function(m[1] + "\nreturn LOGIC;")(); } catch (e) { rep.error = "LOGIC を読めない: " + e.message; return rep; }
@@ -397,7 +478,7 @@
        "- 未知事前エンジンが判定したのは、厳密値が式どおりかどうかである。小数 1 桁への丸めは、命題の型に無いので判定していない。", "- 封印は改変に気づくためのもので、秘密を守るものではない (鍵は公開の組みひも [" + BRAID.join(",") + "] から決まる)。", ""]).join("\n");
   }
   function paperSection(rep) {
-    var mk = rep.made, ks = mk && mk.ok ? mk.kind : null, made = mk && mk.ok ? "BadaClaude が Bada の生成プログラム (`audit/maker.bada`) を自分の Bada 処理系で実行して作った (" + mk.steps + " ステップ)。" + (mk.kind.id === "custom" ? "一覧の型ではなく、機能の説明から読み取った部品で組み立てた「" + mk.kind.name + "」(" + kindReason(mk.kind) + "。一覧の型の点数: " + mk.kind.scores + ")。読み取りは決まった言い回しと言葉を探すだけで、文の意味を理解したのではない。" : "アプリの型は「" + mk.kind.name + "」(" + kindReason(mk.kind) + "。点数: " + mk.kind.scores + ")。") + "画面は " + mk.screens.join("・") + " の " + mk.screens.length + " つ。できること: " + ks.does + "。実装していないもの: " + ks.lacks + "。"
+    var mk = rep.made, ks = mk && mk.ok ? mk.kind : null, made = mk && mk.ok ? "BadaClaude が Bada の生成プログラム (`audit/maker.bada`) を自分の Bada 処理系で実行して作った (" + mk.steps + " ステップ)。" + (mk.kind.id === "custom" ? "一覧の型ではなく、機能の説明から読み取った部品で組み立てた「" + mk.kind.name + "」(" + kindReason(mk.kind) + "。一覧の型の点数: " + mk.kind.scores + ")。読み取りは決まった言い回しと言葉を探すだけで、文の意味を理解したのではない。" : (mk.kind.id === "suite" ? "いくつかの型を 1 つにまとめたアプリ「" : "アプリの型は「") + mk.kind.name + "」(" + kindReason(mk.kind) + "。点数: " + mk.kind.scores + ")。") + "画面は " + mk.screens.join("・") + " の " + mk.screens.length + " つ。できること: " + ks.does + "。実装していないもの: " + ks.lacks + "。" + (mk.kind.cannot.length ? "要望のうち作れなかったもの: " + mk.kind.cannot.map(function (x) { return "「" + x.word + "」(" + x.why + ")"; }).join("、") + "。" : "") + (mk.kind.fallback ? "要望から作るアプリを読み取れなかったので、汎用の型にした (要望どおりのアプリではない)。" : "")
       : mk ? "BadaClaude の生成プログラムが使えなかった (" + mk.error + ") ので、Mostik の同梱の雛形を使った。" : "作成元は「" + rep.source + "」。BadaClaude は作っていない。";
     var g9 = rep.checks.filter(function (c) { return c.id === "G9"; })[0];
     var md = ["## 8. 製作・検算・封印 (BadaGPT・BadaClaude・未知事前エンジン)", "", "企画が決まったあと、Mostik (橋) につないだローカルのエンジンが製作と検算を受け持った。", "",
@@ -474,7 +555,7 @@
     var paperSeal = sealText(files["paper/paper.md"]), hashes = {};
     Object.keys(files).sort().forEach(function (n) { hashes[n] = E.hex(E.sha256(files[n])); });
     var cert = sealCert({ issuer: "BadaMostik " + VERSION + " (Mostik + BadaGPT + BadaClaude + 未知事前エンジン " + U.VERSION + ")", kit: d.name, agenda: rep.plan.agenda,
-      app_made_by: d.source, app_kind: made && made.ok ? { id: made.kind.id, name: made.kind.name, chosen_by: kindReason(made.kind), scores: made.kind.scores, spec: made.kind.spec || null } : null,
+      app_made_by: d.source, app_kind: made && made.ok ? { id: made.kind.id, name: made.kind.name, chosen_by: kindReason(made.kind), scores: made.kind.scores, spec: made.kind.spec || null, parts: made.kind.suite || null, cannot: made.kind.cannot, fallback: made.kind.fallback } : null,
       app_logic: rep.logic ? { ok: rep.logic.ok, cases: rep.logic.cases.map(function (r) { return { id: r.id, claim: r.expr + " = " + r.exact, app: r.app, status: r.status, ok: r.ok }; }),
         laws: rep.logic.laws.map(function (r) { return { id: r.id, claim: r.claim, status: r.status, ok: r.ok }; }), behaviors: rep.logic.behaviors } : null,
       verdict: rep.ok ? "consistent" : "inconsistent", checks: rep.checks.map(function (c) { return { id: c.id, title: c.title, ok: c.ok }; }),
@@ -645,7 +726,7 @@
     ];
   }
 
-  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
+  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
     priorClaims: priorClaims, priorJudge: priorJudge, sealText: sealText, sealCert: sealCert, claudeCheckSeal: claudeCheckSeal, crossCheck: crossCheck, summary: summary, auditMd: auditMd, deliverables: deliverables, verifyKit: verifyKit, kitNote: kitNote,
     downloads: downloads, askGpt: askGpt, askClaude: askClaude, bootClaude: bootClaude, plugins: plugins };
   if (typeof module !== "undefined" && module.exports) module.exports = global.BadaMostikLink;

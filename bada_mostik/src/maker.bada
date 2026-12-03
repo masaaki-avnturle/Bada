@@ -18,7 +18,7 @@
 # できあがるアプリ: 型の画面 (予約・販売・学習・家計簿など)・機能の進み具合・日程・書き出し。
 # 型の画面で動くこと以外 (通知や決済、ほかの端末との共有など) は実装しない。
 # ══════════════════════════════════════════════════════════════════
-MAKER_VERSION := "2.3.0"
+MAKER_VERSION := "2.4.0"
 
 fn esc(s) {
   return replace(replace(replace(replace(replace(str(s), "&", "&amp;"), "<", "&lt;"), ">", "&gt;"), "\"", "&quot;"), "'", "&#39;")
@@ -100,13 +100,35 @@ fn custom_kind(spec, scores) {
           fields: join(map(spec.fields, field_label), "、"), parts: join(map(spec.features, |f| FEATURE_JA[f]) + map(spec.widgets, |w| WIDGET_JA[w]), "・"), scores: scores}
 }
 
-# 型を選ぶ。
-#   1. 議題が「項目: A、B」の形か、項目を 3 つ以上読み取れた → 説明のとおりに組み立てる
-#   2. 一覧の型の手がかりの言葉が議題にある → いちばん点の高い型 (同点なら一覧で先のもの)
-#   3. 項目か部品 (タイマー・数取り・抽選) を 1 つでも読み取れた → 組み立てる
-#   4. 会議が決めた分野の型。どれも 0 点なら「記録」
-fn choose_kind(plan) {
-  scores := map(KINDS, |kd| score_kind(kd, plan.agenda, plan.domain))
+# ── 作れないもの: 要望にこの言葉があれば、その部分は作れないと、理由を付けて知らせる ──
+BLOCKED := [
+  {why: "外部のデータや通信が要る", words: ["天気", "ニュース", "株価", "為替", "乗換", "時刻表", "地図", "ナビ", "GPS", "位置情報", "翻訳", "ネット検索", "配信", "ストリーミング"]},
+  {why: "カメラや画像の処理が要る", words: ["カメラ", "写真", "動画", "撮影", "QR", "バーコード", "画像認識", "顔認証", "スキャン"]},
+  {why: "サーバーやほかの端末との通信が要る", words: ["ログイン", "アカウント", "会員登録", "同期", "クラウド", "オンライン", "対戦", "通知", "メール送信", "共有", "決済", "課金", "クレジット"]},
+  {why: "言語モデル (文章を理解して作る AI) が要る", words: ["AI", "人工知能", "チャットボット", "要約", "文章を作", "自動で返信", "対話"]},
+  {why: "用意した部品では作れない大きさ", words: ["3D", "作曲", "動画編集", "表計算", "ワープロ", "ブラウザ", "エミュレータ", "OS"]}
+]
+
+fn cannot_of(text) {
+  out := []
+  for row in BLOCKED {
+    for w in row.words {
+      if contains(text, w) { out <- {word: w, why: row.why} }
+    }
+  }
+  return out
+}
+
+# 要望の文を、つなぎの言葉で区切る (「A アプリと B アプリ」→ A アプリ / B アプリ)
+fn segments_of(text) {
+  t := str(text)
+  for c in ["と", "および", "及び", "かつ", "＋", "+", "＆", "&", "・", ",", "，", "。", "\n", "それから", "さらに", "加えて"] { t = replace(t, c, "、") }
+  return filter(map(split(t, "、"), |x| trim(x)), |x| len(x) > 0)
+}
+
+# いちばん点の高い型。同点なら一覧で先のもの。どれも 0 点なら、一覧の最後の「記録」
+fn best_kind(text, domain) {
+  scores := map(KINDS, |kd| score_kind(kd, text, domain))
   best := scores[len(scores) - 1]
   top := 0
   for s in scores {
@@ -116,12 +138,71 @@ fn choose_kind(plan) {
     }
   }
   best.scores = join(map(scores, |s| s.id + " " + str(s.score)), "、")
+  return best
+}
+
+fn part_data(k) { return {id: k.id, name: k.name, hits: k.hits, does: k.does, lacks: k.lacks} }
+
+# いくつかの型を 1 つのアプリにまとめる (型ごとに画面の切り替えのボタンが付く)
+fn suite_kind(parts, scores) {
+  hits := []
+  for p in parts { hits = hits + p.hits }
+  return {id: "suite", name: join(map(parts, |p| p.name), "・"), score: len(hits) * 2, hits: hits, by_domain: false,
+          does: join(map(parts, |p| "【" + p.name + "】" + p.does), "。"), lacks: join(map(parts, |p| "【" + p.name + "】" + p.lacks), "。"),
+          parts: map(parts, part_data), scores: scores}
+}
+
+# 型を選ぶ。
+#   1. 議題が「項目: A、B」の形か、項目を 3 つ以上読み取れた → 説明のとおりに組み立てる
+#   2. 一覧の型の手がかりの言葉が議題にある → その型。議題を「と」「、」などで区切って、区切りごとにいちばん点の高い型を選び、
+#      2 つ以上あれば 1 つのアプリにまとめる (4 つまで)
+#   3. 項目か部品 (タイマー・数取り・抽選) を 1 つでも読み取れた → 組み立てる
+#   4. 会議が決めた分野の型。どれも 0 点なら「記録」(fallback = true: 要望から作るものを読み取れなかった)
+# どの場合も、作れない言葉 (BLOCKED) が議題にあれば cannot に入れる。
+fn choose_kind(plan) {
+  best := best_kind(plan.agenda, plan.domain)
+  top := best.score
+  cannot := cannot_of(plan.agenda)
   spec := read_spec(plan.agenda)
   listed := spec.given >= 3 || (spec.explicit && spec.given >= 1)
   any := len(spec.fields) > 0 || len(spec.widgets) > 0
-  if listed || (top < 2 && any) { return custom_kind(spec, best.scores) }
-  return best
+  out := best
+  if listed || (top < 2 && any) {
+    out = custom_kind(spec, best.scores)
+  } else {
+    if top >= 2 {
+      parts := [best]
+      ids := [best.id]
+      for seg in segments_of(plan.agenda) {
+        b := best_kind(seg, "")
+        if b.score >= 2 && index_of(ids, b.id) < 0 && len(parts) < 4 {
+          parts <- b
+          ids <- b.id
+        }
+      }
+      # 議題に出てくる順に並べる
+      if len(parts) >= 2 {
+        ordered := []
+        for seg in segments_of(plan.agenda) {
+          b := best_kind(seg, "")
+          for p in parts {
+            if p.id == b.id && b.score >= 2 && index_of(map(ordered, |o| o.id), p.id) < 0 { ordered <- p }
+          }
+        }
+        for p in parts {
+          if index_of(map(ordered, |o| o.id), p.id) < 0 { ordered <- p }
+        }
+        out = suite_kind(ordered, best.scores)
+      }
+    }
+  }
+  out.cannot = cannot
+  out.fallback = top < 2 && any == false
+  return out
 }
+
+fn cannot_text(cannot) { return join(map(cannot, |c| "「" + c.word + "」(" + c.why + ")"), "、") }
+fn part_plan(p) { return {kind: p.id, name: p.name} }
 
 fn make_app(plan, key) {
   kind := choose_kind(plan)
@@ -136,8 +217,17 @@ fn make_app(plan, key) {
   # アプリが読むデータ。スクリプトの中に置くので、< は < にする
   deck := []
   if kind.id == "learn" { deck = DECK }
+  parts := []
+  if kind.id == "suite" {
+    parts = kind.parts
+    for p in parts {
+      if p.id == "learn" { deck = DECK }
+    }
+  }
   data := {key: key, title: title, kind: kind.id, kind_name: kind.name, deck: deck, features: map(plan.features, feature_data), later: later, entities: entities,
            milestones: map(plan.milestones, milestone_data), total_weeks: plan.total_weeks, team: plan.team}
+  data.report = {cannot: kind.cannot, fallback: kind.fallback}
+  if kind.id == "suite" { data.parts = map(parts, part_plan) }
   if kind.id == "custom" { data.spec = {fields: kind.spec.fields, features: kind.spec.features, widgets: kind.spec.widgets, group_by: kind.spec.group_by} }
   data_json := replace(json(data), "<", "\\u003c")
 
@@ -156,12 +246,24 @@ fn make_app(plan, key) {
   h <- "<main>"
   h <- "<h1>" + esc(title) + "</h1>"
   h <- "<p class='note'>" + esc(plan.value) + "。対象: " + esc(plan.target) + "。</p>"
+  if kind.id == "suite" {
+    h <- "<p class='note'>要望に " + str(len(parts)) + " つのアプリがあったので、BadaClaude が 1 つのアプリにまとめました。下のボタンで切り替えます: " + esc(join(map(parts, |p| p.name), "、")) + "。できること: " + esc(kind.does) + "。まだ無いもの: " + esc(kind.lacks) + "。</p>"
+  }
   if kind.id == "custom" {
     h <- "<p class='note'>BadaClaude が、機能の説明から読み取った部品で組み立てたアプリです (一覧の型ではありません)。読み取った項目: " + esc(kind.fields) + "。部品と集計: " + esc(kind.parts) + "。できること: " + esc(kind.does) + "。まだ無いもの: " + esc(kind.lacks) + "。</p>"
-  } else {
+  }
+  if kind.id != "custom" && kind.id != "suite" {
     h <- "<p class='note'>会議の決定から BadaClaude が Bada のプログラムで作った「" + esc(kind.name) + "」の型のアプリです。できること: " + esc(kind.does) + "。まだ無いもの: " + esc(kind.lacks) + "。</p>"
   }
-  h <- "<nav><button type='button' data-tab='main'>" + esc(kind.name) + "</button><button type='button' data-tab='features'>機能</button><button type='button' data-tab='plan'>日程</button><button type='button' data-tab='export'>書き出し</button></nav>"
+  if kind.fallback { h <- "<p class='note warn' id='fallback'>要望から、作るアプリを読み取れませんでした。どの企画にも使える「" + esc(kind.name) + "」の型にしてあります。要望どおりのアプリではありません。</p>" }
+  if len(kind.cannot) > 0 { h <- "<p class='note warn' id='cannot'>要望のうち、作れなかったもの: " + esc(cannot_text(kind.cannot)) + "。この部分は、アプリに入っていません。</p>" }
+  mains := "<button type='button' data-tab='main'>" + esc(kind.name) + "</button>"
+  if kind.id == "suite" {
+    bs := []
+    for p, pi in parts { bs <- "<button type='button' data-tab='main' data-part='" + str(pi) + "'>" + esc(p.name) + "</button>" }
+    mains = join(bs, "")
+  }
+  h <- "<nav>" + mains + "<button type='button' data-tab='features'>機能</button><button type='button' data-tab='plan'>日程</button><button type='button' data-tab='export'>書き出し</button></nav>"
 
   h <- "<section id='tab-main'>"
   h <- "<div id='main'></div>"
@@ -203,11 +305,22 @@ fn make_app(plan, key) {
   h <- "</main>"
   h <- "<script>"
   h <- "var PLAN = " + data_json + ";"
-  h <- KIND_JS[kind.id]
+  if kind.id == "suite" {
+    # 型ごとに関数で包んで、名前がぶつからないようにする。画面の枠は PARTS から、選んだ型の部品を呼ぶ
+    h <- "var PARTS = [];"
+    for p in parts {
+      h <- "(function () {"
+      h <- KIND_JS[p.id]
+      h <- "PARTS.push({ LOGIC: LOGIC, mount: mountMain, leave: typeof leaveMain === \"function\" ? leaveMain : null });"
+      h <- "})();"
+    }
+  } else {
+    h <- KIND_JS[kind.id]
+  }
   h <- APP_JS
   h <- "</script>"
   h <- "</body>"
   h <- "</html>"
   h <- ""
-  return {html: join(h, "\n"), version: MAKER_VERSION, kind: kind, screens: [kind.name, "機能", "日程", "書き出し"], entities: len(entities), features: len(names), later: len(later)}
+  return {html: join(h, "\n"), version: MAKER_VERSION, kind: kind, screens: split(kind.name, "・") + ["機能", "日程", "書き出し"], entities: len(entities), features: len(names), later: len(later)}
 }

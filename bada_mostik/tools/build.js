@@ -59,6 +59,9 @@ const PATCHES = [
   ['ZIP の SHA-256: " + d.sha256.slice(0, 16) + "…";', 'ZIP の SHA-256: " + d.sha256.slice(0, 16) + "… " + BadaMostikLink.kitNote(d.files);', 1],
   ['["論文 (LaTeX)", d.name + "-paper.tex", d.files["paper/paper.tex"], "text/plain;charset=utf-8"]].forEach(',
    '["論文 (LaTeX)", d.name + "-paper.tex", d.files["paper/paper.tex"], "text/plain;charset=utf-8"]].concat(BadaMostikLink.downloads(d)).forEach(', 1],
+  // 納品のたびに、成果物の欄の先頭に「作ったアプリ」の箱 (何が出来たか、作れなかったもの、その場で開くボタン) を出し、記録にも 1 行足す
+  ['delivery = d; $("deliv").hidden = false; var box = $("delivbtns"); box.textContent = "";',
+   'var fresh = !!d && (!delivery || delivery.sha256 !== d.sha256); delivery = d; $("deliv").hidden = false; var box = $("delivbtns"); box.textContent = "";\n    BadaMostikLink.present(d, $("deliv"), fresh ? function (t) { note("Mostik (橋)", "納品", t); } : null);', 1],
   ["議題を書いて Ctrl+Enter を押すと、企画・プランナー・アプリケーションエンジニアが会議を始めます。",
    "議題を書いて Ctrl+Enter を押すと、企画・プランナー・アプリケーションエンジニアが会議を始めます。決定すると、BadaClaude がアプリ本体を作り、BadaGPT・BadaClaude・未知事前エンジンが見積りを検算します。相談は /gpt・/claude・/prior、接続の状態は /mostik です。", 1],
   ['<dialog id="ai">\n  <b>生成 AI (外部の API キー) — エンジニアがアプリ本体を作るときに使う</b>',
