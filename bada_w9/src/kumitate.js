@@ -310,13 +310,14 @@ function kmThoughts(H, env, chunks, reps){
 }
 /* 受け手: 隠れ状態を一つずつ受け取り、橋 (または文字) で渡して読む。reps 回のうち多いものを採る。 */
 function kmReceive(H, env, states, reps, via){
-  var A = env.machines[env.from], out = [], votes = {};
+  var A = env.machines[env.from], out = [], votes = {}, sure = 0;
   states.forEach(function(v, i){
     A.h = { re: Float64Array.from(v.re), im: Float64Array.from(v.im) };
     var x = H.hashiInterpret("send " + env.from + " -> " + env.to + " via " + via + "\n" + env.to + ": head\n" + env.to + ": measure", { env: env }); if (x.error) throw new Error(x.error);
     var b = env.lastMeasure.bits; votes[b] = (votes[b] || 0) + 1;
-    if ((i + 1) % reps === 0){ var best = ""; for (var k in votes) if (!best || votes[k] > votes[best]) best = k; out.push(best); votes = {}; }
+    if ((i + 1) % reps === 0){ var best = ""; for (var k in votes) if (!best || votes[k] > votes[best]) best = k; out.push(best); if (votes[best] * 2 > reps) sure++; votes = {}; }
   });
+  out.agree = out.length ? sure / out.length : 0; /* 繰り返しの過半が同じ読みになったかけらの割合。途切れや雑音で崩れると下がる */
   return out;
 }
 
@@ -617,9 +618,11 @@ function kmStart(CFG, HASHI){
         var ch = kmTextChunks(msg.value, env.machines[env.from].n), w = kmWaveEncode(kmThoughts(HASHI, env, ch, p.reps)); held = ""; lastWave = w; plot(w); return w;
       }
       function readStates(st, how){
-        if (st.length % p.reps) st = st.slice(0, st.length - st.length % p.reps);
+        var odd = st.length % p.reps; if (odd) st = st.slice(0, st.length - odd);
         if (!st.length){ wsay("思念波の長さが合いません (このアプリは考えのかけらを " + p.reps + " 回ずつ送ります)", true); return false; }
-        got.textContent = kmChunksText(kmReceive(HASHI, env, st, p.reps, "bridge")) || "(空)"; draw(); wsay(how); return true;
+        var chunks = kmReceive(HASHI, env, st, p.reps, "bridge"); got.textContent = kmChunksText(chunks) || "(空)"; draw();
+        if (odd || chunks.agree < 0.8){ wsay("音が途中で途切れたか、雑音が大きかったようです (" + (st.length + odd) + " 波、繰り返しがそろったかけら " + Math.round(chunks.agree * 100) + "%)。上の読みは当てになりません。近づけて、もう一度流してください。", true); return false; }
+        wsay(how); return true;
       }
       function readWave(w, from){
         var st = kmWaveDecode(w, 1 << env.machines[env.from].n);
@@ -650,7 +653,7 @@ function kmStart(CFG, HASHI){
         if (!AC || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ wsay("この環境ではマイクを使えません。「思念波を書き出す」でファイルにして渡してください。", true); return; }
         function open(){
           navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } }).then(function(stream){
-            var ac = new AC(), src = ac.createMediaStreamSource(stream), proc = ac.createScriptProcessor(4096, 1, 1), w = 2 * Math.PI * KM_AIR.p1 * KM_AIR.f0 / ac.sampleRate, peak = 0, active = 0, quiet = 0;
+            var ac = new AC(), src = ac.createMediaStreamSource(stream), proc = ac.createScriptProcessor(8192, 1, 1), w = 2 * Math.PI * KM_AIR.p1 * KM_AIR.f0 / ac.sampleRate, peak = 0, active = 0, quiet = 0;
             mic = { ac: ac, src: src, proc: proc, stream: stream, chunks: [] }; micBtn.textContent = "聞き終わる";
             proc.onaudioprocess = function(e){
               if (!mic) return; var x = e.inputBuffer.getChannelData(0), re = 0, im = 0, len = 0; mic.chunks.forEach(function(c){ len += c.length; });
@@ -658,7 +661,7 @@ function kmStart(CFG, HASHI){
               for (var i = 0; i < x.length; i++){ re += x[i] * Math.cos(w * i); im += x[i] * Math.sin(w * i); }
               var mag = Math.hypot(re, im) / x.length; if (mag > peak) peak = mag;
               if (peak > 0.001 && mag > 0.4 * peak){ active++; quiet = 0; } else if (active >= 2) quiet++;
-              if ((active >= 2 && quiet >= 8) || len / ac.sampleRate > 120) micStop(true);
+              if ((active >= 2 && quiet >= 5) || len / ac.sampleRate > 120) micStop(true);
             };
             src.connect(proc); proc.connect(ac.destination);
             wsay("マイクで聞いています。送り手の端末で「スピーカーで流す」を押してください。流し終わると自動で読みます (止めるなら「聞き終わる」)。");
