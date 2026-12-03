@@ -203,6 +203,104 @@ async function shot(page, name){ if (SHOTS) await page.screenshot({ path: path.j
   await shot(page, "kikaku-bridge");
   await ctx.close();
 
+  console.log("── 要望どおりに組み立てたアプリ (全部の部品を画面で動かす)");
+  {
+    const fs = require("fs"), os = require("os"), vm = require("vm");
+    const { parts, hashiEngine, rtSource } = require("./build.js"), K = require("../src/kikaku.js");
+    const sb = {}; vm.createContext(sb); vm.runInContext(parts().engines, sb);
+    const d = new Date(), today = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    const md = ["# 企画書: 全部入り", "名前: 全部入り", "種類: compose", "英名: zenbu", "",
+      "## 画面: 家計", "- 記録: 日付:date, 品目, 金額:number, 済み:bool", "- 集計: 金額 を 月 ごと", "- グラフ: 金額 を 品目 ごと", "- カレンダー: 日付",
+      "## 画面: 計算", "- 計算「BMI」: 身長(cm), 体重(kg) => BMI = round(体重 / (身長/100)^2, 1) ; 判定 = if(BMI < 25, \"普通\", \"肥満\")", "- 電卓",
+      "## 画面: 時間", "- タイマー: 2秒, 1分", "- ストップウォッチ",
+      "## 画面: 数", "- カウンター: 来客, 電話", "- チェックリスト: 筆箱, ノート", "- メモ",
+      "## 画面: 学ぶ", "- クイズ:", "  - 1 + 1 は? | 2 | 3 | 11", "  - 日本の首都は? | 東京", "- カード: apple | りんご ; book | 本", "- サイコロ: 6", "- 説明: おわり", "- 橋", ""].join("\n");
+    const made = K.kkMake(K.kkReadPlan(md), K.KK_VOICES.gpt, { hashi: sb.W9_HASHI, hashiSrc: hashiEngine(), rtSrc: rtSource() });
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "w9km-")), file = path.join(dir, "index.html"); fs.writeFileSync(file, made.files["www/index.html"]);
+    ok("生成時の検査がすべて合格", made.facts.passed === made.facts.checks.length, made.facts.checks.filter((c) => !c.ok));
+    ctx = await browser.newContext({ viewport: { width: 800, height: 1280 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+    page = await ctx.newPage(); const kerr = []; page.on("pageerror", (e) => kerr.push(e.message));
+    await page.goto("file://" + file);
+    const tab = async (i) => { await page.locator(".tabs button").nth(i).click(); };
+    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+    ok("画面が 5 枚のタブになり、最初の 1 枚だけが出ている", (await page.locator(".tabs button").allTextContents()).join() === "家計,計算,時間,数,学ぶ" && (await page.$$eval(".pane", (e) => e.map((x) => x.hidden).join())) === "false,true,true,true,true");
+    const rec = page.locator(".part-record");
+    const addRec = async (date, item, yen) => { await rec.locator("input[type=date]").fill(date); await rec.locator("input[type=text]").fill(item); await rec.locator("input[type=number]").fill(yen); await rec.locator("button[type=submit]").click(); };
+    await addRec(today, "本", "1800"); await addRec(today, "茶", "200"); await addRec("2020-01-05", "本", "500");
+    ok("記録: 3 件、合計 2500", /^3 件 ・ 金額 の合計 2500/.test(await rec.locator(".cnt").textContent()), await rec.locator(".cnt").textContent());
+    ok("集計: 月ごとの表と合計の行", (await page.locator(".part-agg tbody tr").allTextContents()).join("|") === "2020-015001|" + today.slice(0, 7) + "20002|合計25003", (await page.locator(".part-agg tbody tr").allTextContents()).join("|"));
+    ok("グラフ: 品目ごとの棒 (本 2300、茶 200)", (await page.locator(".part-chart .chart").getAttribute("aria-label")) === "本 2300、茶 200" && (await page.$$eval(".part-chart .bar-fill", (e) => e.map((x) => Math.round(parseFloat(x.style.width))).join())) === "100,9");
+    ok("カレンダー: 今日の枠に 2 件", (await page.locator(".part-cal .d.today small").textContent()) === "2 件");
+    await page.locator(".part-cal .d.today").click();
+    ok("カレンダー: 日を押すとその日の記録が出る", (await page.locator(".part-cal .day-list .item").allTextContents()).join("|") === "品目 本 ・ 金額 1800|品目 茶 ・ 金額 200", await page.locator(".part-cal .day-list").textContent());
+    await rec.locator("button.del").first().click();
+    ok("記録を消すと、集計・グラフ・カレンダーも変わる", /合計7002$/.test((await page.locator(".part-agg tbody tr").allTextContents()).join("")) && (await page.locator(".part-cal .d.today small").textContent()) === "1 件");
+    await shot(page, "compose-kakei");
+    await tab(1);
+    const calc = page.locator(".part-calc");
+    ok("計算: 入力が空のあいだは —", (await calc.locator(".out strong").allTextContents()).join() === "—,—");
+    await calc.locator("input").nth(0).fill("170"); await calc.locator("input").nth(1).fill("65");
+    ok("計算: 170cm・65kg → BMI 22.5・普通", (await calc.locator(".out strong").allTextContents()).join() === "22.5,普通", await calc.locator(".outs").textContent());
+    await calc.locator("input").nth(1).fill("80"); ok("計算: 打ち直すとすぐ変わる (27.7・肥満)", (await calc.locator(".out strong").allTextContents()).join() === "27.7,肥満");
+    await page.locator(".part-dentaku input").fill("(1200 + 800) × 1.1"); await page.locator(".part-dentaku input").press("Enter");
+    ok("電卓: (1200 + 800) × 1.1 = 2200", (await page.locator(".part-dentaku .big").textContent()) === "2200" && /= 2200$/.test(await page.locator(".part-dentaku .hist .item").first().textContent()));
+    await page.locator(".part-dentaku input").fill("alert(1)"); await page.locator(".part-dentaku input").press("Enter");
+    ok("電卓: 式でないものは実行せず、誤りを言う", /関数「alert」はありません/.test(await page.locator(".part-dentaku .big").textContent()));
+    await shot(page, "compose-keisan");
+    await tab(2);
+    const tm = page.locator(".part-timer");
+    ok("タイマー: 最初の時間 00:02", (await tm.locator(".clock").textContent()) === "00:02");
+    await tm.getByText("始める").click(); await page.waitForFunction(() => /時間です/.test(document.querySelector(".part-timer .note").textContent), null, { timeout: 6000 });
+    ok("タイマー: 数え終わると 00:00 と「時間です」", (await tm.locator(".clock").textContent()) === "00:00");
+    await tm.getByText("01:00").click(); ok("タイマー: 別の時間に切り替える", (await tm.locator(".clock").textContent()) === "01:00");
+    const sw = page.locator(".part-stopwatch"); await sw.getByText("始める").click(); await page.waitForTimeout(450); await sw.getByText("ラップ").click(); await sw.getByText("止める").click();
+    ok("ストップウォッチ: 計って止め、ラップが残る", /^00:00\.[4-9]$/.test(await sw.locator(".clock").textContent()) && (await sw.locator(".hist .item").count()) === 1, await sw.locator(".clock").textContent());
+    await tab(3);
+    const cn = page.locator(".part-counter .count").first(); await cn.locator("button").nth(1).click(); await cn.locator("button").nth(1).click(); await cn.locator("button").nth(1).click(); await cn.locator("button").nth(0).click();
+    await page.locator(".part-check input").first().check(); await page.locator(".part-memo textarea").fill("牛乳を買う");
+    ok("カウンター (＋3 −1 = 2) とチェックリスト (1 / 2)", (await cn.locator("strong").textContent()) === "2" && /^1 \/ 2/.test(await page.locator(".part-check .cnt").textContent()));
+    await page.reload();
+    ok("閉じて開き直しても残る (開いていた画面・数・印・メモ・記録)", (await page.$$eval(".pane", (e) => e.map((x) => x.hidden).join())) === "true,true,true,false,true" && (await page.locator(".part-counter .count strong").first().textContent()) === "2" && (await page.locator(".part-check input").first().isChecked()) && (await page.locator(".part-memo textarea").inputValue()) === "牛乳を買う" && (await page.$$eval(".part-record tbody tr", (e) => e.length)) === 2);
+    await shot(page, "compose-kazu");
+    await tab(4);
+    const qz = page.locator(".part-quiz");
+    for (let i = 0; i < 2; i++){
+      const q = await qz.locator(".q").textContent();
+      if (/首都/.test(q)){ await qz.locator("input[type=text]").fill("東京"); await qz.getByText("答える").click(); } else await qz.locator(".choice", { hasText: /^2$/ }).click();
+      await qz.locator("button:not(.sub):not([hidden])").last().click();
+    }
+    ok("クイズ: 選択式と記述式に答えて 2 / 2 問 正解", /2 \/ 2 問 正解/.test(await qz.locator(".big").textContent()), await qz.textContent());
+    await qz.getByText("もう一度").click(); const q2 = await qz.locator(".q").textContent();
+    if (/首都/.test(q2)){ await qz.locator("input[type=text]").fill("大阪"); await qz.getByText("答える").click(); } else await qz.locator(".choice", { hasText: /^3$/ }).click();
+    ok("クイズ: まちがえると正解を教える", /ちがいます。正解は「(東京|2)」/.test(await qz.locator(".note").textContent()), await qz.locator(".note").textContent());
+    const fc = page.locator(".part-card .flash"); const front = await fc.textContent(); await fc.click();
+    ok("カード: 押すと裏が出る", front === "apple" && (await fc.textContent()) === "りんご");
+    await page.locator(".part-lot").getByText("振る").click();
+    ok("サイコロ: 1〜6 が出る", /^[1-6]$/.test(await page.locator(".part-lot .big").textContent()));
+    await page.locator(".part-bridge button").first().click();
+    await page.waitForFunction(() => document.querySelector(".part-bridge pre").textContent.indexOf("task bv") >= 0, null, { timeout: 30000 });
+    ok("橋: 部品として入れても橋が思考を渡す", /橋 (0\.9\d+|1\.000)\s+\(当て推量/.test(await page.locator(".part-bridge pre").textContent()));
+    await shot(page, "compose-manabu");
+    ok("組み立てたアプリに実行時の誤りが無い", kerr.length === 0, kerr);
+    await ctx.close();
+    ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+    page = await ctx.newPage(); await page.goto("file://" + file);
+    let wide = [];
+    for (let i = 0; i < 5; i++){ await page.locator(".tabs button").nth(i).click(); if (!(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))) wide.push(i); }
+    ok("小さい画面 (360×740) でも、どの画面も横にはみ出さない", wide.length === 0, wide);
+    await shot(page, "compose-small");
+    await ctx.close();
+    /* Bada w9 の中で: 企画文 → 作る → 窓で開く */
+    ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    page = await ctx.newPage(); await page.goto(URL_); await page.waitForTimeout(600);
+    await page.keyboard.type("clear; bada-gpt make 体重を記録してグラフで見たい。BMIも計算したい。ログインもほしい && open kikaku/karada"); await page.keyboard.press("Enter");
+    const kh = await page.waitForSelector('iframe.w9-frame[title="index.html"]', { timeout: 20000 }); const kf = await kh.contentFrame(); await kf.waitForLoadState("load");
+    ok("bada-gpt make: 要望を画面に直し、作れない要望を知らせる", /［体の記録］記録 ［グラフ］グラフ ［BMI］計算/.test(await page.$$eval(".w9-win .t-out", (e) => e.map((x) => x.innerText).join("\n"))) && /✗ ログイン・利用者の認証/.test(await page.$$eval(".w9-win .t-out", (e) => e.map((x) => x.innerText).join("\n"))), (await page.$$eval(".w9-win .t-out", (e) => e.map((x) => x.innerText).join("\n"))).slice(-500));
+    ok("できたアプリが窓で開き、タブが要望どおり", (await kf.locator(".tabs button").allTextContents()).join() === "体の記録,グラフ,BMI");
+    await shot(page, "compose-in-w9");
+    await ctx.close();
+  }
+
   await browser.close();
   console.log("\n" + pass + " passed, " + fail + " failed");
   process.exit(fail ? 1 : 0);

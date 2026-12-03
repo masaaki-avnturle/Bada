@@ -137,10 +137,11 @@ function w9Programs(eng){
     "  " + v.cmd + " make [DIR]       plan.md から アプリ + APK・EXE・Ubuntu のビルド一式 + 論文 を作る",
     "  " + v.cmd + " make 企画文…     企画書を作って、そのまま全部作る",
     "  " + v.cmd + " paper [DIR]      論文だけ作り直す",
+    "  " + v.cmd + " make --parts     企画書に書ける部品の一覧 (画面と部品は plan.md の行を足す・直すだけで変えられる)",
     "  できたもの:  open DIR/www/index.html (アプリ)   open DIR/paper.html (論文)   zip DIR (一式を保存)",
     "  APK・EXE・AppImage・deb の実体は、一式を GitHub に置くと Actions が作る (DIR/README.md に手順)",
     ""].join("\n"); };
-  function kkEnv(){ return { hashi: H, hashiSrc: eng.hashiSrc, tokens: G ? G.gptTokenize : null }; }
+  function kkEnv(){ return { hashi: H, hashiSrc: eng.hashiSrc, rtSrc: eng.rtSrc, tokens: G ? G.gptTokenize : null }; }
   function kkDir(ctx, arg){
     var d = ctx.path(arg || ".");
     return ctx.fs.isDir(d) && ctx.fs.isFile(d + "/plan.md") ? d : null;
@@ -151,9 +152,21 @@ function w9Programs(eng){
     ctx.fs.mkdir(dir, true); ctx.fs.write(dir + "/plan.md", K.kkPlanMd(plan, v));
     ctx.out(gold(v.name + " の企画書") + "  " + dir + "/plan.md\n");
     ctx.out("  名前 " + plan.name + "   種類 " + plan.kind + (plan.fields ? "   項目 " + plan.fields.map(function(f){ return f.label + ":" + f.type; }).join(", ") : "") + "\n");
+    kkShape(plan, ctx, "  ");
     plan.notes.read.forEach(function(s){ ctx.out(dim("  読み取った: " + s) + "\n"); });
     plan.notes.assumed.forEach(function(s){ ctx.out(dim("  置いた前提: " + s) + "\n"); });
+    kkUnbuilt(plan.unbuilt, ctx, "  ");
     return dir;
+  }
+  function kkShape(plan, ctx, ind){ (plan.screens || []).forEach(function(sc){ ctx.out(ind + "画面「" + sc.title + "」 " + sc.parts.map(function(x){ return K.KM_PARTS[x.type][0] + (x.arg ? " (" + (x.arg.length > 40 ? x.arg.slice(0, 40) + "…" : x.arg) + ")" : ""); }).join(" ／ ") + "\n"); }); }
+  function kkUnbuilt(un, ctx, ind){ if (un && un.length){ ctx.out(ind + "\x1b[33m作れなかった要望\x1b[0m (アプリには入っていません):\n"); un.forEach(function(u){ ctx.out(ind + "  ✗ " + u + "\n"); }); } }
+  function kkPartsHelp(ctx){
+    ctx.out(gold("企画書に書ける部品") + "  — plan.md の「## 画面: 題」の下に「- 部品: 引数」を並べる\n");
+    Object.keys(K.KM_PARTS).forEach(function(k){ var d = K.KM_PARTS[k]; ctx.out("  - " + d[0] + (d[2] ? ": " + d[2] : "") + "\n" + dim("        " + d[1]) + "\n"); });
+    ctx.out("  - サイコロ: 6\n" + dim("        1 から 6 の中から一つ出す") + "\n");
+    ctx.out("式に使えるもの:  + - * / % ^ ( )  < > <= >= == !=  && ||  if(条件, 真, 偽)  round floor ceil abs sqrt min max\n");
+    ctx.out(dim("作れないもの: 通信 (サーバ・同期・共有)、ログイン、カメラ、位置情報、通知、決済、AI による認識・生成、ゲーム・動画・音声。要望にあれば「作れなかった要望」として知らせます。") + "\n");
+    return 0;
   }
   function kkWrite(ctx, dir, files, only){
     var n = 0;
@@ -171,6 +184,8 @@ function w9Programs(eng){
     if (!paperOnly) ctx.out("  アプリ        open " + short + "/www/index.html\n  ビルド一式    cordova/config.xml (APK)  electron/ (EXE・AppImage・deb)  .github/workflows/build.yml\n");
     ctx.out("  論文          open " + short + "/paper.html     (paper.md / paper.tex もあります)\n");
     if (!paperOnly) ctx.out("  一式を保存    zip " + short + "\n" + dim("  APK・EXE・Ubuntu アプリの実体は、この一式を GitHub に置くと Actions が作ります (" + short + "/README.md)。") + "\n");
+    if (!paperOnly) kkUnbuilt(r.unbuilt, ctx, "  ");
+    if (!paperOnly && plan.kind === "compose") ctx.out(dim("  画面や部品を変えるには:  vim " + short + "/plan.md  →  " + v.cmd + " make " + short + "   (部品の一覧は " + v.cmd + " make --parts)") + "\n");
     if (!plan.author) ctx.out(dim("  論文の著者が空欄です。plan.md の 作者: に書いて " + v.cmd + " paper " + short + " で作り直せます。") + "\n");
     return r.facts.passed === r.facts.checks.length ? 0 : 1;
   }
@@ -179,6 +194,7 @@ function w9Programs(eng){
     if (a[0] !== "plan" && a[0] !== "make" && a[0] !== "paper") return null;
     if (!K){ ctx.err(v.cmd + ": 企画の機能が組み込まれていません"); return 2; }
     var rest = a.slice(1), dir;
+    if (a[0] === "make" && rest[0] === "--parts") return kkPartsHelp(ctx);
     if (a[0] === "plan"){
       if (!rest.length){ ctx.err("使い方: " + v.cmd + " plan 企画文…"); return 2; }
       dir = kkPlan(v, rest.join(" "), ctx); if (!dir) return 1;
@@ -200,7 +216,8 @@ function w9Programs(eng){
     var r = kikaku(v, a, ctx); if (r != null) return r;
     function read(text){
       var plan = K.kkParse(text);
-      ctx.out(dim("① 読む  ") + "「" + plan.name + "」— " + (plan.kind === "bridge" ? "二台の機械の間に橋を架ける実験のアプリ" : "記録を付けるアプリ (" + plan.fields.map(function(f){ return f.label; }).join("・") + ")") + "\n");
+      ctx.out(dim("① 読む  ") + "「" + plan.name + "」— " + (plan.kind === "bridge" ? "二台の機械の間に橋を架ける実験のアプリ" : plan.kind === "compose" ? "画面 " + plan.screens.length + " 枚を組み立てるアプリ" : "記録を付けるアプリ (" + plan.fields.map(function(f){ return f.label; }).join("・") + ")") + "\n");
+      kkShape(plan, ctx, "   "); kkUnbuilt(plan.unbuilt, ctx, "   ");
       plan.notes.read.forEach(function(s){ ctx.out(dim("   読み取った: " + s) + "\n"); });
       ctx.out(dim("② 前提と不明点") + "\n"); plan.notes.assumed.forEach(function(s){ ctx.out(dim("   " + s) + "\n"); });
       ctx.out("この読みでよければ:  bada-claude make " + text + "\n直してから作るなら:  bada-claude plan " + text + "\n");

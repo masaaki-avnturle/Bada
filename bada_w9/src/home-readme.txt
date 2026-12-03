@@ -7,8 +7,15 @@ Bada w9 — 画面は w9wm、端末は mlterm 風、シェルは bash 互換
   bash bada/demo.sh           bash から動かす見本
   bada-gpt                    BadaGPT と話す
 
-企画から製品まで (BadaGPT / BadaClaude):
+企画から製品まで (BadaGPT / BadaClaude) — 要望に書いたものが、そのまま画面になる:
+  bada-gpt make 体重を記録してグラフで見たい。BMIも計算したい。3分のタイマーも
+  bada-gpt make 「漢字ドリル」クイズ。山の読みは? | やま | かわ ; 川の読みは? | かわ | やま
+  bada-gpt make 式: 面積 = 縦 * 横。カウンター: 来客, 電話。メモ帳も
   bada-gpt make 家計簿アプリ。項目: 日付:date, 品目, 金額:number
+  bada-gpt make --parts       使える部品の一覧 (記録 集計 グラフ カレンダー 計算 電卓 タイマー
+                              ストップウォッチ カウンター チェックリスト メモ クイズ カード 抽選 説明 橋)
+      画面や部品を変える: vim kikaku/<英名>/plan.md の「## 画面: 題」「- 部品: 引数」を
+      足す・直す → bada-gpt make kikaku/<英名>
   bada-claude make 「橋の実験」機械どうしが文字なしで交信する
       → ~/kikaku/<英名>/ に アプリ・APK/EXE/Ubuntu のビルド一式・論文
   bada-gpt plan 企画文        企画書だけ作る → vim で直す → bada-gpt make DIR

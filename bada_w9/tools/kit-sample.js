@@ -5,13 +5,13 @@
  * BadaGPT / BadaClaude が出すビルド一式が本当に通ることを確かめる。 */
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm");
-const { parts, hashiEngine } = require("./build.js");
+const { parts, hashiEngine, rtSource } = require("./build.js");
 const K = require("../src/kikaku.js");
 const out = process.argv[2], who = process.argv[3] || "gpt", text = process.argv.slice(4).join(" ") || "読書記録を付けるアプリ。学生向け。項目: 題名, 著者, 評価:number, 読了:bool, 感想:text";
 if (!out || !K.KK_VOICES[who]){ console.error("使い方: kit-sample.js OUT_DIR [gpt|claude] [企画文…]"); process.exit(2); }
 const sb = {}; vm.createContext(sb); vm.runInContext(parts().engines, sb);
 const voice = K.KK_VOICES[who], plan0 = K.kkParse(text), md = K.kkPlanMd(plan0, voice), plan = K.kkReadPlan(md);
-const r = K.kkMake(plan, voice, { hashi: sb.W9_HASHI, hashiSrc: hashiEngine(), tokens: sb.W9_GPT.gptTokenize });
+const r = K.kkMake(plan, voice, { hashi: sb.W9_HASHI, hashiSrc: hashiEngine(), rtSrc: rtSource(), tokens: sb.W9_GPT.gptTokenize });
 const files = Object.assign({ "plan.md": md }, r.files);
 Object.keys(files).forEach((rel) => { const p = path.join(out, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, files[rel]); });
 fs.writeFileSync(path.join(out, "..", path.basename(out) + ".zip"), Buffer.from(K.kkZip(files)));

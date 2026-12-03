@@ -277,9 +277,14 @@ jobs:
           ls -la out electron/dist
       - name: Also generate the BadaClaude sample (bridge) and check it
         run: node bada_w9/tools/kit-sample.js "$RUNNER_TEMP/kit/hashi" claude "「橋の実験」Mostik 型の橋で機械どうしが文字なしで交信する"
+      - name: Also generate a request-driven sample (compose kind, screens and parts read from the request)
+        run: node bada_w9/tools/kit-sample.js "$RUNNER_TEMP/kit/karada" gpt "体重を記録してグラフとカレンダーで見たい。BMIも計算したい。3分のタイマーも。ログインと通知もほしい"
       - name: Collect sample outputs
         run: |
           mkdir -p sample
+          cp "$RUNNER_TEMP/kit/karada.zip" sample/sample-kikaku-karada-compose-BadaGPT.zip
+          cp "$RUNNER_TEMP/kit/karada/www/index.html" sample/sample-app-karada-compose.html
+          cp "$RUNNER_TEMP/kit/karada/paper.html" sample/sample-paper-karada-compose-BadaGPT.html
           cp "$RUNNER_TEMP"/kit/dokusho/out/*.apk sample/sample-kikaku-dokusho-debug.apk
           for f in "$RUNNER_TEMP"/kit/dokusho/electron/dist/*.AppImage "$RUNNER_TEMP"/kit/dokusho/electron/dist/*.deb; do cp "$f" "sample/sample-$(basename "$f")"; done
           cp "$RUNNER_TEMP/kit/dokusho.zip" sample/sample-kikaku-dokusho-BadaGPT.zip

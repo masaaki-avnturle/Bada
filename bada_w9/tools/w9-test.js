@@ -4,14 +4,14 @@
  * 画面 (w9wm / 端末) は tools/ui-test.js がブラウザで検査する。 */
 "use strict";
 const vm = require("vm"), path = require("path");
-const { parts, build, hashiEngine } = require("./build.js");
+const { parts, build, hashiEngine, rtSource } = require("./build.js");
 const K = require("../src/kikaku.js");
 const { w9Vfs, w9Shell, w9Parse } = require("../src/shell.js");
 const { w9Programs } = require("../src/programs.js");
 
 const p = parts(), sb = {};
 vm.createContext(sb); vm.runInContext(p.bada, sb); vm.runInContext(p.engines, sb);
-const engines = { hashi: sb.W9_HASHI, hashiSrc: hashiEngine(), gpt: sb.W9_GPT, bada: sb.BadaLang, kk: K };
+const engines = { hashi: sb.W9_HASHI, hashiSrc: hashiEngine(), rtSrc: rtSource(), gpt: sb.W9_GPT, bada: sb.BadaLang, kk: K };
 const strip = (s) => s.replace(/\u001b\[[0-9;]*m/g, "");
 
 function world(store){
@@ -154,6 +154,43 @@ function ok(name, cond, detail){ if (cond){ pass++; console.log("  ✓ " + name)
   ok("消した種ファイルは戻るが、書き換えたものは上書きしない", /README\.txt/.test(r.out));
   const c = world({ getItem: () => { throw new Error("no"); }, setItem: () => { throw new Error("no"); } }); r = await c.run("echo ok > q && cat q");
   ok("保存先が使えなくても動く", r.out === "ok\n", r);
+
+  console.log("── 企画 → 要望どおりのアプリ (画面と部品の組み立て)");
+  const env = { hashi: sb.W9_HASHI, hashiSrc: hashiEngine(), rtSrc: rtSource() }, V = K.KK_VOICES.gpt;
+  const mk = (text) => { const p0 = K.kkParse(text), md = K.kkPlanMd(p0, V), plan = K.kkReadPlan(md); return { p0, md, plan, r: K.kkMake(plan, V, env) }; };
+  const types = (plan) => plan.screens.map((s) => s.parts.map((x) => x.type).join("+")).join(" ");
+  let c1 = mk("体重を記録してグラフとカレンダーで見たい。BMIも計算したい。3分のタイマーも。ログインと通知もほしい");
+  ok("要望の五つが、そのまま五つの画面になる", c1.plan.kind === "compose" && types(c1.plan) === "record chart cal calc timer" && c1.plan.slug === "karada", types(c1.plan));
+  ok("作れない要望は黙って落とさず、企画書・手順・README に書く", c1.plan.unbuilt.length === 2 && /## 作れなかった要望/.test(c1.md) && /ログイン/.test(c1.r.files["README.md"]) && c1.r.steps.some((x) => /作れなかった要望 2 件/.test(x[1])), c1.plan.unbuilt);
+  ok("検査は実際に動かした結果 (BMI 170cm・65kg → 22.5、普通体重)", c1.r.facts.passed === c1.r.facts.checks.length && c1.r.facts.rows.some((x) => /BMI \(/.test(x[0]) && x[1] === "22.5") && c1.r.facts.rows.some((x) => x[1] === "普通体重"), c1.r.facts.rows);
+  ok("アプリは一枚で、実行部と画面の定義を内に持つ", /kmStart\(CFG, HASHI\)/.test(c1.r.files["www/index.html"]) && /"type":"chart"/.test(c1.r.files["www/index.html"]) && !/https?:\/\//.test(c1.r.files["www/index.html"]));
+  ok("論文に画面と部品の表・作れなかった要望が載る", /\| 画面 \| 部品 \| 役割 \|/.test(c1.r.files["paper.md"]) && /作れなかった/.test(c1.r.files["paper.md"]) && /カレンダー/.test(c1.r.files["paper.md"]), c1.r.files["paper.md"].slice(0, 300));
+  let c2 = mk("「漢字ドリル」小学生向けのクイズ。山の読みは? | やま | かわ | うみ ; 川の読みは? | かわ | やま ; 割り勘の計算とおみくじとチェックリスト: 筆箱, ノート も付ける");
+  ok("クイズの問題・チェックリストの項目を企画文から読む (余計な記録帳は付けない)", types(c2.plan) === "calc check quiz lot" && c2.plan.name === "漢字ドリル" && c2.plan.users === "小学生" && c2.r.facts.cfg.screens[2].parts[0].items.length === 2 && c2.r.facts.cfg.screens[1].parts[0].items.join() === "筆箱,ノート", [types(c2.plan), c2.plan.users, JSON.stringify(c2.r.facts.cfg.screens[1])]);
+  let c3 = mk("式: 面積 = 縦 * 横 ; 周 = 2 * (縦 + 横)。カウンター: 来客, 電話。ストップウォッチとメモ帳と単語帳とサイコロ");
+  ok("式を書くと、出てくる名前が入力欄になる", types(c3.plan) === "calc stopwatch counter memo card lot" && c3.r.facts.cfg.screens[0].parts[0].inputs.map((x) => x.name).join() === "縦,横" && c3.r.facts.passed === c3.r.facts.checks.length, types(c3.plan));
+  ok("家計簿 + 月ごとの集計とグラフ", (function(){ const c = mk("家計簿。月ごとに集計してグラフでも見たい"); return types(c.plan) === "record agg chart" && c.plan.screens[1].parts[0].arg === "金額 を 月 ごと" && c.r.facts.passed === c.r.facts.checks.length; })());
+  ok("ポモドーロ → 25 分と 5 分のタイマー", (function(){ const c = mk("ポモドーロのタイマー"); return c.plan.slug === "timer" && c.r.facts.cfg.screens[0].parts[0].secs.join() === "1500,300"; })());
+  ok("記録だけの企画は record、橋だけの企画は bridge のまま", K.kkParse("読書記録を付けるアプリ").kind === "record" && K.kkParse("「橋の実験」機械どうしが文字なしで交信する").kind === "bridge" && K.kkParse("日本の首都のクイズ").kind === "compose");
+  /* 企画書を書き換えて、画面と部品を足す */
+  r = await w.run("bada-claude make BMIを計算するアプリ"); ok("bada-claude make (compose)", r.st === 0 && w.fs.isFile("/home/bada/kikaku/bmi/www/index.html") && /画面や部品を変えるには/.test(r.out), r.out);
+  const bmiPlan = w.fs.read("/home/bada/kikaku/bmi/plan.md");
+  w.fs.write("/home/bada/kikaku/bmi/plan.md", bmiPlan.replace("## 企画の原文", "## 画面: 歩いた日\n\n- 記録: 日付:date, 歩数:number\n- 集計: 歩数 を 月 ごと\n- 説明: 歩いた日に書く。\n\n## 画面: 道具\n\n- サイコロ: 12\n- 橋\n\n## 企画の原文"));
+  r = await w.run("bada-claude make kikaku/bmi");
+  ok("plan.md に画面と部品の行を足すと、そのとおりに作り直す", r.st === 0 && (function(){ const h = w.fs.read("/home/bada/kikaku/bmi/www/index.html"), cfg = JSON.parse(h.match(/var CFG = (.*);\n/)[1]); return cfg.screens.map((s) => s.title + ":" + s.parts.map((x) => x.type).join("+")).join(" ") === "BMI:calc 歩いた日:record+agg+text 道具:lot+bridge" && cfg.screens[2].parts[0].items.length === 12 && /hashiInterpret/.test(h); })(), r.out);
+  const bad = async (from, to) => { w.fs.write("/home/bada/kikaku/bmi/plan.md", bmiPlan.replace(from, to)); return w.run("bada-claude make kikaku/bmi"); };
+  r = await bad("## 企画の原文", "## 画面: x\n\n- 魔法: 何でも\n\n## 企画の原文"); ok("無い部品は、使える部品を挙げて断る", r.st === 1 && /部品「魔法」はありません/.test(r.out) && /チェックリスト/.test(r.out), r);
+  r = await bad("round(体重 / (身長/100)^2, 1) ;", "round(体重 / (身長/100)^2, 1 ;"); ok("式の誤りは場所を言って断る", r.st === 1 && /BMI の式/.test(r.out), r);
+  r = await bad("round(体重 / (身長/100)^2, 1) ;", "round(体重 / 胴回り, 1) ;"); ok("入力に無い名前を式で使うと断る", r.st === 1 && /「胴回り」は、入力にも前の出力にもありません/.test(r.out), r);
+  r = await bad("## 企画の原文", "## 画面: x\n\n- グラフ: 金額 を 月 ごと\n\n## 企画の原文"); ok("合う記録の無いグラフは理由を言って断る", r.st === 1 && /合う記録がありません/.test(r.out), r);
+  r = await w.run("bada-gpt make --parts"); ok("make --parts が部品の一覧を出す", r.st === 0 && /- 計算: /.test(r.out) && /作れないもの/.test(r.out), r.out);
+  /* 式の中核 */
+  const C = (function(){ const c = {}; vm.createContext(c); vm.runInContext(rtSource().split("/* ── 画面 ──")[0] + "\nthis.ev = function(s, v){ return kmEval(kmParseExpr(s), v || {}); }; this.fmt = kmFmt; this.dur = kmDur; this.group = kmGroup;", c); return c; })();
+  const thrown = (f) => { try { f(); return ""; } catch (e){ return e.message; } };
+  ok("式: 優先順位・べき乗・単項マイナス・全角", C.ev("1 + 2 * 3") === 7 && C.ev("2 ^ 3 ^ 2") === 512 && C.ev("-2 ^ 2") === -4 && C.ev("（１０ ＋ ２）× ３ ÷ ４") === 9 && C.ev("10 % 4") === 2);
+  ok("式: 比較・if・文字列・関数", C.ev('if(点 >= 60 && 点 <= 100, "合格", "不合格")', { 点: 60 }) === "合格" && C.ev("round(10 / 3, 2)") === 3.33 && C.ev('"計 " + 3') === "計 3" && C.ev("max(1, 5, 3) + sqrt(16)") === 9);
+  ok("式: 知らない名前・関数・JavaScript は実行しない", /分かりません/.test(thrown(() => C.ev("constructor"))) && /関数「alert」はありません/.test(thrown(() => C.ev("alert(1)"))) && /式を読めません/.test(thrown(() => C.ev("a = 1", { a: 1 }))) && /式を読めません/.test(thrown(() => C.ev("1; 2"))));
+  ok("時間の読み取りと集計", C.dur("1時間5分") === 3900 && C.dur("90秒") === 90 && C.dur("25") === 1500 && JSON.stringify(C.group([{ d: "2026-01-03", v: 2 }, { d: "2026-02-01", v: 5 }, { d: "2026-01-20", v: 1 }], "v", { key: "d", unit: "month" }).map((g) => [g.k, g.v, g.n])) === '[["2026-01",3,2],["2026-02",5,1]]');
 
   console.log("── 組み立て");
   const html = build();

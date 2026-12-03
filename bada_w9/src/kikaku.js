@@ -29,11 +29,17 @@ var KK_TYPES = { string: "文字", text: "長い文章", number: "数", date: "�
 var KK_PRESETS = [
   { re: /todo|やること|タスク|課題/i, name: "やることリスト", slug: "todo", fields: "やること:string, 期限:date, 済み:bool" },
   { re: /家計|支出|出費|お金|会計/, name: "家計簿", slug: "kakeibo", fields: "日付:date, 品目:string, 金額:number, メモ:text" },
-  { re: /読書|本|蔵書|書籍/, name: "読書記録", slug: "dokusho", fields: "題名:string, 著者:string, 評価:number, 読了:bool, 感想:text" },
+  { re: /読書|蔵書|書籍|本棚|本の(?:記録|管理|感想)|読んだ本/, name: "読書記録", slug: "dokusho", fields: "題名:string, 著者:string, 評価:number, 読了:bool, 感想:text" },
   { re: /実験|観測|測定|計測/, name: "実験ノート", slug: "jikken", fields: "日付:date, 条件:string, 測定値:number, 所見:text" },
   { re: /顧客|名簿|連絡先|住所録|会員/, name: "名簿", slug: "meibo", fields: "名前:string, 連絡先:string, メモ:text" },
   { re: /在庫|備品|部品/, name: "在庫表", slug: "zaiko", fields: "品名:string, 数量:number, 置き場所:string" },
-  { re: /日記|日誌|記録|メモ|ノート/, name: "記録帳", slug: "kiroku", fields: "日付:date, 題:string, 本文:text" }
+  { re: /体重|健康|血圧|体温/, name: "体の記録", slug: "karada", fields: "日付:date, 体重:number, メモ:text" },
+  { re: /運動|筋トレ|トレーニング|ランニング/, name: "運動の記録", slug: "undo", fields: "日付:date, 種目:string, 回数:number" },
+  { re: /勉強|学習|自習/, name: "学習の記録", slug: "gakushu", fields: "日付:date, 科目:string, 時間:number, メモ:text" },
+  { re: /予定|スケジュール/, name: "予定表", slug: "yotei", fields: "日付:date, 予定:string, 済み:bool" },
+  { re: /食事|献立|カロリー/, name: "食事の記録", slug: "shokuji", fields: "日付:date, 食事:string, カロリー:number" },
+  { re: /売上|売り上げ|販売/, name: "売上表", slug: "uriage", fields: "日付:date, 品目:string, 金額:number" },
+  { re: /日記|日誌|記録/, name: "記録帳", slug: "kiroku", fields: "日付:date, 題:string, 本文:text" }
 ];
 var KK_BRIDGE_PROGRAM = "# 橋を架け、考えかけの思考を文字なしで渡す\nmachine A qubits 3 seed 11\nmachine B qubits 3 seed 22\nbridge A -> B layers 6\ncalibrate 24 thought\ntrain 300\nfrozen\nfidelity 200\nsecret A 101\nsend A -> B via bridge\nB: head\nB: measure\ntask bv 300\n";
 
@@ -55,30 +61,36 @@ function kkFieldSpec(fields){ return fields.map(function(f){ return f.label + ":
 /* ── 企画文 → 企画 ───────────────────────────────────────────
  * 返す plan.notes に「読み取ったこと」と「こちらで置いた前提」を残す。 */
 function kkParse(text){
-  var t = String(text || "").trim(), notes = { read: [], assumed: [] }, plan = { version: "1.0.0", author: "", users: "", source: t };
+  var t = String(text || "").trim(), notes = { read: [], assumed: [], unbuilt: [] }, plan = { version: "1.0.0", author: "", users: "", source: t };
   if (!t) throw new Error("企画文が空です");
-  plan.kind = /橋|mostik|モスティク|交信|量子|qubit|ベル状態|もつれ/i.test(t) && !/管理|記録する|リスト|帳/.test(t) ? "bridge" : "record";
-  notes.read.push(plan.kind === "bridge" ? "機械どうしの交信・量子の話 → 種類は bridge (BadaMostik の橋を動かすアプリ)" : "ものを記録して見返す話 → 種類は record (記録を管理するアプリ)");
   var q = t.match(/[「『]([^」』]{1,30})[」』]/), nm = t.match(/(?:名前|名称|アプリ名)\s*[:：は]\s*([^\s、。,]{1,30})/), preset = null;
   for (var i = 0; i < KK_PRESETS.length && !preset; i++) if (KK_PRESETS[i].re.test(t)) preset = KK_PRESETS[i];
+  var got = kmFromRequest(t, preset, notes), types = got.map(function(x){ return x.part.type; });
+  if (!got.length){
+    got = [{ screen: "記録", part: { type: "record", title: "", arg: "題:string, 本文:text", sub: [] } }]; types = ["record"];
+    notes.assumed.push("要望から作れる部品を読み取れなかったので、題・本文 を付ける記録帳にした。ほしい画面は plan.md に「## 画面: 題」と「- 部品: …」で書ける (部品の一覧は make --parts)");
+  }
+  plan.kind = types.length === 1 && types[0] === "record" ? "record" : types.length === 1 && types[0] === "bridge" ? "bridge" : "compose";
+  var first = got[0].part, hasRec = types.indexOf("record") >= 0;
+  notes.read.unshift(plan.kind === "bridge" ? "機械どうしの交信・量子の話 → 種類は bridge (BadaMostik の橋を動かすアプリ)" : plan.kind === "record" ? "ものを記録して見返す話 → 種類は record (記録を管理するアプリ)"
+    : "要望から " + types.length + " 個の部品を読み取った (" + types.map(function(k){ return KM_PARTS[k][0]; }).join("・") + ") → 種類は compose (画面と部品を組み立てるアプリ)");
+  var dflt = plan.kind === "bridge" ? "橋の実験" : hasRec && preset ? preset.name : hasRec ? "記録帳" : first.title || got[0].screen;
   if (nm){ plan.name = nm[1]; notes.read.push("名前は「" + plan.name + "」と書かれている"); }
   else if (q){ plan.name = q[1]; notes.read.push("かぎ括弧の中「" + plan.name + "」を名前と読んだ"); }
-  else { plan.name = plan.kind === "bridge" ? "橋の実験" : preset ? preset.name : "記録帳"; notes.assumed.push("名前が書かれていないので「" + plan.name + "」とした"); }
-  if (plan.kind === "record"){
-    var fm = t.match(/(?:項目|フィールド|列)\s*[:：は]\s*([^。\n]+)/), typed = t.match(/[^\s、,。:：]+[:：](?:string|text|number|date|bool|boolean|int|float)/gi);
-    if (fm){ plan.fields = kkFields(fm[1]); notes.read.push("項目は " + kkFieldSpec(plan.fields)); }
-    else if (typed){ plan.fields = kkFields(typed.join(",")); notes.read.push("型つきの語を項目と読んだ: " + kkFieldSpec(plan.fields)); }
-    else { plan.fields = kkFields(preset ? preset.fields : "題:string, 本文:text"); notes.assumed.push("項目が書かれていないので " + kkFieldSpec(plan.fields) + " とした"); }
-    if (!plan.fields.length){ plan.fields = kkFields("題:string, 本文:text"); notes.assumed.push("項目を読み取れなかったので 題・本文 とした"); }
-  } else {
-    plan.program = KK_BRIDGE_PROGRAM; notes.assumed.push("橋のプログラムが書かれていないので、3 量子ビット・6 層・較正 24 個・300 歩の標準の実験とした");
+  else { plan.name = dflt; notes.assumed.push("名前が書かれていないので「" + plan.name + "」とした"); }
+  if (plan.kind === "record") plan.fields = kkFields(first.arg);
+  else if (plan.kind === "bridge") plan.program = KK_BRIDGE_PROGRAM;
+  else {
+    plan.screens = [];
+    got.forEach(function(x){ var sc = plan.screens.filter(function(y){ return y.title === x.screen; })[0]; if (!sc){ sc = { title: x.screen, parts: [] }; plan.screens.push(sc); } sc.parts.push(x.part); });
   }
-  var um = t.match(/([^\s、。]{1,20})(?:向け|のため|が使う)/);
+  var um = t.match(/([^\s、。「」『』:：|]{1,20})(?:向け|のため|が使う)/);
   if (um){ plan.users = um[1]; notes.read.push("利用者は「" + plan.users + "」"); } else notes.assumed.push("利用者が書かれていないので空欄にした");
   plan.purpose = t.replace(/\s+/g, " ").slice(0, 200);
   notes.assumed.push("作者名は空欄 (論文の著者になるので plan.md の 作者: に書く)");
   var ascii = kkSlug(plan.name);
-  plan.slug = /^app-/.test(ascii) ? (plan.kind === "bridge" ? "hashi" : preset ? preset.slug : ascii) : ascii;
+  plan.slug = /^app-/.test(ascii) ? (plan.kind === "bridge" ? "hashi" : hasRec && preset ? preset.slug : got.calcSlug || KM_SLUG[first.type] || ascii) : ascii;
+  plan.unbuilt = notes.unbuilt.filter(function(x, i, a){ return a.indexOf(x) === i; });
   plan.notes = notes;
   return plan;
 }
@@ -88,16 +100,24 @@ function kkPlanMd(plan, voice){
   var l = ["# 企画書: " + plan.name, "", "名前: " + plan.name, "種類: " + plan.kind, "目的: " + plan.purpose, "利用者: " + (plan.users || ""), "作者: " + (plan.author || ""), "版: " + plan.version, "英名: " + plan.slug, "ホームページ: " + (plan.homepage || "")];
   if (plan.kind === "record") l.push("項目: " + kkFieldSpec(plan.fields));
   l.push("", "<!-- 上の「名前: 値」の行を書き換えてから make すると、その内容でアプリと論文が作られる。",
-    "     種類は record (記録を管理する) か bridge (BadaMostik の橋を動かす)。",
+    "     種類は compose (画面と部品を組み立てる)、record (記録を管理する)、bridge (BadaMostik の橋を動かす)。",
+    "     compose では下の「## 画面: 題」が画面 (タブ) になり、その下の「- 部品: 引数」が上から順に並ぶ。",
+    "     画面も部品も、行を足す・消す・書き換えるだけで変えられる。使える部品:",
+    Object.keys(KM_PARTS).map(function(k){ return "       - " + KM_PARTS[k][0] + (KM_PARTS[k][2] ? ": " + KM_PARTS[k][2] : "") + "    … " + KM_PARTS[k][1]; }).join("\n"),
+    "       - サイコロ: 6    … 1 から 6 の中から一つ出す",
+    "     計算の式には + - * / % ^ ( ) 比較 (< > <= >= == !=) && || と if(条件, 真, 偽) round floor ceil abs sqrt min max が使える。",
     "     英名はパッケージの名前とファイル名に使う (半角の英小文字・数字・-)。",
     "     ホームページは Ubuntu の deb に書き込まれる URL (空なら仮の https://example.com/英名 が入る)。",
     "     項目は 「ラベル:型」 を , で並べる。型は string / text / number / date / bool。 -->", "");
   if (plan.kind === "bridge") l.push("## 橋のプログラム", "", "```bada", plan.program.replace(/\n+$/, ""), "```", "");
+  if (plan.kind === "compose") l = l.concat(kmSpecMd(plan.screens));
+  if (plan.unbuilt && plan.unbuilt.length){ l.push("## 作れなかった要望", "", "次のものは、このアプリの部品では作れないので入っていない (一台の端末の中で、通信せずに動くものだけを作る)。", ""); plan.unbuilt.forEach(function(u){ l.push("- " + u); }); l.push(""); }
   l.push("## 企画の原文", "", plan.source || plan.purpose, "");
   if (plan.notes){
     l.push("## 立案の記録 (" + voice.name + ")", "");
     plan.notes.read.forEach(function(s){ l.push("- 読み取った: " + s); });
     plan.notes.assumed.forEach(function(s){ l.push("- 置いた前提: " + s); });
+    (plan.notes.unbuilt || []).forEach(function(s){ l.push("- 作れなかった: " + s); });
     l.push("");
   }
   return l.join("\n");
@@ -108,16 +128,235 @@ function kkReadPlan(md){
   plan.name = get("名前") || ((md.match(/^# 企画書[:：]\s*(.+)$/m) || [])[1] || "").trim();
   if (!plan.name) throw new Error("plan.md に 名前: がありません");
   plan.kind = get("種類").split(/\s/)[0] || "record";
-  if (plan.kind !== "record" && plan.kind !== "bridge") throw new Error("種類は record か bridge です: " + plan.kind);
+  if (plan.kind !== "record" && plan.kind !== "bridge" && plan.kind !== "compose") throw new Error("種類は compose か record か bridge です: " + plan.kind);
   plan.purpose = get("目的"); plan.users = get("利用者"); plan.author = get("作者");
   var v = get("版"); if (/^\d+\.\d+\.\d+$/.test(v)) plan.version = v;
   if (plan.kind === "record"){ plan.fields = kkFields(get("項目")); if (!plan.fields.length) throw new Error("plan.md の 項目: が空です (例  項目: 題:string, 本文:text)"); }
+  else if (plan.kind === "compose"){ plan.screens = kmSpecParse(md); if (!plan.screens.length) throw new Error("plan.md に「## 画面: 題」がありません (その下に「- 部品: 引数」を並べる)"); }
   else { m = md.match(/```bada\n([\s\S]*?)```/); plan.program = m ? m[1] : KK_BRIDGE_PROGRAM; }
+  m = md.match(/\n## 作れなかった要望\n([\s\S]*?)(?=\n## |$)/); plan.unbuilt = m ? m[1].split("\n").filter(function(x){ return /^- /.test(x); }).map(function(x){ return x.slice(2).trim(); }) : [];
   m = md.match(/\n## 企画の原文\n+([\s\S]*?)(?=\n## |$)/); plan.source = m ? m[1].trim() : plan.purpose;
   var hp = get("ホームページ"); plan.homepage = /^https?:\/\/[^\s"<>]+$/.test(hp) ? hp : "";
   var en = get("英名").toLowerCase();
   plan.slug = /^[a-z][a-z0-9-]{0,31}$/.test(en) ? en : kkSlug(plan.name);
   return plan;
+}
+
+/* ── 組み立て (compose): 企画書の「画面」と「部品」 ─────────────────
+ * 企画書の中では部品は「- 名前「題」: 引数」の一行 (と、字下げした続きの行)。
+ * kmResolve がそれを実行部 (kumitate.js) の受け取る形に直し、誤りはここで言う。 */
+var KM_PARTS = {
+  record: ["記録", "項目を決めて記録を付ける (追加・削除・検索・合計・CSV)", "日付:date, 品目, 金額:number"],
+  agg: ["集計", "記録を まとめて表にする", "金額 を 月 ごと"],
+  chart: ["グラフ", "記録を 棒グラフにする", "金額 を 月 ごと"],
+  cal: ["カレンダー", "記録を 月の暦に並べる", "日付"],
+  calc: ["計算", "入力欄と式から答えを出す", "身長(cm), 体重(kg) => BMI = round(体重 / (身長/100)^2, 1)"],
+  dentaku: ["電卓", "式を打って計算する", ""],
+  timer: ["タイマー", "時間を決めて数え下ろす", "3分, 5分"],
+  stopwatch: ["ストップウォッチ", "時間を計る (ラップ付き)", ""],
+  counter: ["カウンター", "＋ − で数える", "腕立て, 腹筋"],
+  check: ["チェックリスト", "決まった項目に印を付ける", "歯みがき, 水やり"],
+  memo: ["メモ", "自由に書いて残す", ""],
+  quiz: ["クイズ", "問題を出して採点する", "問い | 正解 | 誤答 | 誤答 ; …"],
+  card: ["カード", "表と裏をめくって覚える", "表 | 裏 ; …"],
+  lot: ["抽選", "並べた中から一つ引く", "大吉, 中吉, 小吉"],
+  text: ["説明", "文章を載せる", "文章"],
+  bridge: ["橋", "BadaMostik の橋のプログラムを動かす", ""]
+};
+var KM_ALIAS = { "単語帳": "card", "くじ": "lot", "おみくじ": "lot", "サイコロ": "dice", "record": "record" };
+Object.keys(KM_PARTS).forEach(function(k){ KM_ALIAS[KM_PARTS[k][0]] = k; });
+var KM_SLUG = { record: "kiroku", agg: "shukei", chart: "graph", cal: "calendar", calc: "keisan", dentaku: "dentaku", timer: "timer", stopwatch: "stopwatch", counter: "counter", check: "checklist", memo: "memo", quiz: "quiz", card: "card", lot: "kuji", text: "setsumei", bridge: "hashi" };
+var KM_CALC = [
+  { re: /BMI|肥満度/i, title: "BMI", slug: "bmi", arg: "身長(cm), 体重(kg) => BMI = round(体重 / (身長/100)^2, 1) ; 判定 = if(BMI < 18.5, \"低体重\", if(BMI < 25, \"普通体重\", \"肥満\")) ; 適正体重(kg) = round(22 * (身長/100)^2, 1)" },
+  { re: /割り勘|割勘|わりかん/, title: "割り勘", slug: "warikan", arg: "合計(円), 人数(人) => 一人あたり(円) = ceil(合計 / 人数) ; 集めすぎ(円) = 一人あたり * 人数 - 合計" },
+  { re: /消費税|税込|税抜/, title: "消費税", slug: "zei", arg: "税抜(円), 税率(%)=10 => 消費税(円) = floor(税抜 * 税率 / 100) ; 税込(円) = 税抜 + 消費税" },
+  { re: /ローン|返済|金利|利息/, title: "返済", slug: "hensai", arg: "借入(円), 年利(%), 年数(年) => 月々(円) = if(年利 == 0, round(借入 / (年数 * 12)), round(借入 * (年利 / 1200) / (1 - (1 + 年利 / 1200) ^ (0 - 年数 * 12)))) ; 総額(円) = 月々 * 年数 * 12 ; 利息(円) = 総額 - 借入" },
+  { re: /時給|給料|バイト代|アルバイト/, title: "給料", slug: "kyuryo", arg: "時給(円), 時間(時間), 日数(日) => 合計(円) = 時給 * 時間 * 日数" },
+  { re: /摂氏|華氏|温度換算/, title: "温度換算", slug: "ondo", arg: "摂氏(℃) => 華氏(℉) = round(摂氏 * 9 / 5 + 32, 1) ; 絶対温度(K) = round(摂氏 + 273.15, 2)" }
+];
+/* 作れないもの。要望に出てきたら、黙って落とさずに「作れなかった要望」として残す。 */
+var KM_UNBUILT = [
+  [/ログイン|会員登録|認証|パスワード|アカウント/, "ログイン・利用者の認証"],
+  [/サーバ|クラウド|同期|共有|オンライン|ネット|通信|チャット|SNS|メール|送信|投稿|ランキング/i, "通信を使う機能 (サーバ・同期・共有・送信)"],
+  [/カメラ|写真|撮影|バーコード|QR|画像/i, "カメラ・写真・画像の読み取り"],
+  [/GPS|位置情報|地図|マップ|ナビ/i, "位置情報・地図"],
+  [/通知|アラーム|リマインド|目覚まし/, "通知 (アプリを閉じている間に知らせること)"],
+  [/決済|課金|購入|支払い機能|クレジット/, "決済・課金"],
+  [/(?:^|[^A-Za-z])AI(?![A-Za-z])|人工知能|機械学習|音声認識|画像認識|翻訳|自動生成/, "AI による認識・生成・翻訳"],
+  [/ゲーム|3D|アニメーション|動画|音楽|再生|音声/, "ゲーム・動画・音声"],
+  [/Bluetooth|センサ|NFC|歩数/i, "センサ・周辺機器"]
+];
+function kmList(s){ return String(s || "").split(/[,、]/).map(function(x){ return x.trim(); }).filter(function(x){ return x; }); }
+function kmPartLine(p){ return "- " + KM_PARTS[p.type][0] + (p.title ? "「" + p.title + "」" : "") + (p.arg ? ": " + p.arg : ""); }
+function kmSpecMd(screens){
+  var l = [];
+  screens.forEach(function(sc){
+    l.push("## 画面: " + sc.title, "");
+    sc.parts.forEach(function(p){
+      l.push(kmPartLine(p)); (p.sub || []).forEach(function(s){ l.push("  - " + s); });
+      if (p.type === "bridge") l.push("", "```bada", (p.program || KK_BRIDGE_PROGRAM).replace(/\n+$/, ""), "```");
+    });
+    l.push("");
+  });
+  return l;
+}
+function kmSpecParse(md){
+  var screens = [], cur = null, last = null, fence = null;
+  String(md).split("\n").forEach(function(line){
+    var m;
+    if (fence !== null){ if (/^```/.test(line)){ if (last && last.type === "bridge") last.program = fence.join("\n") + "\n"; fence = null; } else fence.push(line); return; }
+    if ((m = line.match(/^##\s*画面\s*[:：]\s*(.+?)\s*$/))){ cur = { title: m[1].slice(0, 20), parts: [] }; screens.push(cur); last = null; return; }
+    if (/^##\s/.test(line)){ cur = null; last = null; return; }
+    if (!cur) return;
+    if (/^```bada/.test(line)){ fence = []; return; }
+    if ((m = line.match(/^\s{2,}[-*]\s*(.+?)\s*$/)) && last){ last.sub.push(m[1]); return; }
+    if ((m = line.match(/^[-*]\s*([^\s:：「]+)\s*(?:「([^」]*)」)?\s*(?:[:：]\s*(.*?))?\s*$/))){
+      var type = KM_ALIAS[m[1]];
+      if (!type) throw new Error("部品「" + m[1] + "」はありません。使えるのは: " + Object.keys(KM_PARTS).map(function(k){ return KM_PARTS[k][0]; }).join(" ") + " サイコロ");
+      last = { type: type, title: m[2] || "", arg: m[3] || "", sub: [] };
+      if (type === "dice"){ var n = Math.min(100, Math.max(2, parseInt(last.arg, 10) || 6)), a = []; for (var i = 1; i <= n; i++) a.push(i); last = { type: "lot", title: last.title || "サイコロ", arg: a.join(", "), sub: [] }; }
+      cur.parts.push(last);
+    }
+  });
+  return screens;
+}
+/* 実行部の中核 (画面に触らない前半) をその場で実行して関数を取り出す */
+function kmCore(env){
+  if (!env || !env.rtSrc) throw new Error("組み立てのアプリには実行部 (kumitate.js) が要ります");
+  var src = env.rtSrc.split("/* ── 画面 ──")[0];
+  return new Function(KK_REC_CORE + "\n" + src + "\nreturn { add: recAdd, remove: recRemove, toggle: recToggle, filter: recFilter, sum: recSum, csv: recCsv, parse: kmParseExpr, vars: kmVars, ev: kmEval, fmt: kmFmt, calc: kmCalc, group: kmGroup, month: kmMonth, ymd: kmYmd, dur: kmDur, clock: kmClock, rng: kmRng, shuffle: kmShuffle, quizOk: kmQuizOk, fns: KM_FN };")();
+}
+function kmCalcSpec(arg, sub, C, where){
+  var all = [arg].concat(sub || []).join(" ; "), cut = all.indexOf("=>"), ins = cut >= 0 ? all.slice(0, cut) : "", outs = cut >= 0 ? all.slice(cut + 2) : all, inputs = [], outputs = [], known = {};
+  kmList(ins).forEach(function(s){
+    var m = s.match(/^(.+?)(?:\((.*?)\))?(?:\s*=\s*([^:：]+?))?(?:\s*[:：]\s*(number|text|数|文字))?$/);
+    if (!m || known[m[1].trim()]) return;
+    var i = { name: m[1].trim(), unit: (m[2] || "").trim(), type: m[4] === "text" || m[4] === "文字" ? "text" : "number" };
+    if (m[3] !== undefined) i.def = m[3].trim();
+    known[i.name] = 1; inputs.push(i);
+  });
+  outs.split(/[;；]/).forEach(function(s){
+    s = s.trim(); if (!s) return;
+    var m = s.match(/^([^=()]+?)(?:\(([^()]*)\))?\s*=\s*(.+)$/);
+    if (!m) throw new Error(where + ": 出力は「名前 = 式」と書きます: " + s);
+    var name = m[1].trim(), ast;
+    try { ast = C.parse(m[3]); } catch (e){ throw new Error(where + ": " + name + " の式 — " + e.message); }
+    C.vars(ast).forEach(function(v){
+      if (known[v] || v === "pi") return;
+      if (cut >= 0) throw new Error(where + ": " + name + " の式の「" + v + "」は、入力にも前の出力にもありません");
+      known[v] = 1; inputs.push({ name: v, unit: "", type: "number" });
+    });
+    if (known[name]) throw new Error(where + ": 「" + name + "」が二度出てきます");
+    known[name] = 1; outputs.push({ name: name, unit: (m[2] || "").trim(), expr: m[3].trim() });
+  });
+  if (!outputs.length) throw new Error(where + ": 式がありません (例  計算: 縦, 横 => 面積 = 縦 * 横)");
+  if (!inputs.length) throw new Error(where + ": 入力がありません (例  計算: 縦, 横 => 面積 = 縦 * 横)");
+  return { inputs: inputs, outputs: outputs };
+}
+function kmResolve(plan, env){
+  var C = kmCore(env), recs = [], screens;
+  if (!plan.screens || !plan.screens.length) throw new Error("plan.md に「## 画面: 題」がありません");
+  if (plan.screens.length > 12) throw new Error("画面は 12 枚までです");
+  screens = plan.screens.map(function(sc, si){
+    if (!sc.parts.length) throw new Error("画面「" + sc.title + "」に部品がありません (例  - メモ)");
+    if (sc.parts.length > 8) throw new Error("画面「" + sc.title + "」: 部品は一つの画面に 8 個までです");
+    return { title: sc.title, parts: sc.parts.map(function(p, pi){
+      var q = { type: p.type, id: "s" + si + "p" + pi, title: p.title || (sc.parts.length > 1 && p.type !== "text" ? KM_PARTS[p.type][0] : "") };
+      if (p.type === "record"){ q.fields = kkFields([p.arg].concat(p.sub || []).join(",")); if (!q.fields.length) throw new Error("画面「" + sc.title + "」の 記録: 項目がありません (例  - 記録: 日付:date, 品目, 金額:number)"); recs.push(q); }
+      return q;
+    }) };
+  });
+  function field(r, label){ return r.fields.filter(function(f){ return f.label === label; })[0]; }
+  function labels(){ return recs.map(function(r){ return r.fields.map(function(f){ return f.label; }).join("・"); }).join(" / ") || "(記録の部品がありません)"; }
+  plan.screens.forEach(function(sc, si){ sc.parts.forEach(function(p, pi){
+    var q = screens[si].parts[pi], name = KM_PARTS[p.type][0], where = "画面「" + sc.title + "」の " + name, items = kmList(p.arg).concat(p.sub || []), m, r, f;
+    if (p.type === "agg" || p.type === "chart"){
+      m = p.arg.match(/^(.+?)\s*を\s*(.+?)\s*(?:ごと|別)?\s*$/);
+      if (!m) throw new Error(where + ": 「数の項目 を 分け方 ごと」と書きます (例  " + name + ": 金額 を 月 ごと ／ 件数 を 品目 ごと)");
+      var unit = { "日": "day", "月": "month", "年": "year" }[m[2]], count = m[1] === "件数";
+      r = recs.filter(function(x){ return (count || (field(x, m[1]) && field(x, m[1]).type === "number")) && (unit ? x.fields.some(function(y){ return y.type === "date"; }) : field(x, m[2])); })[0];
+      if (!r) throw new Error(where + ": 「" + m[1] + " を " + m[2] + " ごと」に合う記録がありません。" + (count ? "" : "「" + m[1] + "」は型が number の項目、") + "「" + m[2] + "」は " + (unit ? "date の項目のある記録" : "項目の名前") + " が要ります。いまの項目: " + labels());
+      f = unit ? r.fields.filter(function(y){ return y.type === "date"; })[0] : field(r, m[2]);
+      q.src = r.id; q.val = count ? null : field(r, m[1]).key; q.valLabel = m[1]; q.by = { key: f.key, unit: unit || "value" }; q.byLabel = m[2];
+    } else if (p.type === "cal"){
+      r = recs.filter(function(x){ return x.fields.some(function(y){ return y.type === "date" && (!p.arg || y.label === p.arg); }); })[0];
+      if (!r) throw new Error(where + ": 型が date の項目" + (p.arg ? "「" + p.arg + "」" : "") + " のある記録がありません。いまの項目: " + labels());
+      q.src = r.id; q.key = r.fields.filter(function(y){ return y.type === "date" && (!p.arg || y.label === p.arg); })[0].key;
+    } else if (p.type === "calc"){ r = kmCalcSpec(p.arg, p.sub, C, where); q.inputs = r.inputs; q.outputs = r.outputs; }
+    else if (p.type === "timer"){ q.secs = kmList(p.arg).concat(p.sub || []).map(C.dur).filter(function(s){ return s > 0 && s <= 359999; }).slice(0, 6); if (!q.secs.length) q.secs = [180]; }
+    else if (p.type === "counter"){ q.items = items.slice(0, 12); if (!q.items.length) q.items = ["回数"]; }
+    else if (p.type === "check"){ q.items = items.slice(0, 40); if (!q.items.length) throw new Error(where + ": 項目がありません (例  - チェックリスト: 歯みがき, 水やり)"); }
+    else if (p.type === "lot"){ q.items = items.slice(0, 100); if (q.items.length < 2) throw new Error(where + ": 二つ以上 並べてください (例  - 抽選: 大吉, 中吉, 小吉)"); q.label = q.title === "サイコロ" ? "振る" : "引く"; }
+    else if (p.type === "quiz" || p.type === "card"){
+      q.items = p.arg.split(/[;；]/).concat(p.sub || []).map(function(s){ return s.split(/[|｜]/).map(function(x){ return x.trim(); }); }).filter(function(a){ return a.join("") !== ""; }).map(function(a){
+        if (!a[0] || !a[1]) throw new Error(where + ": 「" + (p.type === "quiz" ? "問い | 正解 | 誤答 | 誤答" : "表 | 裏") + "」と書きます: " + a.join(" | "));
+        return { q: a[0], a: a[1], wrong: a.slice(2).filter(function(x){ return x && x !== a[1]; }) };
+      }).slice(0, 200);
+      if (!q.items.length) throw new Error(where + ": 中身がありません (例  - " + name + ": " + KM_PARTS[p.type][2] + ")");
+    } else if (p.type === "text"){ q.text = [p.arg].concat(p.sub || []).filter(function(x){ return x; }).join("\n"); if (!q.text) throw new Error(where + ": 文章がありません"); }
+    else if (p.type === "bridge"){ if (!env.hashiSrc) throw new Error("橋の部品には Bada 橋エンジンが要ります"); q.program = p.program || KK_BRIDGE_PROGRAM; }
+  }); });
+  return { slug: plan.slug, name: plan.name, screens: screens };
+}
+/* 企画文 → 部品の並び。読み取れた根拠と、置いた前提を notes に残す。 */
+function kmFromRequest(t, preset, notes){
+  var out = [], m, fields = null, calcSlug = "";
+  function tail(x){ return x.trim().replace(/\s*(?:も|を|が)?\s*(?:付ける|つける|付けて|入れる|入れて|ほしい|欲しい|ください)+$/, "").trim(); }
+  function add(type, screen, arg, title, sub){ out.push({ screen: screen, part: { type: type, title: title || "", arg: arg || "", sub: sub || [] } }); }
+  function has(type){ return out.some(function(x){ return x.part.type === type; }); }
+  var fm = t.match(/(?:項目|フィールド|列)\s*[:：は]\s*([^。\n]+)/), typed = t.match(/[^\s、,。:：]+[:：](?:string|text|number|date|bool|boolean|int|float)/gi);
+  var wantChart = /グラフ|チャート|推移|可視化|見える化/.test(t), wantAgg = /集計|月ごと|月別|日ごと|日別|年ごと|年別|内訳/.test(t), wantCal = /カレンダー|予定表|スケジュール|暦/.test(t);
+  var isBridge = /橋|mostik|モスティク|交信|量子|qubit|ベル状態|もつれ/i.test(t) && !/管理|記録する|リスト|帳/.test(t);
+  if (isBridge) preset = null;
+  if (fm || typed || wantChart || wantAgg || wantCal || (!isBridge && (preset || /記録|管理|帳|リスト|日記|一覧|登録/.test(t.replace(/チェックリスト|持ち物リスト|単語帳|メモ帳|会員登録/g, ""))))){
+    if (fm){ fields = kkFields(fm[1]); notes.read.push("項目は " + kkFieldSpec(fields)); }
+    else if (typed){ fields = kkFields(typed.join(",")); notes.read.push("型つきの語を項目と読んだ: " + kkFieldSpec(fields)); }
+    else { fields = kkFields(preset ? preset.fields : wantChart || wantAgg || wantCal ? "日付:date, 題:string, 数:number" : "題:string, 本文:text"); notes.assumed.push("項目が書かれていないので " + kkFieldSpec(fields) + " とした"); }
+    if (!fields.length){ fields = kkFields("題:string, 本文:text"); notes.assumed.push("項目を読み取れなかったので 題・本文 とした"); }
+    add("record", preset ? preset.name : "記録", kkFieldSpec(fields));
+    var num = fields.filter(function(f){ return f.type === "number"; })[0], date = fields.filter(function(f){ return f.type === "date"; })[0], str = fields.filter(function(f){ return f.type === "string"; })[0];
+    var byField = fields.filter(function(f){ return t.indexOf(f.label + "ごと") >= 0 || t.indexOf(f.label + "別") >= 0; })[0];
+    var by = byField ? byField.label : date ? (/年ごと|年別/.test(t) ? "年" : /日ごと|日別|毎日|体重|推移/.test(t) && !/月ごと|月別/.test(t) ? "日" : "月") : str ? str.label : null;
+    var spec = by ? (num ? num.label : "件数") + " を " + by + " ごと" : null;
+    if (wantAgg){ if (spec){ add("agg", "集計", spec); notes.read.push("集計がほしい → 「" + spec + "」の表"); } else notes.unbuilt.push("集計 (分ける項目が無い。plan.md に「- 集計: 件数 を 項目名 ごと」と書けば作れる)"); }
+    if (wantChart){ if (spec){ add("chart", "グラフ", spec); notes.read.push("グラフがほしい → 「" + spec + "」の棒グラフ"); } else notes.unbuilt.push("グラフ (分ける項目が無い)"); }
+    if (wantCal){ if (date){ add("cal", "カレンダー", date.label); notes.read.push("カレンダーがほしい → 「" + date.label + "」で月の暦に並べる"); } else notes.unbuilt.push("カレンダー (型が date の項目が無い)"); }
+  }
+  if ((m = t.match(/計算\s*[:：]\s*([^。\n]*=>[^。\n]+)/))){ add("calc", "計算", m[1].trim()); notes.read.push("計算の入力と式が書かれている"); }
+  else if ((m = t.match(/(?:計算式|式)\s*[:：]\s*([^。\n]+)/))){ add("calc", "計算", m[1].trim()); notes.read.push("式が書かれている → 式に出てくる名前を入力欄にする"); }
+  else {
+    KM_CALC.forEach(function(c){ if (c.re.test(t)){ add("calc", c.title, c.arg, c.title); calcSlug = calcSlug || c.slug; notes.read.push(c.title + " の計算がほしい → 入力欄と式を用意した (式は plan.md で直せる)"); } });
+    if (!has("calc") && /計算|電卓|換算/.test(t)){ add("dentaku", "電卓"); notes.assumed.push("何を計算するかの式が書かれていないので、式を打って計算する電卓にした (決まった計算にするなら plan.md に「- 計算: 入力 => 名前 = 式」)"); }
+  }
+  if (/タイマー|ポモドーロ|カウントダウン|砂時計/.test(t)){
+    var ds = /ポモドーロ/.test(t) ? ["25分", "5分"] : (t.match(/\d+\s*(?:時間|分|秒)/g) || []).map(function(x){ return x.replace(/\s+/g, ""); });
+    if (!ds.length){ ds = ["3分"]; notes.assumed.push("タイマーの時間が書かれていないので 3 分にした"); } else notes.read.push("タイマーの時間は " + ds.join("・"));
+    add("timer", "タイマー", ds.join(", "));
+  }
+  if (/ストップウォッチ|ラップ|タイムを計/.test(t)) add("stopwatch", "ストップウォッチ");
+  if (/カウンター|数える|カウント(?!ダウン)/.test(t)){ m = t.match(/カウンター\s*[:：]\s*([^。\n]+)/); if (!m) notes.assumed.push("数えるものの名前が書かれていないので「回数」とした"); add("counter", "カウンター", m ? tail(m[1]) : "回数"); }
+  if (/チェックリスト|持ち物|点検表/.test(t)){ m = t.match(/(?:チェックリスト|持ち物|点検表)\s*[:：]\s*([^。\n]+)/); if (!m) notes.assumed.push("チェックする項目が書かれていないので見本の 3 項目を入れた (plan.md で直す)"); add("check", "チェックリスト", m ? tail(m[1]) : "一つ目, 二つ目, 三つ目"); }
+  if (/メモ帳|メモ欄|自由に書|下書き/.test(t)) add("memo", "メモ");
+  var qa = t.split(/[;；\n。]/).filter(function(s){ return /[|｜]/.test(s); }).map(function(s){ return s.replace(/^.*?(?:クイズ|問題|単語帳|カード)\s*[:：]\s*/, "").trim(); });
+  if (/クイズ|問題集|小テスト|検定|ドリル/.test(t)){
+    if (qa.length) notes.read.push("問題が " + qa.length + " 問 書かれている"); else notes.assumed.push("問題が書かれていないので見本の 3 問を入れた (plan.md の クイズ の下の行を書き換える)");
+    add("quiz", "クイズ", "", "", qa.length ? qa : ["1 + 1 は? | 2 | 3 | 11", "一週間は何日? | 7 | 5 | 10", "一時間は何分? | 60 | 100 | 30"]);
+  } else if (/単語帳|暗記|フラッシュカード|単語カード/.test(t)){
+    if (qa.length) notes.read.push("カードが " + qa.length + " 枚 書かれている"); else notes.assumed.push("カードの中身が書かれていないので見本の 3 枚を入れた (plan.md の カード の下の行を書き換える)");
+    add("card", "カード", "", "", qa.length ? qa : ["apple | りんご", "book | 本", "water | 水"]);
+  }
+  if (/サイコロ/.test(t)){ var a = []; for (var i = 1; i <= 6; i++) a.push(i); add("lot", "サイコロ", a.join(", "), "サイコロ"); }
+  if (/抽選|くじ|ルーレット|ランダム/.test(t)){
+    m = t.match(/(?:抽選|くじ|おみくじ|ルーレット)\s*[:：]\s*([^。\n]+)/);
+    if (!m && !/おみくじ/.test(t)) notes.assumed.push("引く中身が書かれていないので「当たり・はずれ」とした");
+    add("lot", /おみくじ/.test(t) ? "おみくじ" : "抽選", m ? tail(m[1]) : /おみくじ/.test(t) ? "大吉, 中吉, 小吉, 吉, 末吉, 凶" : "当たり, はずれ");
+  }
+  if (isBridge){
+    add("bridge", "橋"); notes.assumed.push("橋のプログラムが書かれていないので、3 量子ビット・6 層・較正 24 個・300 歩の標準の実験とした");
+  }
+  KM_UNBUILT.forEach(function(u){ if (u[0].test(t)) notes.unbuilt.push(u[1]); });
+  out.calcSlug = calcSlug;
+  return out;
 }
 
 /* ── アプリ本体 (record) ─────────────────────────────────────
@@ -174,12 +413,27 @@ var KK_CSS = "*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple
   "#cnt,#st{font-size:.9rem;color:#5b5952}#st{color:#a23b2a}#empty{color:#5b5952;padding:12px 0}pre{background:#14161c;color:#e6e9ef;padding:12px;border-radius:8px;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;min-height:6em}" +
   "textarea.prog{font-family:ui-monospace,Menlo,Consolas,monospace;min-height:16em;white-space:pre}footer{color:#77746b;font-size:.8rem;margin-top:18px}" +
   "@media (prefers-color-scheme:dark){body{background:#17181c;color:#ecebe6}form,.card{background:#202227;border-color:#3a3d45}input[type=text],input[type=number],input[type=date],input[type=search],textarea{background:#17181c;border-color:#4a4d57}button.sub,button.del{background:#202227}button.sub{color:#7fd0b3}th,td{border-color:#33363d}p.lead,label>span,th,#cnt,#empty{color:#a9a69c}}";
+var KM_CSS = "h2{font-size:1.05rem;margin:0 0 .5em}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.tabs button{background:#fff;color:#1f5f4a}.tabs button[aria-pressed=true]{background:#1f5f4a;color:#fff}" +
+  ".card form{border:0;padding:0;margin:0 0 10px;background:none}.cnt,.note{font-size:.9rem;color:#5b5952}.note.bad,.clock.done{color:#a23b2a}.note.good{color:#1f5f4a}.empty{color:#5b5952;padding:12px 0}tr.total td{font-weight:700;border-top:2px solid #b9b5a8}th.num{text-align:right}" +
+  ".big{font-size:2.4rem;font-weight:700;text-align:center;padding:.4em 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.hist .item,.day-list .item{padding:4px 0;border-bottom:1px solid #e6e3da;overflow-wrap:anywhere}" +
+  ".outs{margin-top:8px}.out{display:flex;gap:8px;align-items:baseline;padding:6px 0;border-top:1px solid #e6e3da}.out .k{flex:1;color:#5b5952}.out strong{font-size:1.4rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}" +
+  ".chart .row{display:grid;grid-template-columns:minmax(4em,9em) 1fr minmax(3em,auto);gap:8px;align-items:center;padding:3px 0}.chart .k{overflow-wrap:anywhere;font-size:.9rem}.chart .track{background:#e6e3da;border-radius:4px;height:18px;overflow:hidden}.chart .bar-fill{display:block;height:100%;background:#1f5f4a}.chart .bar-fill.neg{background:#a23b2a}.chart .v{text-align:right;font-variant-numeric:tabular-nums}" +
+  ".cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cal .wd{text-align:center;font-size:.8rem;color:#5b5952}.cal .d{background:#fff;color:inherit;border-color:#d9d6cc;padding:4px 2px;min-height:52px;display:flex;flex-direction:column;align-items:center}.cal .d small{font-size:.7rem;color:#1f5f4a;min-height:1em}.cal .d.has{border-color:#1f5f4a}.cal .d.today{font-weight:700;text-decoration:underline}.cal .d.sel{background:#dcebe5}.ym{flex:1;text-align:center}" +
+  ".count{display:flex;gap:10px;align-items:center;padding:6px 0}.count .k{flex:1}.count strong{font-size:1.6rem;min-width:2.5em;text-align:center;font-variant-numeric:tabular-nums}label.ck.on>span{text-decoration:line-through;color:#77746b}" +
+  ".q{font-size:1.15rem}.choices{display:grid;gap:8px;margin-bottom:8px}.choice{text-align:left}.choice.good{background:#1f5f4a;color:#fff}.choice.bad{background:#a23b2a;color:#fff;border-color:#a23b2a}button:disabled{opacity:.75;cursor:default}" +
+  ".flash{display:block;width:100%;min-height:8em;font-size:1.6rem;background:#fff;color:inherit;border-color:#b9b5a8;margin-bottom:8px;overflow-wrap:anywhere}.flash.back{background:#dcebe5}[hidden]{display:none!important}" +
+  "@media (prefers-color-scheme:dark){.tabs button,.cal .d,.flash{background:#202227;color:#ecebe6;border-color:#4a4d57}.tabs button[aria-pressed=true]{background:#7fd0b3;color:#17181c}.cnt,.note,.empty,.out .k,.cal .wd{color:#a9a69c}.chart .track{background:#33363d}.chart .bar-fill{background:#7fd0b3}.cal .d.sel,.flash.back{background:#2c4a40}.cal .d small,.note.good{color:#7fd0b3}.hist .item,.day-list .item,.out{border-color:#33363d}}";
 function kkPage(plan, body, script){
-  return "<!doctype html>\n<html lang=\"ja\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>" + kkEsc(plan.name) + "</title>\n<style>" + KK_CSS + "</style>\n</head>\n<body>\n<main>\n<h1>" + kkEsc(plan.name) + "</h1>\n" +
+  return "<!doctype html>\n<html lang=\"ja\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>" + kkEsc(plan.name) + "</title>\n<style>" + KK_CSS + (plan.kind === "compose" ? KM_CSS : "") + "</style>\n</head>\n<body>\n<main>\n<h1>" + kkEsc(plan.name) + "</h1>\n" +
     (plan.purpose ? "<p class=\"lead\">" + kkEsc(plan.purpose) + "</p>\n" : "") + body + "\n<footer>" + kkEsc(plan.name) + " " + kkEsc(plan.version) + (plan.author ? " ・ " + kkEsc(plan.author) : "") + " ・ このアプリは端末の中だけで動き、通信しません</footer>\n</main>\n<script>\n" + script + "\n</" + "script>\n</body>\n</html>\n";
 }
 function kkCfg(plan){ return { slug: plan.slug, name: plan.name, fields: plan.fields || [], program: plan.program || "" }; }
 function kkApp(plan, env){
+  if (plan.kind === "compose"){
+    var cfg = kmResolve(plan, env), br = cfg.screens.some(function(sc){ return sc.parts.some(function(x){ return x.type === "bridge"; }); });
+    return kkPage(plan, "<div id=\"app\"></div>\n<div id=\"st\" role=\"status\"></div>",
+      "\"use strict\";\nvar CFG = " + kkJs(cfg) + ";\n" + (br ? "var HASHI = (function(){\n" + env.hashiSrc + "\nreturn { hashiInterpret: hashiInterpret, hashiEnv: hashiEnv };\n})();\n" : "var HASHI = null;\n") + KK_REC_CORE + "\n" + env.rtSrc + "\nkmStart(CFG, HASHI);");
+  }
   if (plan.kind === "bridge"){
     if (!env || !env.hashiSrc) throw new Error("bridge のアプリには Bada 橋エンジンが要ります");
     return kkPage(plan,
@@ -195,6 +449,67 @@ function kkApp(plan, env){
 }
 
 /* ── 検査 = 論文に書く事実。実際に動かして測る。 ── */
+function kkRecFacts(cfg, check, tag){
+    var core = new Function(KK_REC_CORE + "\nreturn { add: recAdd, remove: recRemove, toggle: recToggle, filter: recFilter, sum: recSum, csv: recCsv };")(), list = [], n = 25;
+    function sample(i){ var r = {}; cfg.fields.forEach(function(x){ r[x.key] = x.type === "number" ? i * 10 : x.type === "bool" ? i % 2 === 0 : x.type === "date" ? "2026-01-" + String(1 + i % 28).padStart(2, "0") : x.label + " " + i + (i === 7 ? " \"引用\",改行\nあり" : ""); }); return r; }
+    for (var i = 1; i <= n; i++) list = core.add(cfg, list, sample(i));
+    check(tag + "追加: " + n + " 件を足すと " + n + " 件になる", list.length === n, list.length + " 件");
+    var ids = {}; list.forEach(function(x){ ids[x.id] = 1; });
+    check(tag + "番号 (id) が重ならない", Object.keys(ids).length === n);
+    check(tag + "空の入力は足されない", core.add(cfg, list, {}).length === n);
+    var txt = cfg.fields.filter(function(x){ return x.type === "string" || x.type === "text"; })[0];
+    if (txt){ var hit = core.filter(cfg, list, txt.label + " 12"); check(tag + "検索: 「" + txt.label + " 12」で 1 件に絞れる", hit.length === 1, hit.length + " 件"); }
+    var num = cfg.fields.filter(function(x){ return x.type === "number"; })[0];
+    if (num){ var want = 10 * n * (n + 1) / 2; check(tag + "合計: " + num.label + " の合計が " + want, core.sum(list, num.key) === want, String(core.sum(list, num.key))); }
+    var bo = cfg.fields.filter(function(x){ return x.type === "bool"; })[0];
+    if (bo){ var before = list[0][bo.key], tg = core.toggle(list, list[0].id, bo.key); check(tag + "切り替え: " + bo.label + " を反転でき、元の表は変わらない", tg[0][bo.key] === !before && list[0][bo.key] === before); }
+    var csv = core.csv(cfg, list), recs = csv.replace(/"(?:[^"]|"")*"/g, "Q").split("\n").filter(function(x){ return x; });
+    check(tag + "CSV: 見出し 1 行 + " + n + " 行 (引用符・改行を含む値も 1 件として書ける)", recs.length === n + 1, recs.length + " 行");
+    var rm = core.remove(list, list[3].id); check(tag + "削除: 1 件消すと " + (n - 1) + " 件", rm.length === n - 1 && list.length === n);
+    return { list: list, rows: [[tag + "項目の数", String(cfg.fields.length)], [tag + "検査に使った記録", n + " 件"], [tag + "CSV の大きさ", csv.length + " 文字"]] };
+}
+/* 組み立てのアプリ: 部品ごとに、中核の関数を実際に動かして確かめる */
+function kmSample(i){ var n = i.name + " " + i.unit; return i.def !== undefined ? i.def : i.type === "text" ? "あ" : /cm|身長/.test(n) ? 170 : /kg|体重/.test(n) ? 65 : /人/.test(n) ? 3 : /%|率|利/.test(n) ? 10 : /年/.test(n) ? 5 : /円|金|額|合計|税抜|借入/.test(n) ? 12000 : /時間|日|回/.test(n) ? 4 : 12; }
+function kmFacts(plan, env, f, check){
+  var C = kmCore(env), cfg = kmResolve(plan, env), lists = {}, n = 0, kinds = {};
+  f.cfg = cfg; f.untested = [];
+  cfg.screens.forEach(function(sc){ sc.parts.forEach(function(p){ n++; kinds[p.type] = 1; if (p.type === "record") lists[p.id] = kkRecFacts(p, check, "記録「" + sc.title + "」— ", f).list; }); });
+  cfg.screens.forEach(function(sc){ sc.parts.forEach(function(p){
+    var tag = KM_PARTS[p.type][0] + "「" + (p.title || sc.title) + "」— ", list, g, tot;
+    if (p.type === "record") f.rows.push([tag + "項目", p.fields.map(function(x){ return x.label + ":" + x.type; }).join(", ")]);
+    else if (p.type === "agg" || p.type === "chart"){
+      list = lists[p.src]; g = C.group(list, p.val, p.by); tot = g.reduce(function(a, r){ return a + r.v; }, 0);
+      var want = p.val ? C.sum(list, p.val) : list.length;
+      check(tag + p.valLabel + " を " + p.byLabel + " ごとに分けても、足すと全体 (" + want + ") に戻る", Math.abs(tot - want) < 1e-6 && g.reduce(function(a, r){ return a + r.n; }, 0) === list.length, g.length + " 組・計 " + C.fmt(tot));
+    } else if (p.type === "cal"){
+      var mo = C.month(2026, 1), cnt = 0; for (var d = 1; d <= mo.days; d++) cnt += lists[p.src].filter(function(x){ return x[p.key] === C.ymd(2026, 1, d); }).length;
+      check(tag + "暦: 2024 年 2 月は 29 日・2026 年 2 月は 28 日・2026 年 1 月 1 日は木曜", C.month(2024, 2).days === 29 && C.month(2026, 2).days === 28 && mo.lead === 4);
+      check(tag + "検査用の 25 件が 2026 年 1 月の各日に漏れなく載る", cnt === lists[p.src].length, cnt + " 件");
+    } else if (p.type === "calc"){
+      var raw = {}; p.inputs.forEach(function(i){ raw[i.name] = String(kmSample(i)); });
+      var outs = C.calc(p, raw), blank = C.calc(p, {}), given = p.inputs.map(function(i){ return i.name + "=" + raw[i.name]; }).join(", ");
+      check(tag + "式がすべて計算できる (入力例 " + given + ")", outs.every(function(o){ return o.value !== null; }), outs.map(function(o){ return o.name + " = " + C.fmt(o.value) + (o.unit ? " " + o.unit : ""); }).join(" ／ "));
+      if (p.inputs.some(function(i){ return i.def === undefined && i.type !== "text"; })) check(tag + "入力が空のあいだは答えを出さない (誤った値を見せない)", blank.some(function(o){ return o.value === null; }));
+      outs.forEach(function(o){ f.rows.push([tag + o.name + " (" + given + ")", C.fmt(o.value) + (o.unit ? " " + o.unit : "")]); });
+    } else if (p.type === "dentaku") check(tag + "式の計算: (1200 + 800) * 1.1 = 2200、2 ^ 10 = 1024、割り算の優先", C.fmt(C.ev(C.parse("(1200 + 800) * 1.1"), {})) === "2200" && C.ev(C.parse("2 ^ 10"), {}) === 1024 && C.ev(C.parse("1 + 6 / 3"), {}) === 3);
+    else if (p.type === "timer") check(tag + "時間の読み取り: " + p.secs.map(function(x){ return C.clock(x); }).join("・"), p.secs.every(function(x){ return x > 0; }) && C.dur("1分30秒") === 90 && C.clock(3725) === "1:02:05", p.secs.join("・") + " 秒");
+    else if (p.type === "quiz"){
+      check(tag + p.items.length + " 問: どの問いも正解が正解と判定され、誤答は正解と判定されない", p.items.every(function(q){ return C.quizOk(q, " " + q.a + " ") && q.wrong.every(function(w){ return !C.quizOk(q, w); }); }));
+      var all = p.items.map(function(_, i){ return i; }), sh = C.shuffle(all, C.rng(7)).slice().sort(function(a, b){ return a - b; });
+      check(tag + "出題の順を混ぜても問題が欠けない・重ならない", sh.join() === all.join());
+      f.rows.push([tag + "問題の数 (選択式 / 記述式)", p.items.filter(function(q){ return q.wrong.length; }).length + " / " + p.items.filter(function(q){ return !q.wrong.length; }).length]);
+    } else if (p.type === "card"){
+      var ids = p.items.map(function(_, i){ return i; }); check(tag + p.items.length + " 枚: 混ぜても欠けない・重ならない", C.shuffle(ids, C.rng(3)).slice().sort(function(a, b){ return a - b; }).join() === ids.join());
+    } else if (p.type === "lot"){
+      var r = C.rng(11), seen = {}, okAll = true; for (var k = 0; k < 2000; k++){ var v = p.items[Math.floor(r() * p.items.length)]; if (p.items.indexOf(v) < 0) okAll = false; seen[v] = 1; }
+      check(tag + "2000 回 引いて、並べた " + p.items.length + " 個のどれもが出る (外のものは出ない)", okAll && Object.keys(seen).length === p.items.filter(function(x, i, a){ return a.indexOf(x) === i; }).length);
+    } else if (p.type === "bridge"){
+      var t0 = Date.now(), br = env.hashi.hashiInterpret(p.program, { env: env.hashi.hashiEnv(20261203) }); f.ms = Date.now() - t0; f.log = br.out.join("\n");
+      check(tag + "橋のプログラムが誤りなく最後まで動く", !br.error, br.error ? br.out[br.out.length - 1] : br.out.length + " 行の出力"); f.rows.push([tag + "計算にかかった時間", f.ms + " ms"]);
+    } else f.untested.push(KM_PARTS[p.type][0] + "「" + (p.title || sc.title) + "」");
+  }); });
+  f.rows.unshift(["画面の数", String(cfg.screens.length)], ["部品の数", n + " (" + Object.keys(kinds).map(function(k){ return KM_PARTS[k][0]; }).join("・") + ")"]);
+}
 function kkFacts(plan, html, env){
   var f = { bytes: html.length, lines: html.split("\n").length, checks: [], rows: [], log: "" };
   function check(name, ok, detail){ f.checks.push({ name: name, ok: !!ok, detail: detail || "" }); }
@@ -202,24 +517,9 @@ function kkFacts(plan, html, env){
   var syn = true; try { new Function(sc[1]); } catch (e){ syn = false; }
   check("アプリのスクリプトが構文として正しい", syn);
   check("外部のファイルを読み込まない (一枚で完結)", !/<script[^>]+src=|<link[^>]+href=|https?:\/\//i.test(html));
-  if (plan.kind === "record"){
-    var core = new Function(KK_REC_CORE + "\nreturn { add: recAdd, remove: recRemove, toggle: recToggle, filter: recFilter, sum: recSum, csv: recCsv };")(), cfg = kkCfg(plan), list = [], n = 25;
-    function sample(i){ var r = {}; cfg.fields.forEach(function(x){ r[x.key] = x.type === "number" ? i * 10 : x.type === "bool" ? i % 2 === 0 : x.type === "date" ? "2026-01-" + String(1 + i % 28).padStart(2, "0") : x.label + " " + i + (i === 7 ? " \"引用\",改行\nあり" : ""); }); return r; }
-    for (var i = 1; i <= n; i++) list = core.add(cfg, list, sample(i));
-    check("追加: " + n + " 件を足すと " + n + " 件になる", list.length === n, list.length + " 件");
-    var ids = {}; list.forEach(function(x){ ids[x.id] = 1; });
-    check("番号 (id) が重ならない", Object.keys(ids).length === n);
-    check("空の入力は足されない", core.add(cfg, list, {}).length === n);
-    var txt = cfg.fields.filter(function(x){ return x.type === "string" || x.type === "text"; })[0];
-    if (txt){ var hit = core.filter(cfg, list, txt.label + " 12"); check("検索: 「" + txt.label + " 12」で 1 件に絞れる", hit.length === 1, hit.length + " 件"); }
-    var num = cfg.fields.filter(function(x){ return x.type === "number"; })[0];
-    if (num){ var want = 10 * n * (n + 1) / 2; check("合計: " + num.label + " の合計が " + want, core.sum(list, num.key) === want, String(core.sum(list, num.key))); }
-    var bo = cfg.fields.filter(function(x){ return x.type === "bool"; })[0];
-    if (bo){ var before = list[0][bo.key], tg = core.toggle(list, list[0].id, bo.key); check("切り替え: " + bo.label + " を反転でき、元の表は変わらない", tg[0][bo.key] === !before && list[0][bo.key] === before); }
-    var csv = core.csv(cfg, list), recs = csv.replace(/"(?:[^"]|"")*"/g, "Q").split("\n").filter(function(x){ return x; });
-    check("CSV: 見出し 1 行 + " + n + " 行 (引用符・改行を含む値も 1 件として書ける)", recs.length === n + 1, recs.length + " 行");
-    var rm = core.remove(list, list[3].id); check("削除: 1 件消すと " + (n - 1) + " 件", rm.length === n - 1 && list.length === n);
-    f.rows = [["項目の数", String(cfg.fields.length)], ["検査に使った記録", n + " 件"], ["CSV の大きさ", csv.length + " 文字"]];
+  if (plan.kind === "compose") kmFacts(plan, env, f, check);
+  else if (plan.kind === "record"){
+    f.rows = kkRecFacts(kkCfg(plan), check, "").rows;
   } else {
     var H = env.hashi, t0 = Date.now(), r = H.hashiInterpret(plan.program, { env: H.hashiEnv(20261203) });
     f.ms = Date.now() - t0; f.log = r.out.join("\n");
@@ -283,7 +583,46 @@ function kkKit(plan){
 }
 
 /* ── 論文: ブロックの並び → md / tex / html ── */
+function kmPaperBlocks(plan, facts, voice){
+  var B = [], today = new Date().toISOString().slice(0, 10), cfg = facts.cfg, allOk = facts.passed === facts.checks.length, un = plan.unbuilt || [], n = 2;
+  function h(t){ B.push({ h: t }); } function p(t){ B.push({ p: t }); } function ul(a){ B.push({ ul: a }); } function table(head, rows){ B.push({ table: { head: head, rows: rows } }); } function code(t){ B.push({ code: t }); }
+  var parts = []; cfg.screens.forEach(function(sc){ sc.parts.forEach(function(x){ parts.push([sc.title, KM_PARTS[x.type][0] + (x.title ? "「" + x.title + "」" : ""), KM_PARTS[x.type][1]]); }); });
+  var kinds = parts.map(function(x){ return x[1].replace(/「.*/, ""); }).filter(function(x, i, a){ return a.indexOf(x) === i; });
+  var meta = { title: plan.name + ": 企画書の記述から画面と部品を組み立てる、端末内で完結するアプリケーションの設計と実装", author: plan.author || "(著者名を plan.md の「作者:」に書いてください)", date: today,
+    abstract: "「" + plan.name + "」は、" + cfg.screens.length + " 枚の画面と " + parts.length + " 個の部品 (" + kinds.join("・") + ") からなるアプリケーションである。画面と部品は企画書に一行ずつ書かれており、アプリはその記述のとおりに組み立てられる。本稿は企画から設計、実装、検査までを記す。アプリ本体は外部に依存しない一枚の HTML (" + facts.bytes + " 文字) で、同じ本体から Android の APK、Windows の EXE、Ubuntu の AppImage・deb を作る構成を示す。画面に触らない中核の関数を生成時に実行し、" + facts.checks.length + " 項目の検査のうち " + facts.passed + " 項目に合格した。" + (un.length ? "企画にあった要望のうち " + un.length + " 件は作れず、本文に明記した。" : "") };
+  h("1. はじめに");
+  p("企画の原文は次のとおりである: " + (plan.source || plan.purpose) + (plan.users ? " 想定する利用者は " + plan.users + " である。" : "") + " ── 本アプリは通信を一切行わず、入力した内容を端末の中にだけ置く。");
+  if (voice.id === "claude"){
+    h("2. 前提と範囲"); n = 3;
+    p("本稿が扱う範囲と、扱わないことを先に述べる。");
+    ul(["扱う: 一台の端末の中で動く、表 1 の画面と部品。", "扱わない: 複数の端末の間の同期、利用者の認証、通信を使う機能。" + (un.length ? "企画にあった次の要望は作っていない: " + un.join("、") + "。" : ""), "検査は中核の関数に対するもので、画面の操作を通した確認と、利用者による評価は行っていない。"]);
+  }
+  h(n + ". 設計"); n++;
+  p("アプリは画面 (タブ) の並びで、各画面に部品が上から並ぶ。表 1 に構成を示す。企画書ではこれが「## 画面: 題」と「- 部品: 引数」の行として書かれており、行を書き換えて作り直すと構成が変わる。");
+  table(["画面", "部品", "役割"], parts);
+  p("企画書の該当部分は次のとおりである。");
+  code(kmSpecMd(plan.screens).join("\n").replace(/\n+$/, ""));
+  p("記録・式の計算・集計・暦・出題などの処理は、画面から切り離した関数 (中核) として書いた。式は構文木に直してから計算し、文字列をそのまま実行すること (eval) はしない。入力した内容は端末の保存領域 (localStorage) に置く。保存できない環境でも動き、その旨を表示する。");
+  h(n + ". 実装"); n++;
+  p("アプリ本体は一枚の HTML で、" + facts.bytes + " 文字、" + facts.lines + " 行である。スタイルとスクリプトを内に持ち、外部のファイルを読み込まない。この一枚を三つの形に包む。");
+  table(["配布の形", "包み方", "作るもの"], [["Android", "Cordova (cordova/config.xml)", "APK"], ["Windows 10/11", "Electron (electron/)", "インストーラ EXE・ポータブル EXE"], ["Ubuntu", "Electron (electron/)", "AppImage・deb"]]);
+  p("ビルドは同梱の .github/workflows/build.yml が GitHub Actions の上で行う。本稿の執筆時点で確かめたのはビルド一式の生成までであり、各パッケージを実機に入れて動かす確認は含まない。");
+  h(n + ". 検査"); n++;
+  p("中核の関数に対して次の検査をその場で実行した。" + facts.checks.length + " 項目のうち " + facts.passed + " 項目に合格した" + (allOk ? "。" : " (不合格の項目がある。下の表を参照)。"));
+  table(["検査", "結果", "補足"], facts.checks.map(function(c){ return [c.name, c.ok ? "合格" : "不合格", c.detail]; }));
+  if (facts.rows.length) table(["量", "値"], facts.rows);
+  if (facts.untested.length) p("次の部品は画面の操作だけからなり、中核の関数を持たないため、上の検査の対象に入っていない: " + facts.untested.join("、") + "。");
+  h(n + ". " + (voice.id === "claude" ? "限界" : "考察")); n++;
+  ul(["入力した内容は一台の端末の保存領域にあり、端末やアプリのデータを消すと失われる。", "検査は中核の関数の正しさを見るもので、実機での画面の操作、多数の記録での速さ、利用者での使いやすさは測っていない。", "部品は決まった種類 (" + Object.keys(KM_PARTS).map(function(k){ return KM_PARTS[k][0]; }).join("・") + ") に限られ、その組み合わせで表せないものは作れない。"]
+    .concat(un.length ? ["企画にあった次の要望は作れなかった: " + un.join("、") + "。"] : []));
+  h(n + ". おわりに");
+  p("企画の文章から画面と部品を読み取り、端末内で完結するアプリと、三つの配布の形のビルド一式を作った。次の課題は、実機での確認と、利用者に使ってもらっての評価である。");
+  h("付記");
+  p("本稿は企画書 (plan.md) から " + voice.name + " が自動で組み立てた草稿である。" + voice.name + " は Bada w9 の中で動く決まった手順のプログラムで、文中の数値と検査結果は生成時に実際に計算したものだが、背景の記述や考察は雛形に基づく。投稿や提出の前に、著者が内容を確かめ、先行研究の調査と参考文献を加える必要がある (本稿は参考文献を挙げていない)。生成日 " + today + "。");
+  return { meta: meta, blocks: B };
+}
 function kkPaperBlocks(plan, facts, voice){
+  if (plan.kind === "compose") return kmPaperBlocks(plan, facts, voice);
   var B = [], rec = plan.kind === "record", today = new Date().toISOString().slice(0, 10);
   function h(t){ B.push({ h: t }); } function p(t){ B.push({ p: t }); } function ul(a){ B.push({ ul: a }); } function table(head, rows){ B.push({ table: { head: head, rows: rows } }); } function code(t){ B.push({ code: t }); }
   var title = rec ? plan.name + ": 端末内で完結する記録管理アプリケーションの設計と実装" : plan.name + ": 凍結した二台の機械の間で、文字を介さずに状態を渡す橋の実装と測定";
@@ -387,23 +726,25 @@ function kkMake(plan, voice, env){
     "**手元で作る** — Node.js 20 以降が要ります。", "", "```", "cd electron && npm install", "npm run dist          # Windows の上で: EXE", "npm run dist:linux    # Ubuntu の上で: AppImage と deb", "```", "",
     "APK は Java 17 と Android SDK が要るので、Actions に任せるのが簡単です。APK はデバッグ署名です (配布用の署名は別に必要)。", "",
     "## 論文", "", "`paper.html` をブラウザで開いて印刷 (PDF に保存) するか、`lualatex paper.tex` で組みます。自動で作った草稿なので、著者が内容を確かめ、参考文献を加えてください。", ""].join("\n");
-  var rec = plan.kind === "record";
+  var rec = plan.kind === "record", cmp = plan.kind === "compose", un = plan.unbuilt || [], np = 0, shape = "";
+  if (cmp){ facts.cfg.screens.forEach(function(sc){ np += sc.parts.length; }); shape = facts.cfg.screens.map(function(sc){ return "［" + sc.title + "］" + sc.parts.map(function(x){ return KM_PARTS[x.type][0]; }).join("・"); }).join(" "); }
+  if (un.length) files["README.md"] += ["## 作れなかった要望", "", "企画にあった次のものは、このアプリには入っていません (一台の端末の中で、通信せずに動くものだけを作るため)。", ""].concat(un.map(function(u){ return "- " + u; })).concat([""]).join("\n");
   if (voice.id === "gpt"){
     steps.push(["① トークン化", (env && env.tokens ? env.tokens(plan.source || plan.purpose).length : (plan.source || plan.purpose).length) + (env && env.tokens ? " トークン" : " 文字") + "の企画を読む"]);
-    steps.push(["② 意図解析", rec ? "記録を管理するアプリ (record)" : "BadaMostik の橋を動かすアプリ (bridge)"]);
-    steps.push(["③ 計画", rec ? "項目 " + kkFieldSpec(plan.fields) + " → 入力欄・一覧・検索・合計・CSV" : "橋のプログラム " + plan.program.split("\n").filter(function(x){ return x.trim() && x.charAt(0) !== "#"; }).length + " 行 → 編集欄・実行・出力"]);
+    steps.push(["② 意図解析", cmp ? "画面と部品を組み立てるアプリ (compose): 画面 " + facts.cfg.screens.length + " 枚・部品 " + np + " 個" : rec ? "記録を管理するアプリ (record)" : "BadaMostik の橋を動かすアプリ (bridge)"]);
+    steps.push(["③ 計画", cmp ? shape : rec ? "項目 " + kkFieldSpec(plan.fields) + " → 入力欄・一覧・検索・合計・CSV" : "橋のプログラム " + plan.program.split("\n").filter(function(x){ return x.trim() && x.charAt(0) !== "#"; }).length + " 行 → 編集欄・実行・出力"]);
     steps.push(["④ 生成", "アプリ " + html.length + " 文字、ビルド一式 " + Object.keys(kit).length + " ファイル、論文 3 形式"]);
-    steps.push(["⑤ 検証", facts.passed + " / " + facts.checks.length + " 項目に合格"]);
+    steps.push(["⑤ 検証", facts.passed + " / " + facts.checks.length + " 項目に合格" + (un.length ? "。作れなかった要望 " + un.length + " 件: " + un.join("、") : "")]);
     steps.push(["⑥ 応答", "下に置き場所と次の手順"]);
   } else {
-    steps.push(["① 読む", "「" + plan.name + "」— " + (rec ? plan.fields.length + " 項目の記録を付けるアプリ" : "二台の機械の間に橋を架ける実験のアプリ")]);
-    steps.push(["② 前提と不明点", (plan.author ? "作者は " + plan.author : "作者が空欄 → 論文の著者欄に但し書きを入れる") + "。" + (plan.users ? "利用者は " + plan.users : "利用者は未記入") + "。実機での確認はここではできない"]);
+    steps.push(["① 読む", "「" + plan.name + "」— " + (cmp ? "画面 " + facts.cfg.screens.length + " 枚・部品 " + np + " 個を組み立てるアプリ " + shape : rec ? plan.fields.length + " 項目の記録を付けるアプリ" : "二台の機械の間に橋を架ける実験のアプリ")]);
+    steps.push(["② 前提と不明点", (plan.author ? "作者は " + plan.author : "作者が空欄 → 論文の著者欄に但し書きを入れる") + "。" + (plan.users ? "利用者は " + plan.users : "利用者は未記入") + "。実機での確認はここではできない" + (un.length ? "。作れない要望が " + un.length + " 件ある: " + un.join("、") : "")]);
     steps.push(["③ 構成", "アプリ → ビルド一式 → 検査 → 論文 (前提と範囲・限界の節を立てる)"]);
     steps.push(["④ 草稿", "アプリ " + html.length + " 文字、ビルド一式 " + Object.keys(kit).length + " ファイル、論文 3 形式"]);
     steps.push(["⑤ 自己点検", facts.checks.map(function(c){ return (c.ok ? "✓ " : "✗ ") + c.name; }).join("\n")]);
     steps.push(["⑥ 改稿と報告", facts.passed === facts.checks.length ? "不合格なし。論文には測った数値だけを書き、参考文献は捏造せず空にした" : "不合格あり。論文の検査の表にそのまま載せた"]);
   }
-  return { files: files, steps: steps, facts: facts };
+  return { files: files, steps: steps, facts: facts, unbuilt: un };
 }
 
 /* ── zip (無圧縮) ── */
@@ -436,4 +777,4 @@ function kkZip(files){
   u32(end, 0x06054b50); u16(end, 0); u16(end, 0); u16(end, count); u16(end, count); u32(end, central.length); u32(end, start); u16(end, 0);
   return new Uint8Array(out.concat(central, end));
 }
-if (typeof module !== "undefined") module.exports = { kkParse: kkParse, kkPlanMd: kkPlanMd, kkReadPlan: kkReadPlan, kkApp: kkApp, kkFacts: kkFacts, kkKit: kkKit, kkMake: kkMake, kkZip: kkZip, kkSlug: kkSlug, kkFields: kkFields, KK_VOICES: KK_VOICES };
+if (typeof module !== "undefined") module.exports = { kkParse: kkParse, kkPlanMd: kkPlanMd, kkReadPlan: kkReadPlan, kkApp: kkApp, kkFacts: kkFacts, kkKit: kkKit, kkMake: kkMake, kkZip: kkZip, kkSlug: kkSlug, kkFields: kkFields, KK_VOICES: KK_VOICES, KM_PARTS: KM_PARTS, kmResolve: kmResolve, kmSpecParse: kmSpecParse };
