@@ -5,9 +5,10 @@
  *   <script 1> Bada 言語コア        ../bada_gui_ide/www/bada.js
  *   <script 2> Bada 橋エンジン      ../bada_hashi/index.html の 1〜5 節      → W9_HASHI
  *              BadaGPT エンジン     ../bada_gpt_dojo/index.html のエンジン部 → W9_GPT
+ *              生成するアプリに埋め込む橋エンジンの原文                     → W9_HASHI_SRC
  *              最初から置くファイル ../bada_hashi/programs ほか             → W9_SEED
  *              Bada 橋工房          ../bada_zone_studio/index.html (丸ごと)  → W9_STUDIO
- *   <script 3> src/shell.js + src/programs.js + src/ui.js + 起動
+ *   <script 3> src/shell.js + src/kikaku.js + src/programs.js + src/ui.js + 起動
  *
  * エンジンは写しを持たず、元のアプリから毎回切り出す。だから bada-mostik も
  * bada-gpt も、元の画面版と同じコードで動く。
@@ -31,8 +32,9 @@ function slice(src, from, to, what){
   if (a < 0 || b < 0 || b <= a) throw new Error(what + " の節の目印が見つかりません");
   return src.slice(a, b);
 }
+function hashiEngine(){ return slice(inline("bada_hashi/index.html"), "/* ── 1. 乱数", "/* ── 6. 画面", "Bada 橋エンジン"); }
 function hashiSource(){
-  return "var W9_HASHI = (function(){\n\"use strict\";\n" + slice(inline("bada_hashi/index.html"), "/* ── 1. 乱数", "/* ── 6. 画面", "Bada 橋エンジン") +
+  return "var W9_HASHI = (function(){\n\"use strict\";\n" + hashiEngine() +
     "\nreturn { hashiInterpret: hashiInterpret, hashiEnv: hashiEnv, SAMPLES: SAMPLES, machineLogical: machineLogical, cvProbs: cvProbs, bitsOf: bitsOf, wordOf: wordOf, machineFrozen: machineFrozen };\n})();";
 }
 function gptSource(){
@@ -50,9 +52,9 @@ function seed(){
   return out;
 }
 function parts(){
-  const engines = [hashiSource(), gptSource(), "var W9_SEED = " + js(seed()) + ";", "var W9_STUDIO = " + js(read(REPO, "bada_zone_studio", "index.html")) + ";"].join("\n");
-  const app = ['"use strict";', read(ROOT, "src", "shell.js"), read(ROOT, "src", "programs.js"), read(ROOT, "src", "ui.js"),
-    'var W9 = w9Boot(document.getElementById("w9"), { seed: W9_SEED, engines: { hashi: W9_HASHI, gpt: W9_GPT, bada: typeof BadaLang !== "undefined" ? BadaLang : null }, studio: W9_STUDIO });'].join("\n");
+  const engines = [hashiSource(), gptSource(), "var W9_SEED = " + js(seed()) + ";", "var W9_HASHI_SRC = " + js(hashiEngine()) + ";", "var W9_STUDIO = " + js(read(REPO, "bada_zone_studio", "index.html")) + ";"].join("\n");
+  const app = ['"use strict";', read(ROOT, "src", "shell.js"), read(ROOT, "src", "kikaku.js"), read(ROOT, "src", "programs.js"), read(ROOT, "src", "ui.js"),
+    'var W9 = w9Boot(document.getElementById("w9"), { seed: W9_SEED, engines: { hashi: W9_HASHI, hashiSrc: W9_HASHI_SRC, gpt: W9_GPT, bada: typeof BadaLang !== "undefined" ? BadaLang : null, kk: { kkParse: kkParse, kkPlanMd: kkPlanMd, kkReadPlan: kkReadPlan, kkMake: kkMake, kkZip: kkZip, KK_VOICES: KK_VOICES } }, studio: W9_STUDIO });'].join("\n");
   return { bada: read(REPO, "bada_gui_ide", "www", "bada.js"), engines: engines, app: app };
 }
 function build(){
@@ -61,7 +63,7 @@ function build(){
   ["/*__BADA__*/", "/*__ENGINES__*/", "/*__APP__*/"].forEach((m) => { if (html.indexOf(m) < 0) throw new Error("app.html に差し込み口 " + m + " がありません"); });
   return html.replace("/*__BADA__*/", () => p.bada).replace("/*__ENGINES__*/", () => p.engines).replace("/*__APP__*/", () => p.app);
 }
-module.exports = { build, parts, seed, hashiSource, gptSource };
+module.exports = { build, parts, seed, hashiSource, hashiEngine, gptSource };
 if (require.main === module){
   const out = path.join(ROOT, "index.html"), html = build();
   if (process.argv.includes("--check")){

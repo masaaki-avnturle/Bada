@@ -273,7 +273,11 @@ function w9Boot(root, cfg){
 
   function openTerm(cmd, rect, banner){
     var term = w9Term(), n = ++termN, win;
-    term.io.open = function(kind, arg){ if (kind === "mlterm") openTerm(arg || null, null); else if (kind === "studio") openStudio(); };
+    term.io.open = function(kind, arg){ if (kind === "mlterm") openTerm(arg || null, null); else if (kind === "studio") openStudio(); else if (kind === "view") openView(arg); };
+    term.io.download = function(name, bytes, type){
+      try { var a = document.createElement("a"), url = URL.createObjectURL(new Blob([bytes], { type: type || "application/octet-stream" })); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(url); }, 60000); return true; }
+      catch (e){ return false; }
+    };
     var sh = w9Shell(term.io, fs, programs);
     win = wm.open({ title: "mlterm " + n + (cmd ? " — " + cmd : " — bash"), body: term.el, rect: rect || null,
       onFocus: function(){ term.active = true; term.focus(); }, onBlur: function(){ term.active = false; } });
@@ -284,6 +288,13 @@ function w9Boot(root, cfg){
       wm.close(win);
     })().catch(function(e){ term.io.print("\u001b[31m端末が止まりました: " + (e && e.message ? e.message : e) + "\u001b[0m\n"); });
     return { term: term, sh: sh, win: win };
+  }
+  /* 作ったアプリや論文を窓で開く */
+  function openView(o){
+    var url = URL.createObjectURL(new Blob([o.html], { type: "text/html" })), f = document.createElement("iframe");
+    f.className = "w9-frame"; f.title = o.title; f.src = url;
+    var s = wm.size(), w = Math.min(760, s.w - 16), h = Math.min(s.h - 70, 760);
+    return wm.open({ title: o.title, body: f, rect: { x: Math.max(8, s.w - w - 8), y: 8, w: w, h: h }, onClose: function(){ URL.revokeObjectURL(url); } });
   }
   var studioWin = null;
   function openStudio(){
@@ -301,6 +312,7 @@ function w9Boot(root, cfg){
     "\u001b[33m=== Bada w9 — w9wm + mlterm + bash ===\u001b[0m",
     "BadaMostik (文字を介さない交信):  \u001b[32mbada-mostik\u001b[0m      見本: bada-mostik --demo",
     "BadaGPT と話す:                   \u001b[32mbada-gpt\u001b[0m",
+    "企画 → アプリ・APK/EXE/Ubuntu・論文: \u001b[32mbada-gpt make 企画文\u001b[0m  /  \u001b[32mbada-claude make 企画文\u001b[0m",
     "橋のプログラムを書く:             vim ~/bada/mostik.bada  →  bada-mostik ~/bada/mostik.bada",
     "量子プログラミング言語 Bada:      bada ~/bada/hello.bada",
     "橋工房 (アプリを作るアプリ):      studio",

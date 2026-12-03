@@ -1,6 +1,6 @@
 # 🪟 Bada w9 — 画面全体が w9wm、mlterm 風端末の bash から BadaMostik を起動する
 
-**タブレットの画面そのものが w9wm 方式のデスクトップになるアプリ。** 窓に題名の帯は無く、タスクバーも無い。背景のメニューから New を選ぶと **mlterm 風の端末**が開き、その中で **bash 互換シェル**が動く。そこから `bada-mostik`(文字を介さない機械間交信 = Bada 橋)、`bada-gpt`(BadaGPT)、`bada`(量子プログラミング言語 Bada)、`vim`、`studio`(Bada 橋工房)を起動する。依存ゼロ・単一 HTML・オフライン動作。
+**タブレットの画面そのものが w9wm 方式のデスクトップになるアプリ。** 窓に題名の帯は無く、タスクバーも無い。背景のメニューから New を選ぶと **mlterm 風の端末**が開き、その中で **bash 互換シェル**が動く。そこから `bada-mostik`(文字を介さない機械間交信 = Bada 橋)、`bada-gpt`(BadaGPT)、`bada-claude`(BadaClaude)、`bada`(量子プログラミング言語 Bada)、`vim`、`studio`(Bada 橋工房)を起動する。**企画を書くと、BadaGPT と BadaClaude がアプリ・APK / EXE / Ubuntu アプリのビルド一式・論文まで作る。** 依存ゼロ・単一 HTML・オフライン動作。
 
 ## ⬇️ ダウンロード
 
@@ -27,11 +27,50 @@ bada-mostik bada/mostik.bada     # 実行
 bash bada/demo.sh                # bash のスクリプトから動かす
 bada-mostik --demo mostik | grep measure > /tmp/log
 bada-gpt ベル状態を作って        # BadaGPT (手順を開示して答える)
+bada-gpt make 企画文             # 企画 → アプリ + APK/EXE/Ubuntu のビルド一式 + 論文
+bada-claude make 企画文          # 同じことを BadaClaude が行う
 bada bada/lang/hello.bada        # 量子プログラミング言語 Bada
 studio                           # Bada 橋工房を窓で開く
 mlterm -e bada-mostik            # 別の端末で起動
 help                             # コマンドの一覧
 ```
+
+## 📦 企画 → アプリ・APK / EXE / Ubuntu アプリ・論文(BadaGPT と BadaClaude)
+
+企画を一文で書くと、BadaGPT か BadaClaude が **アプリ本体・APK / EXE / Ubuntu アプリのビルド一式・論文** を作ります。
+
+```
+bada-gpt make 家計簿アプリ。項目: 日付:date, 品目, 金額:number
+bada-claude make 「橋の実験」機械どうしが文字なしで交信する
+```
+
+企画書を直してから作ることもできます。
+
+```
+bada-gpt plan 読書記録を付けるアプリ。学生向け。   # ~/kikaku/dokusho/plan.md ができる
+vim kikaku/dokusho/plan.md                         # 名前・項目・作者 (論文の著者) を直す
+bada-gpt make kikaku/dokusho                       # 全部作る
+bada-gpt paper kikaku/dokusho                      # 論文だけ作り直す
+open kikaku/dokusho                                # アプリを窓で動かす
+open kikaku/dokusho/paper.html                     # 論文を見る (印刷すると PDF)
+zip kikaku/dokusho                                 # 一式を zip で保存
+```
+
+| できるファイル | 中身 |
+|:---|:---|
+| `www/index.html` | アプリ本体。一枚の HTML で、通信しない |
+| `config.xml` | **Android の APK** を作る設定(Cordova) |
+| `electron/` | **Windows の EXE**(インストーラ・ポータブル)と **Ubuntu の AppImage・deb** を作る設定(Electron) |
+| `.github/workflows/build.yml` | 上の三つを GitHub Actions で実際に作る |
+| `paper.md` `paper.tex` `paper.html` | **論文**(Markdown / LuaLaTeX / 印刷用 HTML) |
+| `plan.md` `README.md` | 企画書と、パッケージの作り方 |
+
+- **アプリの種類は二つ。** `record`(項目を決めて記録を付ける:追加・削除・検索・数の合計・CSV)と `bridge`(BadaMostik の橋のプログラムを動かす)。それ以外の種類のアプリは作れません。
+- **APK・EXE・AppImage・deb の実体はこのアプリの中では作れません**(コンパイルが要るため)。作るのはビルドの材料までで、zip の中身を GitHub のリポジトリに置くと Actions がパッケージを作ります(`README.md` に手順)。この一式が本当に通ることは、[ワークフロー](../.github/workflows/badaw9-app-build.yml)が見本の企画から一式を作り、その `build.yml` の手順をそのまま実行して APK・EXE・AppImage・deb をビルドすることで毎回確かめています(Release の `sample-*`)。
+- **論文は草稿です。** 検査結果と数値は、生成時にアプリの中核や橋のプログラムを実際に動かして測ったものだけを書きます。背景や考察は雛形で、**参考文献は挙げません**(捏造しないため)。著者が内容を確かめ、先行研究を加えてから使ってください。
+- **二人の違い。** BadaGPT は トークン化 → 意図解析 → 計画 → 生成 → 検証 → 応答 の手順を見せ、論文は簡潔な構成。BadaClaude は 読む → 前提と不明点 → 構成 → 草稿 → 自己点検 → 改稿 の手順を見せ、論文に「前提と範囲」「限界」の節を立てます。作るアプリとビルド一式は同じです。
+- **BadaClaude は Anthropic の Claude そのものではありません。** BadaGPT と同じく、このアプリの中で動く決まった手順のプログラムで、通信もしません。
+- Android の APK 版では `zip` の保存が効かないことがあります(その場合は HTML 版をブラウザで開いて使ってください)。
 
 ### 窓の操作(w9wm)
 
@@ -67,8 +106,9 @@ Android の APK の中では X11 のプログラムを動かせないので、**
 
 ```
 node bada_w9/tools/build.js           # index.html を組み立てる
-node bada_w9/tools/w9-test.js         # シェル・ファイル・bada-mostik / bada-gpt / bada  57 項目
-node bada_w9/tools/ui-test.js         # 画面 (Chromium / Playwright)  41 項目
+node bada_w9/tools/w9-test.js         # シェル・ファイル・bada-mostik / bada-gpt / bada・企画→製品  86 項目
+node bada_w9/tools/ui-test.js         # 画面 (Chromium / Playwright)  48 項目
+node bada_w9/tools/kit-sample.js OUT gpt 企画文…   # 企画→製品 の一式を実際のファイルに書き出す
 ```
 
 画面の検査は、タブレット横 1280×800(タッチ)・縦 800×1280・小画面 360×740・PC 1440×900 で、メニューの各操作、端末、キー列、vim、橋工房の窓、再起動後のファイルを実際に動かして確かめます。
@@ -78,7 +118,8 @@ node bada_w9/tools/ui-test.js         # 画面 (Chromium / Playwright)  41 項�
 | | |
 |:---|:---|
 | `src/shell.js` | bash 互換シェルと仮想ファイル系(DOM に触らない) |
-| `src/programs.js` | `bada-mostik` `bada-gpt` `bada` `vim` `mlterm` `studio` |
+| `src/kikaku.js` | 企画 → アプリ・ビルド一式・論文・zip(DOM に触らない) |
+| `src/programs.js` | `bada-mostik` `bada-gpt` `bada-claude` `bada` `vim` `mlterm` `studio` `open` `zip` |
 | `src/ui.js` | w9wm 方式のウィンドウマネージャ、端末、起動 |
 | `src/app.html` | 画面の骨組みと見た目 |
 | `tools/build.js` | 各エンジンを元のアプリから切り出して一枚の HTML に組み立てる |

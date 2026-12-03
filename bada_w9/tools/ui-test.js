@@ -148,7 +148,7 @@ async function shot(page, name){ if (SHOTS) await page.screenshot({ path: path.j
   }
 
   console.log("── PC (マウス)");
-  ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   page = await ctx.newPage(); await page.goto(URL_); await page.waitForTimeout(500);
   await page.mouse.click(720, 880, { button: "right" });
   ok("背景の右クリックでメニュー", await page.$eval(".w9-menu", (e) => e.classList.contains("open")));
@@ -165,6 +165,42 @@ async function shot(page, name){ if (SHOTS) await page.screenshot({ path: path.j
   ok("bada-gpt が答える", /CNOT q0 q1/.test(await topText(page)));
   ok("キー列は出ない (マウス)", await page.$eval(".w9-win.top .t-keys", (e) => getComputedStyle(e).display === "none"));
   await shot(page, "desktop");
+
+  console.log("── 企画 → アプリ・ビルド一式・論文 (画面)");
+  const frameOf = async (title) => { const h = await page.waitForSelector('iframe.w9-frame[title="' + title + '"]'); const f = await h.contentFrame(); await f.waitForLoadState("load"); return f; };
+  const backToTerm = async () => { await page.locator(".w9-win .t-scr").last().click({ position: { x: 20, y: 10 } }); };
+  await page.keyboard.type("clear; bada-gpt make 家計簿アプリ。項目: 日付:date, 品目, 金額:number"); await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.querySelector(".w9-win.top .t-out").innerText.indexOf("zip ~/kikaku/kakeibo") >= 0, null, { timeout: 15000 });
+  ok("bada-gpt make が手順を開示して一式を書く", /⑤ 検証  \d+ \/ \d+ 項目に合格/.test(await topText(page)) && (await topText(page)).indexOf("config.xml (APK)") >= 0, (await topText(page)).slice(-400));
+  await shot(page, "kikaku-make");
+  await page.keyboard.type("open kikaku/kakeibo"); await page.keyboard.press("Enter");
+  const af = await frameOf("index.html");
+  await af.fill("#i_f1", "2026-12-03"); await af.fill("#i_f2", "本"); await af.fill("#i_f3", "1800"); await af.click("button[type=submit]");
+  await af.fill("#i_f2", "茶"); await af.fill("#i_f3", "200"); await af.click("button[type=submit]");
+  ok("作ったアプリが窓の中で動く (2 件、合計 2000)", /2 件/.test(await af.textContent("#cnt")) && /金額 の合計 2000/.test(await af.textContent("#cnt")), await af.textContent("#cnt"));
+  await af.fill("#q", "茶"); ok("作ったアプリの検索が効く", /1 件 \(全 2 件\)/.test(await af.textContent("#cnt")), await af.textContent("#cnt"));
+  await shot(page, "kikaku-app");
+  await backToTerm();
+  await page.keyboard.type("open kikaku/kakeibo/paper.html"); await page.keyboard.press("Enter");
+  const pf = await frameOf("paper.html");
+  ok("論文が窓で開く (題・概要・検査の表)", /家計簿:/.test(await pf.textContent("h1")) && (await pf.$$("table")).length >= 3 && /概要/.test(await pf.textContent("main")));
+  await shot(page, "kikaku-paper");
+  await backToTerm();
+  const [dl] = await Promise.all([page.waitForEvent("download"), (async () => { await page.keyboard.type("zip kikaku/kakeibo"); await page.keyboard.press("Enter"); })()]);
+  const zb = require("fs").readFileSync(await dl.path());
+  ok("zip で一式が保存される (kakeibo.zip)", dl.suggestedFilename() === "kakeibo.zip" && zb.slice(0, 4).toString("hex") === "504b0304" && zb.includes(Buffer.from(".github/workflows/build.yml")), dl.suggestedFilename());
+  await page.keyboard.type("bada-claude make 「橋の実験」機械どうしが文字なしで交信する && open kikaku/hashi"); await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.querySelectorAll("iframe.w9-frame").length >= 3, null, { timeout: 20000 });
+  await page.waitForTimeout(800);
+  let bridge = null;
+  for (const f of page.frames()){ if (f !== page.mainFrame() && await f.$("#run")) bridge = f; }
+  ok("bada-claude make (橋) のアプリが窓で開く", !!bridge);
+  if (bridge){
+    await bridge.click("#run");
+    await bridge.waitForFunction(() => document.getElementById("out").textContent.indexOf("task bv") >= 0, null, { timeout: 30000 });
+    ok("橋のアプリで「実行」すると橋が思考を渡す", /橋 (0\.9\d+|1\.000)\s+\(当て推量/.test(await bridge.textContent("#out")), (await bridge.textContent("#out")).slice(-200));
+  }
+  await shot(page, "kikaku-bridge");
   await ctx.close();
 
   await browser.close();

@@ -4,21 +4,23 @@
  * 画面 (w9wm / 端末) は tools/ui-test.js がブラウザで検査する。 */
 "use strict";
 const vm = require("vm"), path = require("path");
-const { parts, build } = require("./build.js");
+const { parts, build, hashiEngine } = require("./build.js");
+const K = require("../src/kikaku.js");
 const { w9Vfs, w9Shell, w9Parse } = require("../src/shell.js");
 const { w9Programs } = require("../src/programs.js");
 
 const p = parts(), sb = {};
 vm.createContext(sb); vm.runInContext(p.bada, sb); vm.runInContext(p.engines, sb);
-const engines = { hashi: sb.W9_HASHI, gpt: sb.W9_GPT, bada: sb.BadaLang };
+const engines = { hashi: sb.W9_HASHI, hashiSrc: hashiEngine(), gpt: sb.W9_GPT, bada: sb.BadaLang, kk: K };
 const strip = (s) => s.replace(/\u001b\[[0-9;]*m/g, "");
 
 function world(store){
-  const w = { out: "", feed: [], opened: [], edits: [] };
+  const w = { out: "", feed: [], opened: [], edits: [], saved: [] };
   w.io = {
     print: (s) => { w.out += s; }, clear: () => { w.out = ""; },
     readLine: (prompt) => { w.out += prompt; if (!w.feed.length) return Promise.resolve(null); const l = w.feed.shift(); if (l === "^C") return Promise.reject({ interrupt: true }); w.out += l + "\n"; return Promise.resolve(l); },
     open: (kind, arg) => { w.opened.push([kind, arg]); },
+    download: (name, bytes, type) => { w.saved.push([name, bytes, type]); return true; },
     edit: (name, text, save) => { w.edits.push([name, text]); save(text + "# 編集した\n"); return Promise.resolve(); }
   };
   w.fs = w9Vfs(store || null, sb.W9_SEED);
@@ -90,6 +92,53 @@ function ok(name, cond, detail){ if (cond){ pass++; console.log("  ✓ " + name)
   r = await w.run("bada -e 'print(1 + 2)'"); ok("bada -e", r.out.trim() === "3", r);
   r = await w.run("echo 'print(\"パイプ\")' | bada"); ok("bada へ流し込み", /パイプ/.test(r.out), r);
   r = await w.run("bada -e 'print('"); ok("bada の誤りは 1", r.st === 1, r);
+
+  console.log("── 企画 → アプリ + APK/EXE/Ubuntu のビルド一式 + 論文");
+  r = await w.run("bada-gpt plan 読書記録を付けるアプリ。学生向け。");
+  ok("bada-gpt plan が企画書を作る", r.st === 0 && w.fs.isFile("/home/bada/kikaku/dokusho/plan.md") && /置いた前提/.test(r.out), r.out);
+  r = await w.run("cat kikaku/dokusho/plan.md"); ok("plan.md に 名前・種類・項目・英名", /名前: 読書記録/.test(r.out) && /種類: record/.test(r.out) && /項目: 題名:string/.test(r.out) && /英名: dokusho/.test(r.out), r.out.slice(0, 300));
+  r = await w.run("bada-gpt plan 読書記録を付けるアプリ"); ok("同じ企画書は上書きしない", r.st === 1 && /すでに/.test(r.out), r);
+  /* 利用者が plan.md を直す (作者と項目) */
+  w.fs.write("/home/bada/kikaku/dokusho/plan.md", w.fs.read("/home/bada/kikaku/dokusho/plan.md").replace(/^作者:.*$/m, "作者: 山田 太郎").replace(/^項目:.*$/m, "項目: 題名:string, 頁数:number, 読了:bool"));
+  r = await w.run("bada-gpt make kikaku/dokusho");
+  ok("bada-gpt make が通る (検査すべて合格)", r.st === 0 && /① トークン化/.test(r.out) && /⑤ 検証/.test(r.out), r.out);
+  const D = "/home/bada/kikaku/dokusho/";
+  ok("一式が揃う (アプリ・APK 設定・Electron・workflow・論文 3 形式・README)", ["www/index.html", "config.xml", "electron/package.json", "electron/main.js", ".github/workflows/build.yml", "paper.md", "paper.tex", "paper.html", "README.md", "plan.md"].every((f) => w.fs.isFile(D + f)));
+  const app = w.fs.read(D + "www/index.html");
+  ok("直した項目がアプリに入る", /頁数/.test(app) && !/著者/.test(app));
+  ok("アプリは一枚で完結し、スクリプトは構文として正しい", !/src=|https?:\/\//.test(app) && (function(){ try { new vm.Script(app.match(/<script>\n([\s\S]*)\n<\/script>/)[1]); return true; } catch (e){ return e.message; } })() === true);
+  /* アプリを偽の DOM なしで動かす代わりに、中核の関数を取り出して使う */
+  ok("アプリの中核 (追加・検索・合計・CSV) が動く", (function(){ const c = {}; vm.createContext(c); vm.runInContext(app.match(/(function recBlank[\s\S]*?)\nvar KEY/)[1] + "\nvar cfg = " + app.match(/var CFG = (.*);/)[1] + "; var l = recAdd(cfg, [], { f1: 'A', f2: '120', f3: true }); l = recAdd(cfg, l, { f1: 'B', f2: '80' }); this.r = [l.length, recSum(l, 'f2'), recFilter(cfg, l, 'b').length, recCsv(cfg, l).split('\\n').length];", c); return c.r.join(","); })() === "2,200,1,4");
+  const pkg = JSON.parse(w.fs.read(D + "electron/package.json"));
+  ok("Electron: EXE (nsis + portable) と AppImage・deb を作る設定", pkg.build.win.target.join() === "nsis,portable" && pkg.build.linux.target.join() === "AppImage,deb" && pkg.build.extraResources[0].from === "../www" && pkg.author === "山田 太郎", pkg.build);
+  ok("Cordova: config.xml に id・版・content", /id="io\.github\.kikaku\.dokusho"/.test(w.fs.read(D + "config.xml")) && /<content src="index.html"/.test(w.fs.read(D + "config.xml")));
+  const wf = w.fs.read(D + ".github/workflows/build.yml");
+  ok("workflow: APK・EXE・Ubuntu の三つのジョブ", /android-apk:/.test(wf) && /windows-exe:/.test(wf) && /ubuntu-app:/.test(wf) && /cordova build android/.test(wf) && /npm run dist:linux/.test(wf));
+  const paper = w.fs.read(D + "paper.md");
+  ok("論文: 題・著者・概要・検査の表", /^# 読書記録:/.test(paper) && /山田 太郎/.test(paper) && /## 概要/.test(paper) && /\| 検査 \| 結果 \| 補足 \|/.test(paper), paper.slice(0, 200));
+  ok("論文: 自動生成の草稿であることと、参考文献が無いことを明記", /自動で組み立てた草稿/.test(paper) && /参考文献を挙げていない/.test(paper));
+  ok("論文: 検査の件数は実際に走らせた数と一致", (function(){ const m = paper.match(/(\d+) 項目のうち (\d+) 項目に合格/); return m && Number(m[1]) === (paper.match(/\| 合格 \|/g) || []).length + (paper.match(/\| 不合格 \|/g) || []).length && m[1] === m[2]; })());
+  const tex = w.fs.read(D + "paper.tex");
+  ok("論文 (LaTeX): 始まりと終わりが揃い、特殊文字が逃がしてある", /\\documentclass\[a4paper\]\{ltjsarticle\}/.test(tex) && /\\end\{document\}/.test(tex) && (tex.match(/\\begin\{/g) || []).length === (tex.match(/\\end\{/g) || []).length && !/[^\\]_/.test(tex.replace(/\\begin\{verbatim\}[\s\S]*?\\end\{verbatim\}/g, "")), tex.slice(0, 200));
+  ok("論文 (HTML): 印刷できる一枚", /<h1>読書記録:/.test(w.fs.read(D + "paper.html")) && /@media print/.test(w.fs.read(D + "paper.html")));
+  r = await w.run("bada-claude make 「橋の実験」Mostik 型の橋で機械どうしが文字なしで交信する");
+  ok("bada-claude make (bridge) が通る", r.st === 0 && /② 前提と不明点/.test(r.out) && /⑤ 自己点検/.test(r.out) && w.fs.isFile("/home/bada/kikaku/hashi/www/index.html"), r.out);
+  const bp = w.fs.read("/home/bada/kikaku/hashi/paper.md");
+  ok("橋の論文: その場で測った数値が表にあり、前提と限界の節がある", /引き継ぎ課題の正答率: 橋 \| (0\.9\d+|1\.000)/.test(bp) && /未知の思考の平均忠実度: 文字の回線 \| 0\.2\d+/.test(bp) && /## 2\. 前提と範囲/.test(bp) && /限界/.test(bp), bp.slice(0, 200));
+  ok("橋の論文: 数値は実行の記録と一致", (function(){ const m = bp.match(/引き継ぎ課題の正答率: 橋 \| ([0-9.]+)/); return m && bp.indexOf("橋 " + m[1] + "   (当て推量") > 0; })());
+  ok("橋のアプリ: エンジンを内に持ち、プログラムが実際に動く", (function(){ const a = w.fs.read("/home/bada/kikaku/hashi/www/index.html"), c = { document: { getElementById: () => ({ addEventListener(){}, value: "" }) } }; vm.createContext(c); vm.runInContext(a.match(/<script>\n([\s\S]*)\n<\/script>/)[1] + "\nthis.r = HASHI.hashiInterpret(CFG.program, { env: HASHI.hashiEnv(20261203) });", c); return !c.r.error && /橋 0\.9|橋 1\.0/.test(c.r.out.join("\n")); })());
+  r = await w.run("bada-claude 家計簿を付けたい"); ok("bada-claude: 企画の読みと前提を返す", /① 読む/.test(r.out) && /家計簿/.test(r.out) && /金額/.test(r.out) && /bada-claude make/.test(r.out), r.out);
+  r = await w.run("bada-claude --help"); ok("bada-claude は Claude そのものではないと明記", /Anthropic の Claude そのものではなく/.test(r.out));
+  r = await w.run("bada-gpt paper kikaku/dokusho"); ok("paper だけ作り直せる", r.st === 0 && /3 ファイル/.test(r.out), r.out);
+  r = await w.run("bada-gpt make nai"); ok("企画書の無い所では、企画文として扱って作る", r.st === 0 && w.fs.list("/home/bada/kikaku").length === 3 && /記録帳/.test(r.out), r.out);
+  r = await w.run("cd /tmp && bada-gpt paper; cd ~"); ok("plan.md が無いと paper は 2", r.st === 2 || /plan\.md のある/.test(r.out), r);
+  w.fs.write("/home/bada/kikaku/dokusho/plan.md", "# 企画書: x\n名前: x\n種類: nazo\n"); r = await w.run("bada-gpt make kikaku/dokusho"); ok("種類が不正なら誤りを言う", r.st === 1 && /record か bridge/.test(r.out), r);
+  r = await w.run("zip kikaku/hashi");
+  ok("zip が一式を一つにまとめる", r.st === 0 && w.saved.length === 1 && w.saved[0][0] === "hashi.zip", r);
+  ok("zip は unzip で検査に通り、日本語を含む中身が元と一致", (function(){ const fsx = require("fs"), os = require("os"), cp = require("child_process"), d = fsx.mkdtempSync(path.join(os.tmpdir(), "w9zip-")), z = path.join(d, "a.zip"); fsx.writeFileSync(z, Buffer.from(w.saved[0][1])); const t = cp.spawnSync("unzip", ["-tq", z], { encoding: "utf8" }); if (t.error) return "unzip が無い"; if (t.status !== 0) return t.stdout + t.stderr; cp.spawnSync("unzip", ["-q", z, "-d", d]); return fsx.readFileSync(path.join(d, "paper.md"), "utf8") === w.fs.read("/home/bada/kikaku/hashi/paper.md") && fsx.existsSync(path.join(d, ".github", "workflows", "build.yml")); })() === true);
+  w.opened = []; r = await w.run("open kikaku/hashi/paper.html; open kikaku/hashi; open README.txt");
+  ok("open: 論文・アプリ・文章を窓で開く", w.opened.length === 3 && w.opened.every((o) => o[0] === "view") && /<h1>/.test(w.opened[0][1].html) && /HASHI/.test(w.opened[1][1].html) && /<pre/.test(w.opened[2][1].html), w.opened.map((o) => o[1].title));
+  w.opened = [];
 
   console.log("── 窓を開くプログラム");
   r = await w.run("mlterm -e bada-mostik --demo"); ok("mlterm -e", w.opened.length === 1 && w.opened[0][0] === "mlterm" && w.opened[0][1] === "bada-mostik --demo", w.opened);

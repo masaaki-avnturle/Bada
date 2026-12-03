@@ -3,6 +3,9 @@
  *
  *   bada-mostik   Bada 橋 (BadaMostik)。エンジンは bada_hashi/index.html のもの
  *   bada-gpt      BadaGPT。エンジンは bada_gpt_dojo/index.html のもの
+ *   bada-claude   BadaClaude。企画を読み、前提を書き出し、作り、点検する
+ *   (どちらも plan / make / paper で 企画 → アプリ + ビルド一式 + 論文。中核は kikaku.js)
+ *   open / zip    作ったものを窓で見る・zip で持ち出す
  *   bada          量子プログラミング言語 Bada (bada_gui_ide/www/bada.js)
  *   vim           エディタ (端末の窓の中で開く)
  *   studio        Bada 橋工房を窓で開く     mlterm  端末をもう一枚開く
@@ -11,7 +14,7 @@
  * ctx.stdin が文字列なら (パイプやリダイレクト)、対話せずにそれを読む。
  * ==========================================================================*/
 function w9Programs(eng){
-  var P = {}, H = eng.hashi, G = eng.gpt, B = eng.bada;
+  var P = {}, H = eng.hashi, G = eng.gpt, B = eng.bada, K = eng.kk;
   function gold(s){ return "\u001b[33m" + s + "\u001b[0m"; }
   function dim(s){ return "\u001b[2m" + s + "\u001b[0m"; }
   function red(s){ return "\u001b[31m" + s + "\u001b[0m"; }
@@ -127,6 +130,94 @@ function w9Programs(eng){
     return !rd.tty && failed ? 1 : 0;
   };
 
+  /* ── 企画 → アプリ + APK/EXE/Ubuntu のビルド一式 + 論文 (BadaGPT / BadaClaude 共通) ── */
+  var KK_HELP = function(v){ return [
+    "企画から製品まで (" + v.name + "):",
+    "  " + v.cmd + " plan 企画文…     企画書 ~/kikaku/<英名>/plan.md を作る (vim で直せる)",
+    "  " + v.cmd + " make [DIR]       plan.md から アプリ + APK・EXE・Ubuntu のビルド一式 + 論文 を作る",
+    "  " + v.cmd + " make 企画文…     企画書を作って、そのまま全部作る",
+    "  " + v.cmd + " paper [DIR]      論文だけ作り直す",
+    "  できたもの:  open DIR/www/index.html (アプリ)   open DIR/paper.html (論文)   zip DIR (一式を保存)",
+    "  APK・EXE・AppImage・deb の実体は、一式を GitHub に置くと Actions が作る (DIR/README.md に手順)",
+    ""].join("\n"); };
+  function kkEnv(){ return { hashi: H, hashiSrc: eng.hashiSrc, tokens: G ? G.gptTokenize : null }; }
+  function kkDir(ctx, arg){
+    var d = ctx.path(arg || ".");
+    return ctx.fs.isDir(d) && ctx.fs.isFile(d + "/plan.md") ? d : null;
+  }
+  function kkPlan(v, text, ctx){
+    var plan = K.kkParse(text), dir = "/home/bada/kikaku/" + plan.slug;
+    if (ctx.fs.exists(dir + "/plan.md")){ ctx.err(v.cmd + ": すでに企画書があります: " + dir + "/plan.md  (作り直すなら rm -r " + dir + "、そのまま進めるなら " + v.cmd + " make " + dir + ")"); return null; }
+    ctx.fs.mkdir(dir, true); ctx.fs.write(dir + "/plan.md", K.kkPlanMd(plan, v));
+    ctx.out(gold(v.name + " の企画書") + "  " + dir + "/plan.md\n");
+    ctx.out("  名前 " + plan.name + "   種類 " + plan.kind + (plan.fields ? "   項目 " + plan.fields.map(function(f){ return f.label + ":" + f.type; }).join(", ") : "") + "\n");
+    plan.notes.read.forEach(function(s){ ctx.out(dim("  読み取った: " + s) + "\n"); });
+    plan.notes.assumed.forEach(function(s){ ctx.out(dim("  置いた前提: " + s) + "\n"); });
+    return dir;
+  }
+  function kkWrite(ctx, dir, files, only){
+    var n = 0;
+    Object.keys(files).forEach(function(rel){
+      if (only && !only.test(rel)) return;
+      ctx.fs.mkdir(ctx.fs.parent(dir + "/" + rel), true); ctx.fs.write(dir + "/" + rel, files[rel]); n++;
+    });
+    return n;
+  }
+  function kkBuild(v, dir, ctx, paperOnly){
+    var plan = K.kkReadPlan(ctx.fs.read(dir + "/plan.md")), r = K.kkMake(plan, v, kkEnv()), short = dir.replace(/^\/home\/bada/, "~");
+    r.steps.forEach(function(st){ ctx.out(dim(st[0] + "  " + String(st[1]).replace(/\n/g, "\n    ")) + "\n"); });
+    var n = kkWrite(ctx, dir, r.files, paperOnly ? /^paper\./ : null);
+    ctx.out(gold(plan.name) + " — " + n + " ファイルを " + short + " に書きました\n");
+    if (!paperOnly) ctx.out("  アプリ        open " + short + "/www/index.html\n  ビルド一式    config.xml (APK)  electron/ (EXE・AppImage・deb)  .github/workflows/build.yml\n");
+    ctx.out("  論文          open " + short + "/paper.html     (paper.md / paper.tex もあります)\n");
+    if (!paperOnly) ctx.out("  一式を保存    zip " + short + "\n" + dim("  APK・EXE・Ubuntu アプリの実体は、この一式を GitHub に置くと Actions が作ります (" + short + "/README.md)。") + "\n");
+    if (!plan.author) ctx.out(dim("  論文の著者が空欄です。plan.md の 作者: に書いて " + v.cmd + " paper " + short + " で作り直せます。") + "\n");
+    return r.facts.passed === r.facts.checks.length ? 0 : 1;
+  }
+  /* 企画の命令なら終了コードを返す。そうでなければ null。 */
+  function kikaku(v, a, ctx){
+    if (a[0] !== "plan" && a[0] !== "make" && a[0] !== "paper") return null;
+    if (!K){ ctx.err(v.cmd + ": 企画の機能が組み込まれていません"); return 2; }
+    var rest = a.slice(1), dir;
+    if (a[0] === "plan"){
+      if (!rest.length){ ctx.err("使い方: " + v.cmd + " plan 企画文…"); return 2; }
+      dir = kkPlan(v, rest.join(" "), ctx); if (!dir) return 1;
+      var sh = dir.replace(/^\/home\/bada/, "~");
+      ctx.out("次は:  vim " + sh + "/plan.md  (直す)   →   " + v.cmd + " make " + sh + "\n"); return 0;
+    }
+    dir = rest.length <= 1 ? kkDir(ctx, rest[0]) : null;
+    if (!dir && a[0] === "make" && rest.length && !(rest.length === 1 && ctx.fs.isDir(ctx.path(rest[0])))){ dir = kkPlan(v, rest.join(" "), ctx); if (!dir) return 1; }
+    if (!dir){ ctx.err(v.cmd + " " + a[0] + ": plan.md のあるディレクトリを指定してください (先に " + v.cmd + " plan 企画文…)"); return 2; }
+    return kkBuild(v, dir, ctx, a[0] === "paper");
+  }
+
+  /* ── bada-claude ─────────────────────────────────────────── */
+  P["bada-claude"] = async function(a, ctx){
+    if (!K){ ctx.err("bada-claude: 企画の機能が組み込まれていません"); return 2; }
+    var v = K.KK_VOICES.claude;
+    var intro = "BadaClaude — 企画を読み、前提と不明点を書き出し、作り、自分で点検してから渡す\n" + dim("Bada w9 の中で動く決まった手順のプログラムです。Anthropic の Claude そのものではなく、通信もしません。") + "\n\n";
+    if (a[0] === "--help" || a[0] === "-h" || a[0] === "help"){ ctx.out(intro + KK_HELP(v) + "例:  bada-claude make 読書記録を付けるアプリ。項目: 題名, 著者, 評価:number, 読了:bool\n"); return 0; }
+    var r = kikaku(v, a, ctx); if (r != null) return r;
+    function read(text){
+      var plan = K.kkParse(text);
+      ctx.out(dim("① 読む  ") + "「" + plan.name + "」— " + (plan.kind === "bridge" ? "二台の機械の間に橋を架ける実験のアプリ" : "記録を付けるアプリ (" + plan.fields.map(function(f){ return f.label; }).join("・") + ")") + "\n");
+      plan.notes.read.forEach(function(s){ ctx.out(dim("   読み取った: " + s) + "\n"); });
+      ctx.out(dim("② 前提と不明点") + "\n"); plan.notes.assumed.forEach(function(s){ ctx.out(dim("   " + s) + "\n"); });
+      ctx.out("この読みでよければ:  bada-claude make " + text + "\n直してから作るなら:  bada-claude plan " + text + "\n");
+    }
+    if (a.length){ read(a.join(" ")); return 0; }
+    var rd = reader(ctx, gold("claude> "));
+    if (rd.tty) ctx.out(gold("BadaClaude") + " — 企画を書いてください。読みを返します。\n" + dim("plan 企画文 / make 企画文 / paper DIR も使えます。:help で説明、:quit で終了。") + "\n");
+    for (;;){
+      var line = await rd.next(); if (line == null) break;
+      var s = line.trim(); if (!s) continue;
+      if (s === ":quit" || s === ":q" || s === "exit" || s === "quit") break;
+      if (s === ":help" || s === "help"){ ctx.out(intro + KK_HELP(v)); continue; }
+      try { var w = s.split(/\s+/), k = kikaku(v, w, ctx); if (k == null) read(s); } catch (e){ ctx.out(red(e.message || String(e)) + "\n"); }
+    }
+    return 0;
+  };
+
   /* ── bada-gpt ────────────────────────────────────────────── */
   function gptAnswer(text, ctx, quiet){
     var r = G.badaGPTReply(text);
@@ -137,9 +228,10 @@ function w9Programs(eng){
     if (!G){ ctx.err("bada-gpt: エンジンが組み込まれていません"); return 2; }
     var quiet = false;
     if (a[0] === "--help" || a[0] === "-h"){
-      ctx.out("BadaGPT — 応答するたびに自分の手順 (トークン化 → 意図 → 計画 → 生成 → 検証 → 応答) を開示する\n\n使い方:\n  bada-gpt              対話 (:quit で終了、:quiet で手順の表示を切り替え)\n  bada-gpt 質問…        一問だけ答える\n  bada-gpt -q 質問…     手順を表示しない\n  echo 質問 | bada-gpt  流し込み\n\n例:  bada-gpt ベル状態を作って\n");
+      ctx.out("BadaGPT — 応答するたびに自分の手順 (トークン化 → 意図 → 計画 → 生成 → 検証 → 応答) を開示する\n\n使い方:\n  bada-gpt              対話 (:quit で終了、:quiet で手順の表示を切り替え)\n  bada-gpt 質問…        一問だけ答える\n  bada-gpt -q 質問…     手順を表示しない\n  echo 質問 | bada-gpt  流し込み\n\n例:  bada-gpt ベル状態を作って\n\n" + (K ? KK_HELP(K.KK_VOICES.gpt) + "例:  bada-gpt make 家計簿アプリ。項目: 日付:date, 品目, 金額:number\n" : ""));
       return 0;
     }
+    var kr = K ? kikaku(K.KK_VOICES.gpt, a, ctx) : null; if (kr != null) return kr;
     if (a[0] === "-q"){ quiet = true; a = a.slice(1); }
     if (a.length){ gptAnswer(a.join(" "), ctx, quiet); return 0; }
     var rd = reader(ctx, gold("gpt> "));
@@ -151,6 +243,7 @@ function w9Programs(eng){
       if (!s) continue;
       if (s === ":quit" || s === ":q" || s === "exit" || s === "quit") break;
       if (s === ":quiet"){ quiet = !quiet; ctx.out(quiet ? "手順を表示しません。\n" : "手順を表示します。\n"); continue; }
+      try { var kk = K ? kikaku(K.KK_VOICES.gpt, s.split(/\s+/), ctx) : null; if (kk != null) continue; } catch (e){ ctx.out(red(e.message || String(e)) + "\n"); continue; }
       gptAnswer(s, ctx, quiet);
     }
     return 0;
@@ -205,6 +298,28 @@ function w9Programs(eng){
   P.studio = P["zone-studio"] = function(a, ctx){
     if (!ctx.io.open){ ctx.err("studio: ここでは窓を開けません"); return 1; }
     ctx.io.open("studio"); ctx.out("Bada 橋工房を窓で開きました。\n"); return 0;
+  };
+  /* ── open / zip: 作ったものを見る・持ち出す ── */
+  P.open = P["xdg-open"] = function(a, ctx){
+    if (!a.length){ ctx.err("使い方: open ファイル   (.html は窓で動かし、ほかは文章として見せる)"); return 2; }
+    var f = ctx.path(a[0]);
+    if (ctx.fs.isDir(f) && ctx.fs.isFile(f + "/www/index.html")) f += "/www/index.html";
+    if (!ctx.fs.isFile(f)){ ctx.err("open: " + a[0] + ": そのようなファイルはありません"); return 1; }
+    if (!ctx.io.open){ ctx.err("open: ここでは窓を開けません"); return 1; }
+    var text = ctx.fs.read(f), html = /\.html?$/i.test(f) ? text : "<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>" + ctx.fs.base(f) + "</title><pre style=\"font:14px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:14px\">" + text.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</pre>";
+    ctx.io.open("view", { title: ctx.fs.base(f), html: html }); return 0;
+  };
+  P.zip = function(a, ctx){
+    if (!K){ ctx.err("zip: 組み込まれていません"); return 2; }
+    if (a.length !== 1){ ctx.err("使い方: zip ディレクトリ   (中身を一つの zip にして保存する)"); return 2; }
+    var d = ctx.path(a[0]); if (!ctx.fs.isDir(d)){ ctx.err("zip: " + a[0] + ": ディレクトリではありません"); return 1; }
+    var files = {}, n = 0;
+    (function walk(p, rel){ ctx.fs.list(p).forEach(function(name){ var q = p + "/" + name; if (ctx.fs.isDir(q)) walk(q, rel + name + "/"); else { files[rel + name] = ctx.fs.read(q); n++; } }); })(d, "");
+    if (!n){ ctx.err("zip: " + a[0] + ": 空です"); return 1; }
+    var bytes = K.kkZip(files), name = (ctx.fs.base(d) || "files") + ".zip";
+    if (!ctx.io.download || !ctx.io.download(name, bytes, "application/zip")){ ctx.err("zip: この環境ではファイルを保存できません"); return 1; }
+    ctx.out(name + " (" + n + " ファイル、" + bytes.length + " バイト) を保存に回しました。\n" + dim("ブラウザや PC 版では「ダウンロード」に入ります。Android の APK 版では保存されないことがあります (その場合は HTML 版をブラウザで開いて使ってください)。") + "\n");
+    return 0;
   };
   P.w9wm = function(a, ctx){
     ctx.out("w9wm 方式のウィンドウマネージャ (この画面そのもの)。\n  背景を長押し / 右クリック / 右下の ≡ でメニュー:\n    New      画面をなぞって大きさを決めると mlterm が開く (タップなら既定の大きさ)\n    Reshape  窓を選び、なぞって大きさを決め直す\n    Move     窓をつかんで動かす\n    Delete   選んだ窓を閉じる\n    Hide     選んだ窓を隠す (隠した窓はメニューに並び、選ぶと戻る)\n  画面 一〜四  仮想画面を切り替える\n");

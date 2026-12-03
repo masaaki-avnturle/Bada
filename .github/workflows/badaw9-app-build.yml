@@ -104,6 +104,7 @@ jobs:
             - `BadaW9-*.html` … 一枚の HTML。落としてブラウザで開くだけ
             - `*.exe` … Windows 10/11 (インストーラ / ポータブル)
             - `*.AppImage` / `*.deb` … Ubuntu
+            - `sample-*` … 見本。`bada-gpt make` / `bada-claude make` が出す一式 (zip)・論文 (html) と、その一式から実際にビルドした APK・EXE・AppImage・deb
           files: out/*.html
 
   android-apk:
@@ -232,3 +233,99 @@ jobs:
           files: |
             bada_w9/app/electron/dist/*.AppImage
             bada_w9/app/electron/dist/*.deb
+
+  # ── 企画 → 製品 の検証 ──────────────────────────────────────────
+  # BadaGPT / BadaClaude が出す「ビルド一式」が本当に通ることを、見本の企画から
+  # 一式を作り、その中の build.yml の run: をそのまま実行して確かめる。
+  kikaku-kit-linux:
+    runs-on: ubuntu-latest
+    needs: test-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+      - name: Generate the kit from a sample plan (BadaGPT) and run its own build steps
+        run: |
+          set -e
+          node bada_w9/tools/kit-sample.js "$RUNNER_TEMP/kit/dokusho" gpt
+          cd "$RUNNER_TEMP/kit/dokusho"
+          python3 - <<'PY'
+          import yaml, subprocess, os, sys
+          wf = yaml.safe_load(open(".github/workflows/build.yml"))
+          env = dict(os.environ)
+          for job in ("android-apk", "ubuntu-app"):
+              for step in wf["jobs"][job]["steps"]:
+                  if "run" not in step: continue
+                  print("::group::" + job + " / " + step.get("name", "run"), flush=True)
+                  # GITHUB_PATH / GITHUB_ENV への追記はこの実行の中では効かないので、ここで反映する
+                  for f, kind in ((os.environ["GITHUB_PATH"], "path"), (os.environ["GITHUB_ENV"], "env")):
+                      for line in open(f).read().splitlines():
+                          if kind == "path" and line and line not in env["PATH"].split(os.pathsep): env["PATH"] = line + os.pathsep + env["PATH"]
+                          if kind == "env" and "=" in line: k, v = line.split("=", 1); env[k] = v
+                  subprocess.run(["bash", "-eo", "pipefail", "-c", step["run"]], check=True, env=env, cwd=step.get("working-directory", "."))
+                  print("::endgroup::", flush=True)
+          PY
+          ls -la out electron/dist
+      - name: Also generate the BadaClaude sample (bridge) and check it
+        run: node bada_w9/tools/kit-sample.js "$RUNNER_TEMP/kit/hashi" claude "「橋の実験」Mostik 型の橋で機械どうしが文字なしで交信する"
+      - name: Collect sample outputs
+        run: |
+          mkdir -p sample
+          cp "$RUNNER_TEMP"/kit/dokusho/out/*.apk sample/sample-kikaku-dokusho-debug.apk
+          for f in "$RUNNER_TEMP"/kit/dokusho/electron/dist/*.AppImage "$RUNNER_TEMP"/kit/dokusho/electron/dist/*.deb; do cp "$f" "sample/sample-$(basename "$f")"; done
+          cp "$RUNNER_TEMP/kit/dokusho.zip" sample/sample-kikaku-dokusho-BadaGPT.zip
+          cp "$RUNNER_TEMP/kit/hashi.zip" sample/sample-kikaku-hashi-BadaClaude.zip
+          cp "$RUNNER_TEMP/kit/dokusho/paper.html" sample/sample-paper-dokusho-BadaGPT.html
+          cp "$RUNNER_TEMP/kit/hashi/paper.html" sample/sample-paper-hashi-BadaClaude.html
+          ls -la sample
+      - uses: actions/upload-artifact@v4
+        with:
+          name: badaw9-kikaku-sample-linux
+          path: sample/*
+      - name: Attach samples to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.test-core.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          files: sample/*
+
+  kikaku-kit-windows:
+    runs-on: windows-latest
+    needs: test-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Generate the kit from a sample plan (BadaGPT)
+        shell: bash
+        run: node bada_w9/tools/kit-sample.js "$RUNNER_TEMP/kit/dokusho" gpt
+      - name: Build the sample EXE with the kit's own commands
+        shell: bash
+        run: |
+          set -e
+          cd "$RUNNER_TEMP/kit/dokusho/electron"
+          npm install
+          npm run dist
+          mkdir -p "$GITHUB_WORKSPACE/sample"
+          for f in dist/*.exe; do cp "$f" "$GITHUB_WORKSPACE/sample/sample-$(basename "$f")"; done
+          ls -la "$GITHUB_WORKSPACE/sample"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: badaw9-kikaku-sample-windows
+          path: sample/*.exe
+      - name: Attach sample EXE to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.test-core.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          files: sample/*.exe
