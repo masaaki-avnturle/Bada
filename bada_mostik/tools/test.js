@@ -93,9 +93,35 @@ ok(bad === 0, "無作為の企画 150 件: BadaGPT の厳密値は証明され�
 console.log("成果物");
 const d = L.deliverables(meetings[0], null, { checkScript }), base = K.deliverables(meetings[0]);
 ok(d && Object.keys(base.files).every(n => n in d.files) && ["audit/audit.md", "audit/estimate.bada", "audit/certificate.json"].every(n => n in d.files), "Mostik の成果物に audit/ の 3 つが加わる");
-ok(d.files["index.html"] === base.files["index.html"] && d.files[".github/workflows/build.yml"] === base.files[".github/workflows/build.yml"], "アプリ本体とビルドの設定は Mostik のまま");
-ok(/## 8\. 検算と封印/.test(d.files["paper/paper.md"]) && /\\section\{検算と封印\}[\s\S]*\\end\{document\}\s*$/.test(d.files["paper/paper.tex"]), "論文に 1 節が加わる (LaTeX は文書の終わりの前)");
-ok(d.audit.ok && d.audit.checks.length === 8 && /\| G8 \| アプリ本体 \| ○ 一致/.test(d.files["audit/audit.md"]), "検算の報告は 8 項目");
+ok(d.files[".github/workflows/build.yml"] === base.files[".github/workflows/build.yml"] && d.files["app/cordova/config.xml"] === base.files["app/cordova/config.xml"] && d.files["app/electron/package.json"] === base.files["app/electron/package.json"], "ビルドの設定は Mostik のまま");
+ok(/## 8\. 製作・検算・封印/.test(d.files["paper/paper.md"]) && /\\section\{製作・検算・封印\}[\s\S]*\\end\{document\}\s*$/.test(d.files["paper/paper.tex"]), "論文に 1 節が加わる (LaTeX は文書の終わりの前)");
+ok(d.audit.ok && d.audit.checks.length === 9 && /\| G8 \| アプリ本体 \| ○ 一致/.test(d.files["audit/audit.md"]) && /\| G9 \| ビルド一式 \| ○ 一致/.test(d.files["audit/audit.md"]), "検算の報告は 9 項目");
+
+console.log("製作 (企画が決まったあと): BadaClaude のアプリ本体と、BadaGPT のビルド一式の検査");
+{
+  const plan = reps[0].plan, mk = L.claudeMake(plan), html = d.files["index.html"];
+  ok(mk.ok && mk.html === html && html !== base.files["index.html"] && /^BadaClaude \(Bada の生成プログラム/.test(d.source) && d.files["audit/maker.bada"] === fs.readFileSync(path.join(__dirname, "..", "src", "maker.bada"), "utf8"), "アプリ本体は BadaClaude が maker.bada を実行して作ったもの", mk.error || d.source);
+  ok(L.claudeMake(plan).html === mk.html && mk.steps > 100, "同じ企画からは同じアプリ本体 (" + mk.steps + " ステップ)");
+  ok(K.verifyApp(html, plan, checkScript).ok && !/fetch\(|XMLHttpRequest|WebSocket|https?:\/\//.test(html), "アプリ本体は Mostik の検査に通り、通信も外部の資源も無い");
+  ok(plan.features.every(f => html.includes(f.name)) && plan.milestones.every(m => html.includes(m.phase)) && plan.entities.every(e => html.includes("<option>" + e + "</option>")) && ["tab-records", "tab-features", "tab-plan", "tab-export"].every(t => html.includes("id='" + t + "'")), "企画の機能・工程・データの種類と、4 つの画面が入っている");
+  const pm = html.match(/var PLAN = (\{.*\});/), data = pm && JSON.parse(pm[1]);
+  ok(data && data.features.length === plan.features.length && data.milestones.length === plan.milestones.length && data.total_weeks === plan.total_weeks && data.team === plan.team, "アプリが読むデータ PLAN は企画と同じ");
+  const made = meetings.map(m => L.deliverables(m, null, { checkScript }));
+  ok(made.every(x => x && x.audit.ok && /^BadaClaude/.test(x.source) && L.verifyKit(x.files).ok) && new Set(made.map(x => x.files["index.html"])).size === meetings.length, "どの議題でも BadaClaude が別々のアプリ本体を作り、検算と封印が合う", made.map(x => x && x.source).join(" | "));
+  const evil = JSON.parse(JSON.stringify(plan)); evil.domain = "</script><img src=x onerror=alert(1)>"; evil.features[0].name = "<b>&\"'";
+  const em = L.claudeMake(evil);
+  ok(em.ok && em.html.split("</script>").length === 2 && !em.html.includes("<img src=x") && em.html.includes("&lt;b&gt;&amp;&quot;&#39;") && checkScript(em.html.match(/<script>([\s\S]*)<\/script>/)[1]) === null, "企画の文字列は HTML とスクリプトの両方でエスケープされる", em.error);
+  const cert2 = JSON.parse(d.files["audit/certificate.json"]);
+  ok(/^BadaClaude/.test(cert2.app_made_by) && "audit/maker.bada" in cert2.files && /BadaClaude が Bada の生成プログラム/.test(d.files["paper/paper.md"]) && /BadaGPT が検査した/.test(d.files["paper/paper.md"]) && /GitHub Actions に通すと出来る/.test(d.files["paper/paper.md"]), "証明書と論文に、誰が何を作ったかが入る");
+  const ext = L.deliverables(meetings[0], { html: K.appHtml(plan), source: "外部の生成 AI" }, { checkScript });
+  ok(ext.source === "外部の生成 AI" && !("audit/maker.bada" in ext.files) && ext.files["index.html"] === K.appHtml(plan) && /BadaClaude は作っていない/.test(ext.files["paper/paper.md"]), "外部の生成 AI のアプリ本体があれば、そちらを使う");
+  const kc = L.kitCheck(d.files);
+  ok(kc.ok && /AppImage \/ deb/.test(kc.detail), "BadaGPT のビルド一式の検査 (G9) が通る", kc.detail);
+  const breakKit = (name, fn) => { const f = Object.assign({}, d.files); if (fn) f[name] = fn(f[name]); else delete f[name]; return L.kitCheck(f); };
+  const broken = [breakKit("app/cordova/config.xml"), breakKit("app/cordova/config.xml", s => s.replace(/<widget id="[^"]+"/, '<widget id="io.example.other"')), breakKit("app/electron/package.json", s => s.replace('"AppImage"', '"snap"')),
+    breakKit("app/electron/package.json", s => s.replace('"nsis"', '"msi"')), breakKit(".github/workflows/build.yml", s => s.replace("  windows-exe:", "  windows:")), breakKit("app/electron/package.json", () => "{")];
+  ok(broken.every(b => !b.ok), "ビルド一式の欠けや食い違い (ファイルが無い・ID が違う・出力の形式が違う・ジョブが無い) に気づく", broken.map(b => b.ok).join());
+}
 const cert = JSON.parse(d.files["audit/certificate.json"]);
 ok(cert.verdict === "consistent" && cert.three_way_agreement === true && cert.paper_seal_checked_by_badaclaude === true && cert.unknown_prior.length === 3 && cert.unknown_prior.every(p => p.status === "proved") && /未知事前エンジン 1\.2\.0/.test(cert.issuer), "証明書: 一致・3 者の合意・論文の封印の確認・未知事前エンジンの判定");
 ok(/## 3\. 未知事前エンジンの判定[\s\S]*\| P3 \| 期間 \| `594\/25 \/ 2 = 297\/25` \| ∎ 証明 \|/.test(d.files["audit/audit.md"]) && /未知事前エンジン \(命題の判定\)[^\n]*3 件のうち、3 件を証明/.test(d.files["paper/paper.md"]), "検算の報告と論文に、未知事前エンジンの判定が入る");
@@ -107,7 +133,7 @@ ok(d2.sha256 === d.sha256 && d.sha256 === E.hex(E.sha256(d.zip)), "同じ会議�
 ok(E.hex(E.sha256(K.zip(d.files))) === d.sha256, "受け取った側がファイルから作り直した ZIP も同じ");
 const v = L.verifyKit(d.files);
 ok(v.ok && v.certSeal && v.paperSeal && !v.changed.length && /一致。封印を確認/.test(L.kitNote(d.files)), "成果物の確認: 封印とハッシュが合う");
-ok(L.downloads(d).length === 3 && L.downloads(base).length === 0, "保存ボタンに足すもの 3 つ (Mostik だけの成果物には無い)");
+ok(L.downloads(d).length === 4 && L.downloads(base).length === 0, "保存ボタンに足すもの 4 つ (Mostik だけの成果物には無い)");
 
 console.log("成果物の改変に気づく");
 const mod = fn => { const f = Object.assign({}, d.files); fn(f); return f; };

@@ -1,0 +1,137 @@
+# ══════════════════════════════════════════════════════════════════
+# maker.bada — 会議で決まった企画から、アプリ本体 (自己完結の HTML) を作る
+#
+# BadaMostik が BadaClaude の Bada 処理系 (bada_claude/src/engine.js) で実行する。
+#   make_app(plan, key)  →  {html, screens, entities, features, later}
+#
+# このプログラムが作るのは、企画ごとに変わる部分: 題名、データの種類、機能の一覧と工数、
+# 日程の表、リスク、そしてアプリが読むデータ PLAN。
+# 画面の見た目 APP_CSS と動作 APP_JS は、どの企画でも同じものを呼び出し側から受け取って埋め込む。
+#
+# できあがるアプリ: 記録 (データの種類ごと)・機能の進み具合・日程 (開始日から各工程の日付)・書き出し。
+# 決済や通知のような機能そのものは実装しない。その機能に関する記録と進み具合を管理する道具である。
+# ══════════════════════════════════════════════════════════════════
+MAKER_VERSION := "1.0.0"
+
+fn esc(s) {
+  return replace(replace(replace(replace(replace(str(s), "&", "&amp;"), "<", "&lt;"), ">", "&gt;"), "\"", "&quot;"), "'", "&#39;")
+}
+
+fn options(names) {
+  return join(map(names, |n| "<option>" + esc(n) + "</option>"), "")
+}
+
+fn feature_items(features) {
+  out := []
+  for f, i in features {
+    out <- "<li><span class='t'>" + esc(f.name) + "</span><span class='m'>優先度 " + str(f.priority) + " · " + str(f.weeks) + " 人週</span><button type='button' data-i='" + str(i) + "'>未着手</button></li>"
+  }
+  return join(out, "\n")
+}
+
+fn plain_items(names) {
+  if len(names) == 0 { return "<li>なし</li>" }
+  return join(map(names, |n| "<li>" + esc(n) + "</li>"), "\n")
+}
+
+fn milestone_rows(milestones) {
+  return join(map(milestones, |m| "<tr><td>" + esc(m.phase) + "</td><td>" + str(m.weeks) + "</td><td>第 " + str(m.end_week) + " 週</td><td class='date'>—</td></tr>"), "\n")
+}
+
+fn risk_items(risks) {
+  if len(risks) == 0 { return "<li>なし</li>" }
+  return join(map(risks, |r| "<li><span class='t'>" + esc(r[0]) + "</span><span class='m'>" + esc(r[1]) + "</span></li>"), "\n")
+}
+
+# 無名関数の本体には辞書を直接書けないので、名前のある関数にする
+fn feature_data(f) { return {name: f.name, priority: f.priority, weeks: f.weeks} }
+fn milestone_data(m) { return {phase: m.phase, weeks: m.weeks, end_week: m.end_week} }
+
+fn make_app(plan, key) {
+  title := plan.domain + "アプリ"
+  names := map(plan.features, |f| f.name)
+  later := map(plan.later, |f| f.name)
+  entities := plan.entities
+  if len(entities) == 0 { entities = ["記録"] }
+
+  # アプリが読むデータ。スクリプトの中に置くので、< は < にする
+  data := {key: key, title: title, features: map(plan.features, feature_data), later: later, entities: entities,
+           milestones: map(plan.milestones, milestone_data), total_weeks: plan.total_weeks, team: plan.team}
+  data_json := replace(json(data), "<", "\\u003c")
+
+  h := []
+  h <- "<!doctype html>"
+  h <- "<html lang=\"ja\">"
+  h <- "<head>"
+  h <- "<meta charset=\"utf-8\">"
+  h <- "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+  h <- "<title>" + esc(title) + "</title>"
+  h <- "<style>"
+  h <- APP_CSS
+  h <- "</style>"
+  h <- "</head>"
+  h <- "<body>"
+  h <- "<main>"
+  h <- "<h1>" + esc(title) + "</h1>"
+  h <- "<p class='note'>" + esc(plan.value) + "。対象: " + esc(plan.target) + "。</p>"
+  h <- "<p class='note'>会議の決定から BadaClaude が Bada のプログラムで作ったアプリです。機能に関する記録と進み具合、日程を管理します。下の機能そのもの (通知や決済など) は、まだ実装されていません。</p>"
+  h <- "<nav><button type='button' data-tab='records'>記録</button><button type='button' data-tab='features'>機能</button><button type='button' data-tab='plan'>日程</button><button type='button' data-tab='export'>書き出し</button></nav>"
+
+  h <- "<section id='tab-records'>"
+  h <- "<h2>記録を追加</h2>"
+  h <- "<form id='f'>"
+  h <- "<select id='entity' aria-label='データの種類'>" + options(entities) + "</select>"
+  h <- "<select id='feature' aria-label='関係する機能'>" + options(names) + "</select>"
+  h <- "<input id='title' class='wide' placeholder='名前' required aria-label='名前'>"
+  h <- "<textarea id='memo' class='wide' rows='2' placeholder='メモ' aria-label='メモ'></textarea>"
+  h <- "<button class='primary wide'>追加</button>"
+  h <- "</form>"
+  h <- "<h2>記録</h2>"
+  h <- "<input id='q' class='wide' type='search' placeholder='検索' aria-label='検索'>"
+  h <- "<ul id='list' style='margin-top:8px'></ul>"
+  h <- "<p class='note' id='count'></p>"
+  h <- "</section>"
+
+  h <- "<section id='tab-features' hidden>"
+  h <- "<h2>初版の機能 (会議の決定) — 押すと 未着手 → 作業中 → 完了</h2>"
+  h <- "<div class='bar'><div id='bar'></div></div>"
+  h <- "<p class='note' id='progress'></p>"
+  h <- "<ul id='features'>"
+  h <- feature_items(plan.features)
+  h <- "</ul>"
+  h <- "<h2>次期に回した機能</h2>"
+  h <- "<ul id='later'>"
+  h <- plain_items(later)
+  h <- "</ul>"
+  h <- "</section>"
+
+  h <- "<section id='tab-plan' hidden>"
+  h <- "<h2>日程 — 全体 " + str(plan.total_weeks) + " 週間・" + str(plan.team) + " 人</h2>"
+  h <- "<div class='row'><label class='note'>開始日 <input id='start' type='date' aria-label='開始日'></label><span class='note'>入れると、各工程の終わりの日付を出します。</span></div>"
+  h <- "<div class='tablewrap'><table id='milestones'><thead><tr><th>工程</th><th>期間 (週)</th><th>終わり</th><th>日付</th></tr></thead><tbody>"
+  h <- milestone_rows(plan.milestones)
+  h <- "</tbody></table></div>"
+  h <- "<h2>リスクと対策</h2>"
+  h <- "<ul>"
+  h <- risk_items(plan.risks)
+  h <- "</ul>"
+  h <- "<p class='note'>成功の指標: " + esc(plan.kpi) + "。対応環境: " + esc(join(plan.platforms, "・")) + "。</p>"
+  h <- "</section>"
+
+  h <- "<section id='tab-export' hidden>"
+  h <- "<h2>書き出しと読み込み — 記録はこの端末の中だけにあります</h2>"
+  h <- "<div class='row'><button type='button' id='dump'>下の欄に書き出す</button><button type='button' id='savefile'>ファイルに保存</button><button type='button' id='restore'>下の欄から読み込む</button><button type='button' id='wipe'>記録を消す</button></div>"
+  h <- "<textarea id='io' class='wide' spellcheck='false' aria-label='書き出した内容'></textarea>"
+  h <- "<p class='note' id='iomsg'></p>"
+  h <- "</section>"
+
+  h <- "</main>"
+  h <- "<script>"
+  h <- "var PLAN = " + data_json + ";"
+  h <- APP_JS
+  h <- "</script>"
+  h <- "</body>"
+  h <- "</html>"
+  h <- ""
+  return {html: join(h, "\n"), version: MAKER_VERSION, screens: ["記録", "機能", "日程", "書き出し"], entities: len(entities), features: len(names), later: len(later)}
+}

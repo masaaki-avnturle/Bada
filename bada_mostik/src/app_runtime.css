@@ -1,0 +1,30 @@
+:root { --bg:#0f1218; --panel:#171c27; --line:#2a3348; --fg:#e8ebf2; --mut:#93a0b8; --acc:#7ab0ff; --ok:#6fd39a; --warn:#f0c36a; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.6 system-ui, sans-serif; }
+main { max-width: 820px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 20px; margin: 8px 0 2px; }
+h2 { font-size: 15px; color: var(--mut); margin: 20px 0 8px; }
+.note { color: var(--mut); font-size: 13px; margin: 4px 0; }
+input, select, button, textarea { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+button { cursor: pointer; }
+button.primary { background: var(--acc); color: #071224; border: 0; font-weight: 600; }
+nav { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 4px; }
+nav button[aria-selected="true"] { border-color: var(--acc); color: var(--acc); }
+section[hidden] { display: none; }
+form { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+form > * { min-width: 0; width: 100%; }
+.wide { grid-column: 1 / -1; width: 100%; }
+ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+li { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+li .t { font-weight: 600; }
+li .m { color: var(--mut); font-size: 13px; flex: 1 1 180px; }
+li button[data-state="1"] { border-color: var(--warn); color: var(--warn); }
+li button[data-state="2"] { border-color: var(--ok); color: var(--ok); }
+.bar { height: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.bar > div { height: 100%; width: 0; background: var(--ok); transition: width .2s; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); font-size: 14px; }
+th { color: var(--mut); font-weight: 500; }
+.tablewrap { overflow-x: auto; }
+textarea { min-height: 120px; font-family: ui-monospace, monospace; font-size: 12px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }

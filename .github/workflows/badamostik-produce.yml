@@ -1,0 +1,148 @@
+name: BadaMostik produce (企画 → APK + EXE + Ubuntu + 論文)
+
+# 議題を入れて実行すると、BadaMostik が会議を開いて企画を決め、
+#   - BadaClaude が Bada の生成プログラム (bada_mostik/src/maker.bada) でアプリ本体を作り
+#   - BadaGPT がビルド一式を検査して、見積りを検算し、証明書を封印し
+#   - 論文 (Markdown / LaTeX) を付けます。
+# そのあと、その成果物から実際に
+#   - Android 向け APK (デバッグ署名)
+#   - Windows 向け EXE (NSIS インストーラ + ポータブル。コード署名なし)
+#   - Ubuntu 向け AppImage / deb
+# をビルドします。ビルドの手順は、成果物に入っている .github/workflows/build.yml と同じです。
+
+on:
+  workflow_dispatch:
+    inputs:
+      agenda:
+        description: '議題 (例: スマホ向けの予約アプリを 3か月で作りたい)'
+        required: true
+        default: 'スマホ向けの予約アプリを 3か月で作りたい'
+
+permissions:
+  contents: read
+
+jobs:
+  produce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # 議題は環境変数で渡す (シェルの文字列に直接埋め込まない)
+      - name: Hold the meeting, make the app (BadaClaude), check and seal the kit (BadaGPT)
+        env:
+          BADA_AGENDA: ${{ inputs.agenda }}
+        run: |
+          node bada_mostik/tools/make-kit.js "$RUNNER_TEMP/kit" | tee "$RUNNER_TEMP/summary.txt"
+          { echo '### BadaMostik の製作'; echo; echo '```'; cat "$RUNNER_TEMP/summary.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the kit (app, build settings, paper, audit)
+        uses: actions/upload-artifact@v4
+        with:
+          name: produced-kit
+          path: ${{ runner.temp }}/kit
+          include-hidden-files: true
+      - name: Upload the paper
+        uses: actions/upload-artifact@v4
+        with:
+          name: produced-paper
+          path: |
+            ${{ runner.temp }}/kit/paper/paper.md
+            ${{ runner.temp }}/kit/paper/paper.tex
+            ${{ runner.temp }}/kit/audit/audit.md
+            ${{ runner.temp }}/kit/audit/certificate.json
+
+  android-apk:
+    runs-on: ubuntu-latest
+    needs: produce
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: produced-kit
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+      - name: Install Android SDK packages (+ accept licenses)
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+      - name: Pin Gradle 7.6.4 (cordova-android 12 requires Gradle 7.x)
+        run: |
+          curl -sSL https://services.gradle.org/distributions/gradle-7.6.4-bin.zip -o "$HOME/gradle.zip"
+          unzip -q "$HOME/gradle.zip" -d "$HOME/gradle-dist"
+          echo "$HOME/gradle-dist/gradle-7.6.4/bin" >> "$GITHUB_PATH"
+          echo "CORDOVA_ANDROID_GRADLE_DISTRIBUTION_URL=https://services.gradle.org/distributions/gradle-7.6.4-bin.zip" >> "$GITHUB_ENV"
+      - name: Build debug APK (Cordova, pinned versions)
+        run: |
+          set -e
+          npm install -g cordova@12.0.0
+          # アプリの ID と名前は、成果物の config.xml で上書きする
+          cordova create cordova-build io.github.badameeting.produced Produced
+          rm -rf cordova-build/www && mkdir cordova-build/www
+          cp index.html cordova-build/www/index.html
+          cp app/cordova/config.xml cordova-build/config.xml
+          cd cordova-build
+          cordova platform add android@12.0.1
+          cordova build android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: produced-android
+          path: cordova-build/platforms/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  windows-exe:
+    runs-on: windows-latest
+    needs: produce
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: produced-kit
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Prepare www
+        shell: bash
+        run: mkdir -p app/www && cp index.html app/www/index.html
+      - name: Build Windows EXE (Electron)
+        working-directory: app/electron
+        run: |
+          npm install
+          npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: produced-windows
+          path: app/electron/dist/*.exe
+          if-no-files-found: error
+
+  linux-app:
+    runs-on: ubuntu-latest
+    needs: produce
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: produced-kit
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Prepare www
+        run: mkdir -p app/www && cp index.html app/www/index.html
+      - name: Build Ubuntu AppImage + deb (Electron)
+        working-directory: app/electron
+        run: |
+          npm install
+          npm run dist:linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: produced-linux
+          path: |
+            app/electron/dist/*.AppImage
+            app/electron/dist/*.deb
+          if-no-files-found: error
