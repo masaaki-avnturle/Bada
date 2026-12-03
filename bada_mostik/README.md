@@ -7,7 +7,7 @@
 > **できないこと**
 > - **BadaGPT・BadaClaude・未知事前エンジンは言語モデルではありません。** どれも決まった計算を実行します。BadaClaude が作るアプリ本体は、あらかじめ用意した **13 種類の型** から、議題の言葉と会議が決めた分野で 1 つを選んだものです ([`src/maker.bada`](src/maker.bada) と [`src/kinds/`](src/kinds/))。型に無い種類のアプリは作れません。当てはまる型が無いときは、どの企画にも使える「記録」の型になります。**型の画面で動くこと以外 (通知、決済、ほかの端末との共有など) は実装しません。** 各アプリの最初の説明に、できることと無いものを書いてあります。自由にコードを書かせたい場合は、外部の生成 AI (`F10` で API キーを設定) を使います。
 > - **未知事前エンジンが証明するのは式と命題で、アプリのプログラムそのものではありません。** プログラムについては、決めた例と n = 0〜40 の範囲で、式と同じ値を返すことを実際に動かして確かめます。画面の操作 (ボタンや入力) は、この検算の対象外です。
-> - **APK・EXE・AppImage / deb は、アプリの中では出来ません。** アプリが作るのはビルド一式 (設定とワークフロー) までで、実際のパッケージは GitHub Actions が作ります ([企画からパッケージまで](#-企画からパッケージまで-github-actions))。APK はデバッグ署名、EXE はコード署名なしです。
+> - **アプリの中で作るパッケージは、小さな土台にアプリ本体を載せたものです。** APK は WebView だけの画面で、署名の鍵は公開のもの (作者の証明にならず、Play ストアには出せません。入れるときに「提供元不明のアプリ」の許可が要ります)。EXE と deb は独自のウィンドウを持たず、**既定のブラウザで開きます**。EXE はコード署名が無いので、SmartScreen が警告を出します。AppImage はアプリの中では作れません。独自のウィンドウを持つ EXE・AppImage が要るときは、ビルド一式を GitHub Actions に通します ([企画からパッケージまで](#-企画からパッケージまで-github-actions))。
 > - **検算が確かめるのは、数値のつじつまです。** 公表された工数・期間・日程が計算式どおりか、期限に収まるか、を確かめます。工数の元の値や計算式そのものが妥当かどうかは、確かめません。
 > - **封印は秘密を守るものではありません。** 鍵は公開の組みひも `[1,1,1]` (三葉結び目) から決まります。うっかりした書き換えや壊れたファイルには気づけますが、鍵を知っている人が作り直した証明書は見分けられません。
 > - **BadaClaude の知識は、同梱の論文 10 本と方程式 2111 本だけです。** アプリの企画についての質問には「見つかりませんでした」と答えます。
@@ -59,6 +59,26 @@
 - 外部の生成 AI を設定してあり、その出力が検査に通った場合は、そちらを使います (BadaClaude は作りません。アプリの計算の検算もしません)。
 - 企画の文字列 (題名や機能の名前) は、HTML とスクリプトの両方でエスケープします。
 - 同じ会議からは、いつも同じアプリ本体が出来ます。実行した生成プログラムは `audit/maker.bada` として成果物に入ります。
+
+### パッケージ — アプリの中で APK・EXE・deb を作る
+
+納品されると、成果物の欄に **📦 Android の APK**・**📦 Windows の EXE**・**📦 Ubuntu の deb** のボタンが出て、そのまま保存できます。コンパイラも通信も使いません ([`src/packager.js`](src/packager.js))。
+
+| パッケージ | 作り方 | 入れ方と動き |
+|:--|:--|:--|
+| `bada-<型>.apk` (約 25 KB) | 前もって作ってある土台 [`shell/android/classes.dex`](shell/android/) (WebView だけの画面、3 KB) に、二進の `AndroidManifest.xml` (アプリの名前と ID) と `assets/index.html` を足して ZIP にし、**APK 署名方式 v2** で署名する (RSA 2048 ビット・SHA-256) | 端末にコピーして開く。Android 7.0 以上。アプリとして独立して動く (通信の権限なし) |
+| `bada-<型>.exe` (約 23 KB) | 前もって作ってある起動部品 [`shell/windows/stub.exe`](shell/windows/) (5 KB) の後ろに、アプリ本体を付ける | ダブルクリックすると、アプリ本体を `%LOCALAPPDATA%\BadaApps\<名前>\index.html` に置いて、既定のブラウザで開く |
+| `bada-<型>_1.0.0_all.deb` (約 27 KB) | `ar`・`tar`・`gzip` の形を直接組み立てる | `sudo apt install ./bada-<型>_1.0.0_all.deb`。メニューに項目が出て、既定のブラウザで開く |
+
+- 乱数も時刻も使わないので、同じアプリ本体からは、どの端末でも同じバイト列になります。成果物を受け取った端末でも、同じパッケージを作り直せます。各パッケージの SHA-256 は証明書 (`audit/certificate.json`) に入ります。
+- 名前と ID は型から決まります (例: 家計簿 → `bada-ledger`、Android の ID は `io.github.badamostik.ledger`)。同じ型のアプリを 2 つ作ると、あとから入れた方が前のものを置き換えます。
+- 署名の鍵 [`shell/android/signer.json`](shell/android/signer.json) は公開しています (Android のデバッグ用の鍵と同じ扱い)。改変には気づけますが、だれが作ったかの証明にはなりません。
+- 土台の作り直し方は [`shell/android/build.sh`](shell/android/build.sh) と [`shell/windows/stub.c`](shell/windows/stub.c) の先頭にあります。
+
+**確かめたこと** (GitHub Actions の `verify-*` のジョブ。予約の型で実行): APK は Android SDK の `apksigner` で v2 の署名が検証でき、**Android 13 のエミュレーターに入って起動し、動き続ける**。EXE は **Windows で実行でき**、取り出したアプリ本体が元と同じ。deb は **`apt` で入り**、ファイルとメニューの項目が正しく、削除もできる。署名は、別に書いた検証 ([`tools/verify-apk.py`](tools/verify-apk.py)) でも合い、1 ビット変えると合わなくなる。
+**確かめていないこと**: 実機の Android・Windows での操作。エミュレーターで確かめたのは、入ることと起動することまでで、画面の中の操作はしていません。予約以外の型のパッケージは、形と署名だけを単体テストで確かめています。
+
+**BadaMostik 自身を Android のアプリ (APK) として使う場合**: 保存は、ファイルのプラグインで端末の `Download` フォルダー (書けなければアプリ専用のフォルダー) に書き込み、場所を表示するようにしました。**この経路は実機で確かめていません。** うまく保存できないときは、ブラウザ版 (`index.html`) か Windows・Ubuntu 版を使ってください。
 
 ### アプリの型 (13 種類)
 
@@ -161,6 +181,7 @@ BadaGPT が出した厳密値を、「式 = 値」の命題 (有理数の恒等�
 | `audit/maker.bada` | BadaClaude が実行した生成プログラム (BadaClaude がアプリ本体を作ったとき) |
 | `audit/certificate.json` | 証明書: 検算の結果、未知事前エンジンの判定、各ファイルの SHA-256、論文の封印。全体を Jones 多項式の鍵で封印 |
 | `paper/paper.md` `paper/paper.tex` | 「製作・検算・封印」の節を追加 |
+| (ZIP の外) 📦 APK・EXE・deb | アプリの中で作ったパッケージ。保存ボタンから保存する。SHA-256 は証明書にある |
 
 - 封印に乱数を使わないので、同じ会議なら**どの端末でも同じ ZIP** になります (思念会議と同じ性質)。
 - ほかの端末が zone:// から成果物を受け取ったときも、封印とハッシュを確かめて、結果を成果物の欄に表示します。書き換えられたファイルがあれば、その名前を表示します。
@@ -215,7 +236,8 @@ BadaGPT が出した厳密値を、「式 = 値」の命題 (有理数の恒等�
 
 | アーティファクト | 中身 |
 |:--|:--|
-| `produced-android` | 企画のアプリの APK (デバッグ署名) |
+| `produced-packages` | **アプリの中で作るのと同じ** APK・EXE・deb (小さい。EXE と deb はブラウザで開く) |
+| `produced-android` | 企画のアプリの APK (Cordova でビルドしたもの。デバッグ署名) |
 | `produced-windows` | 企画のアプリの EXE (インストーラ / ポータブル。コード署名なし) |
 | `produced-linux` | 企画のアプリの AppImage / deb |
 | `produced-paper` | 論文 (Markdown / LaTeX)、検算の報告、証明書 |
@@ -229,8 +251,8 @@ BadaGPT が出した厳密値を、「式 = 値」の命題 (有理数の恒等�
 
 ```sh
 node bada_mostik/tools/build.js              # 3 つのアプリの src/ と link.js から index.html を作り直す
-node bada_mostik/tools/test.js               # 単体テスト 105 項目
-node bada_mostik/tools/e2e-test.js           # 実ブラウザ 45 項目 (Playwright と Chromium が必要。CI では実行しない)
+node bada_mostik/tools/test.js               # 単体テスト 120 項目
+node bada_mostik/tools/e2e-test.js           # 実ブラウザ 49 項目 (Playwright と Chromium が必要。CI では実行しない)
 node bada_mostik/tools/make-kit.js 出力先 "議題"   # 会議 → 製作 → 検算つきの成果物をコマンドラインで作る
 ```
 
@@ -248,6 +270,9 @@ bada_mostik/
 ├── src/maker.bada      # BadaClaude が実行する生成プログラム (議題 → 型 → アプリ本体)
 ├── src/kinds.js        # 型の一覧と、型ごとの検算の仕様
 ├── src/kinds/*.js      # 型の本体 13 種類 (画面と計算 LOGIC)
+├── src/packager.js     # アプリの中で APK・EXE・deb を組み立てる (ZIP・二進の XML・v2 の署名・ar/tar/gzip)
+├── shell/              # パッケージの土台: android (WebView の画面と公開の署名の鍵)、windows (起動部品)
+├── tools/verify-apk.py # APK の署名を別の実装で確かめる
 ├── src/app_runtime.*   # どの型でも同じ、画面の枠 (見た目、保存、タブ、機能、日程、書き出し)
 ├── vendor/             # 未知事前エンジン 1.2.0 (ほかのブランチから、そのまま置いたもの) と、その出どころ
 ├── tools/build.js      # 組み立て。思念会議の画面 (bada_meeting/src/ui.html) に差分を当てる
