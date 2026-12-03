@@ -1,6 +1,6 @@
 name: BadaMostik app build (Android APK + Windows EXE + Ubuntu)
 
-# bada_mostik/ の BadaMostik — Bada 思念会議の Mostik (橋) に BadaGPT と BadaClaude をつないだアプリ。
+# bada_mostik/ の BadaMostik — Bada 思念会議の Mostik (橋) に BadaGPT・BadaClaude・未知事前エンジンをつないだアプリ。
 # 会議が決定すると、BadaGPT が見積りと日程を厳密な有理数で検算し、BadaClaude が Bada のプログラムで
 # 計算し直し、成果物を Jones 多項式の鍵で封印します。これを
 #   - Android 向け APK
@@ -43,7 +43,7 @@ jobs:
           node-version: 20
       - name: index.html is up to date with the three apps' src/
         run: node bada_mostik/tools/build.js --check
-      - name: Unit tests (exact audit / Bada recomputation / seals / tamper detection / consult plugins / distributed HTML)
+      - name: Unit tests (exact audit / Bada recomputation / unknown-prior judgments / seals / tamper detection / consult plugins / distributed HTML)
         run: node bada_mostik/tools/test.js
       - name: Hold a meeting and write the audited deliverables
         run: node bada_mostik/tools/make-kit.js "$RUNNER_TEMP/kit"

@@ -72,6 +72,24 @@ for (let i = 0; i < 150; i++) {
 }
 ok(bad === 0, "無作為の企画 150 件で、公表値・厳密値・Bada の値が合う", bad);
 
+console.log("未知事前エンジン: 命題の判定");
+const U = require("../vendor/unknown_prior_engine.js");
+ok(U.VERSION === "1.2.0" && require("child_process").execSync("git hash-object " + JSON.stringify(path.join(__dirname, "..", "vendor", "unknown_prior_engine.js"))).toString().trim() === "bfcc641cd19ccbf45e81864f833ec1ee74f46e1b", "取り込んだエンジンは 1.2.0 で、元のファイルと 1 バイトも違わない");
+ok(reps.every(r => r.prior.ok && r.prior.claims.length === 3 && r.prior.claims.every(p => p.status === "proved" && p.agree && p.bytes > 0)), "どの会議も、厳密値を命題にした 3 件 (P1〜P3) が証明される");
+ok(reps[0].prior.claims[0].claim === "(2 + 5/2 + 1 + 5/2 + 3) * (1 + 7/20 * 1) = 297/20" && reps[0].prior.claims[2].claim === "594/25 / 2 = 297/25" && /未知事前エンジン: 命題 3 \/ 3 を証明/.test(L.summary(reps[0])), "命題は企画の値と BadaGPT の厳密値から作る");
+let pj = L.priorJudge([{ id: "X", title: "t", claim: "297/20 * 8/5 = 23" }, { id: "Y", title: "t", claim: "2.5 = 5/2" }, { id: "Z", title: "t", claim: "1/2 + 1/3 = 5/6" }]);
+ok(!pj.ok && pj.claims.map(c => c.status).join() === "disproved,unknown,proved" && !pj.claims[0].agree && pj.claims[2].agree, "厳密値が違えば反証、読めない命題は不明 (送り手の「証明」という主張は信用しない)", JSON.stringify(pj.claims.map(c => c.status)));
+ok(!L.priorJudge([]).ok, "命題が 1 つも無ければ、合格にしない");
+bad = 0;
+for (let i = 0; i < 150; i++) {
+  const features = Array.from({ length: 1 + rnd(6) }, (_, k) => ({ name: "f" + k, priority: 1, weeks: (1 + rnd(12)) / 2 })), platforms = ["Android", "iOS", "Windows", "Linux", "Web"].slice(0, 1 + rnd(5)), team = 1 + rnd(4);
+  const est = Ag.estimate(features, platforms, team), plan = { features, later: [], platforms, estimate: est, team, total_weeks: est.calendar_weeks, milestones: [] }, g = L.gptAudit(plan, null);
+  if (!L.priorJudge(L.priorClaims(plan, g.exact)).ok) bad++;
+  const wrong = Object.assign({}, g.exact, { impl: E.poly.F(g.exact.impl.n + 1n, g.exact.impl.d) }), wj = L.priorJudge(L.priorClaims(plan, wrong));
+  if (wj.ok || wj.claims[0].status !== "disproved") bad++;
+}
+ok(bad === 0, "無作為の企画 150 件: BadaGPT の厳密値は証明され、わざと 1 だけずらした値は反証される", bad);
+
 console.log("成果物");
 const d = L.deliverables(meetings[0], null, { checkScript }), base = K.deliverables(meetings[0]);
 ok(d && Object.keys(base.files).every(n => n in d.files) && ["audit/audit.md", "audit/estimate.bada", "audit/certificate.json"].every(n => n in d.files), "Mostik の成果物に audit/ の 3 つが加わる");
@@ -79,7 +97,8 @@ ok(d.files["index.html"] === base.files["index.html"] && d.files[".github/workfl
 ok(/## 8\. 検算と封印/.test(d.files["paper/paper.md"]) && /\\section\{検算と封印\}[\s\S]*\\end\{document\}\s*$/.test(d.files["paper/paper.tex"]), "論文に 1 節が加わる (LaTeX は文書の終わりの前)");
 ok(d.audit.ok && d.audit.checks.length === 8 && /\| G8 \| アプリ本体 \| ○ 一致/.test(d.files["audit/audit.md"]), "検算の報告は 8 項目");
 const cert = JSON.parse(d.files["audit/certificate.json"]);
-ok(cert.verdict === "consistent" && cert.three_way_agreement === true && cert.paper_seal_checked_by_badaclaude === true, "証明書: 一致・3 者の合意・論文の封印の確認");
+ok(cert.verdict === "consistent" && cert.three_way_agreement === true && cert.paper_seal_checked_by_badaclaude === true && cert.unknown_prior.length === 3 && cert.unknown_prior.every(p => p.status === "proved") && /未知事前エンジン 1\.2\.0/.test(cert.issuer), "証明書: 一致・3 者の合意・論文の封印の確認・未知事前エンジンの判定");
+ok(/## 3\. 未知事前エンジンの判定[\s\S]*\| P3 \| 期間 \| `594\/25 \/ 2 = 297\/25` \| ∎ 証明 \|/.test(d.files["audit/audit.md"]) && /未知事前エンジン \(命題の判定\)[^\n]*3 件のうち、3 件を証明/.test(d.files["paper/paper.md"]), "検算の報告と論文に、未知事前エンジンの判定が入る");
 ok(E.checkSeal(cert) && E.checkSeal(cert, [1, 1, 1]) && !E.checkSeal(cert, [1, -2, 1, -2]), "証明書の封印は BadaGPT の checkSeal で開く (鍵が違えば開かない)");
 ok(Lab.checkSealText(d.files["paper/paper.md"], cert.paper_seal) && !Lab.checkSealText(d.files["paper/paper.md"] + " ", cert.paper_seal), "論文の封印は BadaClaude の証明ラボで確かめられる");
 ok(Object.keys(cert.files).length === Object.keys(d.files).length - 1 && cert.files["index.html"] === E.hex(E.sha256(d.files["index.html"])), "証明書に各ファイルの SHA-256 がある");
@@ -114,7 +133,7 @@ ok(!da.audit.ok && failedIds(da.audit) === "G8" && JSON.parse(da.files["audit/ce
 
 console.log("相談の窓口 (プラグイン)");
 const P = L.plugins(), byId = id => P.filter(p => p.id === id)[0], ctx = { msgs: meetings[0].msgs }, early = { msgs: meetings[0].msgs.slice(0, 3) };
-ok(P.map(p => p.id).join() === "gpt,claude,mostik" && P.every(p => p.name && p.description && p.onCommand), "3 つのプラグイン: /gpt /claude /mostik");
+ok(P.map(p => p.id).join() === "gpt,claude,prior,mostik" && P.every(p => p.name && p.description && p.onCommand), "4 つのプラグイン: /gpt /claude /prior /mostik");
 ok(/BadaGPT につながっています/.test(byId("gpt").onCommand("", ctx)) && /BadaClaude につながっています/.test(byId("claude").onCommand("")), "引数なしで使い方");
 ok(/まだ決定していません/.test(byId("gpt").onCommand("検算", early)) && /7 \/ 7 項目が一致[\s\S]*○ G1 実装工数[\s\S]*weeks := \[/.test(byId("gpt").onCommand("検算", ctx)), "/gpt 検算: 決定の前後");
 ok(/1\.64493406685/.test(byId("gpt").onCommand("ζ(2)", ctx)), "/gpt ζ(2)");
@@ -127,6 +146,17 @@ ok(/\\begin\{theorem\}/.test(byId("claude").onCommand("file paper.tex")) && /そ
 t = byId("claude").onCommand("rust でコードを生成して");
 ok(!/引き継ぎました/.test(t) && /rigor_sum\.rs/.test(t) && /fn /.test(byId("claude").onCommand("file rigor_sum.rs")), "/claude コード生成: 引き継ぎは 1 回だけ。8 言語のファイル");
 ok(/1\.64493/.test(byId("claude").onCommand("計算 zeta(2)")) && /BadaClaude/.test(byId("claude").onCommand("あなたは誰?")), "/claude 計算・自己紹介 (頭脳 brain.bada)");
+const pr = byId("prior");
+ok(/未知事前エンジン 1\.2\.0 につながっています/.test(pr.onCommand("")) && /∎ 証明 — 剰余系の全数検査/.test(pr.onCommand("6 | n^3 - n")), "/prior: 使い方と、整除性の証明");
+t = pr.onCommand("sum(k=1..n, k^2) = n(n+1)(2n+1)/5");
+ok(/✗ 反証/.test(t) && /正しい閉形式は 1\/3 n\^3 \+ 1\/2 n\^2 \+ 1\/6 n/.test(t) && /反例: n = 1/.test(t), "/prior: 誤った和を反証し、反例と正しい閉形式を示す");
+ok(/判定できる型に当てはまりません \(不明\)/.test(pr.onCommand("リーマン予想は正しい")), "/prior: 型に当てはまらない命題は不明 (未解決の予想を判定しない)");
+t = pr.onCommand("想像");
+ok(/想像した和の恒等式/.test(t) && /∎ 証明/.test(t) && /✗ 反証/.test(t) && t === pr.onCommand("想像"), "/prior 想像: 真偽の混ざった命題を作って判定する (同じ入力なら同じ結果)");
+t = pr.onCommand("交信 8");
+ok(/想像した命題 8 件/.test(t) && /不一致 ✗ 反証/.test(t) && /一致　 ∎ 証明/.test(t) && /バイト\)/.test(t), "/prior 交信: 二進のフレームで送り、受け手が偽の主張を退ける");
+ok(/1\.6449340668/.test(pr.onCommand("zeta(2)")) && /最も確率の高い状態: 77/.test(pr.onCommand("grover(8, 77)")), "/prior: エンジンのプラグイン (ζ・擬似量子コンピューター)");
+ok(/● 未知事前エンジン 1\.2\.0 — 判定役/.test(byId("mostik").onCommand("", ctx)) && /未知事前エンジンの判定:\n∎ 証明 P1 実装工数/.test(byId("gpt").onCommand("検算", ctx)), "/mostik と /gpt 検算 に未知事前エンジンが出る");
 ok(/起動済み \(文書 \d+ 件\)/.test(byId("mostik").onCommand("", ctx)) && /この会議の検算: BadaGPT の検算 7 \/ 7/.test(byId("mostik").onCommand("", ctx)) && /まだ決定していません/.test(byId("mostik").onCommand("", early)), "/mostik: 接続の状態と、この会議の検算");
 const decide = meetings[0].msgs.find(m => m.kind === "decide");
 ok(/7 \/ 7 項目が一致/.test(byId("mostik").onMessage(decide, { msgs: meetings[0].msgs.slice(0, decide.seq + 1) })) && byId("mostik").onMessage(meetings[0].msgs[1], early) === null, "決定の発言にだけ注記が付く");
@@ -148,7 +178,7 @@ ok(scripts.length === 2 && scripts.every(s => checkScript(s) === null), "スク�
 const sb = { console, TextEncoder, TextDecoder, btoa, atob, setTimeout, clearTimeout, performance, crypto: globalThis.crypto };
 sb.window = sb; vm.createContext(sb);
 let loadErr = null; try { vm.runInContext(scripts[0], sb); } catch (e) { loadErr = e; }
-ok(!loadErr && sb.BadaMostikLink && sb.BadaEngine && sb.BadaLab && sb.BadaGPTChat && sb.BadaMostik && sb.BADA_CLAUDE_KB.equations.length > 2000, "同梱したライブラリが読み込める (BadaGPT・BadaClaude・Mostik・接続層)", loadErr && loadErr.message);
+ok(!loadErr && sb.BadaMostikLink && sb.BadaEngine && sb.BadaLab && sb.BadaGPTChat && sb.BadaMostik && sb.BADA_CLAUDE_KB.equations.length > 2000 && sb.BadaUnknownPrior && sb.BadaUnknownPrior.VERSION === "1.2.0" && sb.BadaClaude === undefined, "同梱したライブラリが読み込める (BadaGPT・BadaClaude・未知事前エンジン・Mostik・接続層)", loadErr && loadErr.message);
 if (!loadErr) {
   sb.agenda = AGENDAS[0];
   const res = vm.runInContext(`(function () {
@@ -157,7 +187,7 @@ if (!loadErr) {
     var d = BadaMostikLink.deliverables(mt, null, { checkScript: function (s) { try { new Function(s); return null; } catch (e) { return e.message; } } });
     return { sha: d.sha256, note: BadaMostikLink.kitNote(d.files), docs: BadaMostikLink.bootClaude(), calc: BadaMostikLink.askClaude("計算 zeta(2)").text };
   })()`, sb);
-  ok(res.sha === d.sha256 && /一致。封印を確認/.test(res.note), "配布版で作った成果物は、Node で作ったものと同じ ZIP");
+  ok(res.sha === d.sha256 && /一致。封印を確認/.test(res.note) && /未知事前エンジン/.test(res.note), "配布版で作った成果物は、Node で作ったものと同じ ZIP");
   ok(res.docs > 2000 && /1\.64493/.test(res.calc), "配布版で BadaClaude の頭脳が起動して答える (文書 " + res.docs + " 件)");
 }
 

@@ -5,6 +5,7 @@
  *   bada_meeting/src  — 思念会議と Mostik (画面 ui.html もここのもの)
  *   bada_gpt/src      — BadaGPT の計算エンジンと対話層
  *   bada_claude/src   — BadaClaude の Bada 処理系・頭脳 (brain / lab / semantic)・証明ラボ・知識ベース
+ * 未知事前エンジン (vendor/unknown_prior_engine.js) は、別のブランチにある最新版をそのまま置いたもの (vendor/ORIGIN.md)。
  * そこに接続層 bada_mostik/src/link.js を足し、画面には下の PATCHES を当てる。
  * 各 PATCH は「元の画面に、その文字列がちょうど決まった回数ある」ことを確かめてから置き換えるので、
  * bada_meeting の画面が変わって当てられなくなった場合は、黙って壊れずにここで止まる。 */
@@ -25,6 +26,8 @@ const meetingLibs = [rdf("bada_gui_ide", "www", "bada.js"), "var BADA_ZONE_LIB =
 // BadaGPT の対話層と BadaClaude。engine.js は最上位に関数を並べる書き方なので、ほかと名前がぶつからないよう関数で包む
 const linkLibs = [gpt("chat.js"), "window.BadaEngine = (function () {\n" + claude("engine.js") + "\nreturn BadaEngine;\n})();", claude("lab.js"),
   "var BADA_CLAUDE_KB = " + lit(JSON.parse(claude("kb.json"))) + ";", "var BADA_CLAUDE_BRAIN = " + lit(claude("brain.bada") + claude("lab.bada") + claude("semantic.bada")) + ";",
+  // 未知事前エンジンは window.BadaClaude という名前で自分を登録する書き方なので、関数で包んで BadaUnknownPrior という名前で受け取る
+  "window.BadaUnknownPrior = (function (self, module) {\n" + fs.readFileSync(path.join(root, "vendor", "unknown_prior_engine.js"), "utf8") + "\nreturn self.BadaClaude;\n})({}, undefined);",
   fs.readFileSync(path.join(root, "src", "link.js"), "utf8")];
 const libs = meetingLibs.concat(linkLibs).join("\n");
 if (/<\/script/i.test(libs)) throw new Error("libs must not contain </script");
@@ -34,7 +37,7 @@ const PATCHES = [
   ["<title>Bada 思念会議</title>", "<title>BadaMostik</title>", 1],
   ["<h1>Bada 思念会議</h1>", "<h1>BadaMostik</h1>", 1],
   ["badameeting:plugins", "badamostik:plugins", 2],
-  // BadaGPT・BadaClaude・橋を、思念会議のプラグイン (命令 /gpt /claude /mostik、注記、議事録の節) として載せる
+  // BadaGPT・BadaClaude・未知事前エンジン・橋を、思念会議のプラグイン (命令 /gpt /claude /prior /mostik、注記、議事録の節) として載せる
   ["plugins.addNative(BadaPredict.makePlugin(BADA_PREDICT_SEED));",
    "plugins.addNative(BadaPredict.makePlugin(BADA_PREDICT_SEED));\n  BadaMostikLink.plugins().forEach(function (p) { plugins.addNative(p); });", 1],
   // 製作: Mostik の成果物を、BadaGPT の検算と BadaClaude の再計算・封印の確認に通す
@@ -44,12 +47,13 @@ const PATCHES = [
   ['["論文 (LaTeX)", d.name + "-paper.tex", d.files["paper/paper.tex"], "text/plain;charset=utf-8"]].forEach(',
    '["論文 (LaTeX)", d.name + "-paper.tex", d.files["paper/paper.tex"], "text/plain;charset=utf-8"]].concat(BadaMostikLink.downloads(d)).forEach(', 1],
   ["議題を書いて Ctrl+Enter を押すと、企画・プランナー・アプリケーションエンジニアが会議を始めます。",
-   "議題を書いて Ctrl+Enter を押すと、企画・プランナー・アプリケーションエンジニアが会議を始めます。決定すると、BadaGPT と BadaClaude が見積りを検算します。相談は /gpt と /claude、接続の状態は /mostik です。", 1],
+   "議題を書いて Ctrl+Enter を押すと、企画・プランナー・アプリケーションエンジニアが会議を始めます。決定すると、BadaGPT・BadaClaude・未知事前エンジンが見積りを検算します。相談は /gpt・/claude・/prior、接続の状態は /mostik です。", 1],
   ['<dialog id="ai">\n  <b>生成 AI (外部の API キー) — エンジニアがアプリ本体を作るときに使う</b>',
    '<dialog id="ai">\n  <b>つないである AI (このアプリの中で動く。キーも通信も要らない)</b>\n' +
    '  <p class="note" id="linkinfo"><b>BadaGPT</b> — 検証役: 見積りと日程を厳密な有理数で検算し、成果物の証明書を封印します (命令 <kbd>/gpt</kbd>)。<br>' +
    '<b>BadaClaude</b> — 計算と照合の役: 企画から Bada のプログラムを作って計算し直し、論文の封印を確かめます (命令 <kbd>/claude</kbd>)。<br>' +
-   'どちらも言語モデルではないので、アプリ本体は書けません。アプリ本体は同梱の雛形か、下の外部の生成 AI が作ります。</p>\n' +
+   '<b>未知事前エンジン</b> — 判定役: BadaGPT の厳密値を命題にして、証明・反証・不明を決めます (命令 <kbd>/prior</kbd>)。<br>' +
+   'どれも言語モデルではないので、アプリ本体は書けません。アプリ本体は同梱の雛形か、下の外部の生成 AI が作ります。</p>\n' +
    '  <b>生成 AI (外部の API キー) — エンジニアがアプリ本体を作るときに使う</b>', 1],
   ["window.BadaMeetingApp = {", "window.BadaMostikApp = window.BadaMeetingApp = {", 1]
 ];
