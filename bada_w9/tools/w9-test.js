@@ -126,7 +126,8 @@ function ok(name, cond, detail){ if (cond){ pass++; console.log("  ✓ " + name)
   const bp = w.fs.read("/home/bada/kikaku/hashi/paper.md");
   ok("橋の論文: その場で測った数値が表にあり、前提と限界の節がある", /引き継ぎ課題の正答率: 橋 \| (0\.9\d+|1\.000)/.test(bp) && /未知の思考の平均忠実度: 文字の回線 \| 0\.2\d+/.test(bp) && /## 2\. 前提と範囲/.test(bp) && /限界/.test(bp), bp.slice(0, 200));
   ok("橋の論文: 数値は実行の記録と一致", (function(){ const m = bp.match(/引き継ぎ課題の正答率: 橋 \| ([0-9.]+)/); return m && bp.indexOf("橋 " + m[1] + "   (当て推量") > 0; })());
-  ok("橋のアプリ: エンジンを内に持ち、プログラムが実際に動く", (function(){ const a = w.fs.read("/home/bada/kikaku/hashi/www/index.html"), c = { document: { getElementById: () => ({ addEventListener(){}, value: "" }) } }; vm.createContext(c); vm.runInContext(a.match(/<script>\n([\s\S]*)\n<\/script>/)[1] + "\nthis.r = HASHI.hashiInterpret(CFG.program, { env: HASHI.hashiEnv(20261203) });", c); return !c.r.error && /橋 0\.9|橋 1\.0/.test(c.r.out.join("\n")); })());
+  ok("交信のアプリ: エンジンを内に持ち、説明から作ったプログラムが実際に動く", (function(){ const a = w.fs.read("/home/bada/kikaku/hashi/www/index.html"), c = {}; vm.createContext(c); vm.runInContext(a.match(/<script>\n([\s\S]*)\n<\/script>/)[1].replace(/\nkmStart\(CFG, HASHI\);$/, "") + "\nthis.p = CFG.screens[0].parts[0]; this.r = HASHI.hashiInterpret(this.p.program, { env: HASHI.hashiEnv(20261203) });", c); return c.p.type === "link" && !c.r.error && /橋 0\.9|橋 1\.0/.test(c.r.out.join("\n")); })());
+  ok("種類 bridge の企画書 (以前の形) もそのまま作れる", (function(){ const pl = K.kkReadPlan("# 企画書: 旧\n名前: 旧\n種類: bridge\n英名: kyu\n"), m = K.kkMake(pl, K.KK_VOICES.gpt, { hashi: sb.W9_HASHI, hashiSrc: hashiEngine(), rtSrc: rtSource() }); return m.facts.passed === m.facts.checks.length && /id="run"/.test(m.files["www/index.html"]); })());
   r = await w.run("bada-claude 家計簿を付けたい"); ok("bada-claude: 企画の読みと前提を返す", /① 読む/.test(r.out) && /家計簿/.test(r.out) && /金額/.test(r.out) && /bada-claude make/.test(r.out), r.out);
   r = await w.run("bada-claude --help"); ok("bada-claude は Claude そのものではないと明記", /Anthropic の Claude そのものではなく/.test(r.out));
   r = await w.run("bada-gpt paper kikaku/dokusho"); ok("paper だけ作り直せる", r.st === 0 && /3 ファイル/.test(r.out), r.out);
@@ -171,7 +172,15 @@ function ok(name, cond, detail){ if (cond){ pass++; console.log("  ✓ " + name)
   ok("式を書くと、出てくる名前が入力欄になる", types(c3.plan) === "calc stopwatch counter memo card lot" && c3.r.facts.cfg.screens[0].parts[0].inputs.map((x) => x.name).join() === "縦,横" && c3.r.facts.passed === c3.r.facts.checks.length, types(c3.plan));
   ok("家計簿 + 月ごとの集計とグラフ", (function(){ const c = mk("家計簿。月ごとに集計してグラフでも見たい"); return types(c.plan) === "record agg chart" && c.plan.screens[1].parts[0].arg === "金額 を 月 ごと" && c.r.facts.passed === c.r.facts.checks.length; })());
   ok("ポモドーロ → 25 分と 5 分のタイマー", (function(){ const c = mk("ポモドーロのタイマー"); return c.plan.slug === "timer" && c.r.facts.cfg.screens[0].parts[0].secs.join() === "1500,300"; })());
-  ok("記録だけの企画は record、橋だけの企画は bridge のまま", K.kkParse("読書記録を付けるアプリ").kind === "record" && K.kkParse("「橋の実験」機械どうしが文字なしで交信する").kind === "bridge" && K.kkParse("日本の首都のクイズ").kind === "compose");
+  ok("記録だけの企画は record のまま、橋の企画は交信アプリになる", K.kkParse("読書記録を付けるアプリ").kind === "record" && types(K.kkParse("「橋の実験」機械どうしが文字なしで交信する")) === "link text" && K.kkParse("日本の首都のクイズ").kind === "compose");
+  /* 仕組みを説明すると、Mostik 型の交信アプリになる */
+  let c4 = mk("「モスティク」テキストを介さずにコンピューター同士で交信するアプリ。機械 Alice と機械 Bob はそれぞれ2量子ビットで種は 5 と 9。橋は4層。較正は16個の刺激で、200歩訓練する。考え 10 を Alice から Bob へ橋で渡す。");
+  const prog4 = c4.plan.screens[0].parts[0].program;
+  ok("仕組みの説明を橋のプログラムに直す (名前・量子ビット・種・層・較正・歩数・考え)", types(c4.plan) === "link text" && ["machine Alice qubits 2 seed 5", "machine Bob qubits 2 seed 9", "bridge Alice -> Bob layers 4", "calibrate 16 thought", "train 200", "secret Alice 10", "send Alice -> Bob via bridge", "Bob: measure"].every((l) => prog4.split("\n").indexOf(l) >= 0) && c4.plan.unbuilt.length === 0, prog4);
+  ok("読み取った数と、置いた前提を分けて記録する", c4.p0.notes.read.filter((x) => /量子ビット|種は|層|較正|歩|考えは|名前は Alice/.test(x)).length === 7 && (function(){ const d = K.kkParse("mostik のように文字を介さず機械どうしが話すアプリ"); return d.notes.assumed.filter((x) => /量子ビット数|機械の名前|機械の種|層|較正|歩数|考え/.test(x)).length === 7 && /machine A qubits 3 seed 11/.test(d.screens[0].parts[0].program); })(), c4.p0.notes);
+  ok("交信の検査: 橋が課題を解き、機械は凍結のまま、二台の端末をまたいでも考えが届く", c4.r.facts.passed === c4.r.facts.checks.length && c4.r.facts.checks.some((x) => /二台の端末/.test(x.name) && /^(19|20) \/ 20$/.test(x.detail)) && c4.r.facts.rows.some((x) => /波束の大きさ/.test(x[0]) && x[1] === "80 バイト"), c4.r.facts.checks);
+  ok("交信の論文: 方法・プログラム・測った数値・独立の実装である旨", /W\(θ\)/.test(c4.r.files["paper.md"]) && /machine Alice qubits 2 seed 5/.test(c4.r.files["paper.md"]) && /端末をまたいだ受け渡しの正答 \| (19|20) \/ 20/.test(c4.r.files["paper.md"]) && /独立のものである/.test(c4.r.files["paper.md"]));
+  ok("範囲の外の数は直して、そう書く", (function(){ const d = K.kkParse("量子の橋。9量子ビット、40層"); return /qubits 3 /.test(d.screens[0].parts[0].program) && /layers 16/.test(d.screens[0].parts[0].program) && d.notes.assumed.filter((x) => /なので/.test(x)).length === 2; })());
   /* 企画書を書き換えて、画面と部品を足す */
   r = await w.run("bada-claude make BMIを計算するアプリ"); ok("bada-claude make (compose)", r.st === 0 && w.fs.isFile("/home/bada/kikaku/bmi/www/index.html") && /画面や部品を変えるには/.test(r.out), r.out);
   const bmiPlan = w.fs.read("/home/bada/kikaku/bmi/plan.md");

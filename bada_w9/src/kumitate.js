@@ -136,6 +136,22 @@ function kmRng(seed){ var a = seed >>> 0; return function(){ a = (a + 0x6D2B79F5
 function kmShuffle(arr, rnd){ var a = arr.slice(); for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(rnd() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 function kmQuizOk(q, given){ return String(given).trim().toLowerCase() === String(q.a).trim().toLowerCase(); }
 
+/* ── 中核 3: 交信 (橋のプログラムを「準備」と「送る」に分ける) ──
+ * 準備 = 最初の secret (秘密) の行より前。機械を作り、橋を架け、較正し、訓練するところまで。 */
+function kmLinkSplit(program){
+  var lines = String(program).split("\n"), cut = lines.length;
+  for (var i = 0; i < lines.length; i++) if (/^\s*(secret|秘密)\s/i.test(lines[i])){ cut = i; break; }
+  return { setup: lines.slice(0, cut).join("\n"), rest: lines.slice(cut).join("\n") };
+}
+/* 波束 (数値だけのバイト列) を受け取り側の機械に入れる。合わなければ理由を返す。 */
+function kmLinkLoad(H, env, buf){
+  var f = H.decodeFrame(buf, 0), A = env.machines[env.from];
+  if (!f.ok) return "波束を読めません (" + f.why + ")";
+  if (f.kind !== H.K_THOUGHT || !f.v) return "これは思考の波束ではありません";
+  if (f.n !== A.n) return "量子ビット数が違います (波束 " + f.n + "、この機械 " + A.n + ")";
+  A.h = f.v; return "";
+}
+
 /* ── 画面 ───────────────────────────────────────────────────── */
 function kmStart(CFG, HASHI){
   var KEY = "kikaku." + CFG.slug, S = {}, draws = [], st = document.getElementById("st");
@@ -358,6 +374,69 @@ function kmStart(CFG, HASHI){
       card.appendChild(res);
       card.appendChild(el("div", { class: "bar" }, [btn(p.label || "引く", function(){ var v = p.items[Math.floor(rnd() * p.items.length)]; res.textContent = v; hist.insertBefore(el("div", { class: "item", text: (hist.children.length + 1) + ".  " + v }), hist.firstChild); }), btn("履歴を消す", function(){ hist.textContent = ""; res.textContent = "—"; }, "sub")]));
       card.appendChild(hist);
+    },
+
+    link: function(p, card){
+      var sp = kmLinkSplit(p.program), env = null, held = "", tally = { bridge: [0, 0], text: [0, 0] }, chan = null;
+      var note = el("div", { class: "note", role: "status", text: "「橋を架けて訓練する」を押すと、二台の機械を作り、橋だけを訓練します。" });
+      var fid = el("div", { class: "chart" }), boxA = el("div", { class: "chart" }), boxB = el("div", { class: "chart" }), capA = el("div", { class: "cnt" }), capB = el("div", { class: "cnt" });
+      var bits = el("input", { type: "text", inputmode: "numeric", "aria-label": "考え (0 と 1 の並び)", autocapitalize: "off" }), res = el("div", { class: "big", "aria-live": "polite", text: "—" }), score = el("div", { class: "cnt" });
+      var log = el("pre", { class: "linklog", "aria-label": "実行の記録" }), file = el("input", { type: "file", hidden: "hidden", "aria-label": "波束のファイル" });
+      var ta = el("textarea", { class: "prog", spellcheck: "false", autocapitalize: "off", "aria-label": "橋のプログラム (準備)" }); ta.value = sp.setup;
+      function say(t, bad){ note.textContent = t; note.className = "note" + (bad ? " bad" : ""); }
+      function run(src){ var r = HASHI.hashiInterpret(src, { env: env }); log.textContent += r.out.join("\n") + "\n"; log.scrollTop = log.scrollHeight; if (r.error) say("誤りがあります: " + r.error, true); return r; }
+      function bars(box, m){
+        box.textContent = ""; var pr = HASHI.cvProbs(HASHI.machineLogical(m));
+        for (var k = 0; k < pr.length; k++){ var b = el("div", { class: "bar-fill" }); b.style.width = Math.round(pr[k] * 100) + "%"; box.appendChild(el("div", { class: "row" }, [el("span", { class: "k", text: HASHI.bitsOf(k, m.n) }), el("span", { class: "track" }, [b]), el("span", { class: "v", text: pr[k].toFixed(2) })])); }
+      }
+      function row(label, v, cls){ var b = el("div", { class: "bar-fill" + (cls || "") }); b.style.width = Math.round(Math.max(0, Math.min(1, v)) * 100) + "%"; return el("div", { class: "row" }, [el("span", { class: "k", text: label }), el("span", { class: "track" }, [b]), el("span", { class: "v", text: v.toFixed(3) })]); }
+      function draw(){
+        var on = !!env; acts.forEach(function(b){ b.disabled = !on; });
+        if (!on) return;
+        var A = env.machines[env.from], B = env.machines[env.to];
+        capA.textContent = "機械 " + env.from + " — いま観測したら出る確率" + (held ? " (考えを持っている)" : ""); capB.textContent = "機械 " + env.to + " — いま観測したら出る確率";
+        bars(boxA, A); bars(boxB, B);
+        score.textContent = "当たった回数  橋 " + tally.bridge[0] + " / " + tally.bridge[1] + "   文字 " + tally.text[0] + " / " + tally.text[1];
+      }
+      function setup(){
+        say("計算中… (橋を訓練しています)"); log.textContent = "";
+        setTimeout(function(){
+          var e = HASHI.hashiEnv(20261203); env = e; var t0 = Date.now(), r = run(ta.value);
+          if (r.error || !e.bridge || !e.from){ env = null; if (!r.error) say("準備のプログラムに machine・bridge・calibrate・train が要ります", true); draw(); return; }
+          if (!e.lastFidelity) run("fidelity 200");
+          fid.textContent = ""; fid.appendChild(row("橋", e.lastFidelity.bridge)); fid.appendChild(row("文字の回線", e.lastFidelity.text, " neg")); fid.appendChild(row("文字の上限", e.lastFidelity.bound, " neg"));
+          held = ""; tally = { bridge: [0, 0], text: [0, 0] }; res.textContent = "—";
+          if (!bits.value) bits.value = p.secret && p.secret.length === e.machines[e.from].n ? p.secret : new Array(e.machines[e.from].n + 1).join("1");
+          say("橋ができました (" + (Date.now() - t0) + " ms)。機械の中身は変えず、動いたのは橋だけです。考えを刻んで送ってみてください。"); draw();
+          try { if (!chan && typeof BroadcastChannel !== "undefined"){ chan = new BroadcastChannel("kikaku." + CFG.slug + ".wave"); chan.onmessage = function(ev){ if (env && ev.data instanceof ArrayBuffer) take(ev.data, "別の窓から"); }; } } catch (x){ chan = null; }
+        }, 30);
+      }
+      function take(buf, from){ var why = kmLinkLoad(HASHI, env, buf); if (why){ say(why, true); return; } held = "?"; res.textContent = "—"; log.textContent += "受信: " + from + " 波束 " + buf.byteLength + " バイト (数値のみ) を機械 " + env.from + " の隠れ状態に入れた\n"; say(from + "波束を受け取りました (" + buf.byteLength + " バイト)。中身は観測するまで分かりません。「橋で送る」で " + env.to + " に渡して読みます。"); draw(); }
+      function carve(){ var n = env.machines[env.from].n; if (!new RegExp("^[01]{" + n + "}$").test(bits.value.trim())){ say("考えは 0 と 1 を " + n + " 個 並べてください (例 " + new Array(n + 1).join("1").replace(/1$/, "0") + ")", true); return false; } var r = run("secret " + env.from + " " + bits.value.trim()); if (r.error) return false; held = bits.value.trim(); res.textContent = "—"; say("機械 " + env.from + " が考え " + held + " を位相に刻みました。観測すると壊れる「考えかけ」です (確率はどれも同じに見えます)。"); draw(); return true; }
+      function send(via){
+        if (!ready()) return;
+        var want = held, r = run("send " + env.from + " -> " + env.to + " via " + via + "\n" + env.to + ": head\n" + env.to + ": measure"); if (r.error) return;
+        var got = env.lastMeasure.bits; held = ""; res.textContent = got;
+        if (want === "?") say((via === "bridge" ? "橋" : "文字") + "で渡し、機械 " + env.to + " が読みました: " + got + " (送り手の端末の考えと比べてください)");
+        else { tally[via][1]++; if (got === want) tally[via][0]++; say((via === "bridge" ? "橋で渡しました (観測せずに)。" : "文字で渡しました (観測して単語にしてから)。") + "機械 " + env.to + " が読んだのは " + got + (got === want ? " — 考え " + want + " と同じ ✓" : " — 考え " + want + " とちがう ✗"), got !== want); }
+        draw();
+      }
+      function ready(){ return held === "?" || (held && held === bits.value.trim()) || carve(); }
+      function wave(){ if (!ready()) return null; return HASHI.encodeFrame({ kind: HASHI.K_THOUGHT, n: env.machines[env.from].n, seq: 0, total: 1, v: env.machines[env.from].h }); }
+      file.addEventListener("change", function(){ var f = file.files && file.files[0]; if (!f) return; var fr = new FileReader(); fr.onload = function(){ take(fr.result, "ファイルから"); file.value = ""; }; fr.readAsArrayBuffer(f); });
+      var acts = [
+        btn("考えを刻む", function(){ carve(); }, "sub"), btn("橋で送る", function(){ send("bridge"); }), btn("文字で送る", function(){ send("text"); }, "sub"),
+        btn("波束を書き出す", function(){ var b = wave(); if (!b) return; var a = el("a", { href: URL.createObjectURL(new Blob([b], { type: "application/octet-stream" })), download: CFG.slug + ".badawave" }); document.body.appendChild(a); a.click(); a.remove(); say("考え" + (held === "?" ? "" : " " + held) + " の波束 " + b.byteLength + " バイトを書き出しました (数値だけ。文字は入っていません)。別の端末の同じアプリで「波束を読み込む」。"); }, "sub"),
+        btn("波束を読み込む", function(){ file.click(); }, "sub"),
+        btn("別の窓へ送る", function(){ if (!chan){ say("この環境では窓どうしの回線が使えません。「波束を書き出す」を使ってください。", true); return; } var b = wave(); if (!b) return; chan.postMessage(b); say("同じアプリを開いている別の窓へ、波束 " + b.byteLength + " バイトを送りました。"); }, "sub")];
+      card.appendChild(el("div", { class: "bar" }, [btn("橋を架けて訓練する", setup), note]));
+      card.appendChild(el("div", { class: "cnt", text: "忠実度 (較正に使っていない思考での平均。1 に近いほど、そのまま届く)" })); card.appendChild(fid);
+      card.appendChild(el("label", {}, [el("span", { text: "考え (0 と 1 の並び)" }), bits]));
+      card.appendChild(el("div", { class: "bar" }, acts.slice(0, 3))); card.appendChild(el("div", { class: "cnt", text: "受け手が読んだ結果" })); card.appendChild(res); card.appendChild(score);
+      card.appendChild(el("div", { class: "bar" }, acts.slice(3).concat([file])));
+      card.appendChild(capA); card.appendChild(boxA); card.appendChild(capB); card.appendChild(boxB);
+      card.appendChild(el("details", {}, [el("summary", { text: "準備のプログラムと実行の記録" }), ta, log]));
+      draw();
     },
 
     bridge: function(p, card){

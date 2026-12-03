@@ -193,12 +193,13 @@ async function shot(page, name){ if (SHOTS) await page.screenshot({ path: path.j
   await page.waitForFunction(() => document.querySelectorAll("iframe.w9-frame").length >= 3, null, { timeout: 20000 });
   await page.waitForTimeout(800);
   let bridge = null;
-  for (const f of page.frames()){ if (f !== page.mainFrame() && await f.$("#run")) bridge = f; }
-  ok("bada-claude make (橋) のアプリが窓で開く", !!bridge);
+  for (const f of page.frames()){ if (f !== page.mainFrame() && await f.$(".part-link")) bridge = f; }
+  ok("bada-claude make (橋) の交信アプリが窓で開く", !!bridge);
   if (bridge){
-    await bridge.click("#run");
-    await bridge.waitForFunction(() => document.getElementById("out").textContent.indexOf("task bv") >= 0, null, { timeout: 30000 });
-    ok("橋のアプリで「実行」すると橋が思考を渡す", /橋 (0\.9\d+|1\.000)\s+\(当て推量/.test(await bridge.textContent("#out")), (await bridge.textContent("#out")).slice(-200));
+    await bridge.locator(".part-link button").first().click();
+    await bridge.waitForFunction(() => /橋ができました/.test(document.querySelector(".part-link .note").textContent), null, { timeout: 30000 });
+    await bridge.getByRole("button", { name: "橋で送る", exact: true }).click();
+    ok("交信アプリ: 橋を訓練し、考え 101 を橋で渡すと受け手が 101 を読む", (await bridge.locator(".part-link .big").textContent()) === "101" && /橋 1 \/ 1/.test(await bridge.locator(".part-link").textContent()), await bridge.locator(".part-link .note").textContent());
   }
   await shot(page, "kikaku-bridge");
   await ctx.close();
@@ -290,6 +291,47 @@ async function shot(page, name){ if (SHOTS) await page.screenshot({ path: path.j
     ok("小さい画面 (360×740) でも、どの画面も横にはみ出さない", wide.length === 0, wide);
     await shot(page, "compose-small");
     await ctx.close();
+    /* 仕組みを説明して作った交信アプリ: 二台の端末 (別々のブラウザ環境) の間で、波束のファイルで考えを渡す */
+    {
+      const text = "「モスティク」テキストを介さずにコンピューター同士で交信するアプリ。機械 Alice と機械 Bob はそれぞれ3量子ビットで種は 5 と 9。橋は6層。較正は24個の刺激で、300歩訓練する。考え 110 を Alice から Bob へ橋で渡す。";
+      const mm = K.kkMake(K.kkReadPlan(K.kkPlanMd(K.kkParse(text), K.KK_VOICES.claude)), K.KK_VOICES.claude, { hashi: sb.W9_HASHI, hashiSrc: hashiEngine(), rtSrc: rtSource() });
+      const mf = path.join(dir, "mostik.html"); fs.writeFileSync(mf, mm.files["www/index.html"]);
+      const open = async () => { const c = await browser.newContext({ viewport: { width: 800, height: 1280 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1, acceptDownloads: true }); const pg = await c.newPage(); const er = []; pg.on("pageerror", (e) => er.push(e.message)); await pg.goto("file://" + mf); await pg.locator(".part-link button").first().click(); await pg.waitForFunction(() => /橋ができました/.test(document.querySelector(".part-link .note").textContent), null, { timeout: 30000 }); return { c, pg, er }; };
+      const one = await open(), L = one.pg.locator(".part-link");
+      ok("交信アプリ: 説明どおりの二台 (Alice・Bob) と、橋・文字の忠実度が出る", /機械 Alice/.test(await L.textContent()) && /機械 Bob/.test(await L.textContent()) && (await L.locator(".chart").first().locator(".v").allTextContents()).map(Number).every((v, i) => i === 0 ? v > 0.95 : v < 0.4), await L.locator(".chart").first().textContent());
+      ok("交信アプリ: 最初の考えは説明に書いた 110", (await L.locator("input[type=text]").inputValue()) === "110");
+      for (const s3 of ["110", "011", "101", "000"]){ await L.locator("input[type=text]").fill(s3); await L.getByRole("button", { name: "考えを刻む", exact: true }).click(); await L.getByRole("button", { name: "橋で送る", exact: true }).click(); }
+      ok("橋で送る: 4 つの考えがどれも届く (橋 4 / 4)", /橋 4 \/ 4/.test(await L.locator(".cnt", { hasText: "当たった回数" }).textContent()), await L.locator(".cnt", { hasText: "当たった回数" }).textContent());
+      for (let i = 0; i < 12; i++){ await L.locator("input[type=text]").fill("110"); await L.getByRole("button", { name: "文字で送る", exact: true }).click(); }
+      const tm = (await L.locator(".cnt", { hasText: "当たった回数" }).textContent()).match(/文字 (\d+) \/ 12/);
+      ok("文字で送る: 観測して単語にするので、ほとんど届かない (12 回中 6 回以下)", tm && +tm[1] <= 6, await L.locator(".cnt", { hasText: "当たった回数" }).textContent());
+      await L.locator("input[type=text]").fill("12"); await L.getByRole("button", { name: "考えを刻む", exact: true }).click();
+      ok("0 と 1 でない考えは断る", /0 と 1 を 3 個/.test(await L.locator(".note").textContent()));
+      await L.locator("input[type=text]").fill("011");
+      const [wd] = await Promise.all([one.pg.waitForEvent("download"), L.getByRole("button", { name: "波束を書き出す", exact: true }).click()]);
+      const wb = fs.readFileSync(await wd.path());
+      ok("波束を書き出す: 144 バイトの数値だけのファイル (魔法数 BADA0B1D、考えの文字列は入っていない)", wd.suggestedFilename() === "hashi.badawave" && wb.length === 144 && wb.readUInt32LE(0) === 0xBADA0B1D && wb.indexOf("011") < 0, [wd.suggestedFilename(), wb.length]);
+      const wf = path.join(dir, "thought.badawave"); fs.writeFileSync(wf, wb);
+      const two = await open(), R = two.pg.locator(".part-link");
+      await R.locator("input[type=file]").setInputFiles(wf);
+      await two.pg.waitForFunction(() => /波束を受け取りました/.test(document.querySelector(".part-link .note").textContent));
+      await R.getByRole("button", { name: "橋で送る", exact: true }).click();
+      ok("別の端末で波束を読み込み、橋で渡すと、送り手の考え 011 を受け手が読む", (await R.locator(".big").textContent()) === "011", await R.locator(".note").textContent());
+      const junk = path.join(dir, "junk.badawave"); const jb = Buffer.from(wb); jb[30] ^= 255; fs.writeFileSync(junk, jb);
+      await R.locator("input[type=file]").setInputFiles(junk); await two.pg.waitForFunction(() => /波束を読めません/.test(document.querySelector(".part-link .note").textContent));
+      ok("壊れた波束は検査和で弾く", /検査和不一致/.test(await R.locator(".note").textContent()));
+      /* 同じ端末の別の窓へ: 同じ環境の 2 ページで BroadcastChannel */
+      const pg2 = await one.c.newPage(); await pg2.goto("file://" + mf); await pg2.locator(".part-link button").first().click(); await pg2.waitForFunction(() => /橋ができました/.test(document.querySelector(".part-link .note").textContent), null, { timeout: 30000 });
+      await L.locator("input[type=text]").fill("100"); await L.getByRole("button", { name: "別の窓へ送る", exact: true }).click();
+      const live = await pg2.waitForFunction(() => /別の窓から波束を受け取りました/.test(document.querySelector(".part-link .note").textContent), null, { timeout: 5000 }).then(() => true, () => false);
+      if (live){ await pg2.locator(".part-link").getByRole("button", { name: "橋で送る", exact: true }).click(); ok("別の窓へ送る: 開いている別の窓に波束が届き、橋で渡すと 100 を読む", (await pg2.locator(".part-link .big").textContent()) === "100"); }
+      else ok("別の窓へ送る: この環境では窓どうしの回線が無く、その旨を言う", /使えません|送りました/.test(await L.locator(".note").textContent()), await L.locator(".note").textContent());
+      await one.pg.locator(".tabs button").nth(1).click();
+      ok("仕組みの画面に、読み取った仕組みの説明が載る", /種 5・9/.test(await one.pg.locator(".part-text").textContent()) && /6 層/.test(await one.pg.locator(".part-text").textContent()));
+      await one.pg.locator(".tabs button").nth(0).click(); await shot(one.pg, "compose-mostik");
+      ok("交信アプリに実行時の誤りが無い", one.er.length === 0 && two.er.length === 0, one.er.concat(two.er));
+      await one.c.close(); await two.c.close();
+    }
     /* Bada w9 の中で: 企画文 → 作る → 窓で開く */
     ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     page = await ctx.newPage(); await page.goto(URL_); await page.waitForTimeout(600);

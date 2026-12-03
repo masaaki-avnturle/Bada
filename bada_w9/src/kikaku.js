@@ -74,7 +74,7 @@ function kkParse(text){
   var first = got[0].part, hasRec = types.indexOf("record") >= 0;
   notes.read.unshift(plan.kind === "bridge" ? "機械どうしの交信・量子の話 → 種類は bridge (BadaMostik の橋を動かすアプリ)" : plan.kind === "record" ? "ものを記録して見返す話 → 種類は record (記録を管理するアプリ)"
     : "要望から " + types.length + " 個の部品を読み取った (" + types.map(function(k){ return KM_PARTS[k][0]; }).join("・") + ") → 種類は compose (画面と部品を組み立てるアプリ)");
-  var dflt = plan.kind === "bridge" ? "橋の実験" : hasRec && preset ? preset.name : hasRec ? "記録帳" : first.title || got[0].screen;
+  var dflt = plan.kind === "bridge" || first.type === "link" ? "橋の実験" : hasRec && preset ? preset.name : hasRec ? "記録帳" : first.title || got[0].screen;
   if (nm){ plan.name = nm[1]; notes.read.push("名前は「" + plan.name + "」と書かれている"); }
   else if (q){ plan.name = q[1]; notes.read.push("かぎ括弧の中「" + plan.name + "」を名前と読んだ"); }
   else { plan.name = dflt; notes.assumed.push("名前が書かれていないので「" + plan.name + "」とした"); }
@@ -161,11 +161,12 @@ var KM_PARTS = {
   card: ["カード", "表と裏をめくって覚える", "表 | 裏 ; …"],
   lot: ["抽選", "並べた中から一つ引く", "大吉, 中吉, 小吉"],
   text: ["説明", "文章を載せる", "文章"],
+  link: ["交信", "二台の機械に橋を架け、考えを文字にせず渡す (波束で別の端末・別の窓とも)", ""],
   bridge: ["橋", "BadaMostik の橋のプログラムを動かす", ""]
 };
 var KM_ALIAS = { "単語帳": "card", "くじ": "lot", "おみくじ": "lot", "サイコロ": "dice", "record": "record" };
 Object.keys(KM_PARTS).forEach(function(k){ KM_ALIAS[KM_PARTS[k][0]] = k; });
-var KM_SLUG = { record: "kiroku", agg: "shukei", chart: "graph", cal: "calendar", calc: "keisan", dentaku: "dentaku", timer: "timer", stopwatch: "stopwatch", counter: "counter", check: "checklist", memo: "memo", quiz: "quiz", card: "card", lot: "kuji", text: "setsumei", bridge: "hashi" };
+var KM_SLUG = { record: "kiroku", agg: "shukei", chart: "graph", cal: "calendar", calc: "keisan", dentaku: "dentaku", timer: "timer", stopwatch: "stopwatch", counter: "counter", check: "checklist", memo: "memo", quiz: "quiz", card: "card", lot: "kuji", text: "setsumei", link: "hashi", bridge: "hashi" };
 var KM_CALC = [
   { re: /BMI|肥満度/i, title: "BMI", slug: "bmi", arg: "身長(cm), 体重(kg) => BMI = round(体重 / (身長/100)^2, 1) ; 判定 = if(BMI < 18.5, \"低体重\", if(BMI < 25, \"普通体重\", \"肥満\")) ; 適正体重(kg) = round(22 * (身長/100)^2, 1)" },
   { re: /割り勘|割勘|わりかん/, title: "割り勘", slug: "warikan", arg: "合計(円), 人数(人) => 一人あたり(円) = ceil(合計 / 人数) ; 集めすぎ(円) = 一人あたり * 人数 - 合計" },
@@ -186,6 +187,32 @@ var KM_UNBUILT = [
   [/ゲーム|3D|アニメーション|動画|音楽|再生|音声/, "ゲーム・動画・音声"],
   [/Bluetooth|センサ|NFC|歩数/i, "センサ・周辺機器"]
 ];
+var KM_HASHI_API = "{ hashiInterpret: hashiInterpret, hashiEnv: hashiEnv, machineLogical: machineLogical, cvProbs: cvProbs, cvFid: cvFid, bitsOf: bitsOf, encodeFrame: encodeFrame, decodeFrame: decodeFrame, K_THOUGHT: K_THOUGHT }";
+/* 仕組みの説明 → 橋のプログラム。数や名前が書かれていればそれを使い、無ければ標準の値を置いて、そう記録する。 */
+function kmMostik(t, notes){
+  var m, n = 3, a = "A", b = "B", s1 = 11, s2 = 22, layers = 6, cal = 24, mode = "thought", steps = 300, rate = "", sec, txt = kmNorm2(t);
+  function clamp(v, lo, hi, what){ var w = Math.min(hi, Math.max(lo, v)); if (w !== v) notes.assumed.push(what + " は " + lo + "〜" + hi + " なので " + v + " を " + w + " にした"); return w; }
+  if ((m = txt.match(/(\d+)\s*(?:量子ビット|キュービット|qubits?)/i))){ n = clamp(+m[1], 1, 3, "量子ビット数"); notes.read.push("機械は " + n + " 量子ビット"); } else notes.assumed.push("量子ビット数が書かれていないので 3 にした");
+  if ((m = txt.match(/(?:機械|コンピュータ[ーｰ]?|計算機|モデル)\s*([A-Za-z]\w{0,11})\s*(?:と|、|,|から|→|->)\s*(?:機械|コンピュータ[ーｰ]?|計算機|モデル)?\s*([A-Za-z]\w{0,11})/)) && m[1] !== m[2]){ a = m[1]; b = m[2]; notes.read.push("二台の機械の名前は " + a + " と " + b + " (" + a + " から " + b + " へ渡す)"); } else notes.assumed.push("機械の名前が書かれていないので A と B にした");
+  if ((m = txt.match(/種\s*(?:は|が|を|[:：=])?\s*(\d+)\s*(?:と|、|,)\s*(\d+)/))){ s1 = +m[1]; s2 = +m[2]; notes.read.push("機械の種は " + s1 + " と " + s2); } else notes.assumed.push("機械の種 (固有の変換を決める数) が書かれていないので 11 と 22 にした");
+  if ((m = txt.match(/(\d+)\s*層/))){ layers = clamp(+m[1], 1, 16, "橋の層"); notes.read.push("橋は " + layers + " 層"); } else notes.assumed.push("橋の層の数が書かれていないので 6 にした");
+  if ((m = txt.match(/較正\D{0,12}?(\d+)|(\d+)\s*個の(?:刺激|較正|見本)/))){ cal = clamp(+(m[1] || m[2]), 1, 256, "較正の数"); notes.read.push("較正の刺激は " + cal + " 個"); } else notes.assumed.push("較正の刺激の数が書かれていないので 24 個にした");
+  if (/単語だけ|単語のみ|単語で較正|基底状態だけ/.test(txt)){ mode = "word"; notes.read.push("較正は単語 (基底状態) だけで行う"); }
+  if ((m = txt.match(/(\d+)\s*(?:歩|ステップ|回\s*(?:の)?\s*(?:訓練|学習))|(?:訓練|学習)\D{0,8}?(\d+)/))){ steps = clamp(+(m[1] || m[2]), 1, 2000, "訓練の歩数"); notes.read.push("橋の訓練は " + steps + " 歩"); } else notes.assumed.push("訓練の歩数が書かれていないので 300 歩にした");
+  if ((m = txt.match(/(?:学習率|率)\s*(?:は|[:：=])?\s*(0?\.\d+)/))){ rate = m[1]; notes.read.push("学習率は " + rate); }
+  sec = ("101").slice(0, n); if (n === 2) sec = "10";
+  if ((m = txt.match(/(?:秘密|思考|考え|メッセージ)\D{0,12}?([01]{1,3})(?![0-9])/)) && m[1].length === n){ sec = m[1]; notes.read.push("最初に渡す考えは " + sec); } else notes.assumed.push("最初に渡す考えが書かれていないので " + sec + " にした (アプリの中で打ち替えられる)");
+  var prog = ["# 説明から読み取った仕組み。行を書き換えて作り直せる。", "machine " + a + " qubits " + n + " seed " + s1, "machine " + b + " qubits " + n + " seed " + s2, "bridge " + a + " -> " + b + " layers " + layers,
+    "calibrate " + cal + " " + mode, "train " + steps + (rate ? " rate " + rate : ""), "frozen", "fidelity 200", "secret " + a + " " + sec, "send " + a + " -> " + b + " via bridge", b + ": head", b + ": measure", "task bv 300", ""].join("\n");
+  var how = ["機械 " + a + " と機械 " + b + " は、種 " + s1 + "・" + s2 + " から決まる別々の固有の変換を持つ " + n + " 量子ビットの機械。同じ考えでも、中での表し方 (隠れ状態) は二台で違う。",
+    "橋は " + layers + " 層の小さな回路。同じ刺激 " + cal + " 個 (" + (mode === "word" ? "単語" : "重ね合わせの思考") + ") を両方に与え、隠れ状態の対だけを見て " + steps + " 歩 訓練する。二台の機械の中身は変えない (凍結)。",
+    "「考えを刻む」と、" + a + " が 0 と 1 の並びを位相に刻む。まだ観測していない「考えかけ」で、観測すると壊れる。",
+    "「橋で送る」と、" + a + " の隠れ状態は観測されずに " + b + " の隠れ状態へ写り、" + b + " が仕上げをして読む。「文字で送る」は、" + a + " が観測して単語にしてから渡すので、重ね合わせが失われる。当たった回数で比べられる。",
+    "「波束を書き出す」は、隠れ状態を数値だけのバイト列 (文字を含まない) にする。別の端末の同じアプリで読み込むと、端末をまたいで考えを渡せる。「別の窓へ送る」は同じ端末の別の窓へ直接渡す。",
+    "機械は古典計算機の上の厳密な模擬で、実機の量子計算機や大きな言語モデルではない。"];
+  return { program: prog, how: how };
+}
+function kmNorm2(s){ return String(s).replace(/[０-９Ａ-Ｚａ-ｚ]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }); }
 function kmList(s){ return String(s || "").split(/[,、]/).map(function(x){ return x.trim(); }).filter(function(x){ return x; }); }
 function kmPartLine(p){ return "- " + KM_PARTS[p.type][0] + (p.title ? "「" + p.title + "」" : "") + (p.arg ? ": " + p.arg : ""); }
 function kmSpecMd(screens){
@@ -194,7 +221,7 @@ function kmSpecMd(screens){
     l.push("## 画面: " + sc.title, "");
     sc.parts.forEach(function(p){
       l.push(kmPartLine(p)); (p.sub || []).forEach(function(s){ l.push("  - " + s); });
-      if (p.type === "bridge") l.push("", "```bada", (p.program || KK_BRIDGE_PROGRAM).replace(/\n+$/, ""), "```");
+      if (p.type === "bridge" || p.type === "link") l.push("", "```bada", (p.program || KK_BRIDGE_PROGRAM).replace(/\n+$/, ""), "```");
     });
     l.push("");
   });
@@ -204,7 +231,7 @@ function kmSpecParse(md){
   var screens = [], cur = null, last = null, fence = null;
   String(md).split("\n").forEach(function(line){
     var m;
-    if (fence !== null){ if (/^```/.test(line)){ if (last && last.type === "bridge") last.program = fence.join("\n") + "\n"; fence = null; } else fence.push(line); return; }
+    if (fence !== null){ if (/^```/.test(line)){ if (last && (last.type === "bridge" || last.type === "link")) last.program = fence.join("\n") + "\n"; fence = null; } else fence.push(line); return; }
     if ((m = line.match(/^##\s*画面\s*[:：]\s*(.+?)\s*$/))){ cur = { title: m[1].slice(0, 20), parts: [] }; screens.push(cur); last = null; return; }
     if (/^##\s/.test(line)){ cur = null; last = null; return; }
     if (!cur) return;
@@ -224,7 +251,7 @@ function kmSpecParse(md){
 function kmCore(env){
   if (!env || !env.rtSrc) throw new Error("組み立てのアプリには実行部 (kumitate.js) が要ります");
   var src = env.rtSrc.split("/* ── 画面 ──")[0];
-  return new Function(KK_REC_CORE + "\n" + src + "\nreturn { add: recAdd, remove: recRemove, toggle: recToggle, filter: recFilter, sum: recSum, csv: recCsv, parse: kmParseExpr, vars: kmVars, ev: kmEval, fmt: kmFmt, calc: kmCalc, group: kmGroup, month: kmMonth, ymd: kmYmd, dur: kmDur, clock: kmClock, rng: kmRng, shuffle: kmShuffle, quizOk: kmQuizOk, fns: KM_FN };")();
+  return new Function(KK_REC_CORE + "\n" + src + "\nreturn { add: recAdd, remove: recRemove, toggle: recToggle, filter: recFilter, sum: recSum, csv: recCsv, parse: kmParseExpr, vars: kmVars, ev: kmEval, fmt: kmFmt, calc: kmCalc, group: kmGroup, month: kmMonth, ymd: kmYmd, dur: kmDur, clock: kmClock, linkSplit: kmLinkSplit, linkLoad: kmLinkLoad, rng: kmRng, shuffle: kmShuffle, quizOk: kmQuizOk, fns: KM_FN };")();
 }
 function kmCalcSpec(arg, sub, C, where){
   var all = [arg].concat(sub || []).join(" ; "), cut = all.indexOf("=>"), ins = cut >= 0 ? all.slice(0, cut) : "", outs = cut >= 0 ? all.slice(cut + 2) : all, inputs = [], outputs = [], known = {};
@@ -294,6 +321,13 @@ function kmResolve(plan, env){
       }).slice(0, 200);
       if (!q.items.length) throw new Error(where + ": 中身がありません (例  - " + name + ": " + KM_PARTS[p.type][2] + ")");
     } else if (p.type === "text"){ q.text = [p.arg].concat(p.sub || []).filter(function(x){ return x; }).join("\n"); if (!q.text) throw new Error(where + ": 文章がありません"); }
+    else if (p.type === "link"){
+      if (!env.hashiSrc) throw new Error("交信の部品には Bada 橋エンジンが要ります");
+      q.program = p.program || KK_BRIDGE_PROGRAM;
+      var su = q.program.split(/\n\s*(?:secret|秘密)\s/i)[0];
+      ["machine|機械", "bridge|橋", "calibrate|較正", "train|訓練"].forEach(function(k){ if (!new RegExp("^\\s*(?:" + k + ")\\s", "im").test(su)) throw new Error(where + ": プログラムの準備 (最初の secret より前) に " + k.split("|")[0] + " の行が要ります"); });
+      m = q.program.match(/^\s*(?:secret|秘密)\s+\w+\s+([01]+)/im); q.secret = m ? m[1] : "";
+    }
     else if (p.type === "bridge"){ if (!env.hashiSrc) throw new Error("橋の部品には Bada 橋エンジンが要ります"); q.program = p.program || KK_BRIDGE_PROGRAM; }
   }); });
   return { slug: plan.slug, name: plan.name, screens: screens };
@@ -306,7 +340,7 @@ function kmFromRequest(t, preset, notes){
   function has(type){ return out.some(function(x){ return x.part.type === type; }); }
   var fm = t.match(/(?:項目|フィールド|列)\s*[:：は]\s*([^。\n]+)/), typed = t.match(/[^\s、,。:：]+[:：](?:string|text|number|date|bool|boolean|int|float)/gi);
   var wantChart = /グラフ|チャート|推移|可視化|見える化/.test(t), wantAgg = /集計|月ごと|月別|日ごと|日別|年ごと|年別|内訳/.test(t), wantCal = /カレンダー|予定表|スケジュール|暦/.test(t);
-  var isBridge = /橋|mostik|モスティク|交信|量子|qubit|ベル状態|もつれ/i.test(t) && !/管理|記録する|リスト|帳/.test(t);
+  var isBridge = /橋|mostik|モスティク|交信|量子|qubit|ベル状態|もつれ|(?:テキスト|文字|言葉)(?:を介さ|を使わ|なし|無し)|(?:機械|コンピュータ[ーｰ]?|計算機|モデル)(?:どうし|同士)/i.test(t) && !/管理|記録する|リスト|帳/.test(t);
   if (isBridge) preset = null;
   if (fm || typed || wantChart || wantAgg || wantCal || (!isBridge && (preset || /記録|管理|帳|リスト|日記|一覧|登録/.test(t.replace(/チェックリスト|持ち物リスト|単語帳|メモ帳|会員登録/g, ""))))){
     if (fm){ fields = kkFields(fm[1]); notes.read.push("項目は " + kkFieldSpec(fields)); }
@@ -352,9 +386,13 @@ function kmFromRequest(t, preset, notes){
     add("lot", /おみくじ/.test(t) ? "おみくじ" : "抽選", m ? tail(m[1]) : /おみくじ/.test(t) ? "大吉, 中吉, 小吉, 吉, 末吉, 凶" : "当たり, はずれ");
   }
   if (isBridge){
-    add("bridge", "橋"); notes.assumed.push("橋のプログラムが書かれていないので、3 量子ビット・6 層・較正 24 個・300 歩の標準の実験とした");
+    var mk = kmMostik(t, notes);
+    out.push({ screen: "交信", part: { type: "link", title: "", arg: "", sub: [], program: mk.program } });
+    add("text", "仕組み", "", "", mk.how);
   }
-  KM_UNBUILT.forEach(function(u){ if (u[0].test(t)) notes.unbuilt.push(u[1]); });
+  var tu = isBridge ? t.replace(/通信|送信|共有/g, "") : t;
+  KM_UNBUILT.forEach(function(u){ if (u[0].test(tu)) notes.unbuilt.push(u[1]); });
+  if (isBridge && /ネット|インターネット|サーバ|オンライン|遠隔|離れた/.test(t)) notes.assumed.push("端末どうしをネットワークでつなぐ回線は作れない。端末をまたぐ受け渡しは、波束のファイルを書き出して読み込む形にした");
   out.calcSlug = calcSlug;
   return out;
 }
@@ -421,6 +459,7 @@ var KM_CSS = "h2{font-size:1.05rem;margin:0 0 .5em}.tabs{display:flex;gap:6px;fl
   ".cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cal .wd{text-align:center;font-size:.8rem;color:#5b5952}.cal .d{background:#fff;color:inherit;border-color:#d9d6cc;padding:4px 2px;min-height:52px;display:flex;flex-direction:column;align-items:center}.cal .d small{font-size:.7rem;color:#1f5f4a;min-height:1em}.cal .d.has{border-color:#1f5f4a}.cal .d.today{font-weight:700;text-decoration:underline}.cal .d.sel{background:#dcebe5}.ym{flex:1;text-align:center}" +
   ".count{display:flex;gap:10px;align-items:center;padding:6px 0}.count .k{flex:1}.count strong{font-size:1.6rem;min-width:2.5em;text-align:center;font-variant-numeric:tabular-nums}label.ck.on>span{text-decoration:line-through;color:#77746b}" +
   ".q{font-size:1.15rem}.choices{display:grid;gap:8px;margin-bottom:8px}.choice{text-align:left}.choice.good{background:#1f5f4a;color:#fff}.choice.bad{background:#a23b2a;color:#fff;border-color:#a23b2a}button:disabled{opacity:.75;cursor:default}" +
+  ".linklog{max-height:14em;overflow:auto;font-size:.8rem}details{margin-top:10px}summary{cursor:pointer;color:#5b5952;padding:6px 0}.part-link .chart{margin-bottom:10px}" +
   ".flash{display:block;width:100%;min-height:8em;font-size:1.6rem;background:#fff;color:inherit;border-color:#b9b5a8;margin-bottom:8px;overflow-wrap:anywhere}.flash.back{background:#dcebe5}[hidden]{display:none!important}" +
   "@media (prefers-color-scheme:dark){.tabs button,.cal .d,.flash{background:#202227;color:#ecebe6;border-color:#4a4d57}.tabs button[aria-pressed=true]{background:#7fd0b3;color:#17181c}.cnt,.note,.empty,.out .k,.cal .wd{color:#a9a69c}.chart .track{background:#33363d}.chart .bar-fill{background:#7fd0b3}.cal .d.sel,.flash.back{background:#2c4a40}.cal .d small,.note.good{color:#7fd0b3}.hist .item,.day-list .item,.out{border-color:#33363d}}";
 function kkPage(plan, body, script){
@@ -430,9 +469,9 @@ function kkPage(plan, body, script){
 function kkCfg(plan){ return { slug: plan.slug, name: plan.name, fields: plan.fields || [], program: plan.program || "" }; }
 function kkApp(plan, env){
   if (plan.kind === "compose"){
-    var cfg = kmResolve(plan, env), br = cfg.screens.some(function(sc){ return sc.parts.some(function(x){ return x.type === "bridge"; }); });
+    var cfg = kmResolve(plan, env), br = cfg.screens.some(function(sc){ return sc.parts.some(function(x){ return x.type === "bridge" || x.type === "link"; }); });
     return kkPage(plan, "<div id=\"app\"></div>\n<div id=\"st\" role=\"status\"></div>",
-      "\"use strict\";\nvar CFG = " + kkJs(cfg) + ";\n" + (br ? "var HASHI = (function(){\n" + env.hashiSrc + "\nreturn { hashiInterpret: hashiInterpret, hashiEnv: hashiEnv };\n})();\n" : "var HASHI = null;\n") + KK_REC_CORE + "\n" + env.rtSrc + "\nkmStart(CFG, HASHI);");
+      "\"use strict\";\nvar CFG = " + kkJs(cfg) + ";\n" + (br ? "var HASHI = (function(){\n" + env.hashiSrc + "\nreturn " + KM_HASHI_API + ";\n})();\n" : "var HASHI = null;\n") + KK_REC_CORE + "\n" + env.rtSrc + "\nkmStart(CFG, HASHI);");
   }
   if (plan.kind === "bridge"){
     if (!env || !env.hashiSrc) throw new Error("bridge のアプリには Bada 橋エンジンが要ります");
@@ -449,6 +488,28 @@ function kkApp(plan, env){
 }
 
 /* ── 検査 = 論文に書く事実。実際に動かして測る。 ── */
+function kkBridgeFacts(program, env, f, check, tag){
+    var H = env.hashi, t0 = Date.now(), r = H.hashiInterpret(program, { env: H.hashiEnv(20261203) });
+    f.ms = Date.now() - t0; f.log = r.out.join("\n");
+    check(tag + "橋のプログラムが誤りなく最後まで動く", !r.error, r.error ? r.out[r.out.length - 1] : r.out.length + " 行の出力");
+    var fl = f.log.split("\n"), m, sec = "";
+    fl.forEach(function(line){
+      if (!/^\s/.test(line)) sec = line.split(/[\s:(]/)[0];
+      if ((m = line.match(/^train \d+:.*F = ([0-9.]+)/))) f.rows.push([tag + "較正データ上の忠実度 (訓練後)", m[1]]);
+      if (sec === "fidelity"){
+        if ((m = line.match(/^\s+橋\s+([0-9.]+)/))) f.rows.push([tag + "未知の思考の平均忠実度: 橋", m[1]]);
+        if ((m = line.match(/^\s+文字\s+([0-9.]+)/))) f.rows.push([tag + "未知の思考の平均忠実度: 文字の回線", m[1]]);
+        if ((m = line.match(/2\/\(d\+1\) = ([0-9.]+)/))) f.rows.push([tag + "文字の回線の理論上の上限 2/(d+1)", m[1]]);
+      }
+      if (sec === "task" && (m = line.match(/交信なし\s*([0-9.]+)\s+文字\s*([0-9.]+)\s+橋\s*([0-9.]+)\s+\(当て推量\s*([0-9.]+)\)/))){
+        f.rows.push([tag + "引き継ぎ課題の正答率: 交信なし", m[1]], ["引き継ぎ課題の正答率: 文字の回線", m[2]], ["引き継ぎ課題の正答率: 橋", m[3]], ["引き継ぎ課題の正答率: 当て推量", m[4]]);
+        check(tag + "橋は引き継ぎ課題を解く (正答率 > 0.95)", parseFloat(m[3]) > 0.95, m[3]);
+      }
+    });
+    var fz = fl.filter(function(x){ return /^frozen [A-Za-z0-9_]+:/.test(x); });
+    if (fz.length) check(tag + "訓練の前後で機械の検査和が変わっていない (凍結)", fz.every(function(x){ return /不変 ✓/.test(x); }), fz.length + " 台");
+    f.rows.push([tag + "計算にかかった時間", f.ms + " ms"]);
+}
 function kkRecFacts(cfg, check, tag){
     var core = new Function(KK_REC_CORE + "\nreturn { add: recAdd, remove: recRemove, toggle: recToggle, filter: recFilter, sum: recSum, csv: recCsv };")(), list = [], n = 25;
     function sample(i){ var r = {}; cfg.fields.forEach(function(x){ r[x.key] = x.type === "number" ? i * 10 : x.type === "bool" ? i % 2 === 0 : x.type === "date" ? "2026-01-" + String(1 + i % 28).padStart(2, "0") : x.label + " " + i + (i === 7 ? " \"引用\",改行\nあり" : ""); }); return r; }
@@ -503,9 +564,26 @@ function kmFacts(plan, env, f, check){
     } else if (p.type === "lot"){
       var r = C.rng(11), seen = {}, okAll = true; for (var k = 0; k < 2000; k++){ var v = p.items[Math.floor(r() * p.items.length)]; if (p.items.indexOf(v) < 0) okAll = false; seen[v] = 1; }
       check(tag + "2000 回 引いて、並べた " + p.items.length + " 個のどれもが出る (外のものは出ない)", okAll && Object.keys(seen).length === p.items.filter(function(x, i, a){ return a.indexOf(x) === i; }).length);
-    } else if (p.type === "bridge"){
-      var t0 = Date.now(), br = env.hashi.hashiInterpret(p.program, { env: env.hashi.hashiEnv(20261203) }); f.ms = Date.now() - t0; f.log = br.out.join("\n");
-      check(tag + "橋のプログラムが誤りなく最後まで動く", !br.error, br.error ? br.out[br.out.length - 1] : br.out.length + " 行の出力"); f.rows.push([tag + "計算にかかった時間", f.ms + " ms"]);
+    } else if (p.type === "bridge") kkBridgeFacts(p.program, env, f, check, tag);
+    else if (p.type === "link"){
+      kkBridgeFacts(p.program, env, f, check, tag);
+      /* 二台の端末: 送り手の端末が考えを波束にし、受け手の端末 (別の環境) が読み込んで橋で渡して読む */
+      var HH = new Function(env.hashiSrc + "\nreturn " + KM_HASHI_API + ";")(), su = C.linkSplit(p.program).setup, e1 = HH.hashiEnv(20261203), e2 = HH.hashiEnv(20261203);
+      HH.hashiInterpret(su, { env: e1 }); HH.hashiInterpret(su, { env: e2 });
+      if (e1.bridge && e2.bridge){
+        var nq = e1.machines[e1.from].n, dd = 1 << nq, hit = 0, tot = 0, bytes = 0, rt = true, bad = "";
+        for (var rep2 = 0; rep2 < 5; rep2++) for (var sv = 0; sv < dd; sv++){
+          var bitsS = HH.bitsOf(sv, nq); HH.hashiInterpret("secret " + e1.from + " " + bitsS, { env: e1 });
+          var buf = HH.encodeFrame({ kind: HH.K_THOUGHT, n: nq, seq: 0, total: 1, v: e1.machines[e1.from].h }); bytes = buf.byteLength;
+          var back = HH.decodeFrame(buf, 0); if (!back.ok || Math.abs(HH.cvFid(back.v, e1.machines[e1.from].h) - 1) > 1e-12) rt = false;
+          bad = C.linkLoad(HH, e2, buf); HH.hashiInterpret("send " + e2.from + " -> " + e2.to + " via bridge\n" + e2.to + ": head\n" + e2.to + ": measure", { env: e2 });
+          tot++; if (!bad && e2.lastMeasure.bits === bitsS) hit++;
+        }
+        var broken = new Uint8Array(HH.encodeFrame({ kind: HH.K_THOUGHT, n: nq, seq: 0, total: 1, v: e1.machines[e1.from].h })); broken[20] ^= 255;
+        check(tag + "波束: 書き出して読み戻すと状態が一致し、壊れた波束は検査和で弾かれる", rt && !HH.decodeFrame(broken.buffer, 0).ok, bytes + " バイト");
+        check(tag + "二台の端末: 送り手の波束を受け手が読み込み、橋で渡して読むと考えが届く (全 " + dd + " 通り × 5 回、正答率 > 0.9)", hit / tot > 0.9, hit + " / " + tot);
+        f.rows.push([tag + "波束の大きさ (" + nq + " 量子ビットの思考 1 個)", bytes + " バイト"], [tag + "端末をまたいだ受け渡しの正答", hit + " / " + tot]);
+      }
     } else f.untested.push(KM_PARTS[p.type][0] + "「" + (p.title || sc.title) + "」");
   }); });
   f.rows.unshift(["画面の数", String(cfg.screens.length)], ["部品の数", n + " (" + Object.keys(kinds).map(function(k){ return KM_PARTS[k][0]; }).join("・") + ")"]);
@@ -521,26 +599,7 @@ function kkFacts(plan, html, env){
   else if (plan.kind === "record"){
     f.rows = kkRecFacts(kkCfg(plan), check, "").rows;
   } else {
-    var H = env.hashi, t0 = Date.now(), r = H.hashiInterpret(plan.program, { env: H.hashiEnv(20261203) });
-    f.ms = Date.now() - t0; f.log = r.out.join("\n");
-    check("橋のプログラムが誤りなく最後まで動く", !r.error, r.error ? r.out[r.out.length - 1] : r.out.length + " 行の出力");
-    var fl = f.log.split("\n"), m, sec = "";
-    fl.forEach(function(line){
-      if (!/^\s/.test(line)) sec = line.split(/[\s:(]/)[0];
-      if ((m = line.match(/^train \d+:.*F = ([0-9.]+)/))) f.rows.push(["較正データ上の忠実度 (訓練後)", m[1]]);
-      if (sec === "fidelity"){
-        if ((m = line.match(/^\s+橋\s+([0-9.]+)/))) f.rows.push(["未知の思考の平均忠実度: 橋", m[1]]);
-        if ((m = line.match(/^\s+文字\s+([0-9.]+)/))) f.rows.push(["未知の思考の平均忠実度: 文字の回線", m[1]]);
-        if ((m = line.match(/2\/\(d\+1\) = ([0-9.]+)/))) f.rows.push(["文字の回線の理論上の上限 2/(d+1)", m[1]]);
-      }
-      if (sec === "task" && (m = line.match(/交信なし\s*([0-9.]+)\s+文字\s*([0-9.]+)\s+橋\s*([0-9.]+)\s+\(当て推量\s*([0-9.]+)\)/))){
-        f.rows.push(["引き継ぎ課題の正答率: 交信なし", m[1]], ["引き継ぎ課題の正答率: 文字の回線", m[2]], ["引き継ぎ課題の正答率: 橋", m[3]], ["引き継ぎ課題の正答率: 当て推量", m[4]]);
-        check("橋は引き継ぎ課題を解く (正答率 > 0.95)", parseFloat(m[3]) > 0.95, m[3]);
-      }
-    });
-    var fz = fl.filter(function(x){ return /^frozen [A-Za-z0-9_]+:/.test(x); });
-    if (fz.length) check("訓練の前後で機械の検査和が変わっていない (凍結)", fz.every(function(x){ return /不変 ✓/.test(x); }), fz.length + " 台");
-    f.rows.push(["計算にかかった時間", f.ms + " ms"]);
+    kkBridgeFacts(plan.program, env, f, check, "");
   }
   f.passed = f.checks.filter(function(c){ return c.ok; }).length;
   return f;
@@ -602,6 +661,11 @@ function kmPaperBlocks(plan, facts, voice){
   table(["画面", "部品", "役割"], parts);
   p("企画書の該当部分は次のとおりである。");
   code(kmSpecMd(plan.screens).join("\n").replace(/\n+$/, ""));
+  var links = []; cfg.screens.forEach(function(sc){ sc.parts.forEach(function(x){ if (x.type === "link" || x.type === "bridge") links.push(x); }); });
+  if (links.length){
+    p("交信の部分は次の考え方による。機械は n 量子ビットのレジスタと、種から決まる固有のユニタリ U を持つ。意味 |x⟩ は機械の中で隠れ状態 U|x⟩ として存在する。文字の回線は、送り手が状態を観測して単語にし、受け手がその単語を埋め込み直すものである。橋は Rz・Ry・Rz と CNOT の層からなるパラメータ付きの回路 W(θ) で、同じ刺激に対する両機の隠れ状態の対だけを見て、忠実度が上がるように θ を調整する。二台の U には触れない。端末をまたぐときは、隠れ状態の振幅を数値だけのバイト列 (波束) にして渡す。この考え方は Mostik が公表した「モデル同士を文字を介さずに交信させる」という方針に着想を得ているが、同社の方式の詳細は公開されておらず、本稿の実装はそれとは独立のものである。機械は古典計算機の上の厳密な模擬であり、実機の量子計算機や大規模な言語モデルではない。実行したプログラムは次のとおりである。");
+    code(links[0].program.replace(/\n+$/, ""));
+  }
   p("記録・式の計算・集計・暦・出題などの処理は、画面から切り離した関数 (中核) として書いた。式は構文木に直してから計算し、文字列をそのまま実行すること (eval) はしない。入力した内容は端末の保存領域 (localStorage) に置く。保存できない環境でも動き、その旨を表示する。");
   h(n + ". 実装"); n++;
   p("アプリ本体は一枚の HTML で、" + facts.bytes + " 文字、" + facts.lines + " 行である。スタイルとスクリプトを内に持ち、外部のファイルを読み込まない。この一枚を三つの形に包む。");
@@ -611,6 +675,7 @@ function kmPaperBlocks(plan, facts, voice){
   p("中核の関数に対して次の検査をその場で実行した。" + facts.checks.length + " 項目のうち " + facts.passed + " 項目に合格した" + (allOk ? "。" : " (不合格の項目がある。下の表を参照)。"));
   table(["検査", "結果", "補足"], facts.checks.map(function(c){ return [c.name, c.ok ? "合格" : "不合格", c.detail]; }));
   if (facts.rows.length) table(["量", "値"], facts.rows);
+  if (facts.log){ p("橋のプログラムの実行の記録 (抜粋) を次に示す。"); code(facts.log.split("\n").slice(0, 40).join("\n")); }
   if (facts.untested.length) p("次の部品は画面の操作だけからなり、中核の関数を持たないため、上の検査の対象に入っていない: " + facts.untested.join("、") + "。");
   h(n + ". " + (voice.id === "claude" ? "限界" : "考察")); n++;
   ul(["入力した内容は一台の端末の保存領域にあり、端末やアプリのデータを消すと失われる。", "検査は中核の関数の正しさを見るもので、実機での画面の操作、多数の記録での速さ、利用者での使いやすさは測っていない。", "部品は決まった種類 (" + Object.keys(KM_PARTS).map(function(k){ return KM_PARTS[k][0]; }).join("・") + ") に限られ、その組み合わせで表せないものは作れない。"]
