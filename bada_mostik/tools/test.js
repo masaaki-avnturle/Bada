@@ -140,9 +140,9 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
   const Kinds = require("../src/kinds.js"), U = (function (self, module) { return require("../vendor/unknown_prior_engine.js"); })();
   const hold = text => { const mt = new M.Meeting(); mt.build = true; let seq = 0; mt.add({ seq: seq++, role: "host", kind: "agenda", text }); for (let g = 0; g < 60 && !mt.done(); g++) for (const role of M.ORDER) { const x = mt.next(role); if (x) { mt.add(Object.assign({ seq: seq++, role }, x)); break; } } return mt; };
   const want = [["スマホ向けの予約アプリを 3か月で作りたい", "booking"], ["ネットショップを作りたい", "shop"], ["英単語の学習アプリ", "learn"], ["体重の記録アプリ", "health"], ["家計簿アプリを 2か月で作りたい", "ledger"], ["タスク管理アプリを作りたい", "todo"],
-    ["習慣トラッカー", "habit"], ["パズルゲーム", "game"], ["社内のチャット", "board"], ["分数の電卓", "calc"], ["日記とメモのアプリ", "notes"], ["在庫管理", "table"], ["便利な道具", "records"]];
+    ["習慣トラッカー", "habit"], ["パズルゲーム", "game"], ["社内のチャット", "board"], ["分数の電卓", "calc"], ["日記とメモのアプリ", "notes"], ["在庫管理", "table"], ["便利な道具", "records"], ["音声認識アプリを作りたい", "speech"], ["リーマン予想解析アプリ", "riemann"]];
   const made = want.map(([a]) => L.deliverables(hold(a), null, { checkScript }));
-  ok(Kinds.LIST.length === 13 && new Set(want.map(w => w[1])).size === 13 && made.every((x, i) => x.audit.made.ok && x.audit.made.kind.id === want[i][1]), "13 の議題から 13 種類の型が選ばれる", made.map(x => x.audit.made.ok ? x.audit.made.kind.id : x.audit.made.error).join());
+  ok(Kinds.LIST.length === 15 && new Set(want.map(w => w[1])).size === 15 && made.every((x, i) => x.audit.made.ok && x.audit.made.kind.id === want[i][1]), "15 の議題から 15 種類の型が選ばれる", made.map(x => x.audit.made.ok ? x.audit.made.kind.id : x.audit.made.error).join());
   ok(made.every(x => x.audit.ok && x.audit.logic && x.audit.logic.ok && x.audit.checks.length === 10 && L.verifyKit(x.files).ok), "どの型でも、検算 10 項目・アプリの計算・封印が合う", made.map(x => x.audit.checks.filter(c => !c.ok).map(c => c.id).join("+")).join());
   ok(made.every(x => K.verifyApp(x.files["index.html"], x.plan, checkScript).ok && x.files["index.html"].length < 40000 && x.files["index.html"].split("</script>").length === 2), "どの型のアプリ本体も Mostik の検査に通る (1 つ 40 KB 未満)");
   ok(made.every((x, i) => { const k = Kinds.byId(want[i][1]), h = x.files["index.html"]; return h.includes("data-tab='main'>" + k.name + "<") && h.includes('"kind":"' + k.id + '"') && h.includes(k.does); }), "アプリに型の名前と、できること・無いものが書いてある");
@@ -173,8 +173,48 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
     "学習の型の見本: 未知事前エンジンが想像した " + deck.length + " 問。○ は証明、× は反証されたもの (真偽が混ざる)");
   ok(!made[0].files["index.html"].includes("正しい? "), "見本の問題は、学習の型のアプリにだけ入る");
   const mp = L.plugins().filter(p => p.id === "mostik")[0], kindsText = mp.onCommand("型", { meeting: hold("予約アプリ") });
-  ok(Kinds.LIST.every(k => kindsText.includes("● " + k.name + " — ")) && /13 種類/.test(kindsText), "/mostik 型: 13 種類の型と手がかりの言葉が出る");
+  ok(Kinds.LIST.every(k => kindsText.includes("● " + k.name + " — ")) && /15 種類/.test(kindsText), "/mostik 型: 15 種類の型と手がかりの言葉が出る");
 
+  console.log("リーマン予想解析の型");
+  {
+    const rz = made[14], h = rz.files["index.html"], RL = new Function(h.match(/\/\*LOGIC\*\/([\s\S]*?)\/\*END LOGIC\*\//)[1] + "\nreturn LOGIC;")(), lgz = rz.audit.logic;
+    const known = [14.134725142, 21.022039639, 25.010857580, 30.424876126, 32.935061588, 37.586178159, 40.918719012, 43.327073281, 48.005150881, 49.773832478];
+    const z50 = RL.zeros(0, 50);
+    ok(z50.length === 10 && z50.every((z, i) => Math.abs(z - known[i]) < 1e-8), "高さ 50 までの零点 10 個が、知られている値と 10^-8 以内で合う", z50.join());
+    ok([14.5, 20, 77.7, 150, 199].every(t => Math.abs(RL.zEM(t) - E.hardyZ(t)) < 1e-8) && [250, 1000, 5000, 9999].every(t => Math.abs(RL.zRS(t) - E.hardyZ(t)) < 2e-6 && Math.abs(RL.zRS(t) - RL.zEM(t)) < 2e-6), "Z(t): オイラー・マクローリンの式は BadaGPT と 10^-8、リーマン・ジーゲルの式は 2×10^-6 以内で合う");
+    ok(RL.count(0, 100) === 29 && RL.count(0, 1000) === 649 && RL.zeros(0, 5000).length === 4520, "零点の個数: 高さ 100 まで 29、1000 まで 649、5000 まで 4520 (知られている個数と同じ)");
+    const z7 = RL.zeros(7000, 7010), z7f = RL.zeros(7000, 7010, 4);
+    ok(z7f.length === z7.length + 2 && z7f.some((z, i) => i && z - z7f[i - 1] < 0.04), "近い 2 つの零点 (t ≈ 7005、間隔 0.04 未満) は粗い刻みでは見落とすが、刻みを細かくすると見つかる", z7.length + " → " + z7f.length);
+    ok(JSON.stringify(RL.stripCount(1, 100)) === "[29,0]" && RL.count(1, 100) === 29, "偏角の原理: 1 < t < 100 の帯の中の零点 29 個 = 臨界線の上の零点 29 個");
+    ok(Math.abs(RL.zeta(2, 0)[0] - Math.PI * Math.PI / 6) < 1e-12 && Math.abs(RL.zeta(-1, 0)[0] + 1 / 12) < 1e-12 && Math.abs(RL.zeta(0, 0)[0] + 0.5) < 1e-12 && Math.hypot.apply(null, RL.zeta(0.5, known[0])) < 1e-8 && Math.abs(RL.gram(126) - 282.4547208) < 1e-6, "ζ(2)・ζ(−1)・ζ(0)・最初の零点での値・グラム点");
+    ok(lgz.ok && lgz.cases.length === 3 && lgz.cases[1].exact === "-1/30" && lgz.cases.every(r => r.app_ok && r.bada_ok && r.status === "proved") && lgz.behaviors.length === 9 && lgz.behaviors.filter(b => /BadaGPT と照合|未知事前エンジン/.test(b.title)).length === 4, "検算: ベルヌーイ数は 4 者で、零点と Z(t) は BadaGPT・未知事前エンジンが計算し直した値と照合する");
+    const zt = (from, to) => h.includes(from) ? L.logicCheck(h.replace(from, to), "riemann") : null;
+    const z1 = zt("- t / 2 - Math.PI / 8 + 1 / (48 * t)", "- t / 2 - Math.PI / 7 + 1 / (48 * t)"), z2 = zt("[-1, 30]", "[-1, 31]"), z3 = zt("re += qr + pc / 2;", "re += qr + pc / 3;");
+    ok(z1 && !z1.ok && z1.behaviors.some(b => !b.ok && /BadaGPT と照合: リーマン・ジーゲル/.test(b.title)) && z2 && !z2.ok && !z2.cases[1].app_ok && z3 && !z3.ok && z3.behaviors.some(b => !b.ok && /未知事前エンジンと照合/.test(b.title)), "θ(t) の式・ベルヌーイ数・ζ の式を書き換えると、それぞれ気づく (BadaGPT と未知事前エンジンの照合が見つける)");
+    ok(/リーマン予想解析アプリ/.test(h) && /証明でも反証でもありません/.test(h) && /有限の範囲の数値計算/.test(h) && /リーマン予想解析/.test(rz.files["paper/paper.md"]), "アプリと論文に、確かめる範囲と限界 (証明ではない) が書いてある");
+  }
+  console.log("音声認識の型");
+  {
+    const sp8 = made[13], h = sp8.files["index.html"], SL = new Function(h.match(/\/\*LOGIC\*\/([\s\S]*?)\/\*END LOGIC\*\//)[1] + "\nreturn LOGIC;")(), lgs = sp8.audit.logic;
+    const tone = Array.from({ length: 256 }, (_, i) => Math.sin(2 * Math.PI * 20 * i / 256)), re = tone.slice(), im = tone.map(() => 0); SL.fft(re, im);
+    const pw = re.map((r, i) => r * r + im[i] * im[i]), tot = pw.reduce((x, y) => x + y, 0), en = tone.reduce((x, y) => x + y * y, 0);
+    ok(Math.abs(tot / 256 - en) < 1e-9 && Math.abs(pw[20] - 128 * 128) < 1e-6 && SL.frames(8256) === 101 && SL.frames(200) === 0, "FFT: エネルギーが保たれ (パーセバルの等式)、山が正しい位置に出る。区間の数");
+    const A = SL.features(SL.synth([[750, 1200, 220], [300, 2300, 220]], 120, 7)), A2 = SL.features(SL.synth([[750, 1200, 260], [300, 2300, 190]], 132, 9)), Bq = SL.features(SL.synth([[300, 2300, 200], [450, 900, 240]], 120, 7));
+    ok(A.length > 30 && A[0].length === 24 && A.every(v => v.every(Number.isInteger)) && SL.dtw(A, A) === 0 && SL.dtw(A, A2) < SL.dtw(A, Bq) / 2 && SL.dtw(A, Bq) === SL.dtw(Bq, A) && SL.dtw(A, A.concat(A, A)) === Infinity, "特徴 (MFCC 12 個と変化 12 個) と DTW: 同じ言葉は近く、違う言葉は 2 倍より遠い。長さが違いすぎれば比べない");
+    const words = [{ label: "a", f: A }, { label: "b", f: Bq }], noise = SL.features(Array.from({ length: 4000 }, (_, i) => 0.1 * Math.sin(i * i * 0.001)));
+    ok(SL.classify(A2, words).label === "a" && SL.classify(A2, words).sure && !SL.classify(noise, words).sure && !SL.classify(A2, [words[0]], 0.5).sure && SL.classify(A2, []).label === "", "聞き分け: 近い言葉を選ぶ。どれとも遠い音や、上限より遠いものは「分からない」にする");
+    const seg = SL.segmenter(), rs = SL.resampler(48000), sig = []; for (let i = 0; i < 48000 * 3; i++) { const t = i / 48000; sig.push((t > 0.8 && t < 1.3) || (t > 2.0 && t < 2.4) ? 0.2 * Math.sin(2 * Math.PI * 440 * t) : 0.0004 * Math.sin(i)); }
+    const utts = []; for (let i = 0; i < sig.length; i += 2048) seg.push(rs(sig.slice(i, i + 2048))).forEach(u => utts.push(u.length / 8000));
+    ok(utts.length === 2 && Math.abs(utts[0] - 0.75) < 0.15 && Math.abs(utts[1] - 0.65) < 0.15, "切り出し: 48000 Hz の 3 秒の音から、声のある 2 か所を取り出す", utts.join());
+    ok(JSON.stringify(SL.selfTest()) === '["a","b","c","b","a"]' && lgs.ok && lgs.cases.length === 3 && lgs.cases.every(r => r.app_ok && r.bada_ok && r.status === "proved") && lgs.behaviors.length === 4, "検算: 区間の数と DTW の費用は 4 者で、聞き分けは合成音で通しで確かめる");
+    const st = (from, to) => h.includes(from) ? L.logicCheck(h.replace(from, to), "speech") : null;
+    const s1 = st("prev[j - 1] + 2 * d", "prev[j - 1] + 3 * d"), s2 = st("xr = re[b] * cr - im[b] * ci", "xr = re[b] * cr + im[b] * ci"), s3 = st("Math.floor((n - LOGIC.WIN) / LOGIC.HOP) + 1", "Math.floor((n - LOGIC.WIN) / LOGIC.HOP)");
+    ok(s1 && !s1.ok && !s1.cases[2].app_ok && s2 && !s2.ok && s2.behaviors.some(b => !b.ok) && s3 && !s3.ok && !s3.cases[0].app_ok, "DTW の重み・FFT・区間の数を書き換えると、それぞれ気づく");
+    ok(/音声認識アプリ/.test(h) && /音はこの端末の中で処理し/.test(h) && /ブラウザーの提供元のサーバーに送って/.test(h) && /登録していない言葉/.test(h) && !/https?:\/\/(?!www\.w3\.org)/.test(h), "アプリに、方式と限界 (登録した言葉だけ。書き取りはブラウザーの機能で、通信することがある) が書いてある");
+    const Pk = require("../src/packager.js"), has = (apk, t) => { const u = Buffer.from(t, "utf16le"); return Buffer.from(apk).includes(u); };
+    const apkS = sp8.packages.files[0].bytes, apkR = made[14].packages.files[0].bytes;
+    ok(sp8.packages.id === "bada-speech" && has(apkS, "android.permission.RECORD_AUDIO") && has(apkS, "uses-permission") && !has(apkR, "RECORD_AUDIO") && !has(apkR, "uses-permission") && !has(made[0].packages.files[0].bytes, "uses-permission") && Pk.identify(h).perms.length === 1, "APK: マイクの権限を持つのは音声認識の型だけ。ほかの型は権限を何も持たない");
+  }
   console.log("一覧に無いアプリ: 機能の説明から読み取って組み立てる");
   const book = "読書記録アプリを作りたい。本の題名、著者、読んだ日、評価(1〜5)、感想を記録して、月ごとの冊数と平均の評価を見たい";
   const sp = L.readSpec(book), sig = x => x.fields.map(f => f.name + ":" + f.type).join(" ") + " | " + x.features.concat(x.widgets).sort().join(",");

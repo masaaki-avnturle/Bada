@@ -7,7 +7,7 @@
 set -e
 cd "$(dirname "$0")"
 OUT=$(mktemp -d)
-javac -nowarn --release 8 -cp "$1" -d "$OUT/all" stub/android/webkit/JavascriptInterface.java src/io/github/badamostik/shell/Main.java
+javac -nowarn --release 8 -cp "$1" -d "$OUT/all" stub/android/webkit/JavascriptInterface.java stub/android/webkit/PermissionRequest.java src/io/github/badamostik/shell/Main.java
 mkdir -p "$OUT/cls/io/github/badamostik/shell"
 for f in "$OUT"/all/io/github/badamostik/shell/*.class; do
   python3 -c 'import sys; b=bytearray(open(sys.argv[1],"rb").read()); assert b[6:8]==bytes([0,52]); b[7]=50; open(sys.argv[2],"wb").write(b)' "$f" "$OUT/cls/io/github/badamostik/shell/$(basename "$f")"

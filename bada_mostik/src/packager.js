@@ -60,14 +60,15 @@
     var kind = k ? k[1] : "app";
     // 組み立てたアプリは、名前ごとに別の ID にする (別のアプリを入れても、置き換わらないように)
     if (kind === "custom") kind += (crc32(utf8(title)) >>> 0).toString(16).padStart(8, "0");
-    return { id: "bada-" + kind, title: title, android_id: "io.github.badamostik." + kind };
+    // マイクを使うのは音声認識の型だけ。ほかの型の APK は、権限を何も持たない
+    return { id: "bada-" + kind, title: title, android_id: "io.github.badamostik." + kind, perms: kind === "speech" ? ["android.permission.RECORD_AUDIO"] : [] };
   }
 
   /* ───────────── Android: AndroidManifest.xml (二進の XML) ───────────── */
   var ANDROID_NS = "http://schemas.android.com/apk/res/android";
   // 属性の名前と、Android が決めている番号 (android.R.attr)
   var ATTR = { versionCode: 0x0101021b, versionName: 0x0101021c, minSdkVersion: 0x0101020c, targetSdkVersion: 0x01010270, label: 0x01010001, name: 0x01010003, exported: 0x01010010, configChanges: 0x0101001f };
-  function manifest(pkg, label) {
+  function manifest(pkg, label, perms) {
     var names = Object.keys(ATTR), strings = names.slice(), index = {};
     names.forEach(function (n, i) { index["@" + n] = i; });
     var S = function (s) { var k = "$" + s; if (!(k in index)) { index[k] = strings.length; strings.push(s); } return index[k]; };
@@ -86,6 +87,7 @@
     chunks.push(chunk(0x0100, 16, cat(u32(line), u32(NONE), u32(S("android")), u32(S(ANDROID_NS)))));
     open("manifest", [int("versionCode", 1), str("versionName", APP_VERSION), str("package", pkg, false)]);
     open("uses-sdk", [int("minSdkVersion", MIN_SDK), int("targetSdkVersion", TARGET_SDK)]); close("uses-sdk");
+    (perms || []).forEach(function (p) { open("uses-permission", [str("name", p)]); close("uses-permission"); });
     open("application", [str("label", label)]);
     open("activity", [str("label", label), str("name", ACTIVITY), int("exported", 0xffffffff, 0x12), int("configChanges", 0x04a0, 0x11)]);   // 向きや大きさが変わっても作り直さない
     open("intent-filter");
@@ -139,8 +141,8 @@
     parts.forEach(function (p) { for (var o = 0; o < p.length; o += CH) { var c = p.subarray(o, Math.min(p.length, o + CH)); digests.push(sha256(cat(new Uint8Array([0xa5]), u32(c.length), c))); } });
     return sha256(cat(new Uint8Array([0x5a]), u32(digests.length), catAll(digests)));
   }
-  function apk(html, pkg, label) {
-    var sh = shell(), z = zipParts([{ name: "AndroidManifest.xml", data: manifest(pkg, label) }, { name: "classes.dex", data: sh.dex }, { name: "assets/index.html", data: utf8(html) }]);
+  function apk(html, pkg, label, perms) {
+    var sh = shell(), z = zipParts([{ name: "AndroidManifest.xml", data: manifest(pkg, label, perms) }, { name: "classes.dex", data: sh.dex }, { name: "assets/index.html", data: utf8(html) }]);
     var cdOffset = z.local.length, digest = apkDigest([z.local, z.central, eocd(z.count, z.central.length, cdOffset)]);   // 終わりの記録は、署名を入れる前の位置で計算する
     var signed = cat(lp(lp(cat(u32(SIG_ALG), lp(digest)))), lp(lp(unb64(sh.signer.cert_der_b64))), lp(new Uint8Array(0)));
     var signer = cat(lp(signed), lp(lp(cat(u32(SIG_ALG), lp(rsaSign(signed, sh.signer))))), lp(unb64(sh.signer.spki_der_b64)));
@@ -198,7 +200,7 @@
   function build(html) {
     var who = identify(html), text = String(html);
     return { id: who.id, title: who.title, android_id: who.android_id, files: [
-      { kind: "apk", label: "Android の APK", name: who.id + ".apk", type: "application/vnd.android.package-archive", bytes: apk(text, who.android_id, who.title), note: "公開の鍵で署名 (作者の証明にはならない)。入れるときに「提供元不明のアプリ」の許可が要る" },
+      { kind: "apk", label: "Android の APK", name: who.id + ".apk", type: "application/vnd.android.package-archive", bytes: apk(text, who.android_id, who.title, who.perms), note: "公開の鍵で署名 (作者の証明にはならない)。入れるときに「提供元不明のアプリ」の許可が要る" },
       { kind: "exe", label: "Windows の EXE", name: who.id + ".exe", type: "application/vnd.microsoft.portable-executable", bytes: exe(text, who.id), note: "コード署名なし (SmartScreen が警告を出す)。起動すると既定のブラウザで開く" },
       { kind: "deb", label: "Ubuntu の deb", name: who.id + "_" + APP_VERSION + "_all.deb", type: "application/vnd.debian.binary-package", bytes: deb(text, who.id, who.title), note: "sudo apt install ./" + who.id + "_" + APP_VERSION + "_all.deb で入る。起動すると既定のブラウザで開く" }] };
   }

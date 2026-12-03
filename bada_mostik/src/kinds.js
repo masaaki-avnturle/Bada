@@ -8,13 +8,47 @@
  *   laws     アプリが使う閉じた式: LOGIC[closed](n) と、足し上げ LOGIC[loop](n) を比べ (n = 0〜40)、
  *            BadaClaude が Bada で足し上げ、未知事前エンジンが claim をすべての n について証明する
  *   behaviors 数値でない動作の確認: LOGIC[fn](args) が expect と同じか
+ *   oracles  エンジンとの照合: LOGIC[fn](args) の値を check(値, {E: BadaGPT のエンジン, U: 未知事前エンジン}) に渡す。
+ *            エンジンが自分で計算し直した値と合えば true (リーマン予想解析の零点など、分数で書けない値に使う)
  *
  * 型の本体 (画面と計算) は kinds/<id>.js にある。
  */
 (function (global) {
   "use strict";
   var TRI = { claim: "sum(k=1..n, k) = n(n+1)/2", term: "k" }, PAIR = { claim: "sum(k=1..n, k-1) = n(n-1)/2", term: "k - 1" };
+  var COS5 = []; for (var ci = 0; ci < 64; ci++) COS5.push(Math.round(1000 * Math.cos(2 * Math.PI * 5 * ci / 64)));
+  // 1, 2, 3, 4, 0, 0, 0, 0 の離散フーリエ変換を、定義どおりの足し算で求めたもの (アプリの FFT と比べる)
+  var DFT_IN = [1, 2, 3, 4, 0, 0, 0, 0], DFT_OUT = [[], []];
+  for (var dk = 0; dk < 8; dk++) { var dr = 0, di = 0; for (var dn = 0; dn < 8; dn++) { dr += DFT_IN[dn] * Math.cos(2 * Math.PI * dk * dn / 8); di -= DFT_IN[dn] * Math.sin(2 * Math.PI * dk * dn / 8); } DFT_OUT[0].push(Math.round(dr * 1e6) / 1e6 + 0); DFT_OUT[1].push(Math.round(di * 1e6) / 1e6 + 0); }
   var LIST = [
+    { id: "speech", name: "音声認識", keys: ["音声認識", "音声入力", "音声", "声で", "聞き取", "書き起こし", "文字起こし", "ボイス"], domains: [],
+      does: "自分の声で登録した言葉を、マイクの音から聞き分けて並べる (音は端末の中だけで処理する)。ブラウザーに音声認識の機能があれば、文章の書き取りも借りられる",
+      lacks: "登録していない言葉や文章の認識 (ブラウザーの機能を借りる場合を除く)、登録した人と違う声への対応、騒がしい場所での聞き分け",
+      cases: [{ title: "8256 個の音 (約 1 秒) を 256 個ずつ、80 個ずらして区切った区間の数", fn: "frames", args: [8256], expr: "(8256 - 256) / 80 + 1" },
+              { title: "時間の伸び縮みを許した距離 (0, 2, 3 と 0, 1, 3, 3)", fn: "dtwRaw", args: [[[0], [2], [3]], [[0], [1], [3], [3]]], expr: "2*0 + 2*1 + 2*0 + 0" },
+              { title: "1 区間どうしの距離は、ななめに進むので 2 倍 (3 と 1)", fn: "dtwRaw", args: [[[3]], [[1]]], expr: "2 * (3 - 1)" }],
+      laws: [],
+      behaviors: [{ title: "FFT の値が、定義どおりに足した離散フーリエ変換と同じ (1, 2, 3, 4, 0, 0, 0, 0)", fn: "fftRounded", args: [DFT_IN], expect: DFT_OUT },
+                  { title: "スペクトル (FFT): 64 個の中に 5 回振動する波の山は 5 番目", fn: "peakBin", args: [COS5], expect: 5 },
+                  { title: "同じ列どうしの距離は 0", fn: "dtw", args: [[[100, 0], [0, 100], [50, 50]], [[100, 0], [0, 100], [50, 50]]], expect: 0 },
+                  { title: "合成した 3 つの言葉を登録し、高さと速さを変えた 5 つの音を、切り出しから聞き分ける", fn: "selfTest", args: [], expect: ["a", "b", "c", "b", "a"] }] },
+    { id: "riemann", name: "リーマン予想解析", keys: ["リーマン", "ゼータ", "零点", "ζ", "Riemann", "riemann"], domains: [],
+      does: "ζ 関数の臨界線上の零点を高さ 10000 まで求めて、個数を理論の主要項と比べる。偏角の原理で、臨界線の外に零点が無いことを確かめる (高さ 500 まで)。Z(t) のグラフ、零点の間隔、2 つの計算法の比較",
+      lacks: "リーマン予想の証明や反証 (確かめるのは、有限の範囲の数値計算)、丸めの誤差の厳密な評価、高さ 10000 より上",
+      cases: [{ title: "ベルヌーイ数 B2 (ζ の計算に使う)", fn: "bern", args: [1], expr: "-(1 - 3/2) / 3" },
+              { title: "ベルヌーイ数 B4", fn: "bern", args: [2], expr: "-(1 - 5/2 + 10/6) / 5" },
+              { title: "ベルヌーイ数 B6", fn: "bern", args: [3], expr: "-(1 - 7/2 + 21/6 - 35/30) / 7" }],
+      laws: [],
+      behaviors: [{ title: "高さ 50 までの零点 10 個 (知られている値と小数 5 桁まで同じ)", fn: "zerosRounded", args: [0, 50, 5], expect: [14.13473, 21.02204, 25.01086, 30.42488, 32.93506, 37.58618, 40.91872, 43.32707, 48.00515, 49.77383] },
+                  { title: "高さ 100 までの零点は 29 個", fn: "count", args: [0, 100], expect: 29 },
+                  { title: "偏角の原理: 1 < t < 60 の帯の中の零点は 13 個 (臨界線の上の数と同じ)", fn: "stripCount", args: [1, 60], expect: [13, 0] },
+                  { title: "ζ(2) = π²/6 = 1.644934067", fn: "zetaRounded", args: [2, 0, 9], expect: [1.644934067, 0] },
+                  { title: "ζ(−1) = −1/12", fn: "zetaRounded", args: [-1, 0, 9], expect: [-0.083333333, 0] }],
+      oracles: [{ title: "BadaGPT と照合: 高さ 100 までの零点 29 個が 10^-6 以内で合い、BadaGPT の偏角の原理の個数とも同じ", fn: "zeros", args: [0, 100],
+                  check: function (v, env) { var rh = env.E.verifyRH(100, 40); return rh.status === "verified" && rh.zeros_in_strip_argument_principle === v.length && rh.first_zeros.length === v.length && v.every(function (z, i) { return Math.abs(z - rh.first_zeros[i]) < 1e-6; }); } },
+                { title: "BadaGPT と照合: リーマン・ジーゲルの式の Z(1000) が、BadaGPT の Z(1000) と 10^-6 以内で合う", fn: "zRS", args: [1000], check: function (v, env) { return Math.abs(v - env.E.hardyZ(1000)) < 1e-6; } },
+                { title: "未知事前エンジンと照合: 高さ 100 までの零点を、エンジンが独立に計算し直して認める", fn: "zeros", args: [0, 100], check: function (v, env) { return env.U.decide({ kind: "zeros", a: 0, b: 100, zeros: v }).status === "proved"; } },
+                { title: "未知事前エンジンは、零点を 1 つ 0.001 ずらすと認めない", fn: "zeros", args: [0, 100], check: function (v, env) { var w = v.slice(); w[3] += 0.001; return env.U.decide({ kind: "zeros", a: 0, b: 100, zeros: w }).status === "disproved"; } }] },
     { id: "booking", name: "予約", keys: ["予約", "スケジュール", "カレンダー", "シフト", "来店", "受付"], domains: ["予約・日程"],
       does: "日時の重なる予約を受け付けず、その日の空き枠を表示する", lacks: "ほかの端末との共有、リマインド通知、決済",
       cases: [{ title: "9:00〜18:00 を 30 分で区切った枠の数", fn: "slotCount", args: [540, 1080, 30], expr: "(18*60 - 9*60) / 30" }],

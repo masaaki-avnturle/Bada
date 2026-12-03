@@ -50,6 +50,22 @@ jobs:
         run: |
           node bada_mostik/tools/make-kit.js "$RUNNER_TEMP/kit" | tee "$RUNNER_TEMP/summary.txt"
           { echo '### BadaMostik の製作'; echo; echo '```'; cat "$RUNNER_TEMP/summary.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      # 音声認識とリーマン予想解析の型のパッケージも作る (下のジョブで、署名の検証とエミュレーターでの起動を確かめる)
+      - name: Make the speech-recognition and Riemann-analysis apps too
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/more"
+          BADA_AGENDA="音声認識アプリを作りたい" node bada_mostik/tools/make-kit.js "$RUNNER_TEMP/kit-speech" | tail -3
+          BADA_AGENDA="リーマン予想解析アプリ" node bada_mostik/tools/make-kit.js "$RUNNER_TEMP/kit-riemann" | tail -3
+          cp -r "$RUNNER_TEMP/kit-speech/packages" "$RUNNER_TEMP/more/speech"
+          cp -r "$RUNNER_TEMP/kit-riemann/packages" "$RUNNER_TEMP/more/riemann"
+          grep -qx "bada-speech" "$RUNNER_TEMP/more/speech/ids.txt" && grep -qx "bada-riemann" "$RUNNER_TEMP/more/riemann/ids.txt"
+      - name: Upload the speech-recognition and Riemann-analysis packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: produced-more-packages
+          path: ${{ runner.temp }}/more
+          if-no-files-found: error
       - name: Upload the kit (app, build settings, paper, audit)
         uses: actions/upload-artifact@v4
         with:
@@ -177,6 +193,10 @@ jobs:
         with:
           name: produced-packages
           path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: produced-more-packages
+          path: more
       - name: APK signature (apksigner from the Android SDK, and the independent verifier)
         run: |
           set -e
@@ -185,6 +205,14 @@ jobs:
           "$BT/aapt2" dump badging packages/*.apk | head -20
           pip install --quiet cryptography
           python3 bada_mostik/tools/verify-apk.py packages/*.apk
+          for k in speech riemann; do
+            "$BT/apksigner" verify --verbose --min-sdk-version 24 more/$k/*.apk
+            python3 bada_mostik/tools/verify-apk.py more/$k/*.apk
+          done
+          # マイクの権限を持つのは、音声認識の型だけ
+          "$BT/aapt2" dump permissions more/speech/*.apk | grep -q "android.permission.RECORD_AUDIO"
+          ! "$BT/aapt2" dump permissions more/riemann/*.apk | grep -q "uses-permission"
+          ! "$BT/aapt2" dump permissions packages/*.apk | grep -q "uses-permission"
       - name: Install the deb with apt, check the files, remove it
         run: |
           set -e
@@ -207,6 +235,10 @@ jobs:
         with:
           name: produced-packages
           path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: produced-more-packages
+          path: more
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -219,12 +251,15 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: sh bada_mostik/tools/emulator-check.sh packages/*.apk "$(sed -n 2p packages/ids.txt)" emulator-screen.png
+          script: |
+            sh bada_mostik/tools/emulator-check.sh packages/*.apk "$(sed -n 2p packages/ids.txt)" emulator-screen.png
+            sh bada_mostik/tools/emulator-check.sh more/speech/*.apk "$(sed -n 2p more/speech/ids.txt)" emulator-speech.png
+            sh bada_mostik/tools/emulator-check.sh more/riemann/*.apk "$(sed -n 2p more/riemann/ids.txt)" emulator-riemann.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: emulator-screen
-          path: emulator-screen.png
+          path: emulator-*.png
           if-no-files-found: ignore
 
   verify-exe-on-windows:

@@ -33,7 +33,7 @@
   var K = req("BadaMostik", "../../bada_meeting/src/mostik.js");
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
   var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js");
-  var VERSION = "2.2.0", BRAID = [1, 1, 1];
+  var VERSION = "2.3.0", BRAID = [1, 1, 1];
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)
   var PLATFORM_STEP = "0.35", PHASES = [["要件定義", "0.15"], ["設計", "0.15"], ["実装", "1"], ["試験", "0.25"], ["公開準備", "0.05"]];
 
@@ -255,6 +255,11 @@
     spec.behaviors.forEach(function (b) {
       var ok = false; try { ok = same(L[b.fn].apply(L, JSON.parse(JSON.stringify(b.args))), b.expect); } catch (e) { }
       rep.behaviors.push({ title: b.title, ok: ok });
+    });
+    // エンジンとの照合 (分数で書けない値): アプリの値を、BadaGPT と未知事前エンジンが自分で計算し直した値と比べる
+    (spec.oracles || []).forEach(function (o) {
+      var ok = false; try { ok = o.check(L[o.fn].apply(L, JSON.parse(JSON.stringify(o.args))), { E: E, U: U }) === true; } catch (e) { }
+      rep.behaviors.push({ title: o.title, ok: ok });
     });
     rep.ok = !rep.error && rep.cases.concat(rep.laws, rep.behaviors).every(function (r) { return r.ok; });
     return rep;
@@ -613,7 +618,7 @@
         onCommand: function (args, ctx) {
           var docs; try { docs = brain ? brain.docs : null; } catch (e) { docs = null; }
           if (/^(型|かた|kinds?)$/i.test(String(args || "").trim())) return ["BadaClaude が作れるアプリの型 (" + Kinds.LIST.length + " 種類)。議題に手がかりの言葉があると、その型になります。", ""].concat(Kinds.LIST.map(function (k) {
-            return "  ● " + k.name + " — " + k.does + "。\n      手がかり: " + (k.keys.length ? k.keys.join("・") : "(ほかの型に当てはまらないとき)") + " / 検算: 数値 " + k.cases.length + " 件・閉じた式 " + k.laws.length + " 件・動作 " + k.behaviors.length + " 件";
+            return "  ● " + k.name + " — " + k.does + "。\n      手がかり: " + (k.keys.length ? k.keys.join("・") : "(ほかの型に当てはまらないとき)") + " / 検算: 数値 " + k.cases.length + " 件・閉じた式 " + k.laws.length + " 件・動作 " + (k.behaviors.length + (k.oracles || []).length) + " 件";
           }), ["", "一覧に無いアプリ: 議題に機能の説明を書くと (例: 「読書記録アプリ。本の題名、著者、読んだ日、評価、感想を記録して、月ごとの冊数と平均を見たい」)、読み取った項目と部品から組み立てます。",
             "  項目の型: 文字・長い文・数・お金・日付・時刻・分類・チェック / 集計と部品: 合計・平均・最小と最大・グラフ・月ごと・分類ごと・残りの日数・順位・済みの割合・抽選・タイマー・数取り",
             "  読み取りを試すには /mostik 読む <説明>", "", "思念波 (文字を送らない) の会議では、議題が分野の番号になるので、型は分野から決まります (説明は伝わりません)。"]).join("\n");

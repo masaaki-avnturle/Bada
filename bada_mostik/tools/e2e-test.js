@@ -146,6 +146,60 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
     if (shots) await a.screenshot({ path: path.join(shots, "kind-" + id + ".png"), fullPage: true });
     await a.close();
   }
+  console.log("リーマン予想解析アプリ (配布版の画面の中で作って、開いて動かす)");
+  const makeApp = async (agenda, id) => {
+    const q = await open(); await send(q, agenda); await delivered(q);
+    const got = await q.evaluate(() => { const d = BadaMostikApp.delivery(); return { html: d.files["index.html"], kind: d.audit.made && d.audit.made.kind && d.audit.made.kind.id, ok: d.audit.ok, logic: d.audit.logic && d.audit.logic.ok, kit: BadaMostikLink.verifyKit(d.files).ok, pk: d.packages && d.packages.id }; });
+    await q.close(); got.file = path.join(tmp, id + ".html"); fs.writeFileSync(got.file, got.html); return got;
+  };
+  {
+    const got = await makeApp("リーマン予想解析アプリ", "riemann"), a = await open({ width: 420, height: 800 }); a.setDefaultTimeout(20000); await a.goto("file://" + got.file);
+    ok(got.kind === "riemann" && got.ok && got.logic && got.kit && got.pk === "bada-riemann" && await a.title() === "リーマン予想解析アプリ", "「リーマン予想解析アプリ」→ riemann の型: 検算 (BadaGPT・未知事前エンジンとの零点の照合を含む) と封印が合う", [got.kind, got.ok, got.logic, got.kit, got.pk].join(" "));
+    await a.click("form button.primary");
+    const c1 = await a.textContent("#count"), n1 = (await a.$$("#list li")).length, first = await a.textContent("#list li >> nth=0"), dots = (await a.$$("#chart circle")).length;
+    ok(/零点 29 個 \(0 < t < 100\)/.test(c1) && /つじつまが合う/.test(c1) && n1 === 29 && first === "t = 14.13472514" && dots === 13 && !!(await a.$("#chart polyline")), "高さ 100 まで: 零点 29 個、最初は t = 14.13472514、Z(t) のグラフに零点の丸", [c1, n1, first, dots].join(" | "));
+    await a.click("#strip"); const sm = await a.textContent("#stripmsg");
+    ok(/帯の中の零点 29 個 \(整数からのずれ 0\)、臨界線の上の零点 29 個。同じ数なので/.test(sm), "偏角の原理: 帯の中の零点の数が、臨界線の上の数と同じ", sm);
+    await a.fill("#point", "1000"); await a.click("#eval"); const pm = await a.textContent("#pointmsg");
+    ok(/Z\(t\) = 0\.99779464 \(オイラー・マクローリン\)、0\.9977946\d \(リーマン・ジーゲル\)/.test(pm), "1 点の値: 2 つの計算法が合う (t = 1000)", pm);
+    await a.fill("#title", "10000"); const t0 = Date.now(); await a.click("form button.primary"); const c2 = await a.textContent("#count"), ms = Date.now() - t0;
+    ok(/零点 10142 個 \(0 < t < 10000\)/.test(c2) && /つじつまが合う/.test(c2) && (await a.$$("#list li")).length === 200 && await a.isDisabled("#strip"), "高さ 10000 まで: 零点 10142 個 (近い零点の見落としを、刻みを細かくして拾う。" + ms + " ミリ秒)", c2);
+    await a.reload(); const wide = await a.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+    ok(await a.inputValue("#title") === "10000" && wide && /証明でも反証でもありません/.test(await a.textContent("#main")), "開き直しても範囲が残る。幅に収まる。限界が書いてある");
+    await a.fill("#title", "100"); await a.click("form button.primary");
+    if (shots) await a.screenshot({ path: path.join(shots, "kind-riemann.png"), fullPage: true });
+    await a.close();
+  }
+
+  console.log("音声認識アプリ (にせのマイクに合成音声を流して、登録と聞き分けを通す)");
+  {
+    const got = await makeApp("音声認識アプリを作りたい", "speech"), cp = require("child_process"), have = c => { try { cp.execFileSync("which", [c]); return true; } catch (e) { return false; } };
+    ok(got.kind === "speech" && got.ok && got.logic && got.kit && got.pk === "bada-speech", "「音声認識アプリを作りたい」→ speech の型: 検算と封印が合う", [got.kind, got.ok, got.logic, got.kit, got.pk].join(" "));
+    if (!have("espeak-ng") || !have("ffmpeg")) console.log("  (espeak-ng と ffmpeg が無いので、マイクを通す確認は飛ばします)");
+    else {
+      // 合成音声を、前後に無音を付けた 48000 Hz の WAV にする。Chromium が、これをマイクの音として繰り返し流す
+      const voice = (name, text, speed, pitch) => { const raw = path.join(tmp, name + "-raw.wav"), out = path.join(tmp, name + ".wav"); cp.execFileSync("espeak-ng", ["-v", "ja", "-s", String(speed), "-p", String(pitch), "-w", raw, text]);
+        cp.execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", raw, "-af", "adelay=900,apad=pad_dur=1.3", "-ar", "48000", "-ac", "1", out]); return out; };
+      const profile = fs.mkdtempSync(path.join(tmp, "mic-")), errs = [];
+      const withMic = async (wav, fn) => { const ctx = await chromium.launchPersistentContext(profile, { viewport: { width: 420, height: 800 }, deviceScaleFactor: shots ? 2 : 1, args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--use-file-for-fake-audio-capture=" + wav] });
+        const a = ctx.pages()[0] || await ctx.newPage(); a.on("pageerror", e => errs.push(e.message)); a.setDefaultTimeout(15000); await a.goto("file://" + got.file); let r; try { r = await fn(a); } catch (e) { r = "失敗: " + e.message.split("\n")[0]; } await ctx.close(); return r; };
+      const learn = (label, wav) => withMic(wav, async a => { await a.fill("#title", label); await a.click("#learn"); await a.waitForFunction(l => Array.from(document.querySelectorAll("#list li .t")).some(e => e.textContent === l), label); return await a.textContent("#spmsg"); });
+      const listen = (wav, shot) => withMic(wav, async a => { await a.click("#listen"); await a.waitForFunction(() => document.getElementById("heard").textContent !== ""); const r = { heard: await a.textContent("#heard"), score: await a.textContent("#score"), text: await a.inputValue("#text") }; if (shot && shots) await a.screenshot({ path: path.join(shots, "kind-speech.png"), fullPage: true }); return r; });
+      const l1 = await learn("はい", voice("hai", "はい", 150, 50)), l2 = await learn("いいえ", voice("iie", "いいえ", 150, 50)), l3 = await learn("すすむ", voice("susumu", "すすむ", 150, 50));
+      ok(/「はい」を登録しました/.test(l1) && /「いいえ」を登録しました/.test(l2) && /「すすむ」を登録しました/.test(l3), "マイクの音から、3 つの言葉を登録できる", [l1, l2, l3].join(" | "));
+      const h1 = await listen(voice("hai2", "はい", 170, 56)), h2 = await listen(voice("iie2", "いいえ", 135, 45)), h3 = await listen(voice("susumu2", "すすむ", 165, 54), true), h4 = await listen(voice("other", "こんにちは", 150, 50));
+      ok(h1.heard === "はい" && h2.heard === "いいえ" && h3.heard === "すすむ", "速さと高さを変えた声でも、登録した言葉を聞き分ける (はい・いいえ・すすむ)", JSON.stringify([h1, h2, h3]));
+      ok(/はい/.test(h3.text) && /いいえ/.test(h3.text) && /すすむ$/.test(h3.text) && /「すすむ」と聞き取りました。 距離 \d/.test(h3.score), "聞き取った言葉が並び、開き直しても残る。距離が表示される", h3.text + " | " + h3.score);
+      ok(h4.heard === "?" && /聞き取れませんでした/.test(h4.score), "登録していない言葉 (こんにちは) は「聞き取れませんでした」になる", JSON.stringify(h4));
+      ok(errs.length === 0, "音声認識アプリのページのエラーなし", errs.join(" | "));
+    }
+    // マイクの無い環境 (許可しない) での表示
+    const a = await open({ width: 420, height: 800 }); await a.goto("file://" + got.file); await a.fill("#title", "はい"); await a.click("#learn"); await a.waitForFunction(() => /マイクを使えません|この環境では/.test(document.getElementById("spmsg").textContent), null, { timeout: 15000 }).catch(() => { });
+    const noMic = await a.textContent("#spmsg"), wide = await a.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+    ok(/マイクを使えません|この環境では、マイクを使えません/.test(noMic) && wide && await a.isDisabled("#listen") && /言葉 0 個/.test(await a.textContent("#count")) && !!(await a.$("#dictnote")), "マイクが使えないときは、その旨を表示する (落ちない)", noMic);
+    await a.close();
+  }
+
   console.log("一覧に無いアプリ (機能の説明から組み立てて、開いて動かす)");
   const add = async (a, vals) => { for (const [k, v] of Object.entries(vals)) { const sel = "[aria-label='" + k + "']"; if (v === true) await a.check(sel); else await a.fill(sel, v); } await a.click("form button.primary"); };
   const CUSTOM = [
@@ -183,7 +237,7 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
   await send(p, "/mostik 読む 映画の感想アプリで題名・ジャンル・観た日・点数・ひとことを残す。ジャンルごとの平均を出す");
   ok(/項目: 題名 \(文字\)、ジャンル \(分類\)、観た日 \(日付\)、点数 \(数\)、ひとこと \(文字\)/.test(await lastLocal(p)) && /一覧に無いアプリとして/.test(await lastLocal(p)), "/mostik 読む: 説明文の読み取りを表示する");
   await send(p, "/mostik 型");
-  ok(/作れるアプリの型 \(13 種類\)/.test(await lastLocal(p)) && /● 家計簿 — /.test(await lastLocal(p)), "/mostik 型: 型の一覧");
+  ok(/作れるアプリの型 \(15 種類\)/.test(await lastLocal(p)) && /● 家計簿 — /.test(await lastLocal(p)), "/mostik 型: 型の一覧");
 
   console.log("思念波 (文字を送らない) でも同じ成果物");
   const w = await open();
