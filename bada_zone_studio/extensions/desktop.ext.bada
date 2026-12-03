@@ -1,0 +1,31 @@
+# ============================================================
+# desktop.ext.bada -- 拡張: デスクトップ (OS の殻) を作る
+# window.ext.bada の上に載る。app.json の extensions では
+# window.ext.bada より後ろに書く。
+#
+#   desktop_start(name)                  デスクトップを立ち上げる
+#                                        (タスクバー・スタートメニュー・アイコン)
+#   desktop_app(id, title, kind, target) アプリを登録する
+#       kind "page"      target の zone:// ページをウィンドウで開く
+#       kind "run"       target の Bada プログラムを実行する
+#       kind "terminal"  Bada の端末を開く (target は "")
+#   desktop_launch(id)                   登録したアプリを起動する
+#   desktop_wm(name)                     ウィンドウマネージャを選ぶ
+#       "w9wm"  題名の帯もタスクバーも無い。使っている窓だけが太枠。
+#               背景の右クリックで New / Reshape / Move / Delete / Hide、
+#               隠した窓の一覧、仮想画面 一〜四
+#       "bar"   題名の帯とタスクバー (既定)
+#
+# 文法規則:
+#   APP "id" "題名" "種類" "対象"
+#
+# 起動時に実行するプログラムは app.json の "boot" に書く。
+# ============================================================
+def desktop_start(name)                  { return ui_emit(["shell", name]) }
+def desktop_app(id, title, kind, target) { return ui_emit(["app", id, title, kind, target]) }
+def desktop_launch(id)                   { return ui_emit(["launch", id]) }
+def desktop_wm(name)                     { return ui_emit(["wm", name]) }
+
+@reviser : grammar {
+    rule "desktop-app" stmt [ 'APP' expr expr expr expr ] => desktop_app(_1, _2, _3, _4)
+}

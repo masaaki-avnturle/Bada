@@ -1,0 +1,13 @@
+# greet.bada -- 入力欄 who の値は、同じ名前の Bada 変数として届く
+print("こんにちは、" + who + "。")
+
+# アプリは一本の生きた Bada セッション。NET (リング) にもそのまま触れる
+w := mz_where(NET, "zone://hello.or.jp/")
+print("このページを持っているノード:", w[0])
+print("そこまでの経路:", w[1])
+
+# 量子サブ言語もそのまま使える
+bell := qubit(2)
+bell := H(bell, 0)
+bell := CNOT(bell, 0, 1)
+print("ベル対の確率:", Measure(bell))

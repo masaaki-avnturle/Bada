@@ -1,0 +1,33 @@
+# ============================================================
+# mostik-lib.bada -- the Mostik-style latent bridge as Bada
+# primitives. The numerics live in the Bada 橋 engine
+# (bada_hashi); this reviser transaction commits every primitive
+# to the ledger and binds it as a callable, so one Bada program
+# can speak both zone:// and the bridge.
+#
+# A machine keeps a FROZEN unitary. A bridge is a parameterized
+# quantum circuit; training moves the bridge's angles and nothing
+# else. A wave packet is a numeric frame (16-bit code units) --
+# it carries a hidden state, never a word.
+# ============================================================
+@reviser : extension mostik {
+    fun mostik_machine |n, seed|        """new machine: n qubits, frozen Haar-random unitary -> handle"""
+    fun mostik_bridge |n, layers|       """new untrained bridge (Rz Ry Rz + CNOT ring) -> handle"""
+    fun mostik_calib |m, pub, i, total| """wave packet: m's hidden state for public stimulus i"""
+    fun mostik_learn |w, m, pub, pkt|   """pair a received calibration packet with m's own hidden state"""
+    fun mostik_train |w, steps|         """train the bridge angles only -> fidelity on its pairs"""
+    fun mostik_secret |m, bits|         """m writes secret bits into phases (an unfinished thought)"""
+    fun mostik_gate |m, name, q|        """apply H / X / Y / Z to qubit q of m's meaning"""
+    fun mostik_cnot |m, c, t|           """CNOT on m's meaning"""
+    fun mostik_emit |m|                 """wave packet of m's hidden state, unmeasured; m resets"""
+    fun mostik_receive |w, m, pkt|      """pass a thought packet through bridge w into machine m"""
+    fun mostik_say |m|                  """TEXT channel: m measures itself -> word index"""
+    fun mostik_hear |m, k|              """TEXT channel: m re-embeds word k"""
+    fun mostik_head |m|                 """readout head: H on every qubit of m"""
+    fun mostik_measure |m|              """measure m -> bit string"""
+    fun mostik_probs |m|                """probabilities of m's meaning"""
+    fun mostik_frozen |m|               """true while m's unitary checksum is unchanged"""
+    fun mostik_sum |m|                  """checksum of m's frozen unitary"""
+    fun mostik_test |w, a, b, count|    """fidelity of bridge w on fresh thoughts never used in calibration"""
+    fun mostik_word |k|                 """the word for index k"""
+}

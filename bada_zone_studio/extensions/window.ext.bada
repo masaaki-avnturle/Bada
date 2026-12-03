@@ -1,0 +1,39 @@
+# ============================================================
+# window.ext.bada -- 拡張: アプリの中にウィンドウを作る
+#
+# 拡張は Bada で書く。関数を定義し、必要なら文法規則も足す。
+# 画面への指示は "@@UI" で始まる一行として出力し、ランタイムの
+# ウィンドウ管理がそれを受け取って描く。
+#
+#   window_open(id, title, w, h)   ウィンドウを開く (同じ id なら前面へ)
+#   window_line(id, text)          一行書き足す
+#   window_clear(id)               中身を消す
+#   window_page(id, url)           zone:// のページをウィンドウの中に開く
+#   window_move(id, x, y)          動かす
+#   window_close(id)               閉じる
+#
+# 文法規則 (追加される文):
+#   WINDOW "id" "題名"             既定の大きさで開く
+#   SAY "id" "文"                  一行書き足す
+# ============================================================
+UI_SEP := chr(31)
+
+def ui_emit(parts) {
+    s := "@@UI"
+    i := 0
+    while (i < len(parts)) { s := s + UI_SEP + parts[i]; i := i + 1 }
+    print(s)
+    return true
+}
+
+def window_open(id, title, w, h) { ui_emit(["window", id, title, w, h]); return id }
+def window_line(id, text)        { return ui_emit(["line", id, text]) }
+def window_clear(id)             { return ui_emit(["clear", id]) }
+def window_page(id, url)         { return ui_emit(["page", id, url]) }
+def window_move(id, x, y)        { return ui_emit(["move", id, x, y]) }
+def window_close(id)             { return ui_emit(["close", id]) }
+
+@reviser : grammar {
+    rule "window-open" stmt [ 'WINDOW' expr expr ] => window_open(_1, _2, 340, 220)
+    rule "window-say"  stmt [ 'SAY' expr expr ]    => window_line(_1, _2)
+}

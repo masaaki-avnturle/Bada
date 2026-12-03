@@ -1,0 +1,77 @@
+# ============================================================
+# mostik-zone.bada -- wave packets over the zone:// ultra network.
+# Pure Bada on top of zone-lib.bada and mostik-lib.bada.
+#
+# A calibration or thought packet is published like any zone page:
+# routed on the P2P ring, sealed with the zone's Jones-key AEAD.
+# The receiver fetches it, the seal is verified, and only then is
+# the packet handed to the bridge. A packet that fails the seal
+# (409) never reaches the bridge.
+# ============================================================
+
+# fetch one zone record -> [status, body]   (no printing)
+def mz_fetch(net, url) {
+    p := zone_parse(url)
+    if (len(p) == 0) { return [400, ""] }
+    owner := dht_nearest(net, zone_id(url))
+    sess := qkd_session()
+    if (!sess[0]) { return [495, ""] }
+    rec := store_lookup(owner[2], url)
+    if (len(rec) == 0) { return [404, ""] }
+    opened := zone_open([rec[1], rec[2], rec[3]], jones_key(zone_diagram(p[0])))
+    if (len(opened) == 0) { return [409, ""] }
+    return [200, opened[0]]
+}
+
+# sender: publish `total` calibration packets under base/calib/i
+def mz_offer(net, base, a, pub, total) {
+    i := 0
+    while (i < total) {
+        zone_publish(net, base + "/calib/" + i, mostik_calib(a, pub, i, total))
+        i := i + 1
+    }
+    return total
+}
+
+# receiver: fetch the packets, pair them with its own hidden states,
+# train the bridge. Returns the fidelity, or minus the zone status
+# of the first packet that could not be trusted.
+def mz_build(net, base, b, w, pub, total, steps) {
+    i := 0
+    while (i < total) {
+        r := mz_fetch(net, base + "/calib/" + i)
+        if (r[0] != 200) { return 0 - r[0] }
+        mostik_learn(w, b, pub, r[1])
+        i := i + 1
+    }
+    return mostik_train(w, steps)
+}
+
+# sender: publish the unmeasured hidden state as a thought packet
+def mz_send(net, base, a) {
+    return zone_publish(net, base + "/thought", mostik_emit(a))
+}
+
+# receiver: fetch the thought packet and pass it through the bridge
+def mz_recv(net, base, b, w) {
+    r := mz_fetch(net, base + "/thought")
+    if (r[0] != 200) { return r[0] }
+    mostik_receive(w, b, r[1])
+    return 200
+}
+
+# attacker: flip one code unit of a stored record
+def mz_tamper(net, url) {
+    owner := dht_nearest(net, zone_id(url))
+    rec := store_lookup(owner[2], url)
+    if (len(rec) == 0) { return false }
+    rec[1][20] = (rec[1][20] + 1) % 65536
+    return true
+}
+
+# where a record lives on the ring -> [node, route]
+def mz_where(net, url) {
+    key := zone_id(url)
+    owner := dht_nearest(net, key)
+    return [owner[0], zone_route(net, key)]
+}

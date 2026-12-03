@@ -1,0 +1,14 @@
+# attack.bada -- 保管中の波束を 1 単位書き換える
+BASE2 := "zone://link.or.jp/wave2"
+A2 := mostik_machine(3, 11)
+B2 := mostik_machine(3, 22)
+W2 := mostik_bridge(3, 6)
+mz_offer(NET, BASE2, A2, 2026, 24)
+mz_tamper(NET, BASE2 + "/calib/5")
+F2 := mz_build(NET, BASE2, B2, W2, 2026, 24, 300)
+if (F2 < 0) {
+    print("zone 状態", 0 - F2, ": 封緘の照合に失敗。橋の訓練を中止しました")
+    NOTIFY "改ざんを検出 (409)"
+} else {
+    print("検出できませんでした F =", f5(F2))
+}

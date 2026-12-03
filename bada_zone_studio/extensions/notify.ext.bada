@@ -1,0 +1,17 @@
+# ============================================================
+# notify.ext.bada -- 拡張: 画面の隅に短い知らせを出す
+#
+#   notify(text)        知らせを出す
+#   NOTIFY "文"         同じことを文として書ける
+#
+# 自作の拡張の見本でもある。"@@UI" + chr(31) 区切りの一行を
+# 出力すれば、ランタイムが受け取る (命令: toast)。
+# ============================================================
+def notify(text) {
+    print("@@UI" + chr(31) + "toast" + chr(31) + text)
+    return true
+}
+
+@reviser : grammar {
+    rule "notify" stmt [ 'NOTIFY' expr ] => notify(_1)
+}

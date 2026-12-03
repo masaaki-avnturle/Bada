@@ -1,0 +1,14 @@
+# boot.bada -- OS の起動。app.json の "boot" に指定してある
+desktop_start("Zone OS")
+desktop_wm("w9wm")                  # ウィンドウマネージャは w9wm。"bar" にすると題名の帯とタスクバー
+
+# アプリの登録:  APP "id" "題名" "種類" "対象"
+APP "welcome" "ようこそ"   "page"     "zone://os.or.jp/"
+APP "files"   "ファイル"   "run"      "files.bada"
+APP "term"    "端末"       "terminal" ""
+APP "bridge"  "橋通信"     "page"     "zone://os.or.jp/bridge"
+APP "system"  "システム"   "run"      "system.bada"
+APP "about"   "この OS"    "page"     "zone://os.or.jp/about"
+
+desktop_launch("welcome")
+NOTIFY "Zone OS が起動しました"

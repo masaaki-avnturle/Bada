@@ -1,0 +1,11 @@
+# ウィンドウの見本
+このアプリは拡張 window.ext.bada を読み込んでいます。拡張は Bada で書かれていて、ウィンドウを開く関数と、WINDOW / SAY という新しい文を言語に足します。
+## ウィンドウを開く
+!input title | ウィンドウの題名 | 観測ノート
+!run open.bada | ウィンドウを開く
+## ページをウィンドウの中に開く
+!run page.bada | zone ページを別ウィンドウで開く
+## 自作の拡張
+clock.ext.bada はこのプロジェクトの中で書いた拡張です。window 拡張の上に「計数ウィンドウ」を作っています。
+!run tick.bada | 計数を進める
+!run close.bada | すべて閉じる

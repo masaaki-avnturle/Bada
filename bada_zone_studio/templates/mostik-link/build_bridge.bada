@@ -1,0 +1,26 @@
+# build_bridge.bada -- 較正波束を zone:// で運び、橋を訓練する
+BASE := "zone://link.or.jp/wave"
+PUB := 2026                         # 公開の較正種 (両機が同じ刺激を独立に作る)
+
+A := mostik_machine(3, 11)          # 送り手。凍結ユニタリは種 11 から
+B := mostik_machine(3, 22)          # 受け手。A の中身は知らない
+W := mostik_bridge(3, 6)            # 橋: 6 層。訓練されるのはここだけ
+
+WINDOW "bridge" "橋の記録"
+window_clear("bridge")
+
+mz_offer(NET, BASE, A, PUB, 24)
+where := mz_where(NET, BASE + "/calib/0")
+SAY "bridge" "較正波束 24 個を公開 (先頭は " + where[0] + ")"
+
+F := mz_build(NET, BASE, B, W, PUB, 24, 300)
+SAY "bridge" "訓練後の忠実度 F = " + f5(F)
+
+T := mostik_test(W, A, B, 200)
+SAY "bridge" "未知の思考 200 個で F = " + f5(T)
+SAY "bridge" "U_A " + mostik_sum(A)
+SAY "bridge" "U_B " + mostik_sum(B)
+if (mostik_frozen(A) && mostik_frozen(B)) { SAY "bridge" "両機とも凍結のまま (検査和は不変)" }
+else { SAY "bridge" "凍結が破れています" }
+
+print("橋が架かりました。較正上の忠実度", f5(F), " 未知の思考での忠実度", f5(T))

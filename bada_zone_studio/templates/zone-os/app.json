@@ -1,0 +1,8 @@
+{
+  "name": "Zone OS",
+  "host": "os.or.jp",
+  "home": "/",
+  "pages": { "/": "welcome.zone", "/bridge": "bridge.zone", "/about": "about.zone" },
+  "extensions": ["window.ext.bada", "notify.ext.bada", "desktop.ext.bada"],
+  "boot": "boot.bada"
+}

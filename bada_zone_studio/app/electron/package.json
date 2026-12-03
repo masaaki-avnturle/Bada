@@ -1,0 +1,36 @@
+{
+  "name": "bada-zone-studio",
+  "productName": "BadaZoneStudio",
+  "version": "1.0.0",
+  "description": "Bada Zone Studio — an application for developing applications. It joins the zone:// ultra-network runtime with the Mostik-style latent bridge inside one living Bada session, and adds an extension mechanism written in Bada itself: windows, a desktop shell with a w9wm-style window manager, and apps, up to a small operating system that exports as a single self-contained HTML file. Self-contained HTML app.",
+  "author": "Masaaki Yamaguchi",
+  "license": "MIT",
+  "homepage": "https://github.com/masaaki-avnturle/Bada",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64",
+    "dist:linux": "electron-builder --linux --x64"
+  },
+  "devDependencies": { "electron": "^31.0.0", "electron-builder": "^24.13.3" },
+  "build": {
+    "appId": "io.github.masaaki_avnturle.badazonestudio",
+    "productName": "BadaZoneStudio",
+    "publish": null,
+    "files": ["main.js", "preload.js", "package.json"],
+    "extraResources": [{ "from": "../www", "to": "www" }],
+    "directories": { "output": "dist" },
+    "win": {
+      "target": ["nsis", "portable"],
+      "artifactName": "BadaZoneStudio-${version}-${arch}.${ext}"
+    },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
+    "portable": { "artifactName": "BadaZoneStudio-${version}-portable.${ext}" },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Development",
+      "artifactName": "BadaZoneStudio-${version}-${arch}.${ext}",
+      "maintainer": "masaaki-avnturle"
+    }
+  }
+}

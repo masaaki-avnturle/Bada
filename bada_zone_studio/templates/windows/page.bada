@@ -1,0 +1,4 @@
+# page.bada -- zone:// のページをウィンドウの中に開く
+window_open("page", "zone://window.or.jp/note", 400, 300)
+window_page("page", "zone://window.or.jp/note")
+window_move("page", 120, 150)

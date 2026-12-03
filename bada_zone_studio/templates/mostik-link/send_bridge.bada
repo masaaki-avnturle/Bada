@@ -1,0 +1,9 @@
+# send_bridge.bada -- 観測せずに、隠れ状態そのものを波束で送る
+mostik_secret(A, secret)            # A が秘密を位相に刻む (考えかけ)
+mz_send(NET, BASE, A)               # 思考波束を zone:// に公開
+st := mz_recv(NET, BASE, B, W)      # B が取得 → 封緘を確認 → 橋に通す
+mostik_head(B)                      # 仕上げの H は B だけが持つ
+got := mostik_measure(B)
+print("zone 状態", st, " B の読み出し", got, " 秘密", secret)
+if (got == secret) { print("一致: 思考は文字を介さずに届きました") }
+else { print("不一致") }

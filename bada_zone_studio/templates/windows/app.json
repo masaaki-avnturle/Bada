@@ -1,0 +1,7 @@
+{
+  "name": "ウィンドウの見本",
+  "host": "window.or.jp",
+  "home": "/",
+  "pages": { "/": "home.zone", "/note": "note.zone" },
+  "extensions": ["window.ext.bada", "notify.ext.bada", "clock.ext.bada"]
+}

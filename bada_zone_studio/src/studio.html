@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bada 橋工房 — zone:// アプリと OS を作る開発環境</title>
+<style>
+:root{--bg:#0b0e14;--panel:#121723;--panel2:#171d2b;--line:#263042;--ink:#e6e9ef;--dim:#8b95a8;--gold:#c8a44a;--ok:#6fd08c;--bad:#e2685f;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Noto Sans Mono CJK JP",monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;line-height:1.55}
+header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:1.1rem;white-space:nowrap} h1 span{color:var(--gold)}
+header .sp{flex:1}
+#status{font-size:.78rem;color:var(--dim)}
+button,select,input,textarea{font:inherit}
+.bt{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 11px;font-size:.84rem;cursor:pointer}
+.bt:hover{border-color:var(--gold)} .bt.pri{background:var(--gold);color:#14110a;border-color:var(--gold);font-weight:600}
+select,input[type=text]{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:.84rem}
+main{display:grid;grid-template-columns:210px minmax(0,1fr) minmax(0,1.1fr);gap:10px;padding:10px 16px 16px;align-items:start}
+@media(max-width:1000px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
+.card h2{margin:0 0 6px;font-size:.78rem;color:var(--dim);font-weight:600;letter-spacing:.04em}
+#files button.f{display:flex;width:100%;text-align:left;background:none;border:0;color:var(--ink);padding:4px 6px;border-radius:5px;cursor:pointer;font-family:var(--mono);font-size:.8rem;gap:6px;align-items:center}
+#files button.f:hover{background:var(--panel2)} #files button.f.on{background:var(--panel2);color:var(--gold)}
+#files button.f span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#files button.f i{font-style:normal;color:var(--dim);padding:0 4px;border-radius:4px} #files button.f i:hover{background:var(--bad);color:#fff}
+.addrow{display:flex;gap:4px;margin-top:8px} .addrow input{flex:1;min-width:0;font-family:var(--mono);font-size:.78rem}
+.ext{display:flex;gap:6px;align-items:flex-start;font-size:.78rem;margin:5px 0} .ext input{margin-top:3px} .ext b{font-family:var(--mono);font-weight:500} .ext small{display:block;color:var(--dim)}
+.note{font-size:.74rem;color:var(--dim);margin:6px 0 0}
+.edhead{display:flex;gap:8px;align-items:center;margin-bottom:6px} .edhead b{font-family:var(--mono);font-size:.86rem;flex:1;overflow:hidden;text-overflow:ellipsis}
+#editor{width:100%;height:62vh;min-height:380px;background:#080a0f;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;font-family:var(--mono);font-size:.8rem;line-height:1.5;resize:vertical;tab-size:4;white-space:pre;overflow:auto}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:-2px 0 10px;overflow-x:auto}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--dim);padding:6px 11px;font-size:.84rem;cursor:pointer;white-space:nowrap}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--gold)}
+.pane{display:none} .pane.on{display:block}
+pre.out{font-family:var(--mono);font-size:.78rem;background:#080a0f;border:1px solid var(--line);border-radius:8px;padding:10px;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;min-height:120px;max-height:62vh;overflow:auto}
+.chk{font-size:.82rem;display:flex;gap:8px;padding:3px 0;border-bottom:1px solid var(--line)} .chk b{width:1.2em} .chk span{flex:1;overflow-wrap:anywhere} .chk small{color:var(--dim);overflow-wrap:anywhere;max-width:55%;text-align:right}
+.okc{color:var(--ok)} .badc{color:var(--bad)}
+table{border-collapse:collapse;width:100%;font-size:.8rem} th,td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;font-family:var(--mono)} th{color:var(--dim);font-weight:500;font-family:inherit}
+canvas{display:block;width:100%;height:110px;background:var(--panel2);border-radius:6px;margin-top:6px}
+.prose p,.prose li{font-size:.84rem} .prose h3{font-size:.9rem;color:var(--gold);margin:1em 0 .2em} .prose code{font-family:var(--mono);font-size:.9em;background:var(--panel2);padding:1px 5px;border-radius:4px}
+.rowb{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Bada <span>橋工房</span></h1>
+  <select id="selTpl" aria-label="雛形"></select>
+  <button class="bt" id="btNew">この雛形で新規作成</button>
+  <span class="sp"></span>
+  <span id="status"></span>
+  <button class="bt" id="btOpen">読み込む</button>
+  <button class="bt" id="btSave">保存</button>
+  <input type="file" id="inOpen" accept=".badaapp,application/json" hidden>
+</header>
+<main>
+  <div class="card" id="side">
+    <h2>ファイル</h2>
+    <div id="files"></div>
+    <div class="addrow"><input type="text" id="inNew" placeholder="new.bada" aria-label="新しいファイル名"><button class="bt" id="btAdd">追加</button></div>
+    <h2 style="margin-top:14px">拡張</h2>
+    <div id="exts"></div>
+    <p class="note">自作の拡張は <code>名前.ext.bada</code> を追加して書き、チェックを入れます。上から順に読み込まれます。</p>
+  </div>
+  <div class="card">
+    <div class="edhead"><b id="edName"></b><button class="bt" id="btRun" title="Ctrl+Enter">実行</button><button class="bt pri" id="btApply">プレビューに反映</button></div>
+    <textarea id="editor" spellcheck="false" aria-label="エディタ"></textarea>
+  </div>
+  <div class="card">
+    <div class="tabs" id="tabs">
+      <button data-p="preview" class="on">プレビュー</button><button data-p="output">出力</button><button data-p="check">検査</button>
+      <button data-p="bridge">橋</button><button data-p="build">ビルド</button><button data-p="help">手引き</button>
+    </div>
+    <div class="pane on" id="p-preview"><div id="preview"></div></div>
+    <div class="pane" id="p-output"><pre class="out" id="output">(ファイルを選んで「実行」)</pre></div>
+    <div class="pane" id="p-check"><div class="rowb"><button class="bt pri" id="btCheck">検査する</button><span id="checkSum" class="note"></span></div><div id="checks"></div></div>
+    <div class="pane" id="p-bridge"><div id="bridge"></div></div>
+    <div class="pane prose" id="p-build">
+      <h3>単体アプリ</h3>
+      <p>ランタイムとプロジェクトを一枚の HTML にします。開くだけで動き、サーバーもインストールも要りません。</p>
+      <div class="rowb"><button class="bt pri" id="btExport">単体アプリ (.html) を書き出す</button></div>
+      <h3>Windows / Ubuntu のアプリにする</h3>
+      <p>Electron の一式を書き出します。同じフォルダに置き、単体アプリを <code>www/index.html</code> として入れ、<code>npm install</code> → <code>npm run dist</code>(Windows の EXE)または <code>npm run dist:linux</code>。ビルドには Node.js が要り、この画面の中では実行できません。</p>
+      <div class="rowb"><button class="bt" id="btKit">ビルド一式 (package.json / main.js / README.txt) を書き出す</button></div>
+      <p id="buildMsg" class="note"></p>
+    </div>
+    <div class="pane prose" id="p-help">
+      <h3>作るもの</h3>
+      <p><code>app.json</code> が構成、<code>.zone</code> がページ、<code>.bada</code> がプログラム、<code>.ext.bada</code> が拡張です。アプリ全体が一本の Bada セッションで、ページは zone:// のリングに暗号化して公開され、表示のたびに取得・復号されます。</p>
+      <h3>ページの記法</h3>
+      <ul><li><code># 見出し</code> / <code>## 小見出し</code> / 段落</li><li><code>-> /path | ラベル</code> リンク</li>
+      <li><code>!input 変数 | ラベル | 既定値</code> 入力欄(同名の Bada 変数になる)</li><li><code>!run file.bada | ラベル</code> 実行ボタン</li></ul>
+      <h3>橋 (Mostik 型) の命令</h3>
+      <p><code>mostik_machine(n, seed)</code>・<code>mostik_bridge(n, layers)</code>・<code>mz_offer</code>・<code>mz_build</code>・<code>mz_send</code>・<code>mz_recv</code> ほか。雛形「橋通信アプリ」を見てください。</p>
+      <h3>拡張でウィンドウと OS を作る</h3>
+      <p><code>window.ext.bada</code> は <code>window_open(id, 題名, 幅, 高さ)</code> などと <code>WINDOW</code> / <code>SAY</code> の文を足します。<code>desktop.ext.bada</code> は <code>desktop_start</code>・<code>APP "id" "題名" "種類" "対象"</code>・<code>desktop_wm("w9wm")</code> を足し、<code>app.json</code> の <code>"boot"</code> で起動時のプログラムを指定します。雛形「Zone OS」が実例です。</p>
+      <h3>拡張の書き方</h3>
+      <p>拡張は Bada のファイルです。関数を定義し、<code>@reviser : grammar { rule … }</code> で文を足せます。画面への指示は <code>ui_emit([...])</code> で出します。雛形「ウィンドウの見本」の <code>clock.ext.bada</code> が自作の例です。</p>
+    </div>
+  </div>
+</main>
+<script id="zapp-runtime">/*__RUNTIME__*/</script>
+<script>/*__STUDIO__*/</script>
+</body>
+</html>

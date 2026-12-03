@@ -1,0 +1,20 @@
+# ============================================================
+# clock.ext.bada -- 自作の拡張の例
+# window 拡張の関数を使って「計数ウィンドウ」という部品を作る。
+# 拡張は app.json の extensions に書いた順に読み込まれるので、
+# window.ext.bada より後ろに置く。
+# ============================================================
+CLOCK := [0]                 # 関数の中から書き換えるので配列に入れておく
+
+def clock_tick() {
+    CLOCK[0] = CLOCK[0] + 1
+    window_open("clock", "計数", 240, 150)
+    window_clear("clock")
+    window_line("clock", "押された回数: " + CLOCK[0])
+    window_line("clock", "台帳の事実: " + len(tuplespace) + " 件")
+    return CLOCK[0]
+}
+
+@reviser : grammar {
+    rule "clock-tick" stmt [ 'TICK' ] => clock_tick()
+}

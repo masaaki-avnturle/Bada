@@ -1,0 +1,7 @@
+{
+  "name": "橋通信アプリ",
+  "host": "link.or.jp",
+  "home": "/",
+  "pages": { "/": "home.zone", "/bridge": "bridge.zone", "/send": "send.zone", "/attack": "attack.zone" },
+  "extensions": ["window.ext.bada", "notify.ext.bada"]
+}

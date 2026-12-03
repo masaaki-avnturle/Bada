@@ -1,0 +1,11 @@
+# send_text.bada -- 比べるために、同じ思考を文字で送る
+mostik_secret(A, secret)
+k := mostik_say(A)                  # A が観測して単語にする (位相はここで消える)
+zone_publish(NET, BASE + "/word", mostik_word(k))
+r := mz_fetch(NET, BASE + "/word")
+mostik_hear(B, k)                   # B が単語を埋め込み直す
+mostik_head(B)
+got := mostik_measure(B)
+print("A が送った文字:", r[1], " B の読み出し", got, " 秘密", secret)
+if (got == secret) { print("一致 (偶然。当て推量は 8 回に 1 回当たる)") }
+else { print("不一致: 文字にした時点で位相が失われています") }

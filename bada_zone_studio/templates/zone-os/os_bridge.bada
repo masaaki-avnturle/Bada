@@ -1,0 +1,15 @@
+# os_bridge.bada -- 橋を架け、考えかけの思考を zone:// で送る
+BASE := "zone://os.or.jp/wave"
+A := mostik_machine(3, 11)
+B := mostik_machine(3, 22)
+W := mostik_bridge(3, 6)
+mz_offer(NET, BASE, A, 2026, 24)
+F := mz_build(NET, BASE, B, W, 2026, 24, 300)
+mostik_secret(A, secret)
+mz_send(NET, BASE, A)
+st := mz_recv(NET, BASE, B, W)
+mostik_head(B)
+got := mostik_measure(B)
+print("橋の忠実度", f5(F), " zone 状態", st)
+print("秘密", secret, "→ B の読み出し", got)
+if (got == secret) { NOTIFY "思考が届きました: " + got }

@@ -1,0 +1,7 @@
+{
+  "name": "新しいアプリ",
+  "host": "myapp.or.jp",
+  "home": "/",
+  "pages": { "/": "home.zone" },
+  "extensions": []
+}

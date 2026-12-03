@@ -1,0 +1,9 @@
+# system.bada -- システム: リングと台帳の状態
+window_open("system", "システム", 400, 300)
+window_clear("system")
+window_line("system", "リング (RING = " + RING + ")")
+for p in NET {
+    window_line("system", "  ノード " + p[3] + "  " + p[0] + "  id " + p[1])
+}
+window_line("system", "Jones 鍵 (os.or.jp): " + jones_key(zone_diagram("os.or.jp")))
+window_line("system", "台帳: " + len(tuplespace) + " 件の事実 (追記のみ)")

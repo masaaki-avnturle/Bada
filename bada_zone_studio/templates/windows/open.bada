@@ -1,0 +1,16 @@
+# open.bada -- window 拡張でウィンドウを開く
+window_open("note", title, 360, 230)
+window_clear("note")
+window_line("note", "ウィンドウは Bada の関数ひとつで開きます。")
+window_line("note", "題名の帯をつかんで動かせます。× で閉じます。")
+
+# 拡張が足した文でも同じことが書ける
+WINDOW "bell" "ベル対"
+bell := qubit(2)
+bell := H(bell, 0)
+bell := CNOT(bell, 0, 1)
+p := Measure(bell)
+SAY "bell" "|00> " + f5(p[0]) + "   |11> " + f5(p[3])
+SAY "bell" "|01> " + f5(p[1]) + "   |10> " + f5(p[2]) + "  (禁制は厳密に 0)"
+
+NOTIFY "ウィンドウを 2 枚開きました"

@@ -1,0 +1,5 @@
+window_close("note")
+window_close("bell")
+window_close("page")
+window_close("clock")
+NOTIFY "閉じました"

@@ -1,0 +1,7 @@
+{
+  "name": "はじめての zone アプリ",
+  "host": "hello.or.jp",
+  "home": "/",
+  "pages": { "/": "home.zone", "/about": "about.zone" },
+  "extensions": []
+}
