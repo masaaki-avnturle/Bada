@@ -133,7 +133,7 @@ ok(d2.sha256 === d.sha256 && d.sha256 === E.hex(E.sha256(d.zip)), "同じ会議�
 ok(E.hex(E.sha256(K.zip(d.files))) === d.sha256, "受け取った側がファイルから作り直した ZIP も同じ");
 const v = L.verifyKit(d.files);
 ok(v.ok && v.certSeal && v.paperSeal && !v.changed.length && /一致。封印を確認/.test(L.kitNote(d.files)), "成果物の確認: 封印とハッシュが合う");
-ok(L.downloads(d).length === 5 && L.downloads(base).length === 0, "保存ボタンに足すもの 5 つ (Mostik だけの成果物には無い)");
+ok(L.downloads(d).length === 8 && L.downloads(d).slice(0, 3).every(x => /^📦 /.test(x[0]) && x[2] instanceof Uint8Array) && L.downloads(base).length === 0, "保存ボタンに足すもの 8 つ (うち 3 つはパッケージ) (Mostik だけの成果物には無い)");
 
 console.log("いろいろな型のアプリ: 型の選び方と、アプリの計算の検算 (4 者)");
 {
@@ -174,6 +174,49 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
   ok(!made[0].files["index.html"].includes("正しい? "), "見本の問題は、学習の型のアプリにだけ入る");
   const mp = L.plugins().filter(p => p.id === "mostik")[0], kindsText = mp.onCommand("型", { meeting: hold("予約アプリ") });
   ok(Kinds.LIST.every(k => kindsText.includes("● " + k.name + " — ")) && /13 種類/.test(kindsText), "/mostik 型: 13 種類の型と手がかりの言葉が出る");
+}
+
+console.log("パッケージ: アプリの中で作る APK・EXE・deb");
+{
+  const P = require("../src/packager.js"), cp = require("child_process"), os = require("os"), tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mostik-pk-"));
+  const pk = d.packages, html = d.files["index.html"], bytes = Buffer.from(html, "utf8"), by = k => pk.files.filter(f => f.kind === k)[0];
+  const has = (hay, needle) => Buffer.from(hay).indexOf(Buffer.from(needle)) >= 0;
+  ok(pk && pk.id === "bada-booking" && pk.android_id === "io.github.badamostik.booking" && /予約/.test(pk.title) && pk.files.map(f => f.name).join() === "bada-booking.apk,bada-booking.exe,bada-booking_1.0.0_all.deb", "成果物に 3 つのパッケージが付く (名前は型から)", pk && pk.files.map(f => f.name).join());
+  const again = P.build(html);
+  ok(again.files.every((f, i) => Buffer.from(f.bytes).equals(Buffer.from(pk.files[i].bytes))) && L.packages(JSON.parse(JSON.stringify(d.files))).files.every((f, i) => Buffer.from(f.bytes).equals(Buffer.from(pk.files[i].bytes))), "同じアプリ本体からは、同じバイト列になる (受け取った成果物からも作り直せる)");
+  const certP = JSON.parse(d.files["audit/certificate.json"]).packages;
+  ok(certP.length === 3 && certP.every((c, i) => c.file === pk.files[i].name && c.bytes === pk.files[i].bytes.length && c.sha256 === E.hex(E.sha256(pk.files[i].bytes))) && /パッケージ: アプリの中で、`bada-booking\.apk`/.test(d.files["paper/paper.md"]), "証明書に各パッケージの SHA-256 が入り、論文にも書かれる");
+  // APK
+  const apk = Buffer.from(by("apk").bytes), eo = apk.length - 22, cdSize = apk.readUInt32LE(eo + 12), cdOff = apk.readUInt32LE(eo + 16);
+  ok(apk.readUInt32LE(0) === 0x04034b50 && apk.readUInt32LE(eo) === 0x06054b50 && apk.readUInt16LE(eo + 10) === 3 && cdOff + cdSize === eo && apk.slice(cdOff - 16, cdOff).toString() === "APK Sig Block 42", "APK: ZIP の形で、目録の直前に署名のブロックがある");
+  ok(has(apk, bytes) && has(apk, Buffer.from("io.github.badamostik.booking", "utf16le")) && has(apk, Buffer.from(pk.title, "utf16le")) && has(apk, Buffer.from("io.github.badamostik.shell.Main", "utf16le")) && has(apk, P.shell().dex), "APK: アプリ本体・ID・名前・土台の classes.dex が入っている");
+  { let o = 0, aligned = true; for (let i = 0; i < 3; i++) { const n = apk.readUInt16LE(o + 26), x = apk.readUInt16LE(o + 28), size = apk.readUInt32LE(o + 18), start = o + 30 + n + x; if (start % 4) aligned = false; if (P.crc32(apk.slice(start, start + size)) !== apk.readUInt32LE(o + 14)) aligned = false; o = start + size; }
+    ok(aligned, "APK: 3 つのファイルは 4 バイトの境界にそろい、CRC が合う"); }
+  const m = P.manifest("io.example.app", "名前"), mb = Buffer.from(m);
+  ok(mb.readUInt16LE(0) === 3 && mb.readUInt32LE(4) === mb.length && mb.readUInt16LE(8) === 1 && has(mb, Buffer.from([0x1b, 0x02, 0x01, 0x01, 0x1c, 0x02, 0x01, 0x01])), "AndroidManifest.xml: 二進の XML の形 (全体の長さ、文字列の表、属性の番号の表)");
+  const pyOk = f => cp.spawnSync("python3", [path.join(__dirname, "verify-apk.py"), f], { encoding: "utf8" });
+  const apkFile = path.join(tmp, "a.apk"), badFile = path.join(tmp, "bad.apk"); fs.writeFileSync(apkFile, apk);
+  { const bad = Buffer.from(apk); bad[bad.indexOf(Buffer.from("<title>")) + 8] ^= 1; fs.writeFileSync(badFile, bad); }
+  const v1 = pyOk(apkFile), v2 = pyOk(badFile), havePy = cp.spawnSync("python3", ["-c", "import cryptography"]).status === 0;
+  if (havePy) ok(v1.status === 0 && /v2 の署名は正しい/.test(v1.stdout) && v2.status === 1 && /ハッシュが合わない/.test(v2.stdout), "APK: 別の実装 (verify-apk.py) で v2 の署名が検証でき、1 ビット変えると合わなくなる", v1.stdout + v2.stdout);
+  else console.log("  - (python3 の cryptography が無いので、署名の別実装での検証は省略)");
+  ok((() => { try { const sg = P.rsaSign(new Uint8Array([1, 2, 3]), P.shell().signer); return sg.length === 256; } catch (e) { return false; } })(), "RSA の署名は、公開鍵で検算してから返す (2048 ビット)");
+  // EXE
+  const exe = Buffer.from(by("exe").bytes), stub = Buffer.from(P.shell().stub), hl = exe.readUInt32LE(exe.length - 16), nl = exe.readUInt32LE(exe.length - 12);
+  ok(exe.slice(0, 2).toString() === "MZ" && exe.slice(0, stub.length).equals(stub) && exe.slice(-8).toString() === "BADAAPP1" && hl === bytes.length && exe.slice(stub.length, stub.length + hl).equals(bytes) && exe.slice(stub.length + hl, stub.length + hl + nl).toString() === "bada-booking" && exe.length === stub.length + hl + nl + 16, "EXE: 土台の実行ファイルの後ろに、アプリ本体と名前が付いている");
+  ok(stub.readUInt32LE(stub.readUInt32LE(0x3c)) === 0x4550 && stub.readUInt16LE(stub.readUInt32LE(0x3c) + 4) === 0x14c && stub.length < 16384, "EXE の土台は 32 ビットの Windows の実行ファイル (" + stub.length + " バイト)");
+  // deb
+  const deb = Buffer.from(by("deb").bytes), debFile = path.join(tmp, by("deb").name); fs.writeFileSync(debFile, deb);
+  ok(deb.slice(0, 8).toString() === "!<arch>\n" && deb.slice(8, 21).toString() === "debian-binary" && has(deb, "control.tar.gz") && has(deb, "data.tar.gz") && has(deb, bytes), "deb: ar の形で、debian-binary・control・data が並ぶ");
+  if (cp.spawnSync("dpkg-deb", ["--version"]).status === 0) {
+    const f = k => cp.spawnSync("dpkg-deb", ["-f", debFile, k], { encoding: "utf8" }).stdout.trim(), list = cp.spawnSync("dpkg-deb", ["-c", debFile], { encoding: "utf8" }).stdout;
+    const ex = path.join(tmp, "x"); cp.spawnSync("dpkg-deb", ["-x", debFile, ex]);
+    ok(f("Package") === "bada-booking" && f("Version") === "1.0.0" && f("Architecture") === "all" && f("Depends") === "xdg-utils" && /-rwxr-xr-x root\/root .* \.\/usr\/bin\/bada-booking\n/.test(list) && fs.readFileSync(path.join(ex, "usr/share/bada-booking/index.html"), "utf8") === html
+      && /Exec=xdg-open \/usr\/share\/bada-booking\/index\.html/.test(fs.readFileSync(path.join(ex, "usr/share/applications/bada-booking.desktop"), "utf8")), "deb: dpkg-deb が読めて、取り出したアプリ本体が同じ。メニューの項目と起動のコマンドが入る");
+  } else console.log("  - (dpkg-deb が無いので、deb を読む確認は省略)");
+  ok(P.identify("<title>a &amp; b</title>").title === "a & b" && P.identify("<html>").id === "bada-app" && P.identify('x"kind":"ledger"').android_id === "io.github.badamostik.ledger", "名前と ID は、題名と型から決める (型が無ければ bada-app)");
+  const other = L.deliverables(hold("家計簿アプリを作りたい"), null, { checkScript }).packages;
+  ok(other.id === "bada-ledger" && !Buffer.from(other.files[0].bytes).equals(apk), "別の企画からは、別の ID のパッケージになる");
 }
 
 console.log("成果物の改変に気づく");

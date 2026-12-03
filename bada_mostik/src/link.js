@@ -32,8 +32,8 @@
   var B = req("BadaEngine", "../../bada_claude/src/engine.js"), Lab = req("BadaLab", "../../bada_claude/src/lab.js");
   var K = req("BadaMostik", "../../bada_meeting/src/mostik.js");
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
-  var Kinds = req("BadaMostikKinds", "./kinds.js");
-  var VERSION = "2.0.0", BRAID = [1, 1, 1];
+  var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js");
+  var VERSION = "2.1.0", BRAID = [1, 1, 1];
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)
   var PLATFORM_STEP = "0.35", PHASES = [["要件定義", "0.15"], ["設計", "0.15"], ["実装", "1"], ["試験", "0.25"], ["公開準備", "0.05"]];
 
@@ -376,6 +376,7 @@
     var md = ["## 8. 製作・検算・封印 (BadaGPT・BadaClaude・未知事前エンジン)", "", "企画が決まったあと、Mostik (橋) につないだローカルのエンジンが製作と検算を受け持った。", "",
       "- アプリ本体: " + made,
       "- ビルド一式 (Android の APK・Windows の EXE・Ubuntu の AppImage / deb): " + (g9 ? (g9.ok ? "BadaGPT が検査した。" + g9.detail + "。" : "BadaGPT の検査で不一致: " + g9.detail + "。") : "検査していない。") + "実際のパッケージは、この一式を GitHub Actions に通すと出来る。",
+      "- パッケージ: " + (rep.packages && rep.packages.length ? "アプリの中で、" + rep.packages.map(function (p) { return "`" + p.file + "` (" + p.bytes + " バイト)"; }).join("、") + " を作った。APK は公開の鍵で署名したもの、EXE と deb は既定のブラウザで開くものである。SHA-256 は証明書にある。" : "作れなかった。"),
       "- アプリの計算: " + (rep.logic ? logicLine(rep.logic) + "。" : "検算していない (アプリ本体に計算の印が無い)。"),
       "- BadaGPT (厳密な有理数): 検算 " + (rep.checks.length - rep.failed) + " / " + rep.checks.length + " 項目が一致。" + (rep.failed ? "不一致: " + rep.checks.filter(function (x) { return !x.ok; }).map(function (x) { return x.title; }).join("、") + "。" : ""),
       "- BadaClaude (Bada での再計算): " + (rep.claude.ok ? "実装 " + rep.claude.values.impl + " 人週、合計 " + rep.claude.values.person_weeks + " 人週、期間 " + rep.claude.values.calendar_weeks + " 週間。" : "実行できなかった。"),
@@ -386,6 +387,41 @@
     var tex = ["\\section{製作・検算・封印}", "アプリ本体の作成元は " + String(rep.source).replace(/([#$%&_{}])/g, "\\$1") + " である。Android (APK)・Windows (EXE)・Ubuntu (AppImage / deb) のビルド一式は BadaGPT が検査した。実際のパッケージは、この一式を GitHub Actions に通すと出来る。", "BadaGPT (厳密な有理数) による検算は " + (rep.checks.length - rep.failed) + " / " + rep.checks.length + " 項目が一致した。",
       "BadaClaude が Bada のプログラムで計算し直した値は、公表値と" + (rep.agree ? "合う" : "合わないものがある") + "。未知事前エンジンは、厳密値を命題にした " + rep.prior.claims.length + " 件のうち " + rep.prior.claims.filter(function (p) { return p.status === "proved"; }).length + " 件を証明した。確かめたのは数値のつじつまであり、見積りそのものの妥当性ではない。"].join("\n");
     return { md: md, tex: tex };
+  }
+
+  // Android のアプリ (Cordova) の中では cordova.js を読み込む (保存にファイルのプラグインを使うため)。ブラウザと Electron では何もしない
+  if (typeof document !== "undefined" && typeof location !== "undefined" && document.readyState === "loading" && /^file:\/\/\/android_asset\/|^https:\/\/localhost\//.test(location.href))
+    document.write('<scr' + 'ipt src="cordova.js"></scr' + 'ipt>');
+
+  /* ───────────── パッケージ (アプリの中で作る APK・EXE・deb) ───────────── */
+  // アプリ本体から、入れて使えるパッケージを作る (src/packager.js)。受け取った成果物でも、同じ HTML からは同じものが出来る。作れなければ null
+  var pkCache = { html: null, value: null };
+  function packages(files) {
+    var html = files && files["index.html"]; if (typeof html !== "string") return null;
+    if (pkCache.html === html) return pkCache.value;
+    var v = null; try { v = Pk.build(html); } catch (e) { v = null; }
+    pkCache = { html: html, value: v };
+    return v;
+  }
+  function packageList(pk) { return pk ? pk.files.map(function (f) { return { file: f.name, kind: f.kind, bytes: f.bytes.length, sha256: E.hex(E.sha256(f.bytes)), note: f.note }; }) : []; }
+  // 保存する。ブラウザと Electron ではふつうの保存。Android のアプリ (Cordova) では、ファイルのプラグインで端末に書き込む。done(伝えること) を呼ぶ
+  function save(name, data, type, done) {
+    done = done || function () { };
+    var blob = new Blob([data], { type: type }), c = global.cordova, viaLink = function () {
+      var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      done(c ? "この Android のアプリでは、保存できないことがあります。ブラウザ版 (index.html) を使ってください。" : "");
+    };
+    if (!c || !c.file || typeof global.resolveLocalFileSystemURL !== "function") return viaLink();
+    var dirs = [c.file.externalRootDirectory ? c.file.externalRootDirectory + "Download/" : null, c.file.externalDataDirectory, c.file.dataDirectory].filter(Boolean), i = 0;
+    (function next() {
+      if (i >= dirs.length) return viaLink();
+      var dir = dirs[i++];
+      global.resolveLocalFileSystemURL(dir, function (de) {
+        de.getFile(name, { create: true, exclusive: false }, function (fe) {
+          fe.createWriter(function (w) { w.onwriteend = function () { done("保存しました: " + decodeURI(dir.replace(/^file:\/\//, "")) + name); }; w.onerror = next; w.write(blob); }, next);
+        }, next);
+      }, next);
+    })();
   }
 
   /* ───────────── 成果物 ───────────── */
@@ -400,6 +436,7 @@
     var d = K.deliverables(meeting, appSource); if (!d) return null;
     var files = d.files, rep = crossCheck(meeting, files["index.html"], checkScript, files, made && made.ok ? made.kind.id : null);
     rep.made = made; rep.source = d.source;
+    var pk = packages(files); rep.packages = packageList(pk);
     var sec = paperSection(rep);
     if (made && made.ok) files["audit/maker.bada"] = made.program;
     files["paper/paper.md"] += "\n" + sec.md;
@@ -416,11 +453,11 @@
       verdict: rep.ok ? "consistent" : "inconsistent", checks: rep.checks.map(function (c) { return { id: c.id, title: c.title, ok: c.ok }; }),
       recomputed_in_bada: rep.claude.ok ? rep.claude.values : null, three_way_agreement: rep.agree,
       unknown_prior: rep.prior.claims.map(function (p) { return { id: p.id, claim: p.claim, status: p.status }; }),
-      paper_seal: paperSeal, paper_seal_checked_by_badaclaude: claudeCheckSeal(files["paper/paper.md"], paperSeal), files: hashes,
+      packages: rep.packages, paper_seal: paperSeal, paper_seal_checked_by_badaclaude: claudeCheckSeal(files["paper/paper.md"], paperSeal), files: hashes,
       note: "確かめたのは数値のつじつまである。封印は改変に気づくためのもので、秘密を守るものではない。" });
     files["audit/certificate.json"] = JSON.stringify(cert, null, 2) + "\n";
     var z = K.zip(files);
-    return { plan: d.plan, name: d.name, source: d.source, files: files, zip: z, sha256: E.hex(E.sha256(z)), audit: rep, certificate: cert };
+    return { plan: d.plan, name: d.name, source: d.source, files: files, packages: pk, zip: z, sha256: E.hex(E.sha256(z)), audit: rep, certificate: cert };
   }
   // 受け取った成果物 (files) を確かめる: 証明書の封印 (BadaGPT)・論文の封印 (BadaClaude)・各ファイルのハッシュ
   function verifyKit(files) {
@@ -445,7 +482,8 @@
   }
   // 成果物の保存ボタンに足すもの: [表示名, ファイル名, 中身, 種類]
   function downloads(d) {
-    var f = d && d.files || {}, out = [];
+    var f = d && d.files || {}, out = [], pk = f["audit/certificate.json"] ? (d.packages || packages(f)) : null;
+    if (pk) pk.files.forEach(function (p) { out.push(["📦 " + p.label, p.name, p.bytes, p.type]); });
     if (f["audit/audit.md"]) out.push(["検算の報告 (Markdown)", d.name + "-audit.md", f["audit/audit.md"], "text/markdown;charset=utf-8"]);
     if (f["audit/estimate.bada"]) out.push(["再計算 (Bada)", d.name + "-estimate.bada", f["audit/estimate.bada"], "text/plain;charset=utf-8"]);
     if (f["audit/logic.bada"]) out.push(["アプリの検算 (Bada)", d.name + "-logic.bada", f["audit/logic.bada"], "text/plain;charset=utf-8"]);
@@ -569,7 +607,7 @@
     ];
   }
 
-  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, claudeMake: claudeMake, chooseKind: chooseKind, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
+  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
     priorClaims: priorClaims, priorJudge: priorJudge, sealText: sealText, sealCert: sealCert, claudeCheckSeal: claudeCheckSeal, crossCheck: crossCheck, summary: summary, auditMd: auditMd, deliverables: deliverables, verifyKit: verifyKit, kitNote: kitNote,
     downloads: downloads, askGpt: askGpt, askClaude: askClaude, bootClaude: bootClaude, plugins: plugins };
   if (typeof module !== "undefined" && module.exports) module.exports = global.BadaMostikLink;

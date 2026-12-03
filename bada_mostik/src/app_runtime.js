@@ -57,6 +57,8 @@ $("start").addEventListener("change", function () { state.start = $("start").val
 /* 書き出しと読み込み (この端末の中だけ。通信しない) */
 $("dump").addEventListener("click", function () { $("io").value = JSON.stringify({ app: PLAN.title, kind: PLAN.kind, saved: state }, null, 2); $("iomsg").textContent = "下の欄に書き出しました。"; });
 $("savefile").addEventListener("click", function () {
+  // BadaMostik が作った APK の中では、ほかのアプリに渡す (共有)。それ以外ではファイルに保存する
+  if (window.BadaShell && BadaShell.share) { BadaShell.share(PLAN.title, JSON.stringify({ app: PLAN.title, kind: PLAN.kind, saved: state }, null, 2)); return; }
   var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: PLAN.title, kind: PLAN.kind, saved: state }, null, 2)], { type: "application/json" }));
   a.download = KEY.replace(/[^a-z0-9-]/g, "-") + ".json"; document.body.appendChild(a); a.click(); a.remove();
 });

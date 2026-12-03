@@ -32,6 +32,10 @@ const linkLibs = [gpt("chat.js"), "window.BadaEngine = (function () {\n" + claud
   "var BADA_MOSTIK_MAKER = " + lit({ bada: fs.readFileSync(path.join(root, "src", "maker.bada"), "utf8"), js: fs.readFileSync(path.join(root, "src", "app_runtime.js"), "utf8"), css: fs.readFileSync(path.join(root, "src", "app_runtime.css"), "utf8"),
     kinds: Object.fromEntries(fs.readdirSync(path.join(root, "src", "kinds")).filter(f => f.endsWith(".js")).sort().map(f => [f.slice(0, -3), fs.readFileSync(path.join(root, "src", "kinds", f), "utf8")])) }) + ";",
   fs.readFileSync(path.join(root, "src", "kinds.js"), "utf8"),
+  // アプリの中で APK・EXE・deb を作るための土台 (前もって作ってある classes.dex と stub.exe、公開の署名の鍵) と、組み立ての部品
+  "var BADA_MOSTIK_SHELL = " + lit({ dex: fs.readFileSync(path.join(root, "shell", "android", "classes.dex")).toString("base64"), stub: fs.readFileSync(path.join(root, "shell", "windows", "stub.exe")).toString("base64"),
+    signer: JSON.parse(fs.readFileSync(path.join(root, "shell", "android", "signer.json"), "utf8")) }) + ";",
+  fs.readFileSync(path.join(root, "src", "packager.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "link.js"), "utf8")];
 const libs = meetingLibs.concat(linkLibs).join("\n");
 if (/<\/script/i.test(libs)) throw new Error("libs must not contain </script");
@@ -47,6 +51,11 @@ const PATCHES = [
   // 製作: Mostik の成果物を、BadaGPT の検算と BadaClaude の再計算・封印の確認に通す
   ["setDelivery(BadaMostik.deliverables(meeting, app));", "setDelivery(BadaMostikLink.deliverables(meeting, app, { checkScript: checkScript }));", 1],
   // 成果物の表示: 封印とハッシュを確かめた結果 (受け取った成果物でも同じ) と、保存ボタン
+  // 保存: パッケージ (バイト列) も保存できるように、接続層の save を通す。Android のアプリでは端末に書き込み、場所を表示する
+  ['var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type: type })); a.download = name; document.body.appendChild(a); a.click(); a.remove();',
+   'BadaMostikLink.save(name, data, type, function (msg) { if (msg) $("delivinfo").textContent = msg; });', 1],
+  ["ビルド一式を GitHub のリポジトリに置いて Actions を実行すると、APK・EXE・AppImage / deb ができます。",
+   "下の 📦 のボタンで、Android の APK・Windows の EXE・Ubuntu の deb をそのまま保存できます (このアプリの中で作ったもの。EXE と deb は既定のブラウザで開きます)。独自のウィンドウを持つ EXE・AppImage は、ビルド一式を GitHub Actions に通すと出来ます。", 1],
   ['ZIP の SHA-256: " + d.sha256.slice(0, 16) + "…";', 'ZIP の SHA-256: " + d.sha256.slice(0, 16) + "… " + BadaMostikLink.kitNote(d.files);', 1],
   ['["論文 (LaTeX)", d.name + "-paper.tex", d.files["paper/paper.tex"], "text/plain;charset=utf-8"]].forEach(',
    '["論文 (LaTeX)", d.name + "-paper.tex", d.files["paper/paper.tex"], "text/plain;charset=utf-8"]].concat(BadaMostikLink.downloads(d)).forEach(', 1],

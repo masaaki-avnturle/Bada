@@ -32,12 +32,18 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
   const info = await p.textContent("#delivinfo");
   ok(/検算 \(BadaGPT・BadaClaude・未知事前エンジン\): 一致。封印を確認/.test(info) && /鍵指紋 0661037b539b7507/.test(info), "成果物の欄に、検算と封印の確認が出る", info);
   const btns = await p.$$eval("#delivbtns button", bs => bs.map(b => b.textContent));
-  ok(btns.length === 9 && btns.some(t => /アプリの検算 \(Bada\)/.test(t)) && btns.some(t => /生成プログラム \(Bada\)/.test(t)) && btns.some(t => /検算の報告/.test(t)) && btns.some(t => /再計算 \(Bada\)/.test(t)) && btns.some(t => /証明書/.test(t)), "保存ボタンに 5 つ加わる", btns.join(" / "));
+  ok(btns.length === 12 && btns.filter(t => /📦/.test(t)).length === 3 && btns.some(t => /アプリの検算 \(Bada\)/.test(t)) && btns.some(t => /生成プログラム \(Bada\)/.test(t)) && btns.some(t => /検算の報告/.test(t)) && btns.some(t => /再計算 \(Bada\)/.test(t)) && btns.some(t => /証明書/.test(t)), "保存ボタンに 8 つ加わる (うち 3 つは 📦 パッケージ)", btns.join(" / "));
   const kit = await p.evaluate(() => { const d = BadaMostikApp.delivery(); return { sha: d.sha256, names: Object.keys(d.files).sort(), verify: BadaMostikLink.verifyKit(d.files), cert: JSON.parse(d.files["audit/certificate.json"]), app: d.files["index.html"] }; });
   ok(kit.verify.ok && kit.cert.verdict === "consistent" && kit.cert.checks.length === 10 && kit.cert.app_kind.id === "booking" && kit.cert.app_logic.ok && /^BadaClaude/.test(kit.cert.app_made_by) && kit.cert.unknown_prior.every(x => x.status === "proved") && kit.names.includes("audit/estimate.bada"), "成果物: 証明書は 10 項目とも一致、封印とハッシュが合う。アプリ本体は BadaClaude が作った「予約」の型");
   ok(/作成元: BadaClaude \(Bada の生成プログラム/.test(info) || /BadaClaude \(Bada の生成プログラム/.test(info), "成果物の欄に、アプリ本体の作成元 (BadaClaude) が出る", info);
   const dl = p.waitForEvent("download"); await p.click("#delivbtns button:has-text('検算の報告')"); const file = await dl;
   ok(file.suggestedFilename() === "bada-booking-audit.md" && /BadaClaude \(Bada で再計算\)/.test(fs.readFileSync(await file.path(), "utf8")), "検算の報告を保存できる");
+  const Pk = require("../src/packager.js"), want = Pk.build(kit.app);
+  for (const [label, i] of [["Android の APK", 0], ["Windows の EXE", 1], ["Ubuntu の deb", 2]]) {
+    const w = p.waitForEvent("download"); await p.click("#delivbtns button:has-text('" + label + "')"); const f = await w, got = fs.readFileSync(await f.path());
+    ok(f.suggestedFilename() === want.files[i].name && got.equals(Buffer.from(want.files[i].bytes)), "📦 " + label + " を保存できる (" + got.length + " バイト。Node で作ったものと同じ)", f.suggestedFilename() + " " + got.length);
+  }
+  ok(/📦 のボタンで、Android の APK・Windows の EXE・Ubuntu の deb をそのまま保存できます/.test(info), "成果物の欄に、パッケージを保存できることが書いてある");
   if (shots) await p.screenshot({ path: path.join(shots, "mostik-1-delivered.png") });
 
   console.log("相談: /mostik・/gpt・/claude");

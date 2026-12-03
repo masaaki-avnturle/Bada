@@ -4,6 +4,10 @@ name: BadaMostik produce (企画 → APK + EXE + Ubuntu + 論文)
 #   - BadaClaude が Bada の生成プログラム (bada_mostik/src/maker.bada) でアプリ本体を作り
 #   - BadaGPT がビルド一式を検査して、見積りを検算し、証明書を封印し
 #   - 論文 (Markdown / LaTeX) を付けます。
+# アプリの中で作るのと同じパッケージ (APK・EXE・deb。packages/ に出る) は、verify-packages で実際に入れて確かめます:
+#   - APK: apksigner で署名を検証し、Android のエミュレーターに入れて起動する
+#   - deb: apt で入れて、ファイルとメニューの項目を確かめる
+#   - EXE: Windows で実行して、アプリ本体が取り出されることを確かめる
 # そのあと、その成果物から実際に
 #   - Android 向け APK (デバッグ署名)
 #   - Windows 向け EXE (NSIS インストーラ + ポータブル。コード署名なし)
@@ -25,6 +29,8 @@ on:
       - '.github/workflows/badamostik-produce.yml'
       - 'bada_mostik/src/**'
       - 'bada_mostik/tools/make-kit.js'
+      - 'bada_mostik/tools/emulator-check.sh'
+      - 'bada_mostik/shell/**'
 
 permissions:
   contents: read
@@ -50,6 +56,12 @@ jobs:
           name: produced-kit
           path: ${{ runner.temp }}/kit
           include-hidden-files: true
+      - name: Upload the packages made in-app (APK / EXE / deb)
+        uses: actions/upload-artifact@v4
+        with:
+          name: produced-packages
+          path: ${{ runner.temp }}/kit/packages
+          if-no-files-found: error
       - name: Upload the paper
         uses: actions/upload-artifact@v4
         with:
@@ -154,3 +166,80 @@ jobs:
             app/electron/dist/*.AppImage
             app/electron/dist/*.deb
           if-no-files-found: error
+
+  # アプリの中で作ったパッケージを、実際に入れて確かめる
+  verify-deb-and-signature:
+    runs-on: ubuntu-latest
+    needs: produce
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: produced-packages
+          path: packages
+      - name: APK signature (apksigner from the Android SDK, and the independent verifier)
+        run: |
+          set -e
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --verbose --print-certs --min-sdk-version 24 packages/*.apk
+          "$BT/aapt2" dump badging packages/*.apk | head -20
+          pip install --quiet cryptography
+          python3 bada_mostik/tools/verify-apk.py packages/*.apk
+      - name: Install the deb with apt, check the files, remove it
+        run: |
+          set -e
+          ID=$(sed -n 1p packages/ids.txt)
+          sudo apt-get update -qq
+          sudo apt-get install -y ./packages/*.deb desktop-file-utils
+          dpkg -s "$ID" | grep -q "Status: install ok installed"
+          test -x "/usr/bin/$ID"
+          grep -q "<!doctype html>" "/usr/share/$ID/index.html"
+          desktop-file-validate "/usr/share/applications/$ID.desktop"
+          sudo apt-get remove -y "$ID"
+          test ! -e "/usr/share/$ID/index.html"
+
+  verify-apk-on-emulator:
+    runs-on: ubuntu-latest
+    needs: produce
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: produced-packages
+          path: packages
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and launch the APK on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: sh bada_mostik/tools/emulator-check.sh packages/*.apk "$(sed -n 2p packages/ids.txt)" emulator-screen.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-screen
+          path: emulator-screen.png
+          if-no-files-found: ignore
+
+  verify-exe-on-windows:
+    runs-on: windows-latest
+    needs: produce
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: produced-kit
+          path: kit
+      - name: Run the EXE (without opening a browser) and compare the extracted app
+        shell: bash
+        run: |
+          set -e
+          ID=$(sed -n 1p kit/packages/ids.txt)
+          BADA_NO_OPEN=1 "./kit/packages/$ID.exe"
+          cmp "$LOCALAPPDATA/BadaApps/$ID/index.html" kit/index.html
+          echo "EXE は動き、取り出したアプリ本体は同じ: $ID"

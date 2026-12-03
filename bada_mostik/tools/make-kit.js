@@ -14,6 +14,8 @@ const d = L.deliverables(mt, null, { checkScript: src => { try { new vm.Script(s
 if (!d) { console.error("会議が決定に至りませんでした"); process.exit(1); }
 for (const [name, text] of Object.entries(d.files)) { const p = path.join(out, name); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); }
 fs.writeFileSync(path.join(out, d.name + "-kit.zip"), d.zip);
+// アプリの中で作るのと同じパッケージ (APK・EXE・deb) を packages/ に書き出す
+if (d.packages) { fs.mkdirSync(path.join(out, "packages"), { recursive: true }); for (const f of d.packages.files) { fs.writeFileSync(path.join(out, "packages", f.name), f.bytes); console.log(`packages/${f.name}: ${f.bytes.length} bytes — ${f.note}`); } fs.writeFileSync(path.join(out, "packages", "ids.txt"), d.packages.id + "\n" + d.packages.android_id + "\n"); }
 console.log(`${d.name}: ${Object.keys(d.files).length} files, zip ${d.zip.length} bytes, sha256 ${d.sha256}`);
 console.log("アプリ本体: " + d.source);
 console.log(L.summary(d.audit));
