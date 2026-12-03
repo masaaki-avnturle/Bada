@@ -159,7 +159,7 @@ BadaGPT が出した厳密値を、「式 = 値」の命題 (有理数の恒等�
 
 ブラウザ版は [`index.html`](index.html) を保存して、ダブルクリックで開きます。APK はデバッグ署名、EXE はコード署名なしです。
 
-ビルドは [`badamostik-app-build.yml`](../.github/workflows/badamostik-app-build.yml) が、`bada_mostik/` と 3 つのアプリの `src/` への push、`badamostik-v*` タグ、手動実行で行います。**このワークフローは、まだ一度も実行していません** (APK・EXE・AppImage / deb が実際にできるかは未確認です。設定は思念会議のワークフローと同じ手順です)。
+ビルドは [`badamostik-app-build.yml`](../.github/workflows/badamostik-app-build.yml) が、`bada_mostik/` と 3 つのアプリの `src/` への push、`badamostik-v*` タグ、手動実行で行います。このワークフローは実行して、4 つのジョブがすべて成功することを確かめました (APK・EXE・AppImage / deb が出来ます)。実機での起動は確かめていません。
 
 ## 🏭 企画からパッケージまで (GitHub Actions)
 
@@ -178,7 +178,7 @@ BadaGPT が出した厳密値を、「式 = 値」の命題 (有理数の恒等�
 
 アプリの画面から作った ZIP を使う場合は、ZIP を展開して自分のリポジトリに push すると、中の `.github/workflows/build.yml` が同じ 3 つをビルドします。
 
-**確かめたこと / 確かめていないこと**: 作ったビルド一式から、開発環境 (Linux) で `npm install` と `npm run dist:linux` を実行し、AppImage (約 107 MB) と deb (約 74 MB) が出来ることを確かめました。**このワークフロー自体は、まだ一度も実行していません。** APK と Windows の EXE のビルド、出来たパッケージの実機での起動は未確認です (手順は思念会議の成果物のワークフローと同じです)。
+**確かめたこと / 確かめていないこと**: 作ったビルド一式から、開発環境 (Linux) で `npm install` と `npm run dist:linux` を実行し、AppImage (約 107 MB) と deb (約 74 MB) が出来ることを確かめました。このワークフローを既定の議題 (予約アプリ) で実行し、4 つのジョブがすべて成功して、APK (約 2.9 MB)・EXE (2 つで約 156 MB)・AppImage / deb が出来ることを確かめました。**出来たパッケージを Android・Windows の実機で起動することは、確かめていません。** 手動実行 (Run workflow) は、このファイルが既定のブランチに入ってから使えます。それまでは、このファイルや `bada_mostik/src/` への push で、既定の議題で実行されます。
 
 ## 🧪 テストとビルド
 
