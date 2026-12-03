@@ -59,7 +59,7 @@ zip kikaku/dokusho                                 # 一式を zip で保存
 | できるファイル | 中身 |
 |:---|:---|
 | `www/index.html` | アプリ本体。一枚の HTML で、通信しない |
-| `config.xml` | **Android の APK** を作る設定(Cordova) |
+| `cordova/config.xml` | **Android の APK** を作る設定(Cordova) |
 | `electron/` | **Windows の EXE**(インストーラ・ポータブル)と **Ubuntu の AppImage・deb** を作る設定(Electron) |
 | `.github/workflows/build.yml` | 上の三つを GitHub Actions で実際に作る |
 | `paper.md` `paper.tex` `paper.html` | **論文**(Markdown / LuaLaTeX / 印刷用 HTML) |

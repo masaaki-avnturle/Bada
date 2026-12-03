@@ -103,7 +103,7 @@ function ok(name, cond, detail){ if (cond){ pass++; console.log("  ✓ " + name)
   r = await w.run("bada-gpt make kikaku/dokusho");
   ok("bada-gpt make が通る (検査すべて合格)", r.st === 0 && /① トークン化/.test(r.out) && /⑤ 検証/.test(r.out), r.out);
   const D = "/home/bada/kikaku/dokusho/";
-  ok("一式が揃う (アプリ・APK 設定・Electron・workflow・論文 3 形式・README)", ["www/index.html", "config.xml", "electron/package.json", "electron/main.js", ".github/workflows/build.yml", "paper.md", "paper.tex", "paper.html", "README.md", "plan.md"].every((f) => w.fs.isFile(D + f)));
+  ok("一式が揃う (アプリ・APK 設定・Electron・workflow・論文 3 形式・README)", ["www/index.html", "cordova/config.xml", "electron/package.json", "electron/main.js", ".github/workflows/build.yml", "paper.md", "paper.tex", "paper.html", "README.md", "plan.md"].every((f) => w.fs.isFile(D + f)));
   const app = w.fs.read(D + "www/index.html");
   ok("直した項目がアプリに入る", /頁数/.test(app) && !/著者/.test(app));
   ok("アプリは一枚で完結し、スクリプトは構文として正しい", !/src=|https?:\/\//.test(app) && (function(){ try { new vm.Script(app.match(/<script>\n([\s\S]*)\n<\/script>/)[1]); return true; } catch (e){ return e.message; } })() === true);
@@ -111,7 +111,7 @@ function ok(name, cond, detail){ if (cond){ pass++; console.log("  ✓ " + name)
   ok("アプリの中核 (追加・検索・合計・CSV) が動く", (function(){ const c = {}; vm.createContext(c); vm.runInContext(app.match(/(function recBlank[\s\S]*?)\nvar KEY/)[1] + "\nvar cfg = " + app.match(/var CFG = (.*);/)[1] + "; var l = recAdd(cfg, [], { f1: 'A', f2: '120', f3: true }); l = recAdd(cfg, l, { f1: 'B', f2: '80' }); this.r = [l.length, recSum(l, 'f2'), recFilter(cfg, l, 'b').length, recCsv(cfg, l).split('\\n').length];", c); return c.r.join(","); })() === "2,200,1,4");
   const pkg = JSON.parse(w.fs.read(D + "electron/package.json"));
   ok("Electron: EXE (nsis + portable) と AppImage・deb を作る設定", pkg.build.win.target.join() === "nsis,portable" && pkg.build.linux.target.join() === "AppImage,deb" && pkg.build.extraResources[0].from === "../www" && pkg.author === "山田 太郎", pkg.build);
-  ok("Cordova: config.xml に id・版・content", /id="io\.github\.kikaku\.dokusho"/.test(w.fs.read(D + "config.xml")) && /<content src="index.html"/.test(w.fs.read(D + "config.xml")));
+  ok("Cordova: config.xml に id・版・content", /id="io\.github\.kikaku\.dokusho"/.test(w.fs.read(D + "cordova/config.xml")) && /<content src="index.html"/.test(w.fs.read(D + "cordova/config.xml")));
   const wf = w.fs.read(D + ".github/workflows/build.yml");
   ok("workflow: APK・EXE・Ubuntu の三つのジョブ", /android-apk:/.test(wf) && /windows-exe:/.test(wf) && /ubuntu-app:/.test(wf) && /cordova build android/.test(wf) && /npm run dist:linux/.test(wf));
   const paper = w.fs.read(D + "paper.md");

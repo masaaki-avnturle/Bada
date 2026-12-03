@@ -171,7 +171,7 @@ async function shot(page, name){ if (SHOTS) await page.screenshot({ path: path.j
   const backToTerm = async () => { await page.locator(".w9-win .t-scr").last().click({ position: { x: 20, y: 10 } }); };
   await page.keyboard.type("clear; bada-gpt make 家計簿アプリ。項目: 日付:date, 品目, 金額:number"); await page.keyboard.press("Enter");
   await page.waitForFunction(() => document.querySelector(".w9-win.top .t-out").innerText.indexOf("zip ~/kikaku/kakeibo") >= 0, null, { timeout: 15000 });
-  ok("bada-gpt make が手順を開示して一式を書く", /⑤ 検証  \d+ \/ \d+ 項目に合格/.test(await topText(page)) && (await topText(page)).indexOf("config.xml (APK)") >= 0, (await topText(page)).slice(-400));
+  ok("bada-gpt make が手順を開示して一式を書く", /⑤ 検証  \d+ \/ \d+ 項目に合格/.test(await topText(page)) && (await topText(page)).indexOf("cordova/config.xml (APK)") >= 0, (await topText(page)).slice(-400));
   await shot(page, "kikaku-make");
   await page.keyboard.type("open kikaku/kakeibo"); await page.keyboard.press("Enter");
   const af = await frameOf("index.html");

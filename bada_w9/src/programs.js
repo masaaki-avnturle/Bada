@@ -168,7 +168,7 @@ function w9Programs(eng){
     r.steps.forEach(function(st){ ctx.out(dim(st[0] + "  " + String(st[1]).replace(/\n/g, "\n    ")) + "\n"); });
     var n = kkWrite(ctx, dir, r.files, paperOnly ? /^paper\./ : null);
     ctx.out(gold(plan.name) + " — " + n + " ファイルを " + short + " に書きました\n");
-    if (!paperOnly) ctx.out("  アプリ        open " + short + "/www/index.html\n  ビルド一式    config.xml (APK)  electron/ (EXE・AppImage・deb)  .github/workflows/build.yml\n");
+    if (!paperOnly) ctx.out("  アプリ        open " + short + "/www/index.html\n  ビルド一式    cordova/config.xml (APK)  electron/ (EXE・AppImage・deb)  .github/workflows/build.yml\n");
     ctx.out("  論文          open " + short + "/paper.html     (paper.md / paper.tex もあります)\n");
     if (!paperOnly) ctx.out("  一式を保存    zip " + short + "\n" + dim("  APK・EXE・Ubuntu アプリの実体は、この一式を GitHub に置くと Actions が作ります (" + short + "/README.md)。") + "\n");
     if (!plan.author) ctx.out(dim("  論文の著者が空欄です。plan.md の 作者: に書いて " + v.cmd + " paper " + short + " で作り直せます。") + "\n");

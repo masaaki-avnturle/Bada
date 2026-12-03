@@ -4,7 +4,7 @@
  *   企画文 ─ kkParse ─→ 企画 (plan) ─ kkPlanMd ─→ plan.md  (vim で直せる)
  *   plan.md ─ kkReadPlan ─→ 企画 ─ kkMake ─→ ファイル一式:
  *       www/index.html                 アプリ本体 (一枚の HTML、オフライン)
- *       config.xml                     Android APK (Cordova)
+ *       cordova/config.xml             Android APK (Cordova)
  *       electron/package.json, main.js Windows EXE / Ubuntu AppImage・deb (Electron)
  *       .github/workflows/build.yml    上の三つを GitHub Actions で実際に作る
  *       paper.md / paper.tex / paper.html   論文
@@ -249,7 +249,7 @@ function kkKit(plan){
   var id = plan.slug.replace(/[^a-z0-9]/g, ""), prod = "Kikaku" + id.charAt(0).toUpperCase() + id.slice(1), files = {};
   if (!/^[a-z]/.test(id)) id = "app" + id;
   var desc = (plan.name + " — " + (plan.purpose || "")).slice(0, 180);
-  files["config.xml"] = "<?xml version='1.0' encoding='utf-8'?>\n<widget id=\"io.github.kikaku." + id + "\" version=\"" + plan.version + "\" xmlns=\"http://www.w3.org/ns/widgets\">\n  <name>" + prod + "</name>\n  <description>" + kkEsc(desc) + "</description>\n  <content src=\"index.html\" />\n  <preference name=\"android-minSdkVersion\" value=\"24\" />\n  <preference name=\"Orientation\" value=\"default\" />\n  <platform name=\"android\">\n    <preference name=\"AndroidXEnabled\" value=\"true\" />\n  </platform>\n</widget>\n";
+  files["cordova/config.xml"] = "<?xml version='1.0' encoding='utf-8'?>\n<widget id=\"io.github.kikaku." + id + "\" version=\"" + plan.version + "\" xmlns=\"http://www.w3.org/ns/widgets\">\n  <name>" + prod + "</name>\n  <description>" + kkEsc(desc) + "</description>\n  <content src=\"index.html\" />\n  <preference name=\"android-minSdkVersion\" value=\"24\" />\n  <preference name=\"Orientation\" value=\"default\" />\n  <platform name=\"android\">\n    <preference name=\"AndroidXEnabled\" value=\"true\" />\n  </platform>\n</widget>\n";
   files["electron/package.json"] = JSON.stringify({ name: "kikaku-" + plan.slug, productName: prod, version: plan.version, description: desc, author: plan.author || "unknown", license: "MIT", main: "main.js",
     scripts: { start: "electron .", dist: "electron-builder --win --x64", "dist:linux": "electron-builder --linux --x64" },
     devDependencies: { electron: "^31.0.0", "electron-builder": "^24.13.3" },
@@ -265,7 +265,7 @@ function kkKit(plan){
     "      - uses: actions/setup-node@v4", "        with: { node-version: 20 }", "      - uses: android-actions/setup-android@v3", "        with: { packages: '' }",
     "      - name: Android SDK packages", "        run: |", "          yes | sdkmanager --licenses > /dev/null 2>&1 || true", "          sdkmanager \"platform-tools\" \"platforms;android-33\" \"build-tools;33.0.2\"",
     "      - name: Pin Gradle 7.6.4 (cordova-android 12 needs Gradle 7.x)", "        run: |", "          curl -sSL https://services.gradle.org/distributions/gradle-7.6.4-bin.zip -o \"$HOME/gradle.zip\"", "          unzip -q \"$HOME/gradle.zip\" -d \"$HOME/gradle-dist\"", "          echo \"$HOME/gradle-dist/gradle-7.6.4/bin\" >> \"$GITHUB_PATH\"", "          echo \"CORDOVA_ANDROID_GRADLE_DISTRIBUTION_URL=https://services.gradle.org/distributions/gradle-7.6.4-bin.zip\" >> \"$GITHUB_ENV\"",
-    "      - name: Build debug APK (Cordova)", "        run: |", "          npm install -g cordova@12.0.0", "          cordova create cordova-build io.github.kikaku." + id + " " + prod, "          cp config.xml cordova-build/config.xml", "          rm -rf cordova-build/www && cp -r www cordova-build/www",
+    "      - name: Build debug APK (Cordova)", "        run: |", "          npm install -g cordova@12.0.0", "          cordova create cordova-build io.github.kikaku." + id + " " + prod, "          cp cordova/config.xml cordova-build/config.xml", "          rm -rf cordova-build/www && cp -r www cordova-build/www",
     "          cd cordova-build", "          cordova platform add android@12.0.1", "          cordova build android --debug", "          mkdir -p ../out && cp platforms/android/app/build/outputs/apk/debug/*.apk ../out/" + plan.slug + "-debug.apk",
     "      - uses: actions/upload-artifact@v4", "        with: { name: android-apk, path: out/*.apk }",
     "      - if: startsWith(github.ref, 'refs/tags/')", "        uses: softprops/action-gh-release@v2", "        with: { files: out/*.apk }",
@@ -311,7 +311,7 @@ function kkPaperBlocks(plan, facts, voice){
   }
   h(n + ". 実装"); n++;
   p("アプリ本体は一枚の HTML で、" + facts.bytes + " 文字、" + facts.lines + " 行である。スタイルとスクリプトを内に持ち、外部のファイルを読み込まない。この一枚を三つの形に包む。");
-  table(["配布の形", "包み方", "作るもの"], [["Android", "Cordova (config.xml)", "APK"], ["Windows 10/11", "Electron (electron/)", "インストーラ EXE・ポータブル EXE"], ["Ubuntu", "Electron (electron/)", "AppImage・deb"]]);
+  table(["配布の形", "包み方", "作るもの"], [["Android", "Cordova (cordova/config.xml)", "APK"], ["Windows 10/11", "Electron (electron/)", "インストーラ EXE・ポータブル EXE"], ["Ubuntu", "Electron (electron/)", "AppImage・deb"]]);
   p("ビルドは同梱の .github/workflows/build.yml が GitHub Actions の上で行う。本稿の執筆時点で確かめたのはビルド一式の生成までであり、各パッケージを実機に入れて動かす確認は含まない。");
   h(n + ". " + (rec ? "検査" : "結果")); n++;
   if (!rec && facts.rows.length){ p("プログラムをその場で実行して得た数値を表 1 に示す。"); table(["量", "値"], facts.rows); }
@@ -378,7 +378,7 @@ function kkMake(plan, voice, env){
   Object.keys(kit).forEach(function(k){ files[k] = kit[k]; });
   files["paper.md"] = kkPaperMd(doc); files["paper.tex"] = kkPaperTex(doc); files["paper.html"] = kkPaperHtml(doc);
   files["README.md"] = ["# " + plan.name, "", plan.purpose || "", "", "企画書 (plan.md) から " + voice.name + " が作った一式です。", "",
-    "| ファイル | 中身 |", "| --- | --- |", "| `www/index.html` | アプリ本体。ブラウザで開けばそのまま動く |", "| `config.xml` | Android の APK を作る設定 (Cordova) |", "| `electron/` | Windows の EXE と Ubuntu の AppImage・deb を作る設定 (Electron) |",
+    "| ファイル | 中身 |", "| --- | --- |", "| `www/index.html` | アプリ本体。ブラウザで開けばそのまま動く |", "| `cordova/config.xml` | Android の APK を作る設定 (Cordova) |", "| `electron/` | Windows の EXE と Ubuntu の AppImage・deb を作る設定 (Electron) |",
     "| `.github/workflows/build.yml` | 上の三つを GitHub Actions で実際に作る |", "| `paper.md` `paper.tex` `paper.html` | 論文 (Markdown / LuaLaTeX / 印刷用 HTML) |", "| `plan.md` | 企画書。書き換えて作り直せる |", "",
     "## APK・EXE・Ubuntu アプリを作る", "", "この一式が作るのは「ビルドの材料」までです。パッケージの実体は次のどちらかで作ります。", "",
     "**GitHub Actions で作る** — このフォルダの中身をそのまま GitHub のリポジトリの一番上に置いて main に push します。Actions が APK・EXE・AppImage・deb を作り、アーティファクトとして落とせます。`v1.0.0` のようなタグを付けると Release に付きます。", "",
