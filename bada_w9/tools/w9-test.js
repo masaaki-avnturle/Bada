@@ -110,7 +110,7 @@ function ok(name, cond, detail){ if (cond){ pass++; console.log("  ✓ " + name)
   /* アプリを偽の DOM なしで動かす代わりに、中核の関数を取り出して使う */
   ok("アプリの中核 (追加・検索・合計・CSV) が動く", (function(){ const c = {}; vm.createContext(c); vm.runInContext(app.match(/(function recBlank[\s\S]*?)\nvar KEY/)[1] + "\nvar cfg = " + app.match(/var CFG = (.*);/)[1] + "; var l = recAdd(cfg, [], { f1: 'A', f2: '120', f3: true }); l = recAdd(cfg, l, { f1: 'B', f2: '80' }); this.r = [l.length, recSum(l, 'f2'), recFilter(cfg, l, 'b').length, recCsv(cfg, l).split('\\n').length];", c); return c.r.join(","); })() === "2,200,1,4");
   const pkg = JSON.parse(w.fs.read(D + "electron/package.json"));
-  ok("Electron: EXE (nsis + portable) と AppImage・deb を作る設定", pkg.build.win.target.join() === "nsis,portable" && pkg.build.linux.target.join() === "AppImage,deb" && pkg.build.extraResources[0].from === "../www" && pkg.author === "山田 太郎", pkg.build);
+  ok("Electron: EXE (nsis + portable) と AppImage・deb を作る設定", pkg.build.win.target.join() === "nsis,portable" && pkg.build.linux.target.join() === "AppImage,deb" && pkg.build.extraResources[0].from === "../www" && pkg.author === "山田 太郎" && /^https?:\/\//.test(pkg.homepage) && !!pkg.build.linux.maintainer, pkg);
   ok("Cordova: config.xml に id・版・content", /id="io\.github\.kikaku\.dokusho"/.test(w.fs.read(D + "cordova/config.xml")) && /<content src="index.html"/.test(w.fs.read(D + "cordova/config.xml")));
   const wf = w.fs.read(D + ".github/workflows/build.yml");
   ok("workflow: APK・EXE・Ubuntu の三つのジョブ", /android-apk:/.test(wf) && /windows-exe:/.test(wf) && /ubuntu-app:/.test(wf) && /cordova build android/.test(wf) && /npm run dist:linux/.test(wf));

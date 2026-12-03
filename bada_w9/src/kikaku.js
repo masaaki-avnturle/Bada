@@ -85,11 +85,12 @@ function kkParse(text){
 
 /* ── 企画 ⇄ plan.md ── */
 function kkPlanMd(plan, voice){
-  var l = ["# 企画書: " + plan.name, "", "名前: " + plan.name, "種類: " + plan.kind, "目的: " + plan.purpose, "利用者: " + (plan.users || ""), "作者: " + (plan.author || ""), "版: " + plan.version, "英名: " + plan.slug];
+  var l = ["# 企画書: " + plan.name, "", "名前: " + plan.name, "種類: " + plan.kind, "目的: " + plan.purpose, "利用者: " + (plan.users || ""), "作者: " + (plan.author || ""), "版: " + plan.version, "英名: " + plan.slug, "ホームページ: " + (plan.homepage || "")];
   if (plan.kind === "record") l.push("項目: " + kkFieldSpec(plan.fields));
   l.push("", "<!-- 上の「名前: 値」の行を書き換えてから make すると、その内容でアプリと論文が作られる。",
     "     種類は record (記録を管理する) か bridge (BadaMostik の橋を動かす)。",
     "     英名はパッケージの名前とファイル名に使う (半角の英小文字・数字・-)。",
+    "     ホームページは Ubuntu の deb に書き込まれる URL (空なら仮の https://example.com/英名 が入る)。",
     "     項目は 「ラベル:型」 を , で並べる。型は string / text / number / date / bool。 -->", "");
   if (plan.kind === "bridge") l.push("## 橋のプログラム", "", "```bada", plan.program.replace(/\n+$/, ""), "```", "");
   l.push("## 企画の原文", "", plan.source || plan.purpose, "");
@@ -113,6 +114,7 @@ function kkReadPlan(md){
   if (plan.kind === "record"){ plan.fields = kkFields(get("項目")); if (!plan.fields.length) throw new Error("plan.md の 項目: が空です (例  項目: 題:string, 本文:text)"); }
   else { m = md.match(/```bada\n([\s\S]*?)```/); plan.program = m ? m[1] : KK_BRIDGE_PROGRAM; }
   m = md.match(/\n## 企画の原文\n+([\s\S]*?)(?=\n## |$)/); plan.source = m ? m[1].trim() : plan.purpose;
+  var hp = get("ホームページ"); plan.homepage = /^https?:\/\/[^\s"<>]+$/.test(hp) ? hp : "";
   var en = get("英名").toLowerCase();
   plan.slug = /^[a-z][a-z0-9-]{0,31}$/.test(en) ? en : kkSlug(plan.name);
   return plan;
@@ -250,7 +252,7 @@ function kkKit(plan){
   if (!/^[a-z]/.test(id)) id = "app" + id;
   var desc = (plan.name + " — " + (plan.purpose || "")).slice(0, 180);
   files["cordova/config.xml"] = "<?xml version='1.0' encoding='utf-8'?>\n<widget id=\"io.github.kikaku." + id + "\" version=\"" + plan.version + "\" xmlns=\"http://www.w3.org/ns/widgets\">\n  <name>" + prod + "</name>\n  <description>" + kkEsc(desc) + "</description>\n  <content src=\"index.html\" />\n  <preference name=\"android-minSdkVersion\" value=\"24\" />\n  <preference name=\"Orientation\" value=\"default\" />\n  <platform name=\"android\">\n    <preference name=\"AndroidXEnabled\" value=\"true\" />\n  </platform>\n</widget>\n";
-  files["electron/package.json"] = JSON.stringify({ name: "kikaku-" + plan.slug, productName: prod, version: plan.version, description: desc, author: plan.author || "unknown", license: "MIT", main: "main.js",
+  files["electron/package.json"] = JSON.stringify({ name: "kikaku-" + plan.slug, productName: prod, version: plan.version, description: desc, author: plan.author || "unknown", homepage: plan.homepage || "https://example.com/" + plan.slug, license: "MIT", main: "main.js",
     scripts: { start: "electron .", dist: "electron-builder --win --x64", "dist:linux": "electron-builder --linux --x64" },
     devDependencies: { electron: "^31.0.0", "electron-builder": "^24.13.3" },
     build: { appId: "io.github.kikaku." + id, productName: prod, publish: null, files: ["main.js", "package.json"], extraResources: [{ from: "../www", to: "www" }], directories: { output: "dist" },

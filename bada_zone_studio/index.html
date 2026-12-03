@@ -3061,11 +3061,11 @@ function zappExport(project, runtimeSource){
 /* Windows / Ubuntu 用の Electron 一式 (書き出した index.html を www/ に置いてビルドする) */
 function zappDesktopKit(project){
   const m = zappManifest(project), id = m.host.replace(/[^a-z0-9]/g, ""), prod = (m.name || "ZoneApp").replace(/[^A-Za-z0-9]/g, "") || "ZoneApp";
-  const pkg = { name: "zone-app-" + id, productName: prod, version: "1.0.0", description: m.name + " — zone:// app built with Bada 橋工房", license: "MIT", main: "main.js",
+  const pkg = { name: "zone-app-" + id, productName: prod, version: "1.0.0", description: m.name + " — zone:// app built with Bada 橋工房", author: "zone app", homepage: "https://example.com/" + (id || "zone-app"), license: "MIT", main: "main.js",
     scripts: { start: "electron .", dist: "electron-builder --win --x64", "dist:linux": "electron-builder --linux --x64" },
     devDependencies: { electron: "^31.0.0", "electron-builder": "^24.13.3" },
     build: { appId: "zone.app." + id, productName: prod, publish: null, files: ["main.js", "package.json"], extraResources: [{ from: "www", to: "www" }],
-      directories: { output: "dist" }, win: { target: ["nsis", "portable"] }, linux: { target: ["AppImage", "deb"], category: "Utility" } } };
+      directories: { output: "dist" }, win: { target: ["nsis", "portable"] }, linux: { target: ["AppImage", "deb"], category: "Utility", maintainer: "zone app" } } };
   const main = [
     "/* " + m.name + " — zone:// アプリの Electron ラッパー。www/index.html を読み込むだけ */",
     "const { app, BrowserWindow } = require(\"electron\");", "const path = require(\"path\");",
