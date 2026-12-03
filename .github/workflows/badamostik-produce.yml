@@ -17,6 +17,14 @@ on:
         description: '議題 (例: スマホ向けの予約アプリを 3か月で作りたい)'
         required: true
         default: 'スマホ向けの予約アプリを 3か月で作りたい'
+  # このワークフローや生成プログラムを変えたときは、既定の議題で通しの確認をする
+  push:
+    branches:
+      - '**'
+    paths:
+      - '.github/workflows/badamostik-produce.yml'
+      - 'bada_mostik/src/**'
+      - 'bada_mostik/tools/make-kit.js'
 
 permissions:
   contents: read
