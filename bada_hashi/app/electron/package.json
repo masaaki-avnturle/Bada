@@ -1,0 +1,36 @@
+{
+  "name": "bada-hashi",
+  "productName": "BadaHashi",
+  "version": "1.0.0",
+  "description": "Bada Hashi — text-free communication between machines, written in the quantum programming language Bada. Two machines keep their frozen internal unitaries; only a small parameterized quantum circuit (the bridge) between them is trained, mapping one machine's hidden state into the other's space without measuring it. An independent toy implementation of the idea publicly described by Mostik. Self-contained HTML app.",
+  "author": "Masaaki Yamaguchi",
+  "license": "MIT",
+  "homepage": "https://github.com/masaaki-avnturle/Bada",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64",
+    "dist:linux": "electron-builder --linux --x64"
+  },
+  "devDependencies": { "electron": "^31.0.0", "electron-builder": "^24.13.3" },
+  "build": {
+    "appId": "io.github.masaaki_avnturle.badahashi",
+    "productName": "BadaHashi",
+    "publish": null,
+    "files": ["main.js", "preload.js", "package.json"],
+    "extraResources": [{ "from": "../www", "to": "www" }],
+    "directories": { "output": "dist" },
+    "win": {
+      "target": ["nsis", "portable"],
+      "artifactName": "BadaHashi-${version}-${arch}.${ext}"
+    },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
+    "portable": { "artifactName": "BadaHashi-${version}-portable.${ext}" },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Science",
+      "artifactName": "BadaHashi-${version}-${arch}.${ext}",
+      "maintainer": "masaaki-avnturle"
+    }
+  }
+}

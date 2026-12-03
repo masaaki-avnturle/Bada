@@ -1,0 +1,15 @@
+# entangle.bada — もつれた思考 (GHZ) をそのまま渡す
+machine A qubits 3 seed 5
+machine B qubits 3 seed 9
+bridge A -> B layers 6
+calibrate 24 thought
+train 300
+
+A: H q0
+A: CNOT q0 q1
+A: CNOT q1 q2
+A: state
+A: hidden
+send A -> B via bridge
+B: hidden
+B: state

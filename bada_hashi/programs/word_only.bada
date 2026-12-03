@@ -1,0 +1,15 @@
+# word_only.bada — 単語だけで較正した橋は、単語は運べても思考は運べない
+machine A qubits 3 seed 11
+machine B qubits 3 seed 22
+bridge A -> B layers 6
+calibrate 8 word
+train 300
+
+print ── 単語は届く ──
+A: word 5
+send A -> B via bridge
+B: measure
+
+print ── しかし思考は届かない (相対位相が決まっていない) ──
+fidelity 200
+task bv 400

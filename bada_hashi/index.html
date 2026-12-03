@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bada 橋 — 文字を介さない機械間交信</title>
+<style>
+:root{
+  --bg:#0b0e14; --panel:#121723; --panel2:#171d2b; --line:#263042; --ink:#e6e9ef; --dim:#8b95a8;
+  --gold:#c8a44a; --a:#5aa2f0; --b:#48c9a4; --bad:#e2685f; --ok:#6fd08c;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Noto Sans Mono CJK JP",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;line-height:1.6}
+header{padding:20px 16px 8px;max-width:1180px;margin:0 auto}
+h1{margin:0;font-size:1.5rem;letter-spacing:.02em}
+h1 span{color:var(--gold)}
+header p{margin:4px 0 0;color:var(--dim);font-size:.9rem}
+nav{display:flex;gap:4px;max-width:1180px;margin:10px auto 0;padding:0 16px;border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{background:none;border:0;color:var(--dim);padding:10px 14px;font:inherit;cursor:pointer;
+  border-bottom:2px solid transparent;white-space:nowrap}
+nav button.on{color:var(--ink);border-bottom-color:var(--gold)}
+main{max-width:1180px;margin:0 auto;padding:16px}
+section{display:none} section.on{display:block}
+.grid3{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:12px}
+@media(max-width:860px){.grid3{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.card h2{margin:0 0 2px;font-size:1rem}
+.card h2 small{font-weight:400;color:var(--dim);font-size:.78rem;margin-left:6px}
+.tagA{color:var(--a)} .tagB{color:var(--b)} .tagW{color:var(--gold)}
+.meta{font-family:var(--mono);font-size:.74rem;color:var(--dim);margin-bottom:6px;overflow-wrap:anywhere}
+.cap{font-size:.74rem;color:var(--dim);margin:8px 0 2px}
+canvas{display:block;width:100%;height:92px;background:var(--panel2);border-radius:6px}
+canvas.curve{height:130px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+label{font-size:.8rem;color:var(--dim)}
+input,select,textarea{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;
+  padding:6px 8px;font:inherit;font-size:.86rem}
+input[type=number]{width:74px} input.bits{width:86px;font-family:var(--mono);letter-spacing:.2em}
+button.act{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;
+  padding:7px 12px;font:inherit;font-size:.86rem;cursor:pointer}
+button.act:hover{border-color:var(--gold)}
+button.act.pri{background:var(--gold);color:#14110a;border-color:var(--gold);font-weight:600}
+button.act:disabled{opacity:.45;cursor:default}
+.big{font-family:var(--mono);font-size:1.5rem}
+.res{margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--panel2);font-size:.9rem;min-height:44px}
+.ok{color:var(--ok)} .bad{color:var(--bad)} .dim{color:var(--dim)}
+table{border-collapse:collapse;width:100%;font-size:.86rem;margin-top:8px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--dim);font-weight:500}
+pre,.console{font-family:var(--mono);font-size:.78rem;background:#080a0f;border:1px solid var(--line);
+  border-radius:8px;padding:10px;margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
+.console .src{color:var(--gold)}
+textarea{width:100%;min-height:330px;font-family:var(--mono);font-size:.82rem;line-height:1.5;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:860px){.two{grid-template-columns:1fr}}
+.prose{max-width:820px}
+.prose h3{margin:1.4em 0 .3em;font-size:1.02rem;color:var(--gold)}
+.prose p,.prose li{font-size:.92rem}
+.prose code{font-family:var(--mono);font-size:.84em;background:var(--panel2);padding:1px 5px;border-radius:4px}
+.wrapx{overflow-x:auto}
+</style>
+</head>
+<body>
+<header>
+  <h1>Bada <span>橋</span> — 文字を介さない機械間交信</h1>
+  <p>二台の機械の中身は凍結したまま、あいだに架ける「橋」だけを訓練する。量子プログラミング言語 Bada による、Mostik 型潜在交信の独立実装。</p>
+</header>
+<nav id="nav">
+  <button data-tab="lab" class="on">橋の実験室</button>
+  <button data-tab="edit">Bada エディタ</button>
+  <button data-tab="link">二機交信</button>
+  <button data-tab="about">解説</button>
+</nav>
+<main>
+
+<section id="tab-lab" class="on">
+  <div class="grid3">
+    <div class="card">
+      <h2><span class="tagA">機械 A</span><small>送り手・凍結</small></h2>
+      <div class="meta" id="metaA">—</div>
+      <div class="cap">隠れ状態(A の内部表現)</div><canvas id="cvAh"></canvas>
+      <div class="cap">意味(A 自身の読み方で見た状態)</div><canvas id="cvAl"></canvas>
+    </div>
+    <div class="card">
+      <h2><span class="tagW">橋 W</span><small>訓練されるのはここだけ</small></h2>
+      <div class="meta" id="metaW">—</div>
+      <div class="cap">較正データ上の忠実度 F(訓練の進み)</div><canvas id="cvCurve" class="curve"></canvas>
+      <div class="row">
+        <label>層 <input type="number" id="inLayers" min="1" max="12" value="6"></label>
+        <label>較正 <input type="number" id="inCalib" min="2" max="64" value="24"></label>
+        <label>種類 <select id="inMode"><option value="thought">思考(重ね合わせ)</option><option value="word">単語(基底のみ)</option></select></label>
+      </div>
+      <div class="row">
+        <button class="act" id="btInit">初期化</button>
+        <button class="act pri" id="btTrain">較正して訓練</button>
+        <span class="big" id="bigF">F = —</span>
+      </div>
+    </div>
+    <div class="card">
+      <h2><span class="tagB">機械 B</span><small>受け手・凍結</small></h2>
+      <div class="meta" id="metaB">—</div>
+      <div class="cap">隠れ状態(B の内部表現)</div><canvas id="cvBh"></canvas>
+      <div class="cap">意味(B 自身の読み方で見た状態)</div><canvas id="cvBl"></canvas>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h2>思考を渡す<small>A だけが秘密 s を知り、B だけが読み出しの頭 (H) を持つ</small></h2>
+    <div class="row">
+      <label>秘密 s <input class="bits" id="inSecret" value="101" maxlength="3"></label>
+      <button class="act" id="btText">文字で送る</button>
+      <button class="act pri" id="btBridge">橋で送る</button>
+      <button class="act" id="btBench">文字と橋を測り比べる</button>
+    </div>
+    <div class="res" id="sendRes"><span class="dim">まず「較正して訓練」で橋を架け、秘密を送ってみてください。</span></div>
+    <div class="wrapx" id="benchBox"></div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h2>実行された Bada<small>上のボタンはすべてこのプログラムを実行しているだけです</small></h2>
+    <div class="console" id="labConsole"></div>
+  </div>
+</section>
+
+<section id="tab-edit">
+  <div class="two">
+    <div class="card">
+      <h2>Bada プログラム</h2>
+      <div class="row" style="margin:6px 0 10px">
+        <select id="selSample"></select>
+        <button class="act pri" id="btRun">実行</button>
+      </div>
+      <textarea id="edSrc" spellcheck="false"></textarea>
+    </div>
+    <div class="card">
+      <h2>出力</h2>
+      <pre id="edOut" style="max-height:520px">(未実行)</pre>
+    </div>
+  </div>
+</section>
+
+<section id="tab-link">
+  <div class="card">
+    <h2>二機交信<small>このページを二つ開き、片方を A、もう片方を B にする</small></h2>
+    <p class="dim" style="font-size:.86rem;margin:.4em 0">
+      回線を流れるのは数値だけの波束(バイナリ)で、文字列は一度も送りません。同じブラウザの二つのタブなら自動で届き、
+      別のコンピュータへは波束ファイル (.badawave) を運べば同じ手順で交信できます。B は A の内部 (U<sub>A</sub>) を知らず、届いた隠れ状態と自分の隠れ状態の対だけから橋を訓練します。
+    </p>
+    <div class="row">
+      <label>役割 <select id="lkRole"><option value="A">A(送り手)</option><option value="B">B(受け手)</option></select></label>
+      <label>回線名 <input id="lkChan" value="hashi-1" size="9"></label>
+      <label>公開較正種 <input type="number" id="lkPub" value="2026"></label>
+      <label>この機械の種(非公開) <input type="number" id="lkSeed" value="11"></label>
+      <button class="act pri" id="lkConnect">接続</button>
+    </div>
+    <div class="row" id="lkA">
+      <button class="act" id="lkCal">較正波束を送る (24)</button>
+      <label>秘密 s <input class="bits" id="lkSecret" value="110" maxlength="3"></label>
+      <button class="act" id="lkSendB">思考を橋で送る</button>
+      <button class="act" id="lkSendT">文字で送る</button>
+      <button class="act" id="lkSave">波束をファイルに保存</button>
+    </div>
+    <div class="row" id="lkB" style="display:none">
+      <label>波束ファイルを読む <input type="file" id="lkFile" accept=".badawave,application/octet-stream"></label>
+    </div>
+    <div class="console" id="lkLog">未接続</div>
+  </div>
+</section>
+
+<section id="tab-about">
+  <div class="card prose">
+    <h3>何を作ったか</h3>
+    <p>2026 年に報じられた <b>Mostik</b>(ロシア出身の数学者・技術者らによるスタートアップ。名は露語で「小さな橋」)は、二つの AI モデルの重みを凍結したまま、一方の内部状態を他方が解釈できる空間へ写す小さな「橋」だけを訓練し、<b>文字(トークン)を介さずに</b>モデル同士を交信させると発表しました。本アプリはその<b>公開された考え方</b>を、量子プログラミング言語 Bada の上で一から実装したものです。Mostik 社の構造・評価方法は非公開であり、本アプリは同社の製品でも再現でもない独立実装です。</p>
+    <h3>定式化</h3>
+    <ul>
+      <li><b>機械</b> = n 量子ビットのレジスタと、固有の凍結ユニタリ U。意味 |x⟩ は機械の中では隠れ状態 U|x⟩ として存在する。A と B の U は無関係なので、同じ意味でも隠れ状態はまったく違って見える。</li>
+      <li><b>文字の回線</b> = A が自分の状態を観測して単語(n ビット)にし、B がその単語を埋め込み直す。観測は重ね合わせを壊すため、どんな読み方・書き方を選んでも平均忠実度は 2/(d+1) を超えられない(d = 2<sup>n</sup>。n = 3 なら 0.222)。</li>
+      <li><b>橋</b> = 回転ゲート Rz·Ry·Rz と CNOT の層からなるパラメータ付き量子回路 W(θ)。同じ刺激を両機に与えたときの隠れ状態の対 (U<sub>A</sub>|x<sub>i</sub>⟩, U<sub>B</sub>|x<sub>i</sub>⟩) だけを見て、忠実度 |⟨b<sub>i</sub>|W|a<sub>i</sub>⟩|² を上げるよう θ を訓練する。U<sub>A</sub>・U<sub>B</sub> には一切触れない(検査和で毎回確認)。</li>
+    </ul>
+    <h3>確かめられること</h3>
+    <ul>
+      <li>訓練後の橋は、較正に使っていない思考も忠実度ほぼ 1 で運ぶ。文字は理論限界 2/(d+1) に張り付く。</li>
+      <li><b>考えかけの思考の引き継ぎ</b>: A が秘密 s を位相に刻んだ状態(Bernstein–Vazirani の途中)を作り、仕上げの H は B しか持たない。橋なら B は s をほぼ確実に読み出し、文字では当て推量 (1/d) に落ちる。</li>
+      <li><b>単語だけで較正した橋は、単語は運べても思考は運べない。</b>基底状態だけでは成分間の相対位相が決まらないため。</li>
+    </ul>
+    <h3>正直な限界</h3>
+    <ul>
+      <li>これは古典計算機上の量子シミュレーションで、規模は 1〜3 量子ビット。大規模言語モデル同士の橋ではなく、同じ構造を持つ最小の模型です。</li>
+      <li>文字が常に劣るわけではありません。A が自分で最後まで計算して答えを言葉にすれば、文字でも正しく伝わります。差が出るのは、<b>観測する前の状態</b>を相手に引き継ぎたいときです。</li>
+      <li>「二機交信」で実際に流れるのは振幅ベクトルの数値です(Mostik が隠れ状態ベクトルを渡すのと同じ立場)。本物の量子ビットを二台の量子計算機の間で運ぶには量子通信路か、量子もつれと 2n ビットの古典通信による量子テレポーテーションが要り、光速を超える通信にはなりません。</li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<script>
+"use strict";
+/* ════════════════════════════════════════════════════════════════════
+ * Bada 橋 (hashi) — 文字を介さない機械間交信
+ *   1. 複素ベクトル・ユニタリ・量子ゲート
+ *   2. 橋 = パラメータ付き量子回路 (随伴微分で訓練)
+ *   3. 機械 (凍結ユニタリ) と二つの回線 (文字 / 橋)
+ *   4. 波束フレーム (数値のみのバイナリ)
+ *   5. Bada 橋 方言インタプリタ
+ *   6. 画面
+ * エンジン (1〜5) は DOM に触れない。tools/engine-test.js が Node で検証する。
+ * ════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. 乱数・複素ベクトル・ユニタリ ───────────────────────────── */
+function hashiRng(seed){
+  let a = (seed >>> 0) || 1;
+  return function(){
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function gauss(rnd){
+  let u = 0; while (u < 1e-12) u = rnd();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd());
+}
+function cvNew(d){ return { re: new Float64Array(d), im: new Float64Array(d) }; }
+function cvBasis(d, k){ const v = cvNew(d); v.re[k] = 1; return v; }
+function cvCopy(v){ return { re: Float64Array.from(v.re), im: Float64Array.from(v.im) }; }
+/* ⟨a|b⟩ */
+function cvInner(a, b){
+  let x = 0, y = 0;
+  for (let k = 0; k < a.re.length; k++){
+    x += a.re[k] * b.re[k] + a.im[k] * b.im[k];
+    y += a.re[k] * b.im[k] - a.im[k] * b.re[k];
+  }
+  return [x, y];
+}
+function cvFid(a, b){ const o = cvInner(a, b); return o[0] * o[0] + o[1] * o[1]; }
+function cvNormalize(v){
+  let s = 0;
+  for (let k = 0; k < v.re.length; k++) s += v.re[k] * v.re[k] + v.im[k] * v.im[k];
+  s = Math.sqrt(s);
+  if (s > 0) for (let k = 0; k < v.re.length; k++){ v.re[k] /= s; v.im[k] /= s; }
+  return v;
+}
+function cvRandom(d, rnd){
+  const v = cvNew(d);
+  for (let k = 0; k < d; k++){ v.re[k] = gauss(rnd); v.im[k] = gauss(rnd); }
+  return cvNormalize(v);
+}
+function cvProbs(v){
+  const p = new Float64Array(v.re.length);
+  for (let k = 0; k < p.length; k++) p[k] = v.re[k] * v.re[k] + v.im[k] * v.im[k];
+  return p;
+}
+function sampleIndex(p, rnd){
+  let r = rnd(), acc = 0;
+  for (let k = 0; k < p.length; k++){ acc += p[k]; if (r < acc) return k; }
+  return p.length - 1;
+}
+/* Haar 分布に従う乱ユニタリ (複素ガウス行列の列をグラム・シュミット直交化) */
+function cmHaar(d, rnd){
+  const cols = [];
+  for (let c = 0; c < d; c++){
+    const v = cvNew(d);
+    for (let k = 0; k < d; k++){ v.re[k] = gauss(rnd); v.im[k] = gauss(rnd); }
+    for (let pass = 0; pass < 2; pass++){
+      for (let j = 0; j < c; j++){
+        const o = cvInner(cols[j], v);
+        for (let k = 0; k < d; k++){
+          v.re[k] -= o[0] * cols[j].re[k] - o[1] * cols[j].im[k];
+          v.im[k] -= o[0] * cols[j].im[k] + o[1] * cols[j].re[k];
+        }
+      }
+    }
+    cols.push(cvNormalize(v));
+  }
+  const M = { d: d, re: new Float64Array(d * d), im: new Float64Array(d * d) };
+  for (let c = 0; c < d; c++) for (let r = 0; r < d; r++){
+    M.re[r * d + c] = cols[c].re[r]; M.im[r * d + c] = cols[c].im[r];
+  }
+  return M;
+}
+function cmApply(M, v){
+  const d = M.d, o = cvNew(d);
+  for (let r = 0; r < d; r++){
+    let x = 0, y = 0;
+    for (let c = 0; c < d; c++){
+      const a = M.re[r * d + c], b = M.im[r * d + c];
+      x += a * v.re[c] - b * v.im[c]; y += a * v.im[c] + b * v.re[c];
+    }
+    o.re[r] = x; o.im[r] = y;
+  }
+  return o;
+}
+function cmApplyDag(M, v){
+  const d = M.d, o = cvNew(d);
+  for (let c = 0; c < d; c++){
+    let x = 0, y = 0;
+    for (let r = 0; r < d; r++){
+      const a = M.re[r * d + c], b = -M.im[r * d + c];
+      x += a * v.re[r] - b * v.im[r]; y += a * v.im[r] + b * v.re[r];
+    }
+    o.re[c] = x; o.im[c] = y;
+  }
+  return o;
+}
+function fnv1a(bytes){
+  let h = 0x811c9dc5;
+  for (let i = 0; i < bytes.length; i++){ h ^= bytes[i]; h = Math.imul(h, 0x01000193) >>> 0; }
+  return h >>> 0;
+}
+function hex8(u){ return ("0000000" + (u >>> 0).toString(16)).slice(-8); }
+/* 凍結の検査和: ユニタリの全成分のビット列から計算する */
+function cmChecksum(M){
+  const h1 = fnv1a(new Uint8Array(M.re.buffer, M.re.byteOffset, M.re.byteLength));
+  const h2 = fnv1a(new Uint8Array(M.im.buffer, M.im.byteOffset, M.im.byteLength));
+  return hex8(h1) + hex8(h2);
+}
+
+/* ── 量子ゲート (状態ベクトルをその場で更新。量子ビット 0 が左端のビット) ── */
+function qMask(n, q){ return 1 << (n - 1 - q); }
+function gate1(v, n, q, ar, ai, br, bi, cr, ci, dr, di){
+  const m = qMask(n, q), D = v.re.length;
+  for (let i = 0; i < D; i++){
+    if (i & m) continue;
+    const j = i | m, x0 = v.re[i], y0 = v.im[i], x1 = v.re[j], y1 = v.im[j];
+    v.re[i] = ar * x0 - ai * y0 + br * x1 - bi * y1;
+    v.im[i] = ar * y0 + ai * x0 + br * y1 + bi * x1;
+    v.re[j] = cr * x0 - ci * y0 + dr * x1 - di * y1;
+    v.im[j] = cr * y0 + ci * x0 + dr * y1 + di * x1;
+  }
+  return v;
+}
+const SQ = Math.SQRT1_2;
+function gH(v, n, q){ return gate1(v, n, q, SQ, 0, SQ, 0, SQ, 0, -SQ, 0); }
+function gX(v, n, q){ return gate1(v, n, q, 0, 0, 1, 0, 1, 0, 0, 0); }
+function gY(v, n, q){ return gate1(v, n, q, 0, 0, 0, -1, 0, 1, 0, 0); }
+function gZ(v, n, q){ return gate1(v, n, q, 1, 0, 0, 0, 0, 0, -1, 0); }
+/* Rz(θ) = exp(−iθZ/2), Ry(θ) = exp(−iθY/2) */
+function gRz(v, n, q, t){ const c = Math.cos(t / 2), s = Math.sin(t / 2); return gate1(v, n, q, c, -s, 0, 0, 0, 0, c, s); }
+function gRy(v, n, q, t){ const c = Math.cos(t / 2), s = Math.sin(t / 2); return gate1(v, n, q, c, 0, -s, 0, s, 0, c, 0); }
+function gCNOT(v, n, c, t){
+  const mc = qMask(n, c), mt = qMask(n, t), D = v.re.length;
+  for (let i = 0; i < D; i++){
+    if (!(i & mc) || (i & mt)) continue;
+    const j = i | mt; let x = v.re[i], y = v.im[i];
+    v.re[i] = v.re[j]; v.im[i] = v.im[j]; v.re[j] = x; v.im[j] = y;
+  }
+  return v;
+}
+function ketStr(k, n){ return "|" + ("0".repeat(n) + k.toString(2)).slice(-n) + "⟩"; }
+
+/* ── 2. 橋 = パラメータ付き量子回路 ─────────────────────────────── */
+/* 層ごとに 各量子ビットへ Rz·Ry·Rz、続いて CNOT の環。最後にもう一度 Rz·Ry·Rz。 */
+function bridgeNew(n, layers, seed){
+  const ops = []; let p = 0;
+  function rot(){ for (let q = 0; q < n; q++){ ops.push({ t: "rz", q: q, p: p++ }); ops.push({ t: "ry", q: q, p: p++ }); ops.push({ t: "rz", q: q, p: p++ }); } }
+  for (let l = 0; l < layers; l++){
+    rot();
+    if (n === 2) ops.push({ t: "cx", c: l % 2, q: 1 - (l % 2) });
+    else if (n > 2) for (let q = 0; q < n; q++) ops.push({ t: "cx", c: q, q: (q + 1) % n });
+  }
+  rot();
+  const rnd = hashiRng(seed || 1), theta = new Float64Array(p);
+  for (let i = 0; i < p; i++) theta[i] = (rnd() * 2 - 1) * Math.PI;
+  return { n: n, d: 1 << n, layers: layers, ops: ops, theta: theta,
+           m: new Float64Array(p), v: new Float64Array(p), t: 0, history: [] };
+}
+function opApply(v, n, op, theta, sign){
+  if (op.t === "rz") gRz(v, n, op.q, sign * theta[op.p]);
+  else if (op.t === "ry") gRy(v, n, op.q, sign * theta[op.p]);
+  else gCNOT(v, n, op.c, op.q);
+}
+function bridgeApply(br, vec){
+  const v = cvCopy(vec);
+  for (let k = 0; k < br.ops.length; k++) opApply(v, br.n, br.ops[k], br.theta, 1);
+  return v;
+}
+/* ⟨λ|P|φ⟩ (P = Z または Y を量子ビット q に) */
+function pauliInner(lam, phi, n, q, type){
+  const m = qMask(n, q), D = phi.re.length; let x = 0, y = 0;
+  if (type === "rz"){
+    for (let i = 0; i < D; i++){
+      const s = (i & m) ? -1 : 1;
+      x += s * (lam.re[i] * phi.re[i] + lam.im[i] * phi.im[i]);
+      y += s * (lam.re[i] * phi.im[i] - lam.im[i] * phi.re[i]);
+    }
+  } else {
+    for (let i = 0; i < D; i++){
+      if (i & m) continue;
+      const j = i | m;
+      const ar = phi.im[j], ai = -phi.re[j];   /* (Yφ)_i = −i φ_j */
+      const br = -phi.im[i], bi = phi.re[i];   /* (Yφ)_j =  i φ_i */
+      x += lam.re[i] * ar + lam.im[i] * ai + lam.re[j] * br + lam.im[j] * bi;
+      y += lam.re[i] * ai - lam.im[i] * ar + lam.re[j] * bi - lam.im[j] * br;
+    }
+  }
+  return [x, y];
+}
+/* 平均忠実度 F = (1/N) Σ |⟨b_i|W|a_i⟩|² とその勾配 (随伴微分。回路 1 往復で全パラメータ分) */
+function bridgeLossGrad(br, pairs){
+  const P = br.theta.length, grad = new Float64Array(P), n = br.n; let F = 0;
+  for (let s = 0; s < pairs.length; s++){
+    const phi = bridgeApply(br, pairs[s].a), lam = cvCopy(pairs[s].b);
+    const o = cvInner(lam, phi);
+    F += o[0] * o[0] + o[1] * o[1];
+    for (let k = br.ops.length - 1; k >= 0; k--){
+      const op = br.ops[k];
+      if (op.t !== "cx"){
+        const g = pauliInner(lam, phi, n, op.q, op.t);
+        /* d⟨b|W|a⟩/dθ = (−i/2)(x+iy) ⟹ dF/dθ = 2Re(ō·d) = o_r·y − o_i·x */
+        grad[op.p] += o[0] * g[1] - o[1] * g[0];
+      }
+      opApply(phi, n, op, br.theta, -1);
+      opApply(lam, n, op, br.theta, -1);
+    }
+  }
+  for (let i = 0; i < P; i++) grad[i] /= pairs.length;
+  return { F: F / pairs.length, grad: grad };
+}
+function bridgeFidelity(br, pairs){
+  let F = 0;
+  for (let s = 0; s < pairs.length; s++) F += cvFid(pairs[s].b, bridgeApply(br, pairs[s].a));
+  return F / pairs.length;
+}
+/* 実機で使うパラメータシフト則: dF/dθ = [F(θ+π/2) − F(θ−π/2)] / 2 (随伴微分の検算用) */
+function paramShiftGrad(br, pairs, p){
+  const keep = br.theta[p];
+  br.theta[p] = keep + Math.PI / 2; const fp = bridgeFidelity(br, pairs);
+  br.theta[p] = keep - Math.PI / 2; const fm = bridgeFidelity(br, pairs);
+  br.theta[p] = keep;
+  return (fp - fm) / 2;
+}
+/* Adam による勾配上昇。動くのは br.theta だけ */
+function bridgeTrain(br, pairs, steps, rate){
+  const lr = rate || 0.08, b1 = 0.9, b2 = 0.999;
+  for (let it = 0; it < steps; it++){
+    const g = bridgeLossGrad(br, pairs);
+    br.history.push(g.F);
+    br.t++;
+    for (let i = 0; i < br.theta.length; i++){
+      br.m[i] = b1 * br.m[i] + (1 - b1) * g.grad[i];
+      br.v[i] = b2 * br.v[i] + (1 - b2) * g.grad[i] * g.grad[i];
+      const mh = br.m[i] / (1 - Math.pow(b1, br.t)), vh = br.v[i] / (1 - Math.pow(b2, br.t));
+      br.theta[i] += lr * mh / (Math.sqrt(vh) + 1e-8);
+    }
+  }
+  return bridgeFidelity(br, pairs);
+}
+
+/* ── 3. 機械と回線 ──────────────────────────────────────────────── */
+const WORDS = ["無", "水", "火", "風", "地", "光", "闇", "空", "山", "海", "星", "月", "花", "鳥", "石", "夢"];
+function wordOf(k, n){ return (1 << n) <= WORDS.length ? WORDS[k] : "#" + k; }
+function bitsOf(k, n){ return ("0".repeat(n) + k.toString(2)).slice(-n); }
+
+function machineNew(name, n, seed){
+  if (n < 1 || n > 3) throw new Error("量子ビット数は 1〜3");
+  const d = 1 << n, U = cmHaar(d, hashiRng(seed));
+  const m = { name: name, n: n, d: d, seed: seed, U: U, sum0: cmChecksum(U), h: null };
+  m.h = cmApply(U, cvBasis(d, 0));
+  return m;
+}
+function machineLogical(m){ return cmApplyDag(m.U, m.h); }
+function machineSetLogical(m, l){ m.h = cmApply(m.U, l); }
+/* 意味の上でゲートを掛ける (隠れ状態には U·G·U† として作用する) */
+function machineGate(m, fn){ const l = machineLogical(m); fn(l, m.n); machineSetLogical(m, l); }
+function machineReadout(m, rnd){
+  const k = sampleIndex(cvProbs(machineLogical(m)), rnd);
+  m.h = cmApply(m.U, cvBasis(m.d, k));
+  return k;
+}
+function machineFrozen(m){ return cmChecksum(m.U) === m.sum0; }
+
+/* 文字の回線: A が観測して単語 (n ビット) にし、B がその単語を埋め込み直す */
+function sendText(A, B, rnd){
+  const k = machineReadout(A, rnd);
+  B.h = cmApply(B.U, cvBasis(B.d, k));
+  return { token: k, bits: A.n };
+}
+/* 橋の回線: A の隠れ状態をそのまま W に通す。状態は移るのであって複製されない */
+function sendBridge(A, B, br){
+  B.h = cvNormalize(bridgeApply(br, A.h));
+  A.h = cmApply(A.U, cvBasis(A.d, 0));
+  return { reals: 2 * A.d };
+}
+/* 文字の回線の期待忠実度: Σ_k p_k² (観測して作り直す回線の一般的な上限は 2/(d+1)) */
+function textFidelity(x){ const p = cvProbs(x); let s = 0; for (let k = 0; k < p.length; k++) s += p[k] * p[k]; return s; }
+
+/* 較正刺激: 公開の種と番号から決まる。両機が同じものを独立に作れる */
+function calibStimulus(n, pubSeed, i, mode){
+  const d = 1 << n;
+  if (mode === "word") return cvBasis(d, i % d);
+  return cvRandom(d, hashiRng(((pubSeed >>> 0) * 7919 + i * 104729 + 13) >>> 0));
+}
+function calibPairs(A, B, N, mode, pubSeed){
+  const pairs = [];
+  for (let i = 0; i < N; i++){
+    const x = calibStimulus(A.n, pubSeed, i, mode);
+    pairs.push({ a: cmApply(A.U, x), b: cmApply(B.U, x) });
+  }
+  return pairs;
+}
+/* Bernstein–Vazirani の「考えかけ」: |ψ_s⟩ = 2^{−n/2} Σ_x (−1)^{s·x} |x⟩ */
+function bvThought(n, s){
+  const v = cvBasis(1 << n, 0);
+  for (let q = 0; q < n; q++) gH(v, n, q);
+  for (let q = 0; q < n; q++) if (s & qMask(n, q)) gZ(v, n, q);
+  return v;
+}
+function headAll(l, n){ for (let q = 0; q < n; q++) gH(l, n, q); return l; }
+/* 課題: A だけが s を知り、B だけが仕上げの H を持つ。回線ごとの正答率 */
+function taskBV(A, B, br, trials, rnd, channel){
+  let hit = 0;
+  for (let t = 0; t < trials; t++){
+    const s = Math.floor(rnd() * A.d);
+    machineSetLogical(A, bvThought(A.n, s));
+    if (channel === "text") sendText(A, B, rnd);
+    else if (channel === "bridge") sendBridge(A, B, br);
+    else B.h = cmApply(B.U, cvBasis(B.d, 0));
+    const got = sampleIndex(cvProbs(headAll(machineLogical(B), B.n)), rnd);
+    if (got === s) hit++;
+  }
+  return hit / trials;
+}
+
+/* ── 4. 波束フレーム (数値のみ。文字列は含まない) ───────────────── */
+/* u32 魔法数 | u8 版 | u8 種別 | u8 n | u8 予約 | u16 連番 | u16 総数 | f64×2d (実部,虚部) | u32 検査和 */
+const FRAME_MAGIC = 0xBADA0B1D, K_CALIB = 1, K_THOUGHT = 2, K_TOKEN = 4;
+function frameSize(kind, n){ return 12 + (kind === K_TOKEN ? 0 : 16 * (1 << n)) + 4; }
+function encodeFrame(f){
+  const d = 1 << f.n, size = frameSize(f.kind, f.n), buf = new ArrayBuffer(size), dv = new DataView(buf);
+  dv.setUint32(0, FRAME_MAGIC, true); dv.setUint8(4, 1); dv.setUint8(5, f.kind); dv.setUint8(6, f.n); dv.setUint8(7, 0);
+  dv.setUint16(8, f.seq || 0, true); dv.setUint16(10, f.total || 0, true);
+  if (f.kind !== K_TOKEN) for (let k = 0; k < d; k++){
+    dv.setFloat64(12 + 8 * k, f.v.re[k], true); dv.setFloat64(12 + 8 * (d + k), f.v.im[k], true);
+  }
+  dv.setUint32(size - 4, fnv1a(new Uint8Array(buf, 0, size - 4)), true);
+  return buf;
+}
+function decodeFrame(buf, offset){
+  const off = offset || 0, dv = new DataView(buf);
+  if (buf.byteLength - off < 16 || dv.getUint32(off, true) !== FRAME_MAGIC) return { ok: false, why: "魔法数が違う" };
+  const kind = dv.getUint8(off + 5), n = dv.getUint8(off + 6);
+  if (n < 1 || n > 3 || [K_CALIB, K_THOUGHT, K_TOKEN].indexOf(kind) < 0) return { ok: false, why: "ヘッダ不正" };
+  const size = frameSize(kind, n), d = 1 << n;
+  if (buf.byteLength - off < size) return { ok: false, why: "長さ不足" };
+  if (dv.getUint32(off + size - 4, true) !== fnv1a(new Uint8Array(buf, off, size - 4))) return { ok: false, why: "検査和不一致" };
+  const f = { ok: true, kind: kind, n: n, seq: dv.getUint16(off + 8, true), total: dv.getUint16(off + 10, true), size: size, v: null };
+  if (kind !== K_TOKEN){
+    f.v = cvNew(d);
+    for (let k = 0; k < d; k++){ f.v.re[k] = dv.getFloat64(off + 12 + 8 * k, true); f.v.im[k] = dv.getFloat64(off + 12 + 8 * (d + k), true); }
+  }
+  return f;
+}
+function packFrames(list){
+  let total = 0; for (const b of list) total += b.byteLength;
+  const out = new Uint8Array(total); let off = 0;
+  for (const b of list){ out.set(new Uint8Array(b), off); off += b.byteLength; }
+  return out.buffer;
+}
+function splitFrames(buf){
+  const out = []; let off = 0;
+  while (off < buf.byteLength){
+    const f = decodeFrame(buf, off);
+    if (!f.ok) throw new Error("波束が壊れています (" + f.why + ", 位置 " + off + ")");
+    out.push(f); off += f.size;
+  }
+  return out;
+}
+
+/* ── 5. Bada 橋 方言インタプリタ ────────────────────────────────── */
+function hashiNormalize(line){
+  if (/^(print|表示)\s/.test(line)) return line.replace(/^表示\s+/, "print ");
+  return line
+    .replace(/→/g, "->")
+    .replace(/^機械\s+/, "machine ").replace(/\s量子ビット\s+/, " qubits ").replace(/\s種\s+/, " seed ")
+    .replace(/^橋\s+/, "bridge ").replace(/\s層\s+/, " layers ")
+    .replace(/^較正\s+/, "calibrate ").replace(/\s単語(\s|$)/, " word$1").replace(/\s思考(\s|$)/, " thought$1")
+    .replace(/^訓練\s+/, "train ").replace(/\s率\s+/, " rate ")
+    .replace(/^忠実度/, "fidelity").replace(/^凍結$/, "frozen")
+    .replace(/^秘密\s+/, "secret ").replace(/^送る\s+/, "send ")
+    .replace(/\s文字$/, " text").replace(/\s橋$/, " bridge")
+    .replace(/^課題\s+/, "task ")
+    .replace(/:\s*状態$/, ": state").replace(/:\s*隠れ$/, ": hidden").replace(/:\s*観測$/, ": measure")
+    .replace(/:\s*頭$/, ": head").replace(/:\s*単語\s+/, ": word ");
+}
+function hashiEnv(seed){
+  return { machines: {}, bridge: null, from: null, to: null, pairs: null, calibMode: null, rnd: hashiRng(seed || 20261203) };
+}
+function hashiInterpret(src, opt){
+  opt = opt || {};
+  const env = opt.env || hashiEnv(opt.seed), out = [];
+  function mach(name){ const m = env.machines[name]; if (!m) throw new Error("未定義の機械: " + name); return m; }
+  function qidx(m, tok){
+    const k = parseInt(String(tok).replace(/^q/i, ""), 10);
+    if (!(k >= 0 && k < m.n)) throw new Error("量子ビット番号が範囲外: " + tok);
+    return k;
+  }
+  function needBridge(){ if (!env.bridge) throw new Error("先に bridge 宣言が必要です"); }
+  function stateLines(v, n){
+    const L = [];
+    for (let k = 0; k < v.re.length; k++){
+      const a = Math.hypot(v.re[k], v.im[k]);
+      if (a > 1e-6) L.push("  " + ketStr(k, n) + "  |振幅| " + a.toFixed(3) + "  位相 " + (Math.atan2(v.im[k], v.re[k]) / Math.PI).toFixed(2) + "π");
+    }
+    return L;
+  }
+  const lines = String(src).split(/\n/); let m;
+  try {
+    for (let li = 0; li < lines.length; li++){
+      const line = hashiNormalize(lines[li].trim());
+      if (!line || line.charAt(0) === "#") continue;
+
+      if ((m = line.match(/^print\s+(.*)$/i))) out.push(m[1]);
+
+      else if ((m = line.match(/^machine\s+(\w+)\s+qubits\s+(\d+)\s+seed\s+(\d+)$/i))){
+        const mc = machineNew(m[1], +m[2], +m[3]); env.machines[m[1]] = mc;
+        out.push("machine " + m[1] + ": " + mc.n + " 量子ビット, 凍結ユニタリ U_" + m[1] + " 検査和 " + mc.sum0);
+      }
+      else if ((m = line.match(/^bridge\s+(\w+)\s*->\s*(\w+)\s+layers\s+(\d+)(?:\s+seed\s+(\d+))?$/i))){
+        const A = mach(m[1]), B = mach(m[2]);
+        if (A.n !== B.n) throw new Error("橋の両端は同じ量子ビット数であること");
+        if (+m[3] < 1 || +m[3] > 16) throw new Error("層は 1〜16");
+        env.bridge = bridgeNew(A.n, +m[3], m[4] ? +m[4] : 7); env.from = m[1]; env.to = m[2]; env.pairs = null;
+        out.push("bridge " + m[1] + " -> " + m[2] + ": " + m[3] + " 層, 訓練パラメータ " + env.bridge.theta.length + " 個 (未訓練)");
+      }
+      else if ((m = line.match(/^calibrate\s+(\d+)(?:\s+(word|thought))?(?:\s+seed\s+(\d+))?$/i))){
+        needBridge();
+        const mode = (m[2] || "thought").toLowerCase(), N = +m[1];
+        if (N < 1 || N > 256) throw new Error("較正数は 1〜256");
+        env.pairs = calibPairs(mach(env.from), mach(env.to), N, mode, m[3] ? +m[3] : 2026); env.calibMode = mode;
+        out.push("calibrate: 同じ刺激 " + N + " 個 (" + (mode === "word" ? "単語=基底状態のみ" : "思考=重ね合わせ") + ") を両機に与え、隠れ状態の対を採取");
+      }
+      else if ((m = line.match(/^train\s+(\d+)(?:\s+rate\s+([\d.]+))?$/i))){
+        needBridge(); if (!env.pairs) throw new Error("先に calibrate が必要です");
+        const F = bridgeTrain(env.bridge, env.pairs, +m[1], m[2] ? +m[2] : 0.08);
+        out.push("train " + m[1] + ": 較正データ上の忠実度 F = " + F.toFixed(4) + " (累計 " + env.bridge.t + " 歩)");
+      }
+      else if ((m = line.match(/^fidelity(?:\s+(\d+))?$/i))){
+        needBridge();
+        const A = mach(env.from), B = mach(env.to), N = m[1] ? +m[1] : 200; let fb = 0, ft = 0;
+        for (let i = 0; i < N; i++){
+          const x = cvRandom(A.d, env.rnd);
+          fb += cvFid(cmApply(B.U, x), bridgeApply(env.bridge, cmApply(A.U, x)));
+          ft += textFidelity(x);
+        }
+        env.lastFidelity = { bridge: fb / N, text: ft / N, bound: 2 / (A.d + 1) };
+        out.push("fidelity (較正に使っていない思考 " + N + " 個):");
+        out.push("  橋   " + (fb / N).toFixed(4));
+        out.push("  文字 " + (ft / N).toFixed(4) + "   (観測して作り直す回線の上限 2/(d+1) = " + (2 / (A.d + 1)).toFixed(4) + ")");
+      }
+      else if (/^frozen$/i.test(line)){
+        for (const name in env.machines){
+          const mc = env.machines[name], ok = machineFrozen(mc);
+          out.push("frozen " + name + ": 検査和 " + cmChecksum(mc.U) + (ok ? "  不変 ✓" : "  変化 ✗"));
+          if (!ok) throw new Error("凍結が破れています: " + name);
+        }
+        if (env.bridge) out.push("frozen: 動いたのは橋の θ " + env.bridge.theta.length + " 個だけ (" + env.bridge.t + " 歩)");
+      }
+      else if ((m = line.match(/^secret\s+(\w+)\s+([01]+)$/i))){
+        const A = mach(m[1]);
+        if (m[2].length !== A.n) throw new Error("秘密は " + A.n + " ビットで");
+        machineSetLogical(A, bvThought(A.n, parseInt(m[2], 2)));
+        out.push("secret: " + m[1] + " が s=" + m[2] + " を位相に刻む (H → 位相オラクル)。まだ観測していない考えかけ");
+      }
+      else if ((m = line.match(/^send\s+(\w+)\s*->\s*(\w+)\s+(?:via\s+)?(text|bridge)$/i))){
+        const A = mach(m[1]), B = mach(m[2]);
+        if (m[3].toLowerCase() === "text"){
+          const r = sendText(A, B, env.rnd);
+          env.lastSend = { via: "text", token: r.token };
+          out.push("send 文字: " + m[1] + " が観測 → 「" + wordOf(r.token, A.n) + "」(" + bitsOf(r.token, A.n) + ") を送信 [" + r.bits + " ビット] → " + m[2] + " が埋め込み直す");
+        } else {
+          needBridge();
+          if (env.from !== m[1] || env.to !== m[2]) throw new Error("この向きの橋はありません");
+          const r = sendBridge(A, B, env.bridge);
+          env.lastSend = { via: "bridge" };
+          out.push("send 橋: " + m[1] + " の隠れ状態 (実数 " + r.reals + " 個) を観測せず W に通して " + m[2] + " へ。" + m[1] + " 側は |0…0⟩ に戻る (複製なし)");
+        }
+      }
+      else if ((m = line.match(/^task\s+bv\s+(\d+)$/i))){
+        needBridge();
+        const A = mach(env.from), B = mach(env.to), T = +m[1];
+        const r = { none: taskBV(A, B, env.bridge, T, env.rnd, "none"), text: taskBV(A, B, env.bridge, T, env.rnd, "text"),
+                    bridge: taskBV(A, B, env.bridge, T, env.rnd, "bridge"), chance: 1 / A.d };
+        env.lastTask = r;
+        out.push("task bv (" + T + " 回。A だけが s を知り、B だけが仕上げの H を持つ):");
+        out.push("  交信なし " + r.none.toFixed(3) + "   文字 " + r.text.toFixed(3) + "   橋 " + r.bridge.toFixed(3) + "   (当て推量 " + r.chance.toFixed(3) + ")");
+      }
+      else if ((m = line.match(/^(\w+)\s*:\s*(.+)$/))){
+        const M = mach(m[1]), op = m[2].trim(); let g;
+        if ((g = op.match(/^(H|X|Y|Z)\s+(\S+)$/i))){
+          const fn = { H: gH, X: gX, Y: gY, Z: gZ }[g[1].toUpperCase()];
+          if (/^all$/i.test(g[2])) machineGate(M, function(l, n){ for (let q = 0; q < n; q++) fn(l, n, q); });
+          else { const q = qidx(M, g[2]); machineGate(M, function(l, n){ fn(l, n, q); }); }
+          out.push(m[1] + ": " + g[1].toUpperCase() + " " + g[2]);
+        }
+        else if ((g = op.match(/^CNOT\s+(\S+)\s+(\S+)$/i))){
+          const c = qidx(M, g[1]), t = qidx(M, g[2]); if (c === t) throw new Error("CNOT の制御と標的が同じです");
+          machineGate(M, function(l, n){ gCNOT(l, n, c, t); });
+          out.push(m[1] + ": CNOT " + g[1] + " " + g[2]);
+        }
+        else if (/^head$/i.test(op)){ machineGate(M, headAll); out.push(m[1] + ": head (全量子ビットに H。読み出しの頭)"); }
+        else if (/^reset$/i.test(op)){ machineSetLogical(M, cvBasis(M.d, 0)); out.push(m[1] + ": reset"); }
+        else if ((g = op.match(/^word\s+(\d+)$/i))){
+          if (+g[1] >= M.d) throw new Error("単語番号が範囲外");
+          machineSetLogical(M, cvBasis(M.d, +g[1])); out.push(m[1] + ": 単語「" + wordOf(+g[1], M.n) + "」" + ketStr(+g[1], M.n));
+        }
+        else if (/^state$/i.test(op)){ out.push(m[1] + " の意味 (U†·隠れ状態):"); stateLines(machineLogical(M), M.n).forEach(function(s){ out.push(s); }); }
+        else if (/^hidden$/i.test(op)){ out.push(m[1] + " の隠れ状態:"); stateLines(M.h, M.n).forEach(function(s){ out.push(s); }); }
+        else if (/^measure$/i.test(op)){
+          const k = machineReadout(M, env.rnd); env.lastMeasure = { machine: m[1], k: k, bits: bitsOf(k, M.n) };
+          out.push(m[1] + ": measure → " + bitsOf(k, M.n) + " 「" + wordOf(k, M.n) + "」");
+        }
+        else throw new Error("解釈できない操作: " + op);
+      }
+      else throw new Error("解釈できない行: " + lines[li].trim());
+    }
+  } catch (e){
+    out.push("エラー: " + e.message);
+    return { out: out, env: env, error: e.message };
+  }
+  return { out: out, env: env, error: null };
+}
+
+/* 見本プログラム (programs/*.bada と同一。テストで一致を検査) */
+const SAMPLES = {
+"mostik": `# mostik.bada — 橋を架け、考えかけの思考を文字なしで渡す
+machine A qubits 3 seed 11
+machine B qubits 3 seed 22
+bridge A -> B layers 6
+calibrate 24 thought
+train 300
+frozen
+fidelity 200
+
+print ── 文字で送る ──
+secret A 101
+send A -> B via text
+B: head
+B: measure
+
+print ── 橋で送る ──
+secret A 101
+send A -> B via bridge
+B: head
+B: measure
+
+task bv 400
+`,
+"word_only": `# word_only.bada — 単語だけで較正した橋は、単語は運べても思考は運べない
+machine A qubits 3 seed 11
+machine B qubits 3 seed 22
+bridge A -> B layers 6
+calibrate 8 word
+train 300
+
+print ── 単語は届く ──
+A: word 5
+send A -> B via bridge
+B: measure
+
+print ── しかし思考は届かない (相対位相が決まっていない) ──
+fidelity 200
+task bv 400
+`,
+"entangle": `# entangle.bada — もつれた思考 (GHZ) をそのまま渡す
+machine A qubits 3 seed 5
+machine B qubits 3 seed 9
+bridge A -> B layers 6
+calibrate 24 thought
+train 300
+
+A: H q0
+A: CNOT q0 q1
+A: CNOT q1 q2
+A: state
+A: hidden
+send A -> B via bridge
+B: hidden
+B: state
+`,
+"nihongo": `# nihongo.bada — 日本語表記
+機械 A 量子ビット 2 種 3
+機械 B 量子ビット 2 種 4
+橋 A → B 層 4
+較正 16 思考
+訓練 250
+凍結
+忠実度 200
+秘密 A 10
+送る A → B 橋
+B: 頭
+B: 観測
+課題 bv 300
+`
+};
+
+/* ── 6. 画面 ────────────────────────────────────────────────────── */
+function boot(){
+  const $ = function(id){ return document.getElementById(id); };
+  const LAB = { env: hashiEnv(20261203), busy: false };
+
+  /* タブ */
+  document.querySelectorAll("#nav button").forEach(function(b){
+    b.addEventListener("click", function(){
+      document.querySelectorAll("#nav button").forEach(function(x){ x.classList.toggle("on", x === b); });
+      document.querySelectorAll("main > section").forEach(function(s){ s.classList.toggle("on", s.id === "tab-" + b.dataset.tab); });
+      redraw();
+    });
+  });
+
+  function fit(cv){
+    const r = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * r)){ cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
+    const g = cv.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
+    return { g: g, w: w, h: h };
+  }
+  /* 振幅の棒: 高さ = 確率、色 = 位相 */
+  function drawState(cv, v, n){
+    const c = fit(cv), g = c.g; if (!v || !c.w) return;
+    const d = v.re.length, bw = (c.w - 12) / d, base = c.h - 16;
+    g.font = "10px ui-monospace,monospace"; g.textAlign = "center";
+    for (let k = 0; k < d; k++){
+      const p = v.re[k] * v.re[k] + v.im[k] * v.im[k], ph = Math.atan2(v.im[k], v.re[k]);
+      const hgt = Math.max(1, p * (base - 6));
+      g.fillStyle = "hsl(" + Math.round((ph / Math.PI * 180 + 360) % 360) + ",62%,58%)";
+      g.fillRect(6 + k * bw + 2, base - hgt, bw - 4, hgt);
+      g.fillStyle = "#8b95a8"; g.fillText(bitsOf(k, n), 6 + k * bw + bw / 2, c.h - 4);
+    }
+  }
+  function drawCurve(cv, hist){
+    const c = fit(cv), g = c.g; if (!c.w) return;
+    g.strokeStyle = "#263042"; g.lineWidth = 1; g.font = "10px ui-monospace,monospace"; g.fillStyle = "#8b95a8";
+    [0, 0.5, 1].forEach(function(y){
+      const py = 8 + (1 - y) * (c.h - 16);
+      g.beginPath(); g.moveTo(26, py); g.lineTo(c.w - 6, py); g.stroke(); g.fillText(y.toFixed(1), 4, py + 3);
+    });
+    if (!hist || !hist.length) return;
+    g.strokeStyle = "#c8a44a"; g.lineWidth = 2; g.beginPath();
+    const span = Math.max(hist.length - 1, 1);
+    for (let i = 0; i < hist.length; i++){
+      const px = 26 + (c.w - 32) * i / span, py = 8 + (1 - hist[i]) * (c.h - 16);
+      if (i) g.lineTo(px, py); else g.moveTo(px, py);
+    }
+    g.stroke();
+  }
+  function redraw(){
+    const A = LAB.env.machines.A, B = LAB.env.machines.B, br = LAB.env.bridge;
+    if (A){
+      $("metaA").textContent = "種 " + A.seed + " · U_A " + A.sum0 + (machineFrozen(A) ? " 🔒" : " ✗");
+      drawState($("cvAh"), A.h, A.n); drawState($("cvAl"), machineLogical(A), A.n);
+    }
+    if (B){
+      $("metaB").textContent = "種 " + B.seed + " · U_B " + B.sum0 + (machineFrozen(B) ? " 🔒" : " ✗");
+      drawState($("cvBh"), B.h, B.n); drawState($("cvBl"), machineLogical(B), B.n);
+    }
+    if (br){
+      $("metaW").textContent = br.layers + " 層 · θ " + br.theta.length + " 個 · " + br.t + " 歩";
+      drawCurve($("cvCurve"), br.history);
+      $("bigF").textContent = "F = " + (br.history.length ? br.history[br.history.length - 1].toFixed(3) : "—");
+    }
+  }
+  function esc(s){ return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+  function runLab(src, quiet){
+    const r = hashiInterpret(src, { env: LAB.env });
+    if (!quiet){
+      const el = $("labConsole");
+      el.innerHTML += src.trim().split("\n").map(function(l){ return '<span class="src">bada&gt; ' + esc(l) + "</span>"; }).join("\n") + "\n" + esc(r.out.join("\n")) + "\n";
+      el.scrollTop = el.scrollHeight;
+    }
+    redraw();
+    return r;
+  }
+  function initLab(){
+    LAB.env = hashiEnv(20261203); $("labConsole").innerHTML = ""; $("benchBox").innerHTML = "";
+    const L = Math.min(12, Math.max(1, +$("inLayers").value || 6));
+    runLab("machine A qubits 3 seed 11\nmachine B qubits 3 seed 22\nbridge A -> B layers " + L);
+    $("sendRes").innerHTML = '<span class="dim">橋は未訓練です。「較正して訓練」を押してください。</span>';
+  }
+  function setBusy(b){ LAB.busy = b; ["btInit", "btTrain", "btText", "btBridge", "btBench"].forEach(function(id){ $(id).disabled = b; }); }
+  $("btInit").addEventListener("click", initLab);
+  $("btTrain").addEventListener("click", function(){
+    initLab();
+    const N = Math.min(64, Math.max(2, +$("inCalib").value || 24));
+    runLab("calibrate " + N + " " + $("inMode").value);
+    setBusy(true); let done = 0;
+    (function chunk(){
+      const r = hashiInterpret("train 10", { env: LAB.env }); done += 10; redraw();
+      const F = LAB.env.bridge.history[LAB.env.bridge.history.length - 1];
+      if (done < 400 && F < 0.9995 && !r.error) setTimeout(chunk, 0);
+      else {
+        const el = $("labConsole");
+        el.innerHTML += '<span class="src">bada&gt; train ' + done + "</span>\n" + esc(r.out.join("\n")) + "\n";
+        runLab("frozen"); setBusy(false);
+        $("sendRes").innerHTML = "橋が架かりました(較正データ上 F = " + F.toFixed(3) + ")。秘密 s を送ってみてください。";
+      }
+    })();
+  });
+  function secretBits(id){
+    const s = $(id).value.trim();
+    return /^[01]{3}$/.test(s) ? s : null;
+  }
+  function sendVia(via){
+    const s = secretBits("inSecret");
+    if (!s){ $("sendRes").innerHTML = '<span class="bad">秘密は 0/1 の 3 桁で入力してください。</span>'; return; }
+    const r = runLab("secret A " + s + "\nsend A -> B via " + via + "\nB: head\nB: measure");
+    if (r.error){ $("sendRes").innerHTML = '<span class="bad">' + esc(r.error) + "</span>"; return; }
+    const got = LAB.env.lastMeasure.bits, ok = got === s;
+    const how = via === "text"
+      ? "文字: A は観測して「" + wordOf(LAB.env.lastSend.token, 3) + "」(" + bitsOf(LAB.env.lastSend.token, 3) + ") と言った。考えかけの位相は消えた。"
+      : "橋: A の隠れ状態を観測せずに B の空間へ写した。";
+    $("sendRes").innerHTML = how + "<br>B の読み出し <b>" + got + "</b> — 秘密 " + s + " と " +
+      (ok ? '<span class="ok">一致 ✓</span>' : '<span class="bad">不一致 ✗</span>');
+  }
+  $("btText").addEventListener("click", function(){ sendVia("text"); });
+  $("btBridge").addEventListener("click", function(){ sendVia("bridge"); });
+  $("btBench").addEventListener("click", function(){
+    const r = runLab("fidelity 300\ntask bv 500");
+    if (r.error) return;
+    const f = LAB.env.lastFidelity, t = LAB.env.lastTask;
+    $("benchBox").innerHTML = "<table><tr><th>回線</th><th>未知の思考の忠実度</th><th>秘密 s の正答率</th><th>1 回に流れる量</th></tr>" +
+      "<tr><td>交信なし</td><td>—</td><td>" + t.none.toFixed(3) + "</td><td>0</td></tr>" +
+      "<tr><td>文字</td><td>" + f.text.toFixed(3) + "(上限 " + f.bound.toFixed(3) + ")</td><td>" + t.text.toFixed(3) + "</td><td>3 ビット</td></tr>" +
+      "<tr><td>橋</td><td>" + f.bridge.toFixed(3) + "</td><td>" + t.bridge.toFixed(3) + "</td><td>隠れ状態 (実数 16 個)</td></tr></table>";
+  });
+
+  /* エディタ */
+  const sel = $("selSample");
+  Object.keys(SAMPLES).forEach(function(k){ const o = document.createElement("option"); o.value = k; o.textContent = k + ".bada"; sel.appendChild(o); });
+  sel.addEventListener("change", function(){ $("edSrc").value = SAMPLES[sel.value]; });
+  $("edSrc").value = SAMPLES.mostik;
+  $("btRun").addEventListener("click", function(){
+    $("edOut").textContent = "実行中…";
+    setTimeout(function(){ $("edOut").textContent = hashiInterpret($("edSrc").value, { seed: 20261203 }).out.join("\n"); }, 10);
+  });
+
+  /* 二機交信: 回線を流れるのは ArrayBuffer (波束フレーム) だけ */
+  const LK = { ch: null, me: null, role: "A", pub: 2026, calib: {}, total: 0, br: null, ready: false, queue: [], sent: [] };
+  function lkLog(s){ const el = $("lkLog"); el.textContent += "\n" + s; el.scrollTop = el.scrollHeight; }
+  $("lkRole").addEventListener("change", function(){
+    const a = $("lkRole").value === "A"; $("lkA").style.display = a ? "" : "none"; $("lkB").style.display = a ? "none" : "";
+    $("lkSeed").value = a ? 11 : 22;
+  });
+  function lkOpen(){
+    LK.role = $("lkRole").value; LK.pub = +$("lkPub").value || 2026;
+    LK.me = machineNew(LK.role, 3, +$("lkSeed").value || 1); LK.calib = {}; LK.br = null; LK.ready = false; LK.queue = []; LK.sent = [];
+    if (LK.ch){ LK.ch.close(); LK.ch = null; }
+    $("lkLog").textContent = "機械 " + LK.role + " (3 量子ビット) 起動。U_" + LK.role + " 検査和 " + LK.me.sum0 + "(相手には送らない)";
+    if (typeof BroadcastChannel === "function"){
+      try {
+        LK.ch = new BroadcastChannel("bada-hashi-" + $("lkChan").value);
+        LK.ch.onmessage = function(ev){ if (ev.data instanceof ArrayBuffer) lkReceive(ev.data); };
+        lkLog("回線「" + $("lkChan").value + "」に接続。" + (LK.role === "A" ? "較正波束を送ってください。" : "A からの波束を待っています。"));
+      } catch (e){ lkLog("この環境ではタブ間回線を開けません。波束ファイルを使ってください。"); }
+    } else lkLog("この環境にはタブ間回線がありません。波束ファイルを使ってください。");
+  }
+  function lkPost(buf){ LK.sent.push(buf); if (LK.ch) LK.ch.postMessage(buf.slice(0)); }
+  function lkNeed(role){
+    if (!LK.me){ lkLog("先に「接続」を押してください。"); return false; }
+    if (LK.role !== role){ lkLog("この操作は役割 " + role + " のものです。"); return false; }
+    return true;
+  }
+  function lkReceive(buf){
+    if (!LK.me || LK.role !== "B") return;
+    let frames; try { frames = splitFrames(buf); } catch (e){ lkLog("✗ " + e.message); return; }
+    frames.forEach(lkHandle);
+  }
+  function lkHandle(f){
+      if (f.n !== 3){ lkLog("✗ 量子ビット数の違う波束を無視"); return; }
+      if (f.kind === K_CALIB){
+        if (LK.br) return;                       /* 橋は一度だけ架ける */
+        LK.calib[f.seq] = f.v; LK.total = f.total;
+        if (Object.keys(LK.calib).length === f.total) lkTrain();
+      } else if (LK.br && !LK.ready){
+        LK.queue.push(f);                        /* 訓練が終わるまで待たせる */
+      } else if (f.kind === K_THOUGHT){
+        if (!LK.ready){ lkLog("思考波束が届いたが、橋が未訓練です。"); return; }
+        LK.me.h = cvNormalize(bridgeApply(LK.br, f.v));
+        const k = sampleIndex(cvProbs(headAll(machineLogical(LK.me), 3)), Math.random);
+        lkLog("⇐ 思考波束 (実数 16 個)。橋 W に通し、頭 H を掛けて観測 → 秘密は " + bitsOf(k, 3));
+      } else if (f.kind === K_TOKEN){
+        LK.me.h = cmApply(LK.me.U, cvBasis(8, f.seq));
+        const k = sampleIndex(cvProbs(headAll(machineLogical(LK.me), 3)), Math.random);
+        lkLog("⇐ 文字「" + wordOf(f.seq, 3) + "」(" + bitsOf(f.seq, 3) + ")。埋め込み直し、頭 H を掛けて観測 → " + bitsOf(k, 3) + "(当て推量)");
+      }
+  }
+  function lkTrain(){
+    const pairs = [], N = LK.total;
+    for (let i = 0; i < N; i++) pairs.push({ a: LK.calib[i], b: cmApply(LK.me.U, calibStimulus(3, LK.pub, i, "thought")) });
+    const cut = Math.max(1, Math.floor(N * 0.75)), tr = pairs.slice(0, cut), va = pairs.slice(cut);
+    LK.br = bridgeNew(3, 6, 7);
+    lkLog("較正波束 " + N + " 個を受信。" + cut + " 個で橋を訓練中…");
+    let done = 0;
+    (function chunk(){
+      bridgeTrain(LK.br, tr, 20); done += 20;
+      if (done < 400 && LK.br.history[LK.br.history.length - 1] < 0.9995) setTimeout(chunk, 0);
+      else { lkLog("橋が架かった(" + done + " 歩)。訓練 F = " + bridgeFidelity(LK.br, tr).toFixed(4) +
+                 (va.length ? "、未使用の検証波束 " + va.length + " 個で F = " + bridgeFidelity(LK.br, va).toFixed(4) : "") +
+                 "。U_B 検査和 " + cmChecksum(LK.me.U) + (machineFrozen(LK.me) ? " 不変 ✓" : " ✗"));
+        LK.ready = true; LK.queue.splice(0).forEach(lkHandle);
+      }
+    })();
+  }
+  $("lkConnect").addEventListener("click", lkOpen);
+  $("lkCal").addEventListener("click", function(){
+    if (!lkNeed("A")) return;
+    for (let i = 0; i < 24; i++) lkPost(encodeFrame({ kind: K_CALIB, n: 3, seq: i, total: 24, v: cmApply(LK.me.U, calibStimulus(3, LK.pub, i, "thought")) }));
+    lkLog("⇒ 較正波束 24 個を送信(各 " + frameSize(K_CALIB, 3) + " バイト、数値のみ)");
+  });
+  $("lkSendB").addEventListener("click", function(){
+    if (!lkNeed("A")) return; const s = secretBits("lkSecret"); if (!s){ lkLog("秘密は 0/1 の 3 桁で。"); return; }
+    machineSetLogical(LK.me, bvThought(3, parseInt(s, 2)));
+    lkPost(encodeFrame({ kind: K_THOUGHT, n: 3, v: LK.me.h })); machineSetLogical(LK.me, cvBasis(8, 0));
+    lkLog("⇒ 秘密 " + s + " を刻んだ考えかけの隠れ状態を、観測せず波束で送信");
+  });
+  $("lkSendT").addEventListener("click", function(){
+    if (!lkNeed("A")) return; const s = secretBits("lkSecret"); if (!s){ lkLog("秘密は 0/1 の 3 桁で。"); return; }
+    machineSetLogical(LK.me, bvThought(3, parseInt(s, 2)));
+    const k = machineReadout(LK.me, Math.random);
+    lkPost(encodeFrame({ kind: K_TOKEN, n: 3, seq: k }));
+    lkLog("⇒ 秘密 " + s + " の考えかけを観測 →「" + wordOf(k, 3) + "」(" + bitsOf(k, 3) + ") を文字として送信");
+  });
+  $("lkSave").addEventListener("click", function(){
+    if (!lkNeed("A")) return; if (!LK.sent.length){ lkLog("まだ何も送っていません。"); return; }
+    const url = URL.createObjectURL(new Blob([packFrames(LK.sent)], { type: "application/octet-stream" }));
+    const a = document.createElement("a"); a.href = url; a.download = "hashi.badawave"; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+    lkLog("これまでに送った波束 " + LK.sent.length + " 個をファイルに保存。B 側で読み込めます。");
+  });
+  $("lkFile").addEventListener("change", function(ev){
+    const file = ev.target.files[0]; if (!file) return;
+    if (!lkNeed("B")) return;
+    const rd = new FileReader();
+    rd.onload = function(){ lkLog("波束ファイル " + rd.result.byteLength + " バイトを読み込み"); lkReceive(rd.result); };
+    rd.readAsArrayBuffer(file);
+  });
+
+  window.addEventListener("resize", redraw);
+  initLab();
+}
+if (typeof document !== "undefined"){
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Cordova config for the Android APK of Bada 橋 (文字を介さない機械間交信).
+     ワークフロー (hashi-app-build.yml) が cordova プロジェクトを作成し、
+     この config.xml と ../www (自己完結アプリ = bada_hashi/index.html) を差し込みます。
+     アプリはネットワークを一切使わず、すべて端末内で完結します。 -->
+<widget id="io.github.masaaki_avnturle.badahashi" version="1.0.0"
+        xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0">
+  <name>BadaHashi</name>
+  <description>Bada 橋 — 量子プログラミング言語 Bada による、文字を介さない機械間交信。二台の機械 (凍結ユニタリ) には触れず、あいだに架けるパラメータ付き量子回路「橋」だけを訓練し、隠れ状態を観測せずに相手の空間へ写す。Mostik が公表した考え方の独立実装</description>
+  <author email="masaaki.tabu4@gmail.com" href="https://github.com/masaaki-avnturle/Bada">Masaaki Yamaguchi</author>
+  <content src="index.html" />
+  <allow-intent href="http://*/*" />
+  <allow-intent href="https://*/*" />
+  <preference name="BackgroundColor" value="0xff0b0e14" />
+  <preference name="android-minSdkVersion" value="24" />
+  <preference name="AndroidWindowSplashScreenBackgroundColor" value="#0b0e14" />
+  <preference name="Orientation" value="default" />
+  <platform name="android">
+    <preference name="AndroidXEnabled" value="true" />
+  </platform>
+</widget>

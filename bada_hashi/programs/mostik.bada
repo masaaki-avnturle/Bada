@@ -1,0 +1,22 @@
+# mostik.bada — 橋を架け、考えかけの思考を文字なしで渡す
+machine A qubits 3 seed 11
+machine B qubits 3 seed 22
+bridge A -> B layers 6
+calibrate 24 thought
+train 300
+frozen
+fidelity 200
+
+print ── 文字で送る ──
+secret A 101
+send A -> B via text
+B: head
+B: measure
+
+print ── 橋で送る ──
+secret A 101
+send A -> B via bridge
+B: head
+B: measure
+
+task bv 400
