@@ -432,9 +432,10 @@ function zappMount(el, project, hooks){
    *   Delete   選んだ窓を閉じる
    *   Hide     選んだ窓を隠す (隠した窓はメニューに並び、選ぶと戻る)
    * 仮想画面 一〜四 を切り替えられる。 */
-  let wm = "bar", pending = null, screen = 0, termN = 0;
+  let wm = "w9wm", pending = null, screen = 0, termN = 0;
   const SCREENS = ["一", "二", "三", "四"], hint = el.querySelector(".zapp-hint");
   function setWm(name){ wm = name; root.classList.toggle("w9", name === "w9wm"); vis(); }
+  root.classList.add("w9");
   function vis(){
     if (wm === "w9wm") Object.keys(wins).forEach(function(id){ const w = wins[id]; w.el.classList.toggle("min", !!w.hidden || w.screen !== screen); });
     refreshTask();
@@ -650,7 +651,7 @@ function zappMount(el, project, hooks){
   }
   function start(){
     hist.length = 0; pos = -1; Object.keys(wins).forEach(winClose); Object.keys(apps).forEach(function(k){ delete apps[k]; });
-    root.classList.remove("shell"); menu.classList.remove("open"); setPending(null); screen = 0; termN = 0; setWm("bar");
+    root.classList.remove("shell"); menu.classList.remove("open"); setPending(null); screen = 0; termN = 0; setWm("w9wm");
     if (app.boot()){ show(app.home(), true); applyUi(app.bootUi); }
     else { sec.innerHTML = '<b class="bad">起動失敗</b>'; page.innerHTML = ""; const p = document.createElement("pre"); p.className = "err"; p.textContent = app.bootError; page.appendChild(p); if (hooks.onNavigate) hooks.onNavigate({ status: 0 }, app); }
   }

@@ -3,7 +3,7 @@
      ワークフロー (zonestudio-app-build.yml) が cordova プロジェクトを作成し、
      この config.xml と ../www (自己完結アプリ = bada_zone_studio/index.html) を差し込みます。
      アプリはネットワークを一切使わず、すべて端末内で完結します。 -->
-<widget id="io.github.masaaki_avnturle.badazonestudio" version="1.0.0"
+<widget id="io.github.masaaki_avnturle.badazonestudio" version="1.1.0"
         xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0">
   <name>BadaZoneStudio</name>
   <description>Bada 橋工房 — ウルトラネットワークの zone:// と Mostik 型の橋を結合した、アプリケーションソフト開発のアプリケーションソフト。Bada で書く拡張でウィンドウとデスクトップ (w9wm 方式) を作り、OS まで組み立てて単体アプリとして書き出せる</description>

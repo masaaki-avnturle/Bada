@@ -1,7 +1,7 @@
 {
   "name": "bada-zone-studio",
   "productName": "BadaZoneStudio",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Bada Zone Studio — an application for developing applications. It joins the zone:// ultra-network runtime with the Mostik-style latent bridge inside one living Bada session, and adds an extension mechanism written in Bada itself: windows, a desktop shell with a w9wm-style window manager, and apps, up to a small operating system that exports as a single self-contained HTML file. Self-contained HTML app.",
   "author": "Masaaki Yamaguchi",
   "license": "MIT",
