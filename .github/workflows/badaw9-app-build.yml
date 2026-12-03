@@ -1,0 +1,234 @@
+name: Bada w9 app build (Android APK + Windows EXE + Ubuntu)
+
+# bada_w9/ の「Bada w9」— タブレットの画面全体が w9wm 方式のデスクトップに
+# なるアプリ。mlterm 風の端末で bash 互換シェルが動き、そこから BadaMostik
+# (bada-mostik)・BadaGPT (bada-gpt)・量子プログラミング言語 Bada (bada)・vim・
+# Bada 橋工房 (studio) を起動する。
+# アプリ本体 bada_w9/index.html は tools/build.js が src/ と bada_gui_ide ・
+# bada_hashi ・ bada_gpt_dojo ・ bada_zone_studio から組み立てる自己完結 HTML。
+# ブランチへの push / badaw9-v* タグ / 手動実行でビルドし、
+# app/electron/package.json の版から決めたタグ (badaw9-v<版>) の Release に添付する。
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'GitHub Release に添付するタグ名 (例: badaw9-v1.0.0)。空欄なら Actions アーティファクトのみ。'
+        required: false
+        default: ''
+  push:
+    tags:
+      - 'badaw9-v*'
+    # ブランチへの push でもビルドし、app/electron/package.json の版から
+    # 決めたタグ (badaw9-v<版>) の Release に添付する。
+    branches:
+      - main
+      - 'ccr-*'
+    paths:
+      - 'bada_w9/**'
+      - 'bada_zone_studio/index.html'
+      - 'bada_gpt_dojo/index.html'
+      - 'bada_hashi/**'
+      - 'bada_gui_ide/www/bada.js'
+      - '.github/workflows/badaw9-app-build.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  test-core:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decide the Release tag
+        id: v
+        env:
+          INPUT_TAG: ${{ github.event.inputs.release_tag }}
+        run: |
+          VER="$(node -p 'require("./bada_w9/app/electron/package.json").version')"
+          if [ -n "$INPUT_TAG" ]; then TAG="$INPUT_TAG"
+          elif [ "${GITHUB_REF#refs/tags/}" != "$GITHUB_REF" ]; then TAG="$GITHUB_REF_NAME"
+          else TAG="badaw9-v$VER"; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "release tag: $TAG (version $VER)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build is up to date + inline JS syntax
+        run: |
+          set -e
+          node bada_zone_studio/tools/build.js --check
+          node bada_w9/tools/build.js --check
+          node -e '
+            const fs = require("fs");
+            const src = fs.readFileSync("bada_w9/index.html", "utf8");
+            const ss = src.match(/<script[^>]*>[\s\S]*?<\/script>/g) || [];
+            if (ss.length !== 3) { console.error("expected 3 inline scripts, found " + ss.length); process.exit(1); }
+            ss.forEach((s, i) => fs.writeFileSync("/tmp/badaw9-" + i + ".js", s.replace(/^<script[^>]*>/, "").replace(/<\/script>$/, "")));
+          '
+          for i in 0 1 2; do node --check /tmp/badaw9-$i.js; done
+          echo "Bada w9 self-check OK"
+      - name: Tests (bash-compatible shell, files, bada-mostik, bada-gpt, bada)
+        run: |
+          set -e
+          node bada_hashi/tools/engine-test.js
+          node bada_w9/tools/w9-test.js
+      - name: Screen tests in Chromium (w9wm menu, terminal, touch keys, vim, studio window)
+        run: |
+          set -e
+          cd "$RUNNER_TEMP" && npm init -y > /dev/null && npm install --no-audit --no-fund playwright@1.48.2 > /dev/null
+          npx playwright install --with-deps chromium > /dev/null
+          NODE_PATH="$RUNNER_TEMP/node_modules" node "$GITHUB_WORKSPACE/bada_w9/tools/ui-test.js"
+      - name: Collect the single-file app (runs in any browser, no install)
+        run: |
+          mkdir -p out
+          cp bada_w9/index.html "out/BadaW9-${{ steps.v.outputs.version }}.html"
+      - name: Upload single-file app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: badaw9-html
+          path: out/*.html
+      - name: Create the Release and attach the single-file app
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.v.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Bada w9 ${{ steps.v.outputs.version }} (画面は w9wm、mlterm 風端末の bash から BadaMostik を起動)
+          body: |
+            タブレットの画面全体が w9wm 方式のデスクトップになるアプリ。mlterm 風の端末で bash 互換シェルが動き、`bada-mostik` / `bada-gpt` / `bada` / `vim` / `studio` を起動する。
+            - `*.apk` … Android タブレット
+            - `BadaW9-*.html` … 一枚の HTML。落としてブラウザで開くだけ
+            - `*.exe` … Windows 10/11 (インストーラ / ポータブル)
+            - `*.AppImage` / `*.deb` … Ubuntu
+          files: out/*.html
+
+  android-apk:
+    runs-on: ubuntu-latest
+    needs: test-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # setup-android の既定インストール対象 'tools' は SDK リポジトリから
+      # 廃止済みで、そのままだと "Failed to find package 'tools'" で落ちる。
+      # packages を空にして既定の導入を止め、必要な物は次のステップで明示的に入れる。
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+      - name: Install Android SDK packages (+ accept licenses)
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+      # ランナー標準の Gradle 9 は cordova-android 12 と非互換のため 7.6.4 を明示。
+      - name: Pin Gradle 7.6.4 (cordova-android 12 requires Gradle 7.x)
+        run: |
+          curl -sSL https://services.gradle.org/distributions/gradle-7.6.4-bin.zip -o "$HOME/gradle.zip"
+          unzip -q "$HOME/gradle.zip" -d "$HOME/gradle-dist"
+          echo "$HOME/gradle-dist/gradle-7.6.4/bin" >> "$GITHUB_PATH"
+          echo "CORDOVA_ANDROID_GRADLE_DISTRIBUTION_URL=https://services.gradle.org/distributions/gradle-7.6.4-bin.zip" >> "$GITHUB_ENV"
+      - name: Prepare www (self-contained app)
+        run: |
+          mkdir -p bada_w9/app/www
+          cp bada_w9/index.html bada_w9/app/www/index.html
+      - name: Build debug APK (Cordova, pinned versions)
+        run: |
+          set -e
+          gradle --version
+          npm install -g cordova@12.0.0
+          APP="bada_w9/app"
+          cordova create cordova-build io.github.masaaki_avnturle.badabadaw9 BadaW9
+          rm -rf cordova-build/www
+          cp -r "$APP/www" cordova-build/www
+          cp "$APP/cordova/config.xml" cordova-build/config.xml
+          cd cordova-build
+          cordova platform add android@12.0.1
+          cordova build android --verbose
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp cordova-build/platforms/android/app/build/outputs/apk/debug/*.apk out/bada-w9-debug.apk
+          ls -la out
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: badaw9-android
+          path: out/*.apk
+      - name: Attach APK to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.test-core.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          files: out/*.apk
+
+  windows-exe:
+    runs-on: windows-latest
+    needs: test-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Prepare www (self-contained app)
+        shell: bash
+        run: |
+          mkdir -p bada_w9/app/www
+          cp bada_w9/index.html bada_w9/app/www/index.html
+      - name: Build Windows EXE (Electron)
+        working-directory: bada_w9/app/electron
+        run: |
+          npm install
+          npm run dist
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: badaw9-windows
+          path: bada_w9/app/electron/dist/*.exe
+      - name: Attach EXE to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.test-core.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          files: bada_w9/app/electron/dist/*.exe
+
+  linux-app:
+    runs-on: ubuntu-latest
+    needs: test-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Prepare www (self-contained app)
+        run: |
+          mkdir -p bada_w9/app/www
+          cp bada_w9/index.html bada_w9/app/www/index.html
+      - name: Build Ubuntu AppImage + deb (Electron)
+        working-directory: bada_w9/app/electron
+        run: |
+          npm install
+          npm run dist:linux
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: badaw9-linux
+          path: |
+            bada_w9/app/electron/dist/*.AppImage
+            bada_w9/app/electron/dist/*.deb
+      - name: Attach Linux builds to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.test-core.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          files: |
+            bada_w9/app/electron/dist/*.AppImage
+            bada_w9/app/electron/dist/*.deb

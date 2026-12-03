@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Cordova config for the Android APK of Bada w9 (タブレットの画面全体が w9wm 方式のデスクトップ).
+     ワークフロー (badaw9-app-build.yml) が cordova プロジェクトを作成し、
+     この config.xml と ../www (自己完結アプリ = bada_w9/index.html) を差し込みます。
+     アプリはネットワークを一切使わず、すべて端末内で完結します。 -->
+<widget id="io.github.masaaki_avnturle.badaw9" version="1.0.0"
+        xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0">
+  <name>BadaW9</name>
+  <description>Bada w9 — 画面全体が w9wm 方式のデスクトップ。mlterm 風の端末で bash 互換シェルが動き、そこから BadaMostik (文字を介さない機械間交信)・BadaGPT・量子プログラミング言語 Bada・vim・Bada 橋工房を起動する</description>
+  <author email="masaaki.tabu4@gmail.com" href="https://github.com/masaaki-avnturle/Bada">Masaaki Yamaguchi</author>
+  <content src="index.html" />
+  <allow-intent href="http://*/*" />
+  <allow-intent href="https://*/*" />
+  <preference name="BackgroundColor" value="0xff3b4252" />
+  <preference name="android-minSdkVersion" value="24" />
+  <preference name="AndroidWindowSplashScreenBackgroundColor" value="#3b4252" />
+  <preference name="Orientation" value="default" />
+  <platform name="android">
+    <preference name="AndroidXEnabled" value="true" />
+  </platform>
+</widget>

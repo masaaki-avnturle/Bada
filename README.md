@@ -29,6 +29,12 @@
 
 ---
 
+## 🪟 ダウンロード — Bada w9(タブレットの画面が w9wm、mlterm 風端末の bash から BadaMostik)
+
+**タブレットの画面全体が w9wm 方式のデスクトップになるアプリ。** 窓に題名の帯もタスクバーも無く、背景の長押し(右クリック / 右下の ≡)で New / Reshape / Move / Delete / Hide と仮想画面 一〜四。New で **mlterm 風の端末**が開き、中で **bash 互換シェル**が動く。そこから `bada-mostik`(Bada 橋)、`bada-gpt`(BadaGPT)、`bada`(Bada 言語)、`vim`、`studio`(Bada 橋工房を窓で)を起動する。Android の APK の中では X11 のプログラムを動かせないため、w9wm・mlterm・GNU bash・Vim そのものではなく、同じ使い勝手をアプリ内に実装したもの(シェルに `if`/`for` は無い等、違いは README に明記)。エンジンは Bada 橋・BadaGPT 道場・Bada 言語コアのコードをそのまま使う。本物の w9wm + mlterm + bash が要るときは Bada VM Pro OS の ISO を。
+
+→ [`bada_w9/`](bada_w9/README.md) ・ [Releases](https://github.com/masaaki-avnturle/Bada/releases) の `badaw9-v*`(APK / HTML / EXE / AppImage / deb)
+
 ## 🛠 ダウンロード — Bada 橋工房(zone:// アプリと OS を作る開発環境)
 
 **ウルトラネットワークの zone:// と、Mostik 型の橋(Bada 橋)を結合した、アプリケーションソフト開発のアプリケーションソフト。** 結合は二段になっている ── まず Bada が元から持つ拡張機構 `@reviser : extension` で**橋の命令 19 個を Bada 言語に足し**(言語本体 `bada.js` は無改造)、次に純 Bada のライブラリ `mostik-zone.bada` が**較正波束と思考波束を zone:// のレコードとして P2P リングで運ぶ**。波束はゾーンの Jones 鍵で封緘され、**改ざんされた波束は 409 で止まり橋に届かない**。作るアプリは一本の生きた Bada セッションで、ページ(`.zone`)はリングに暗号化して公開され、表示のたびに取得・復号される。**拡張は Bada で書く**(`.ext.bada`):関数を定義し、`@reviser : grammar` で文を足し、画面指示を出す。標準拡張 `window.ext.bada` が**ウィンドウ**を、`desktop.ext.bada` が**デスクトップ(アプリ登録・起動・Bada 端末)**を足し、ウィンドウマネージャは **w9wm 方式**(題名の帯もタスクバーも無く、背景の右クリックで New / Reshape / Move / Delete / Hide、隠した窓の一覧、仮想画面 一〜四)。雛形「Zone OS」は、これらだけで組んだ小さな OS である。エディタ・プレビュー・検査(リンク切れ、全プログラムの実行、改ざん検出、機械の凍結、橋の忠実度)・橋の観察・**単体アプリ(.html)と Windows / Ubuntu 用ビルド一式の書き出し**を備える。作れるのはこのランタイム上のデスクトップであり、実機を起動する OS や Microsoft Windows そのものではない。依存ゼロ・単一 HTML・オフライン動作。
