@@ -63,6 +63,7 @@ jobs:
         run: |
           set -e
           node bada_hashi/tools/engine-test.js
+          node bada_hashi/tools/cli-test.js
 
   android-apk:
     runs-on: ubuntu-latest

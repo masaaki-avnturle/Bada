@@ -1,0 +1,106 @@
+# ubuntu-apps.list — ISO に最初から入れておく Ubuntu の定番アプリ。
+#
+#   1 行 1 パッケージ。# 以降は注釈。setup-inside.sh が 1 つずつ導入し、
+#   入らなかったものは警告を出して飛ばす (ビルドは止めない)。
+#   行を足せば同梱され、消せば外れる。
+#
+#   Ubuntu 22.04 の書庫には 65,795 個のパッケージがあり、全部を 1 枚の ISO に
+#   入れることはできない (互いに衝突するものも多い)。ここには Ubuntu
+#   デスクトップに標準で付いてくるアプリ一式と定番を並べ、残りは同梱の
+#   synaptic / gnome-software / apt からいつでも足せるようにしてある。
+#
+#   firefox / chromium-browser は 22.04 では snap への橋渡しだけの
+#   パッケージで、chroot の中では導入できないので入れていない。
+#   ブラウザは deb 版のある epiphany-browser と falkon を入れる。
+
+# ---- オフィス ----
+libreoffice
+libreoffice-gtk3
+libreoffice-l10n-ja
+libreoffice-help-ja
+
+# ---- インターネット ----
+epiphany-browser
+falkon
+thunderbird
+thunderbird-locale-ja
+remmina
+transmission-gtk
+filezilla
+
+# ---- ファイル・文書・画像 ----
+nautilus
+file-roller
+gedit
+evince
+eog
+shotwell
+simple-scan
+gimp
+inkscape
+
+# ---- 音楽・動画 ----
+rhythmbox
+totem
+vlc
+cheese
+audacity
+gstreamer1.0-plugins-good
+gstreamer1.0-libav
+pulseaudio
+pavucontrol
+alsa-utils
+
+# ---- 小道具 ----
+gnome-calculator
+gnome-calendar
+gnome-characters
+gnome-clocks
+gnome-font-viewer
+gnome-screenshot
+gnome-todo
+gnome-weather
+gnome-maps
+yelp
+
+# ---- システム ----
+gnome-terminal
+gnome-system-monitor
+gnome-disk-utility
+gnome-logs
+baobab
+seahorse
+deja-dup
+usb-creator-gtk
+network-manager-gnome
+cups
+system-config-printer
+gvfs
+gvfs-backends
+xdg-utils
+dbus-x11
+policykit-1-gnome
+
+# ---- アプリを足す道具 (残りの Ubuntu アプリはここから) ----
+synaptic
+gnome-software
+software-properties-gtk
+update-manager
+gdebi
+
+# ---- ゲーム ----
+aisleriot
+gnome-mahjongg
+gnome-mines
+gnome-sudoku
+
+# ---- 開発 ----
+build-essential
+python3-pip
+geany
+man-db
+manpages-ja
+
+# ---- 日本語 ----
+language-pack-ja
+language-pack-gnome-ja

@@ -34,12 +34,15 @@ jobs:
           set -e
           for f in badaos-iso/build-iso.sh badaos-iso/config/setup-inside.sh \
                    badaos-iso/config/w9wm-session.sh badaos-iso/config/bada-launcher.sh \
+                   badaos-iso/config/bada-mostik.sh \
                    badaos-iso/config/install-badaos.sh badaos-iso/config/install-badaos-simple.sh \
                    badaos-iso/config/badaos-partition.sh badaos-iso/config/badaos-apps.sh \
                    badaos-iso/installer/badaos-installer.sh badaos-iso/installer/badaos-install-core.sh \
                    badaos-iso/tools/make-apt-repo.sh; do
             bash -n "$f" && echo "ok: $f"
           done
+      - name: Terminal BadaMostik (bada-mostik) runs
+        run: node bada_hashi/tools/cli-test.js
 
   build-iso:
     runs-on: ubuntu-latest
@@ -94,6 +97,29 @@ jobs:
           fi
           ls -lR out || true
 
+      - name: Prepare Release files (split the ISO when it exceeds the 2GiB asset limit)
+        run: |
+          mkdir -p out/release
+          cd out
+          cp -l ./*.sha256 release/ 2>/dev/null || cp ./*.sha256 release/
+          for iso in *.iso; do
+            size=$(stat -c %s "$iso")
+            echo "$iso — $size bytes"
+            if [ "$size" -ge 2000000000 ]; then
+              split -b 1900M -d -a 2 "$iso" "release/$iso.part"
+              {
+                echo "この ISO は GitHub Release の上限 (1 ファイル 2GiB) を超えるため分割してあります。"
+                echo "全部の $iso.partNN を同じフォルダに落として結合してください。"
+                echo "  Linux / macOS : cat $iso.part* > $iso"
+                echo "  Windows (cmd) : copy /b $iso.part00+$iso.part01 $iso   (part02 以降があれば + で続ける)"
+                echo "結合後  sha256sum -c $iso.sha256  で確認できます。"
+              } > "release/$iso.JOIN.txt"
+            else
+              cp -l "$iso" release/ 2>/dev/null || cp "$iso" release/
+            fi
+          done
+          ls -lh release
+
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
         with:
@@ -108,8 +134,7 @@ jobs:
         with:
           tag_name: ${{ steps.v.outputs.tag }}
           files: |
-            out/*.iso
-            out/*.sha256
+            out/release/*
             out/apt/Packages
             out/apt/Packages.gz
             out/apt/Release

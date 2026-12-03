@@ -1,7 +1,8 @@
 #!/bin/sh
 # bada-launcher <app>  — Bada アプリを起動する
 #   まず同名の電子アプリ(.deb でインストール済み)を探し、
-#   無ければ Chromium で /opt/bada/<app>/index.html を --app 表示する。
+#   無ければブラウザで /opt/bada/<app>/index.html を表示する
+#   (Chromium 系があれば --app、無ければ同梱の epiphany / falkon)。
 APP="${1:-bada_vm_pro}"
 
 # 電子アプリのコマンド候補
@@ -21,6 +22,12 @@ HTML="/opt/bada/$APP/index.html"
 for C in chromium-browser chromium google-chrome; do
   if command -v "$C" >/dev/null 2>&1; then
     exec "$C" --no-sandbox --app="file://$HTML"
+  fi
+done
+
+for C in epiphany-browser epiphany falkon firefox; do
+  if command -v "$C" >/dev/null 2>&1; then
+    exec "$C" "file://$HTML"
   fi
 done
 

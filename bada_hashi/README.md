@@ -117,4 +117,18 @@ u32 魔法数 | u8 版 | u8 種別 | u8 n | u8 予約 | u16 連番 | u16 総数 
 
 ```
 node bada_hashi/tools/engine-test.js     # 43 項目
+node bada_hashi/tools/cli-test.js        # 端末版 18 項目
 ```
+
+## 端末版 (bada-mostik)
+
+画面なしで、端末(mlterm / bash など)からそのまま使える。エンジンは `index.html` の中のものを読み込むので、画面版と必ず同じ結果になる。必要なのは node だけ。
+
+```
+node bada_hashi/cli/bada-mostik.js                  # 対話 (橋> )
+node bada_hashi/cli/bada-mostik.js --demo mostik    # 見本を実行
+node bada_hashi/cli/bada-mostik.js programs/mostik.bada
+node bada_hashi/cli/bada-mostik.js --list
+```
+
+対話の中では Bada 橋 方言を一行ずつ実行でき、`:show`(機械の確率分布と橋の忠実度の推移)、`:demo 名前`、`:cat 名前`、`:run FILE`、`:vim FILE`、`:reset`、`:quit` が使える。Bada VM Pro OS の ISO では `bada-mostik` というコマンドで入っており、起動時に mlterm の中で開く。

@@ -45,7 +45,9 @@ apt_try nano less curl wget ca-certificates \
 
 # ---- エディタ (vim / emacs / neovim) と定番 CLI/GUI アプリ ----
 #   vim-gtk3: X クリップボード + 日本語対応。emacs: GTK 版。
+#   nodejs: 端末版 BadaMostik (bada-mostik) の実行に使う。
 apt_try vim vim-gtk3 emacs neovim \
+  bash bash-completion nodejs \
   git tmux htop tree file unzip zip p7zip-full xz-utils \
   pcmanfm mousepad gpicview xarchiver galculator
 
@@ -91,8 +93,34 @@ apt_try qml-module-qtquick2 qml-module-qtquick-window2 qml-module-qtquick-contro
   grub-common grub2-common grub-pc-bin grub-efi-amd64-bin os-prober
 
 # 独自 /etc/calamares 設定を使用 (build-iso.sh が config/calamares を配置済み)
-# ブラウザは同梱しない: Bada アプリは Electron 版 (.deb) を優先起動するため不要。
-# Ubuntu 向けアプリは NAT/DHCP + apt でそのまま追加できる (sudo apt install ...)。
+
+# ---- Ubuntu の定番アプリ一式 (config/ubuntu-apps.list) ----
+#   1 つずつ導入し、入らないものは飛ばす。一覧に無いアプリは起動後に
+#   synaptic / gnome-software / sudo apt install <pkg> で足せる。
+APPS_OK=0; APPS_NG=0
+if [ -f /tmp/ubuntu-apps.list ]; then
+  while IFS= read -r line; do
+    p="${line%%#*}"; p="$(echo "$p" | tr -d '[:space:]')"
+    [ -n "$p" ] || continue
+    if apt-get install -y --no-install-recommends "$p" </dev/null; then
+      echo "  [ok] $p"; APPS_OK=$((APPS_OK+1))
+    else
+      echo "  [WARN] $p の導入に失敗 (スキップ)"; APPS_NG=$((APPS_NG+1))
+    fi
+  done < /tmp/ubuntu-apps.list
+  echo "Ubuntu アプリ: 導入 $APPS_OK / 失敗 $APPS_NG"
+fi
+
+# ---- 端末 = mlterm、シェル = bash を既定にする ----
+#   x-terminal-emulator (「端末を開く」の既定) を mlterm に。
+update-alternatives --set x-terminal-emulator /usr/bin/mlterm 2>/dev/null \
+  || echo "  [WARN] x-terminal-emulator を mlterm にできませんでした"
+#   新しく作るユーザのログインシェルを bash に (adduser / useradd の両方)。
+if [ -f /etc/adduser.conf ]; then
+  sed -i 's|^#\?DSHELL=.*|DSHELL=/bin/bash|' /etc/adduser.conf || true
+fi
+useradd -D -s /bin/bash >/dev/null 2>&1 || true
+chsh -s /bin/bash root 2>/dev/null || true
 
 # ---- ロケール/タイムゾーン (日本語) ----
 sed -i 's/# *ja_JP.UTF-8/ja_JP.UTF-8/; s/# *en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen || true
@@ -145,6 +173,27 @@ cat > /etc/skel/.mlterm/font <<EOF
 ISO10646_UCS4_1 = Noto Sans Mono CJK JP
 ISO10646_UCS4_1_BOLD = Noto Sans Mono CJK JP:weight=bold
 DEFAULT = Noto Sans Mono CJK JP
+EOF
+
+# ---- BadaMostik の見本プログラムをホームに置く (~/bada) + vim の設定 ----
+mkdir -p /etc/skel/bada
+if compgen -G "/opt/bada/bada_hashi/programs/*.bada" > /dev/null; then
+  cp /opt/bada/bada_hashi/programs/*.bada /etc/skel/bada/
+fi
+cat > /etc/skel/.vimrc <<'EOF'
+" Bada VM Pro OS — vim の既定
+set nocompatible
+set encoding=utf-8
+set fileencodings=utf-8,cp932,euc-jp,latin1
+set number ruler showcmd
+set expandtab shiftwidth=2 softtabstop=2
+set hlsearch incsearch
+set backspace=indent,eol,start
+syntax on
+" .bada は # から行末までが注釈
+autocmd BufNewFile,BufRead *.bada setlocal filetype=conf commentstring=#\ %s
+" F5: いま開いている橋のプログラムを保存して BadaMostik で実行
+autocmd BufNewFile,BufRead *.bada nnoremap <buffer> <F5> :w<CR>:!bada-mostik %<CR>
 EOF
 
 # ---- Bada アプリの .deb をプリインストール ----
@@ -230,7 +279,36 @@ Terminal=false
 Icon=system-software-install
 Categories=System;
 EOF
+cat > /etc/skel/Desktop/bada-mostik.desktop <<EOF
+[Desktop Entry]
+Type=Application
+Name=BadaMostik (mlterm)
+Comment=文字を介さない機械間交信 — 端末版 Bada 橋
+Exec=mlterm -T BadaMostik -e /usr/local/bin/bada-mostik
+Terminal=false
+Icon=utilities-terminal
+Categories=Development;Science;
+EOF
+cat > /etc/skel/Desktop/bada-zone-studio.desktop <<EOF
+[Desktop Entry]
+Type=Application
+Name=Bada 橋工房
+Comment=アプリケーションソフトを作るアプリケーションソフト
+Exec=/usr/local/bin/bada-launcher bada_zone_studio
+Terminal=false
+Icon=applications-development
+Categories=Development;
+EOF
 cat > /etc/skel/Desktop/vim.desktop <<EOF
+[Desktop Entry]
+Type=Application
+Name=Vim (mlterm)
+Exec=mlterm -T vim -e vim %F
+Terminal=false
+Icon=vim
+Categories=Development;
+EOF
+cat > /etc/skel/Desktop/gvim.desktop <<EOF
 [Desktop Entry]
 Type=Application
 Name=Vim (gvim)
@@ -251,9 +329,9 @@ EOF
 cat > /etc/skel/Desktop/mlterm.desktop <<EOF
 [Desktop Entry]
 Type=Application
-Name=端末 (mlterm)
+Name=端末 (mlterm + bash)
 Comment=日本語対応ターミナル
-Exec=mlterm
+Exec=mlterm -e /bin/bash
 Terminal=false
 Icon=utilities-terminal
 Categories=System;
@@ -267,6 +345,9 @@ Terminal=false
 Categories=System;
 EOF
 chmod +x /etc/skel/Desktop/*.desktop 2>/dev/null || true
+# アプリ一覧 (メニューを持つファイルマネージャ等) にも BadaMostik / 橋工房 を出す
+mkdir -p /usr/share/applications
+cp /etc/skel/Desktop/bada-mostik.desktop /etc/skel/Desktop/bada-zone-studio.desktop /usr/share/applications/ 2>/dev/null || true
 
 # ---- casper 用: 自動ログインユーザ名を bada に固定 ----
 echo "export USER=bada" >> /etc/skel/.profile

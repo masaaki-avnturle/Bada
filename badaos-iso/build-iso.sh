@@ -4,6 +4,8 @@
 #
 #   ・debootstrap で最小 Ubuntu (jammy) の chroot を構築
 #   ・w9wm を既定の X セッションに (lightdm 自動ログイン)
+#   ・端末は mlterm、シェルは bash。起動時に BadaMostik と vim を mlterm で開く
+#   ・Ubuntu の定番アプリ一式 (config/ubuntu-apps.list) を同梱
 #   ・Bada アプリ (BadaVMPro / Laevateinn の .deb と単一 HTML) をプリインストール
 #   ・Calamares を入れて「実ディスクへインストール」を可能に
 #   ・NetworkManager で NAT/DHCP → apt がそのまま使える
@@ -69,7 +71,7 @@ trap cleanup EXIT
 # ---- 2. chroot 内セットアップ用ファイルを配置 -------------------------------
 mkdir -p "$CHROOT/opt/bada"
 # 単一 HTML アプリ (Bada VM Pro / Laevateinn / ZoneBrowser 等) を同梱
-for d in bada_vm_pro laevateinn; do
+for d in bada_vm_pro laevateinn bada_hashi bada_zone_studio; do
   if [ -f "$REPO_ROOT/$d/index.html" ]; then
     mkdir -p "$CHROOT/opt/bada/$d"
     cp "$REPO_ROOT/$d/index.html" "$CHROOT/opt/bada/$d/index.html"
@@ -77,6 +79,14 @@ for d in bada_vm_pro laevateinn; do
 done
 [ -f "$REPO_ROOT/bada_gui_ide/dist/zone-browser.html" ] && \
   cp "$REPO_ROOT/bada_gui_ide/dist/zone-browser.html" "$CHROOT/opt/bada/zone-browser.html" || true
+
+# 端末版 BadaMostik (bada-mostik)。エンジンは bada_hashi/index.html を読むので
+# 上で写した index.html と同じ場所に cli/ と見本プログラムを置く。
+if [ -f "$REPO_ROOT/bada_hashi/cli/bada-mostik.js" ]; then
+  install -Dm644 "$REPO_ROOT/bada_hashi/cli/bada-mostik.js" "$CHROOT/opt/bada/bada_hashi/cli/bada-mostik.js"
+  mkdir -p "$CHROOT/opt/bada/bada_hashi/programs"
+  cp "$REPO_ROOT"/bada_hashi/programs/*.bada "$CHROOT/opt/bada/bada_hashi/programs/"
+fi
 
 # あらかじめ取得済みの .deb (ワークフローが out_debs/ に置く) を同梱
 mkdir -p "$CHROOT/opt/bada/debs"
@@ -89,6 +99,8 @@ install -Dm644 "$HERE/config/apt/bada.list.tmpl" "$CHROOT/tmp/bada.list.tmpl"
 install -Dm644 "$HERE/config/xsessions/w9wm.desktop" "$CHROOT/usr/share/xsessions/w9wm.desktop"
 install -Dm755 "$HERE/config/w9wm-session.sh" "$CHROOT/usr/local/bin/w9wm-session"
 install -Dm755 "$HERE/config/bada-launcher.sh" "$CHROOT/usr/local/bin/bada-launcher"
+install -Dm755 "$HERE/config/bada-mostik.sh"   "$CHROOT/usr/local/bin/bada-mostik"
+install -Dm644 "$HERE/config/ubuntu-apps.list" "$CHROOT/tmp/ubuntu-apps.list"
 install -Dm755 "$HERE/config/install-badaos.sh"        "$CHROOT/usr/local/bin/install-badaos"
 install -Dm755 "$HERE/config/install-badaos-simple.sh" "$CHROOT/usr/local/bin/install-badaos-simple"
 install -Dm755 "$HERE/config/badaos-partition.sh"      "$CHROOT/usr/local/bin/badaos-partition"
@@ -107,7 +119,7 @@ chroot "$CHROOT" /bin/bash /tmp/setup-inside.sh "$VERSION" "$APT_BASE_URL"
 
 # ---- 4. 後片付け → squashfs -------------------------------------------------
 chroot "$CHROOT" apt-get clean
-rm -f "$CHROOT/tmp/setup-inside.sh" "$CHROOT/tmp/bada.list.tmpl"
+rm -f "$CHROOT/tmp/setup-inside.sh" "$CHROOT/tmp/bada.list.tmpl" "$CHROOT/tmp/ubuntu-apps.list"
 cleanup; trap - EXIT
 
 mkdir -p "$IMAGE/casper" "$IMAGE/boot/grub"
@@ -128,8 +140,9 @@ ls -lh "$IMAGE/casper/vmlinuz" "$IMAGE/casper/initrd"
 # filesystem.squashfs
 #   /boot は「除外しない」。除外するとインストール後のシステムにカーネルが
 #   入らず、実ディスクへ入れても起動できなくなるため。
+#   Ubuntu の定番アプリを同梱して大きくなったので xz で強く圧縮する。
 mksquashfs "$CHROOT" "$IMAGE/casper/filesystem.squashfs" \
-  -noappend -no-progress -wildcards \
+  -noappend -no-progress -wildcards -comp xz -b 1M \
   -e "boot/grub" "proc/*" "sys/*" "run/*" "tmp/*"
 printf "%s" "$(du -sx --block-size=1 "$CHROOT" | cut -f1)" > "$IMAGE/casper/filesystem.size"
 echo "Bada VM Pro OS ${VERSION}" > "$IMAGE/casper/filesystem.manifest"
@@ -163,9 +176,10 @@ EOF
 
 # ---- 6. ISO 生成: grub-mkrescue が BIOS(El Torito)+UEFI(ESP)+isohybrid を
 #         すべて面倒みる。Rufus / dd でそのまま USB に書ける ----------------
+#         -iso-level 3: squashfs が 4GiB を超えても収まるように。
 grub-mkrescue -o "$OUT/$ISO_NAME" "$IMAGE" \
   --product-name "Bada VM Pro OS" --product-version "$VERSION" \
-  -- -volid "BADAVMPRO_OS"
+  -- -volid "BADAVMPRO_OS" -iso-level 3
 
 test -s "$OUT/$ISO_NAME" || { echo "FATAL: ISO 生成に失敗"; exit 1; }
 echo "== built: $OUT/$ISO_NAME =="
