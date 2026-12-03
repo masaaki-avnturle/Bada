@@ -1,7 +1,7 @@
 {
   "name": "bada-mostik",
   "productName": "BadaMostik",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "BadaMostik — the Mostik bridge of Bada Meeting connected to BadaGPT and BadaClaude. Computers hold a planning meeting; after the decision BadaGPT audits the estimate and schedule with exact rational arithmetic, BadaClaude recomputes it with a generated Bada program, the unknown-prior engine re-judges the exact values as propositions, and the deliverables are sealed with a Jones-polynomial key. Self-contained offline HTML app.",
   "author": "Masaaki Yamaguchi",
   "license": "MIT",

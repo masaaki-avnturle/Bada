@@ -140,9 +140,9 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
   const Kinds = require("../src/kinds.js"), U = (function (self, module) { return require("../vendor/unknown_prior_engine.js"); })();
   const hold = text => { const mt = new M.Meeting(); mt.build = true; let seq = 0; mt.add({ seq: seq++, role: "host", kind: "agenda", text }); for (let g = 0; g < 60 && !mt.done(); g++) for (const role of M.ORDER) { const x = mt.next(role); if (x) { mt.add(Object.assign({ seq: seq++, role }, x)); break; } } return mt; };
   const want = [["スマホ向けの予約アプリを 3か月で作りたい", "booking"], ["ネットショップを作りたい", "shop"], ["英単語の学習アプリ", "learn"], ["体重の記録アプリ", "health"], ["家計簿アプリを 2か月で作りたい", "ledger"], ["タスク管理アプリを作りたい", "todo"],
-    ["習慣トラッカー", "habit"], ["パズルゲーム", "game"], ["社内のチャット", "board"], ["分数の電卓", "calc"], ["日記とメモのアプリ", "notes"], ["在庫管理", "table"], ["便利な道具", "records"], ["音声認識アプリを作りたい", "speech"], ["リーマン予想解析アプリ", "riemann"]];
+    ["習慣トラッカー", "habit"], ["パズルゲーム", "game"], ["社内のチャット", "board"], ["分数の電卓", "calc"], ["日記とメモのアプリ", "notes"], ["在庫管理", "table"], ["便利な道具", "records"], ["音声認識アプリを作りたい", "speech"], ["リーマン予想解析アプリ", "riemann"], ["思念波で交信するアプリ", "mostik"]];
   const made = want.map(([a]) => L.deliverables(hold(a), null, { checkScript }));
-  ok(Kinds.LIST.length === 15 && new Set(want.map(w => w[1])).size === 15 && made.every((x, i) => x.audit.made.ok && x.audit.made.kind.id === want[i][1]), "15 の議題から 15 種類の型が選ばれる", made.map(x => x.audit.made.ok ? x.audit.made.kind.id : x.audit.made.error).join());
+  ok(Kinds.LIST.length === 16 && new Set(want.map(w => w[1])).size === 16 && made.every((x, i) => x.audit.made.ok && x.audit.made.kind.id === want[i][1]), "16 の議題から 16 種類の型が選ばれる", made.map(x => x.audit.made.ok ? x.audit.made.kind.id : x.audit.made.error).join());
   ok(made.every(x => x.audit.ok && x.audit.logic && x.audit.logic.ok && x.audit.checks.length === 10 && L.verifyKit(x.files).ok), "どの型でも、検算 10 項目・アプリの計算・封印が合う", made.map(x => x.audit.checks.filter(c => !c.ok).map(c => c.id).join("+")).join());
   ok(made.every(x => K.verifyApp(x.files["index.html"], x.plan, checkScript).ok && x.files["index.html"].length < 40000 && x.files["index.html"].split("</script>").length === 2), "どの型のアプリ本体も Mostik の検査に通る (1 つ 40 KB 未満)");
   ok(made.every((x, i) => { const k = Kinds.byId(want[i][1]), h = x.files["index.html"]; return h.includes("data-tab='main'>" + k.name + "<") && h.includes('"kind":"' + k.id + '"') && h.includes(k.does); }), "アプリに型の名前と、できること・無いものが書いてある");
@@ -173,7 +173,7 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
     "学習の型の見本: 未知事前エンジンが想像した " + deck.length + " 問。○ は証明、× は反証されたもの (真偽が混ざる)");
   ok(!made[0].files["index.html"].includes("正しい? "), "見本の問題は、学習の型のアプリにだけ入る");
   const mp = L.plugins().filter(p => p.id === "mostik")[0], kindsText = mp.onCommand("型", { meeting: hold("予約アプリ") });
-  ok(Kinds.LIST.every(k => kindsText.includes("● " + k.name + " — ")) && /15 種類/.test(kindsText), "/mostik 型: 15 種類の型と手がかりの言葉が出る");
+  ok(Kinds.LIST.every(k => kindsText.includes("● " + k.name + " — ")) && /16 種類/.test(kindsText), "/mostik 型: 16 種類の型と手がかりの言葉が出る");
 
   console.log("リーマン予想解析の型");
   {
@@ -214,6 +214,43 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
     const Pk = require("../src/packager.js"), has = (apk, t) => { const u = Buffer.from(t, "utf16le"); return Buffer.from(apk).includes(u); };
     const apkS = sp8.packages.files[0].bytes, apkR = made[14].packages.files[0].bytes;
     ok(sp8.packages.id === "bada-speech" && has(apkS, "android.permission.RECORD_AUDIO") && has(apkS, "uses-permission") && !has(apkR, "RECORD_AUDIO") && !has(apkR, "uses-permission") && !has(made[0].packages.files[0].bytes, "uses-permission") && Pk.identify(h).perms.length === 1, "APK: マイクの権限を持つのは音声認識の型だけ。ほかの型は権限を何も持たない");
+  }
+  console.log("思念波交信の型 (mostik): 文章を送らずに、音の波で意味をやり取りするアプリ");
+  {
+    const pk = a => L.chooseKind({ agenda: a, domain: "一般" });
+    const asks = ["ロシアのエンジニアが作ったテキストを介さずにコンピューター同士で交信できるmostikというアプリを作ってください", "思念波でやり取りできるアプリ", "文字を使わずに端末どうしで意味を送るアプリ", "Mostik を作って", "テレパシーのように交信するツール"];
+    ok(asks.every(a => { const k = pk(a); return k.id === "mostik" && !k.fallback && k.cannot.length === 0; }), "説明から思念波交信の型が選ばれる (「テキストを介さずにコンピューター同士で交信できる mostik」など 5 つの言い方)", asks.map(a => pk(a).id).join());
+    const md = L.deliverables(hold(asks[0]), null, { checkScript }), mh = md.files["index.html"], lg = md.audit.logic;
+    const ML = new Function(mh.match(/\/\*LOGIC\*\/([\s\S]*?)\/\*END LOGIC\*\//)[1] + "\nreturn LOGIC;")();
+    ok(md.audit.ok && md.audit.checks.length === 10 && L.verifyKit(md.files).ok && K.verifyApp(mh, md.plan, checkScript).ok && /<title>思念波交信アプリ<\/title>/.test(mh) && lg.ok && lg.kind === "mostik" && lg.cases.length === 3 && lg.behaviors.length === 6 && lg.cases.every(r => r.app_ok && r.bada_ok && r.status === "proved"),
+      "作られたアプリ: 検算 10 項目・封印・Mostik の検査が合う。計算の検算は数値 3 件 (4 者が一致)・動作 6 件", md.audit.checks.filter(c => !c.ok).map(c => c.id).join());
+    const t1 = L.logicCheck(mh.replace("return 32 + 3 * sym;", "return 32 + 2 * sym;"), "mostik"), t2 = L.logicCheck(mh.replace("s += (i + 1) * syms[i];", "s += syms[i];"), "mostik"), t3 = L.logicCheck(mh.replace("top >= 6 * second ? best : -1", "top >= 6 * second ? best ^ 1 : -1"), "mostik");
+    ok(!t1.ok && !t1.cases[0].app_ok && !t2.ok && !t2.cases[1].app_ok && !t3.ok && t3.cases.every(c => c.app_ok) && !t3.behaviors[3].ok, "周波数の割り当て・確かめの数・受信を書き換えると、検算で気づく");
+    let bad = 0, seed = 11, n = 0;
+    for (let t = 0; t < 200; t++) { const a = []; for (let i = 0; i < 1 + t % 8; i++) { seed = seed * 48271 % 2147483647; a.push(seed % 58); } n++; if (ML.relay(a, 0.1).join() !== a.join()) bad++; }
+    const all = []; for (let i = 0; i < 58; i += 8) all.push(ML.relay(Array.from({ length: Math.min(8, 58 - i) }, (_, k) => i + k), 0.05).join());
+    ok(bad === 0 && all.join() === Array.from({ length: 58 }, (_, i) => i).join(), "無作為の思念 200 件と、58 個の意味のすべてが、雑音を足した波から正しく届く", bad + " / " + n);
+    const wv = ML.wave(ML.frame([2, 28, 49, 51, 43])), big = wv.map(v => v * 0.3 + 0.9 * Math.sin(v * 77)), rc = ML.receiver(), junk = rc.push(big);
+    ok(wv.length === ML.samples(5) && wv.every(v => typeof v === "number" && Math.abs(v) <= 0.5) && ML.WORDS.length === 48 && new Set(ML.WORDS).size === 48 && ML.text(ML.digits(2026)) === "2026" && ML.unframe([]) === null && ML.unframe([58, 3]) === null && junk.every(g => !g.ok) && ML.relay([5], 0.02, 60)[0] === -1,
+      "波は数の列だけで出来ていて、文字を含まない。壊れた波・乱れた波は受け取らない");
+    const has = (apk, t) => Buffer.from(apk).includes(Buffer.from(t, "utf16le"));
+    ok(md.packages.id === "bada-mostik" && has(md.packages.files[0].bytes, "android.permission.RECORD_AUDIO") && /思念波交信/.test(md.files["paper/paper.md"]), "パッケージ: マイクを使うので、APK はマイクの権限を持つ");
+    const st = L.deliverables(hold("思念波の交信と音声認識ができるアプリ"), null, { checkScript });
+    ok(st.audit.ok && st.audit.made.kind.id === "suite" && st.audit.made.kind.suite.map(x => x.id).join() === "mostik,speech" && st.audit.logic.ok, "ほかの型とまとめられる (思念波交信・音声認識)", st.audit.made.kind.id);
+  }
+  console.log("思念波の会議: 要望の文章は送らず、作るアプリの型を番号にして送る");
+  {
+    const base = t => K.agendaText(K.agendaSpec(t)), ask = "音声認識アプリとリーマン予想解析アプリを Android 向けに 13 週間で作ってください";
+    const th = L.thoughtAgenda(ask, base(ask)), w = L.wirePack({ seq: 0, role: "host", kind: "agenda", text: th.text }), rx = L.wireUnpack(JSON.parse(JSON.stringify(w)), new M.Meeting());
+    ok(th.kinds.join() === "0,1" && th.text === "音声認識とリーマンのアプリを、Android 向けに、13 週間で作る" && w.k.join() === "0,1" && !/[^\x00-\x7f]/.test(JSON.stringify(w)) && rx.text === th.text && L.chooseKind({ agenda: rx.text, domain: "一般" }).suite.map(x => x.id).join() === "speech,riemann",
+      "2 つの要望が、型の番号 [0, 1] として伝わり、受けた端末が同じ議題を作って、同じアプリ (音声認識・リーマン予想解析) になる。電文に文字は無い", JSON.stringify([th, w, rx && rx.text]));
+    const each = Kinds.LIST.filter(k => k.keys.length).map((k, i) => { const t = L.thoughtAgenda(k.name + "のアプリを作りたい", base(k.name + "のアプリを作りたい")), m = L.wireUnpack(L.wirePack({ seq: 0, role: "host", kind: "agenda", text: t.text }), new M.Meeting()); return t.kinds.join() === String(i) && m.text === t.text && L.chooseKind({ agenda: m.text, domain: "一般" }).id === k.id; });
+    ok(each.length === 15 && each.every(Boolean), "言葉で選べる 15 種類の型のどれも、番号で伝わって同じ型になる", each.join());
+    const d1 = L.thoughtAgenda("映画の感想アプリで、題名、評価、感想を記録したい", base("映画の感想アプリ")), d2 = L.thoughtAgenda("便利な道具", base("便利な道具")), plain = L.wirePack({ seq: 0, role: "host", kind: "agenda", text: base("便利な道具") });
+    ok(d1.kinds.length === 0 && d1.text === base("映画の感想アプリ") && d2.kinds.length === 0 && plain.k === undefined && L.wireUnpack(plain, new M.Meeting()).text === base("便利な道具") && L.wireUnpack(Object.assign({}, w, { k: [99] }), new M.Meeting()).text === base(th.text) && L.wirePack({ role: "guest", kind: "comment", text: "今日は暑いですね" }) === null,
+      "項目の説明 (組み立て) や、型を読み取れない要望は、これまでどおり分野の番号で伝わる。おかしな番号は使わない");
+    const mt = hold(th.text), dd = L.deliverables(mt, null, { checkScript });
+    ok(dd.audit.ok && dd.audit.made.kind.id === "suite" && dd.audit.logic.ok, "思念波で伝わった議題から、要望どおりのアプリが出来る");
   }
   console.log("要望どおりに作る: いくつかのアプリをまとめる、作れないものを知らせる");
   {

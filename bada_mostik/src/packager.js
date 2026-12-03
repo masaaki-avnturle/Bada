@@ -61,7 +61,7 @@
     // 組み立てたアプリは、名前ごとに別の ID にする (別のアプリを入れても、置き換わらないように)
     if (kind === "custom" || kind === "suite") kind += (crc32(utf8(title)) >>> 0).toString(16).padStart(8, "0");
     // マイクを使うのは音声認識の型 (それを含むアプリ) だけ。ほかの APK は、権限を何も持たない
-    return { id: "bada-" + kind, title: title, android_id: "io.github.badamostik." + kind, perms: /"kind":"speech"/.test(t) ? ["android.permission.RECORD_AUDIO"] : [] };
+    return { id: "bada-" + kind, title: title, android_id: "io.github.badamostik." + kind, perms: /"kind":"(speech|mostik)"/.test(t) ? ["android.permission.RECORD_AUDIO"] : [] };
   }
 
   /* ───────────── Android: AndroidManifest.xml (二進の XML) ───────────── */

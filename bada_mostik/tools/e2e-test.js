@@ -290,7 +290,54 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
   await send(p, "/mostik 読む 映画の感想アプリで題名・ジャンル・観た日・点数・ひとことを残す。ジャンルごとの平均を出す");
   ok(/項目: 題名 \(文字\)、ジャンル \(分類\)、観た日 \(日付\)、点数 \(数\)、ひとこと \(文字\)/.test(await lastLocal(p)) && /一覧に無いアプリとして/.test(await lastLocal(p)), "/mostik 読む: 説明文の読み取りを表示する");
   await send(p, "/mostik 型");
-  ok(/作れるアプリの型 \(15 種類\)/.test(await lastLocal(p)) && /● 家計簿 — /.test(await lastLocal(p)), "/mostik 型: 型の一覧");
+  ok(/作れるアプリの型 \(16 種類\)/.test(await lastLocal(p)) && /● 家計簿 — /.test(await lastLocal(p)), "/mostik 型: 型の一覧");
+
+  console.log("思念波交信アプリ (mostik): 説明から作り、音の波で意味を受け渡す");
+  {
+    const ask = "ロシアのエンジニアが作ったテキストを介さずにコンピューター同士で交信できるmostikというアプリを作ってください";
+    const got = await makeApp(ask, "mostik"), a = await open({ width: 420, height: 800 }); a.setDefaultTimeout(15000); await a.goto("file://" + got.file);
+    ok(got.kind === "mostik" && got.ok && got.logic && got.kit && got.pk === "bada-mostik" && await a.title() === "思念波交信アプリ", "「テキストを介さずにコンピューター同士で交信できる mostik というアプリ」→ mostik の型: 検算と封印が合う", [got.kind, got.ok, got.logic, got.kit, got.pk].join(" "));
+    for (const sym of [2, 28]) await a.click("#main button[data-sym='" + sym + "']");
+    await a.fill("#num", "13"); await a.click("#addnum"); await a.click("#main button[data-sym='43']");
+    const th = await a.textContent("#thought"), fr = await a.textContent("#freqs");
+    ok(th === "賛成 納品 13 週" && /^波にすると: 3406 Hz → 594 Hz → 1813 Hz → /.test(fr) && /→ 3453 Hz/.test(fr), "意味を選ぶと思念が組まれ、送る周波数の並びが出る (文字は打たない)", th + " | " + fr);
+    await a.click("#loop");
+    const lp = await a.textContent("#mkmsg"), li = await a.textContent("#list li .t");
+    ok(/波にしてから受け直しました: 賛成 納品 13 週/.test(lp) && li === "賛成 納品 13 週", "音を出さずに、波にしてから受け直す", lp);
+    await a.click("#send"); const sent = await a.textContent("#mkmsg"); await a.reload();
+    const n = await a.locator("#list li").count(), wide = await a.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+    ok(/送りました: 賛成 納品 13 週|音を出せません/.test(sent) && n >= 1 && wide && /やり取り \d+ 件/.test(await a.textContent("#count")), "波にして送る。記録は開き直しても残り、幅 420 でも横にはみ出さない", sent + " " + n);
+    if (shots) await a.screenshot({ path: path.join(shots, "kind-mostik.png"), fullPage: true });
+    await a.close();
+    // 別の端末が出した音の代わりに、アプリと同じ計算で作った波を WAV にして、Chromium のマイクの音として流す
+    const ML = new Function(got.html.match(/\/\*LOGIC\*\/([\s\S]*?)\/\*END LOGIC\*\//)[1] + "\nreturn LOGIC;")();
+    const wavOf = (name, syms, mangle) => {
+      const x = ML.wave(ML.frame(syms)); if (mangle) for (let i = 0; i < ML.TONE; i++) x[800 + 2 * (ML.TONE + ML.GAP) + i] = 0.5 * Math.sin(2 * Math.PI * ML.bin(mangle) / ML.N * i);
+      const pad = 48000, n = x.length * 6 + 2 * pad, buf = Buffer.alloc(44 + 2 * n);
+      buf.write("RIFF", 0); buf.writeUInt32LE(36 + 2 * n, 4); buf.write("WAVEfmt ", 8); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22); buf.writeUInt32LE(48000, 24); buf.writeUInt32LE(96000, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write("data", 36); buf.writeUInt32LE(2 * n, 40);
+      for (let i = 0; i < x.length * 6; i++) { const j = Math.floor(i / 6), f = (i % 6) / 6, v = x[j] + ((x[j + 1] || 0) - x[j]) * f; buf.writeInt16LE(Math.round(v * 0.6 * 32767), 44 + 2 * (pad + i)); }
+      const file = path.join(tmp, name + ".wav"); fs.writeFileSync(file, buf); return file;
+    };
+    const profile = fs.mkdtempSync(path.join(tmp, "mk-")), errs = [];
+    const hear = async (wav, until, shot) => { const ctx = await chromium.launchPersistentContext(profile, { viewport: { width: 420, height: 800 }, deviceScaleFactor: shots ? 2 : 1, args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--use-file-for-fake-audio-capture=" + wav] });
+      const b = ctx.pages()[0] || await ctx.newPage(); b.on("pageerror", e => errs.push(e.message)); b.setDefaultTimeout(20000); await b.goto("file://" + got.file); let r;
+      try { await b.click("#listen"); await b.waitForFunction(re => new RegExp(re).test(document.getElementById("mkmsg").textContent), until); r = { msg: await b.textContent("#mkmsg"), list: await b.locator("#list li").evaluateAll(els => els.map(e => e.querySelector(".m").textContent.slice(0, 1) + ":" + e.querySelector(".t").textContent)) }; if (shot && shots) await b.screenshot({ path: path.join(shots, "kind-mostik-heard.png"), fullPage: true }); }
+      catch (e) { r = { msg: "失敗: " + e.message.split("\n")[0] + " / " + await b.textContent("#mkmsg").catch(() => ""), list: [] }; }
+      await ctx.close(); return r; };
+    const h1 = await hear(wavOf("w1", [2, 28, 49, 51, 43]), "受け取りました"), h2 = await hear(wavOf("w2", [8, 32, 16, 38]), "受け取りました", true), h3 = await hear(wavOf("w3", [2, 28, 49], 40), "受け取れませんでした");
+    ok(/受け取りました: 賛成 納品 13 週/.test(h1.msg) && h1.list[0] === "受:賛成 納品 13 週", "マイクに届いた音の波から、意味を受け取る (賛成 納品 13 週)", JSON.stringify(h1));
+    ok(/受け取りました: 質問 アプリ 受け取った 明日/.test(h2.msg) && h2.list[0] === "受:質問 アプリ 受け取った 明日" && h2.list.some(t => t === "受:賛成 納品 13 週"), "別の思念も受け取り、前に受けたものと並んで残る", JSON.stringify(h2));
+    ok(/波が乱れていて、受け取れませんでした/.test(h3.msg) && !h3.list.some(t => /^受:賛成 納品 1$/.test(t)), "途中の音を書き換えた波は、受け取らない (確かめの数が合わない)", JSON.stringify(h3));
+    ok(errs.length === 0, "思念波交信アプリのページのエラーなし", errs.join(" | "));
+  }
+
+  console.log("思念波の会議で、要望の型が番号で伝わる");
+  {
+    const q = await open(); await q.check("#thought"); await send(q, "音声認識アプリとリーマン予想解析アプリを作ってください"); await delivered(q);
+    const r = await q.evaluate(() => { const d = BadaMostikApp.delivery(); return { kind: d.audit.made.kind.id, parts: (d.audit.made.kind.suite || []).map(x => x.id).join(), ok: d.audit.ok, agenda: BadaMostikApp.meeting().msgs[0].text, notes: Array.from(document.querySelectorAll("#log .msg"), e => e.textContent).filter(t => /型を番号にして送ります/.test(t)).join("") }; });
+    ok(r.kind === "suite" && r.parts === "speech,riemann" && r.ok && /^音声認識とリーマンのアプリを、/.test(r.agenda) && /0 \(音声認識\)・1 \(リーマン予想解析\)/.test(r.notes) && /✅ アプリが出来ました: 音声認識・リーマン予想解析アプリ/.test(await q.textContent("#madetitle")), "思念波にチェックを入れて要望を送ると、文章ではなく型の番号が送られ、要望どおりのアプリが出来る", JSON.stringify(r).slice(0, 300));
+    await q.close();
+  }
 
   console.log("思念波 (文字を送らない) でも同じ成果物");
   const w = await open();

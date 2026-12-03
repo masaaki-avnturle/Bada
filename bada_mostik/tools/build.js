@@ -42,6 +42,8 @@ if (/<\/script/i.test(libs)) throw new Error("libs must not contain </script");
 
 // 画面への差分: [元の文字列, 置き換え, 回数]
 const PATCHES = [
+  ["pack: BadaMostik.pack, unpack: function (obj) { return BadaMostik.unpack(obj, meeting); }", "pack: BadaMostikLink.wirePack, unpack: function (obj) { return BadaMostikLink.wireUnpack(obj, meeting); }", 1],
+  ["var sp = BadaMostik.agendaSpec(draft.text); draft.text = BadaMostik.agendaText(sp);", "var sp = BadaMostik.agendaSpec(draft.text), th = BadaMostikLink.thoughtAgenda(draft.text, BadaMostik.agendaText(sp)); draft.text = th.text; sp = BadaMostik.agendaSpec(draft.text); if (th.kinds.length) note(\"Mostik (橋)\", \"思念波\", \"要望の文章は送らず、作るアプリの型を番号にして送ります: \" + th.kinds.map(function (n, i) { return n + \" (\" + th.names[i] + \")\"; }).join(\"・\"));", 1],
   ["<title>Bada 思念会議</title>", "<title>BadaMostik</title>", 1],
   ["<h1>Bada 思念会議</h1>", "<h1>BadaMostik</h1>", 1],
   ["badameeting:plugins", "badamostik:plugins", 2],
