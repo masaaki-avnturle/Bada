@@ -102,7 +102,8 @@ function kkPlanMd(plan, voice){
   var l = ["# 企画書: " + plan.name, "", "名前: " + plan.name, "種類: " + plan.kind, "目的: " + plan.purpose, "利用者: " + (plan.users || ""), "作者: " + (plan.author || ""), "版: " + plan.version, "英名: " + plan.slug, "ホームページ: " + (plan.homepage || "")];
   if (plan.report) l.push("資料: " + plan.report);
   if (plan.kind === "ai"){
-    l.push("モデル: " + ((plan.ai || {}).model || ""), "", "<!-- 種類 ai は、外部の AI (Claude API) が書いたアプリ。本体は www/index.html で、この企画書からは作り直さない。", "     make はビルド一式と論文だけを作り直す。要望を変えて AI に書き直させるには、フォルダを消して ai の命令をやり直す。 -->", "");
+    l.push("モデル: " + ((plan.ai || {}).model || "")); if ((plan.ai || {}).meet) l.push("会議: " + plan.ai.meet);
+    l.push("", "<!-- 種類 ai は、外部の AI (Claude API) が書いたアプリ。本体は www/index.html で、この企画書からは作り直さない。", "     make はビルド一式と論文だけを作り直す。要望を変えて AI に書き直させるには、フォルダを消して ai の命令をやり直す。 -->", "");
     if (plan.ai && plan.ai.notes && plan.ai.notes.length){ l.push("## AI の覚え書き", ""); plan.ai.notes.forEach(function(x){ l.push("- " + x); }); l.push(""); }
     if (plan.refs && plan.refs.length){ l.push("## 参考文献", ""); plan.refs.forEach(function(x, i){ l.push("- [" + (i + 1) + "] " + x); }); l.push(""); }
     l.push("## 企画の原文", "", plan.source || "", ""); return l.join("\n");
@@ -142,7 +143,7 @@ function kkReadPlan(md){
   plan.purpose = get("目的"); plan.users = get("利用者"); plan.author = get("作者");
   var v = get("版"); if (/^\d+\.\d+\.\d+$/.test(v)) plan.version = v;
   if (plan.kind === "record"){ plan.fields = kkFields(get("項目")); if (!plan.fields.length) throw new Error("plan.md の 項目: が空です (例  項目: 題:string, 本文:text)"); }
-  else if (plan.kind === "ai"){ m = md.match(/\n## AI の覚え書き\n([\s\S]*?)(?=\n## |$)/); plan.ai = { model: get("モデル"), notes: m ? m[1].split("\n").filter(function(x){ return /^- /.test(x); }).map(function(x){ return x.slice(2).trim(); }) : [] }; }
+  else if (plan.kind === "ai"){ m = md.match(/\n## AI の覚え書き\n([\s\S]*?)(?=\n## |$)/); plan.ai = { model: get("モデル"), meet: get("会議") || "", notes: m ? m[1].split("\n").filter(function(x){ return /^- /.test(x); }).map(function(x){ return x.slice(2).trim(); }) : [] }; }
   else if (plan.kind === "compose"){ plan.screens = kmSpecParse(md); if (!plan.screens.length) throw new Error("plan.md に「## 画面: 題」がありません (その下に「- 部品: 引数」を並べる)"); }
   else { m = md.match(/```bada\n([\s\S]*?)```/); plan.program = m ? m[1] : KK_BRIDGE_PROGRAM; }
   m = md.match(/\n## 作れなかった要望\n([\s\S]*?)(?=\n## |$)/); plan.unbuilt = m ? m[1].split("\n").filter(function(x){ return /^- /.test(x); }).map(function(x){ return x.slice(2).trim(); }) : [];
@@ -938,6 +939,7 @@ function kkAiPaper(plan, facts, voice){
   h("1. 要望"); p("要望の原文は次のとおりである: " + (plan.source || plan.purpose || "(要望の文は書かれていない。参考文献を活かしたアプリを、と頼んだ)"));
   h("2. 作り方");
   p("アプリ本体は、Bada w9 の中の決まった手順 (" + voice.name + ") が組み立てたものではなく、外部の AI モデル " + (ai.model || "(不明)") + " が書いたものである。Bada w9 は、利用者が自分の API キーで実行したときに限り、要望" + (refs.length ? "と参考文献から取り出した文字" : "") + "を api.anthropic.com に送った" + (ai.input ? " (入力 " + ai.input + " トークン、出力 " + ai.output + " トークン)" : "") + "。返ってきた HTML は書き換えず、通信を止める方針 (CSP) と目印の meta だけを差し込んだ。");
+  if (ai.meet) p("書く前に、同じ AI モデルが " + ai.meet + " の三役を順に演じて会議をした。プランナーが要望を読み解き、企画が実現できる案と仕組みを出し、エンジニアが採る案と技法を決め、そのうえでエンジニアの役がアプリを書いた。発言は会議録 (kaigi.md) に AI が書いたまま残してある。三役は人ではなく、発言の内容は確かめていない。");
   if (ai.notes && ai.notes.length){ p("AI が自分で書いた覚え書きは次のとおりである (内容は確かめていない)。"); ul(ai.notes); }
   h("3. 検査"); p("生成時に行ったのは、本体の形についての次の検査だけである。画面を操作しての確認、要望との突き合わせ、参考文献の内容が正しく使われているかの確認は行っていない。");
   table(["検査", "結果", "詳細"], facts.checks.map(function(c){ return [c.name, c.ok ? "合格" : "不合格", c.detail]; })); table(["量", "値"], facts.rows);

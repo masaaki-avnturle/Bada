@@ -312,12 +312,13 @@ function w9Boot(root, cfg){
     var file = el("input", { type: "file", multiple: "", accept: ".pdf,.md,.txt,.tex,.html,.htm,.js,.mjs,.ts,.jsx,.tsx,.py,.c,.h,.cc,.cpp,.hpp,.java,.rb,.go,.rs,.php,.sh,.bada,.kt,.swift,.cs,.sql,.lua,.pl,.r,.scala,.dart,text/*,application/pdf", "aria-label": "参考文献のファイル" });
     var req = el("input", { type: "text", "aria-label": "要望", placeholder: "要望 (例: BMI を計算して体重を記録したい)。空でもよい (参考文献にあるものから作る)" });
     var who = el("select", { "aria-label": "担当" }), go = el("button", { type: "button" }, "会議して作る");
-    var aiBox = el("div", { "class": "w9-post-ai" }), aiOn = el("input", { type: "checkbox", "aria-label": "外部の AI に書いてもらう" }), aiKey = el("input", { type: "password", "aria-label": "Anthropic API キー", placeholder: "自分の Anthropic API キー (sk-ant-…)", autocomplete: "off" }), aiKeep = el("input", { type: "checkbox", "aria-label": "API キーをこの端末に覚える" });
+    var aiBox = el("div", { "class": "w9-post-ai" }), aiOn = el("input", { type: "checkbox", "aria-label": "外部の AI に書いてもらう" }), aiKey = el("input", { type: "password", "aria-label": "Anthropic API キー", placeholder: "自分の Anthropic API キー (sk-ant-…)", autocomplete: "off" }), aiKeep = el("input", { type: "checkbox", "aria-label": "API キーをこの端末に覚える" }), aiMeet = el("input", { type: "checkbox", "aria-label": "三役で会議してから作る" }), aiL3 = el("label", { "class": "w9-post-opt" }); aiMeet.checked = true;
+    aiL3.appendChild(aiMeet); aiL3.appendChild(el("span", { "class": "w9-post-s" }, "プランナー・企画・エンジニアの三役で会議してから作る (送信と利用料が 4 回ぶん。外すと 1 回で書く)"));
     var aiL1 = el("label", { "class": "w9-post-opt" }), aiL2 = el("label", { "class": "w9-post-opt" }), aiMore = el("div", { "class": "w9-post-aimore" });
     aiL1.appendChild(aiOn); aiL1.appendChild(el("span", { "class": "w9-post-t" }, "外部の AI (Claude) に自由に書いてもらう"));
     aiL2.appendChild(aiKeep); aiL2.appendChild(el("span", { "class": "w9-post-s" }, "キーをこの端末に覚える (付けなければ、この画面を閉じるまで)"));
     aiMore.appendChild(el("div", { "class": "w9-post-s" }, "これを選ぶと、要望と、印を付けた参考文献の文字が api.anthropic.com に送られ、キーの持ち主に利用料がかかります。決まった部品に限らず作れますが、できたアプリが要望どおりに動くかは確かめられません。選ばなければ、何も外へ送らず、端末の中の手順 (会議) で作ります。"));
-    aiMore.appendChild(aiKey); aiMore.appendChild(aiL2); aiBox.appendChild(aiL1); aiBox.appendChild(aiMore); aiMore.hidden = true;
+    aiMore.appendChild(aiL3); aiMore.appendChild(aiKey); aiMore.appendChild(aiL2); aiBox.appendChild(aiL1); aiBox.appendChild(aiMore); aiMore.hidden = true;
     if (cfg.engines.ai){ aiKeep.checked = cfg.engines.ai.key.kept(); if (cfg.engines.ai.key.get()) aiKey.placeholder = "入力済み: " + cfg.engines.ai.key.mask() + " (変えるときだけ入れる)"; }
     aiOn.addEventListener("change", function(){ aiMore.hidden = !aiOn.checked; go.textContent = aiOn.checked ? "外部の AI に送って作る" : "会議して作る"; });
     var paste = el("details", { "class": "w9-post-paste" }), pname = el("input", { type: "text", "aria-label": "貼り付ける資料の名前", placeholder: "名前 (例: memo.md、calc.py)" }), pbody = el("textarea", { "aria-label": "貼り付ける資料の本文", placeholder: "文章やソースコードを貼り付けて「棚に保存」を押す" }), psave = el("button", { type: "button" }, "棚に保存");
@@ -368,7 +369,7 @@ function w9Boot(root, cfg){
         if (!A.key.get()){ note.textContent = "API キーを入れてください (入れなければ、外部の AI は使えません)。"; return; }
         if (!req.value.trim() && !lib.list().some(function(x){ return x.use; })){ note.textContent = "要望を書くか、参考文献に印を付けてください。"; return; }
         aiKey.value = ""; aiKey.placeholder = "入力済み: " + A.key.mask() + " (変えるときだけ入れる)";
-        note.textContent = "外部の AI に送りました (端末の窓を見てください。数十秒〜数分かかります)。"; openTerm("bada-claude ai" + (req.value.trim() ? " '" + req.value.trim().replace(/'/g, "’") + "'" : ""), null); return;
+        note.textContent = "外部の AI に送りました (端末の窓を見てください。数十秒〜数分かかります)。"; openTerm("bada-claude " + (aiMeet.checked ? "aikaigi" : "ai") + (req.value.trim() ? " '" + req.value.trim().replace(/'/g, "’") + "'" : ""), null); return;
       }
       if (!lib.list().some(function(x){ return x.use; })){ note.textContent = "会議で読む参考文献がありません。ファイルを選んで保存し、印を付けてください。"; return; }
       var cmd = who.value + " kaigi" + (req.value.trim() ? " '" + req.value.trim().replace(/'/g, "’") + "'" : "");

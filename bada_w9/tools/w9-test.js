@@ -293,7 +293,21 @@ function ok(name, cond, detail){ if (cond){ pass++; console.log("  ✓ " + name)
     net.reply = () => sse("すみません、HTML は書けません。"); const r2 = await w.run("bada-gpt ai 電卓");
     net.reply = () => sse(reply, "max_tokens"); const r3 = await w.run("bada-gpt ai 来客");
     ok("ai: キーの誤り・HTML の無い返事・長さで切れた返事を、そのとおりに知らせる", r.st === 1 && /API キーが正しくありません \[HTTP 401 authentication_error\]/.test(r.out) && r2.st === 1 && /アプリ \(HTML\) がありませんでした/.test(r2.out) && /返事が長さの上限で切れました/.test(r3.out) && w.fs.isFile("/home/bada/kikaku/raikyaku-2/www/index.html"), [r.out, r2.out, r3.out]);
-    r = await w.run("apikey; apikey clear; apikey; bada-claude ai 電卓");
+    /* AI の会議: プランナー → 企画 → エンジニア → エンジニアが生成 */
+    {
+      const lines = { "プランナー": "【要望の核心】来客の数をその場で数えたい。\n【言外の望み】片手で押せること (推測)。", "企画": "【案】1. 大きな＋1ボタン (易) 2. 日ごとの合計 (中) 3. 店どうしの共有 (難)\n【組み合わせ】1 と 2。", "エンジニア": "【採る案・見送る案】1 と 2 を採る。3 は通信が要るので見送る。\n【技法】数は localStorage に日付ごとに持つ。" };
+      const who = (o) => { const sy = JSON.parse(o.body).system; return Object.keys(lines).filter((k) => sy.indexOf("あなたは" + k + "です") >= 0 || (k === "企画" && sy.indexOf("あなたは企画の担当です") >= 0))[0] || "生成"; };
+      const start = net.calls.length; net.reply = (u, o) => { const k = who(o); return sse(k === "生成" ? reply : lines[k]); };
+      r = await w.run("bada-claude aikaigi '来客を数えるアプリ。みんなで共有したい'");
+      const cs = net.calls.slice(start), bodies = cs.map((c) => JSON.parse(c.o.body)), d2 = "/home/bada/kikaku/raikyaku-3/", km = w.fs.isFile(d2 + "kaigi.md") ? w.fs.read(d2 + "kaigi.md") : "", pm = w.fs.isFile(d2 + "paper.md") ? w.fs.read(d2 + "paper.md") : "";
+      ok("aikaigi: プランナー → 企画 → エンジニア → 生成 の順に 4 回送り、あとの人には前の人の発言を渡す", cs.length === 4 && cs.map((c) => who(c.o)).join() === "プランナー,企画,エンジニア,生成" && bodies[0].max_tokens === 4000 && bodies[3].max_tokens === 64000 && !/<meeting>/.test(bodies[0].messages[0].content) && /<statement speaker="プランナー">\n【要望の核心】/.test(bodies[1].messages[0].content) && !/speaker="企画"/.test(bodies[1].messages[0].content) && /speaker="企画">\n【案】/.test(bodies[2].messages[0].content) && /speaker="エンジニア">\n【採る案・見送る案】/.test(bodies[3].messages[0].content) && /会議 \(<meeting>\) を経て作る/.test(bodies[3].system) && bodies.every((b) => /<request>\n来客を数えるアプリ。みんなで共有したい\n<\/request>/.test(b.messages[0].content) && /標準体重 = 22/.test(b.messages[0].content)), [cs.length, cs.map((c) => who(c.o))]);
+      ok("aikaigi: 三人の発言を端末と会議録に残し、論文と企画書に会議をしたこと・役は AI であることを書く (使用量は 4 回の合計)", r.st === 0 && /プランナー[\s\S]*【要望の核心】[\s\S]*企画[\s\S]*【組み合わせ】[\s\S]*【技法】[\s\S]*全員の案をもとに、アプリを書きます/.test(r.out) && /## 1\. プランナー\n\n【要望の核心】/.test(km) && /## 3\. エンジニア/.test(km) && /外部の AI \(claude-opus-5-5\) が演じた役で、人ではない/.test(km) && /^会議: プランナー・企画・エンジニア$/m.test(w.fs.read(d2 + "plan.md")) && /三役を順に演じて会議をした/.test(pm) && /入力 1284 トークン、出力 2616 トークン/.test(pm) && /来客カウンター/.test(w.fs.read(d2 + "www/index.html")) && km.indexOf("sk-ant") < 0, [r.out.slice(0, 900), pm.slice(0, 900)]);
+      const n0 = net.calls.length; net.reply = (u, o) => who(o) === "企画" ? new Response(JSON.stringify({ type: "error", error: { type: "rate_limit_error", message: "slow down" } }), { status: 429 }) : sse(lines[who(o)] || reply);
+      r = await w.run("bada-claude aikaigi 来客を数える"); const r4 = await w.run("bada-claude make kikaku/raikyaku-3");
+      ok("aikaigi: 途中の役で止まったら、誰のところで止まったかを言い、アプリは作らない。make は会議の記述を保つ", r.st === 1 && /企画の発言で止まりました — 回数か利用額の上限に達しました/.test(r.out) && net.calls.length === n0 + 2 && !w.fs.exists("/home/bada/kikaku/raikyaku-4") && r4.st === 0 && /三役を順に演じて会議をした/.test(w.fs.read(d2 + "paper.md")), [r.out, net.calls.length - n0]);
+      await w.run("rm -r kikaku/raikyaku-3");
+    }
+    r = await w.run("apikey; apikey clear; apikey; bada-claude ai 電卓; bada-claude aikaigi 電卓");
     ok("apikey: 状態は伏せ字で見せ、消したあとは送らない", /API キー: sk-ant-…KEY1 \(26 文字\)/.test(r.out) && /API キー: \(未設定\)/.test(r.out) && r.st === 2 && !/0000000000/.test(r.out), r.out);
     await w.run("rm -r kikaku/raikyaku kikaku/raikyaku-2 bunken t.md");
   }

@@ -138,6 +138,7 @@ function w9Programs(eng){
     "  " + v.cmd + " make 企画文…     企画書を作って、そのまま全部作る",
     "  " + v.cmd + " paper [DIR]      論文だけ作り直す",
     "  " + v.cmd + " kaigi [資料…] [要望…]   参考文献の棚 (bunken) の資料を読んで会議し、それを手がかりに要望のアプリを作る (投稿の窓: toukou)",
+    "  " + v.cmd + " aikaigi 要望…      外部の AI が プランナー・企画・エンジニア の三役で会議し、全員の案からエンジニアがアプリを書く (要 apikey。送信 4 回)",
     "  " + v.cmd + " ai 要望…           外部の AI (Claude API) に、要望と棚の参考文献を送って、アプリを自由に書いてもらう (要 apikey。送信と利用料あり)",
     "  " + v.cmd + " make --parts     企画書に書ける部品の一覧 (画面と部品は plan.md の行を足す・直すだけで変えられる)",
     "  できたもの:  open DIR/www/index.html (アプリ)   open DIR/paper.html (論文)   zip DIR (一式を保存)",
@@ -228,18 +229,32 @@ function w9Programs(eng){
   }
   /* ai: 外部の AI (Claude API) に、要望と参考文献を送って、アプリを書いてもらう。
    * ここだけは端末の外へ送る。利用者が自分の API キーを入れて、この命令を実行したときに限る。 */
-  async function kkAi(v, rest, ctx){
-    var A = eng.ai; if (!A){ ctx.err(v.cmd + " ai: この環境には組み込まれていません"); return 2; }
+  async function kkAi(v, rest, ctx, meet){
+    var A = eng.ai, sub = meet ? "aikaigi" : "ai"; if (!A){ ctx.err(v.cmd + " " + sub + ": この環境には組み込まれていません"); return 2; }
     var key = A.key.get(), req = rest.join(" ").trim(), lib = w9Bunken(ctx.fs), metas = lib.list().filter(function(x){ return x.use; });
     if (!key){ ctx.err(v.cmd + " ai: API キーがありません。自分の Anthropic API キーを  apikey set sk-ant-…  で入れるか、投稿の窓 (toukou) の欄に入れてください。\n  キーを入れて ai を実行すると、要望と参考文献の文字が api.anthropic.com に送られ、利用料がかかります。入れなければ、何も送りません (kaigi / make は端末の中だけで作ります)。"); return 2; }
-    if (!req && !metas.length){ ctx.err("使い方: " + v.cmd + " ai 要望…\n  要望と、参考文献の棚 (bunken) の印の付いた資料を、外部の AI (Claude) に送って、アプリを書いてもらう。"); return 2; }
-    var refs = metas.map(function(x){ return { name: x.name, kind: x.kind, title: x.title, text: lib.read(x) }; }), pr = A.prompt(req, refs), model = A.model.get();
-    ctx.out(gold(v.name + " → 外部の AI") + "  送信先 api.anthropic.com   モデル " + model + "\n");
+    if (!req && !metas.length){ ctx.err("使い方: " + v.cmd + " " + sub + " 要望…\n" + (meet ? "  外部の AI (Claude) が プランナー・企画・エンジニア の三役で順に会議し、全員の案からエンジニアがアプリを書く (送信 4 回)。\n" : "") + "  要望と、参考文献の棚 (bunken) の印の付いた資料を、外部の AI (Claude) に送って、アプリを書いてもらう。"); return 2; }
+    var refs = metas.map(function(x){ return { name: x.name, kind: x.kind, title: x.title, text: lib.read(x) }; }), model = A.model.get(), said = [], calls = [], tin = 0, tout = 0;
+    ctx.out(gold(v.name + " → 外部の AI" + (meet ? " の会議" : "")) + "  送信先 api.anthropic.com   モデル " + model + "\n");
+    if (meet){
+      ctx.out("  出席: " + A.ROLES.map(function(x){ return x.name; }).join("・") + " (どれも外部の AI が演じる役)。要望と参考文献を 4 回送ります (三人の発言 + アプリの生成)。利用料も 4 回ぶんかかります。\n");
+      for (var ri = 0; ri < A.ROLES.length; ri++){
+        var mp = A.meetPrompt(ri, req, refs, said), mr;
+        try { mr = await A.call({ key: key, model: model, system: mp.system, user: mp.user, maxTokens: mp.maxTokens, fetch: eng.fetch }); }
+        catch (e){ ctx.err(v.cmd + " aikaigi: " + mp.name + "の発言で止まりました — " + (e && e.message ? e.message : e)); return 1; }
+        if (mr.stop === "refusal" || !mr.text.trim()){ ctx.err(v.cmd + " aikaigi: " + mp.name + "が発言しませんでした" + (mr.stop === "refusal" ? " (AI がこの要望を断りました)" : "") + "。会議をやめます。"); return 1; }
+        said.push({ name: mp.name, text: mr.text.trim() + (mr.stop === "max_tokens" ? "\n(発言が長さの上限で切れた)" : "") }); calls.push({ name: mp.name, input: mr.usage.input, output: mr.usage.output, chars: mp.chars }); tin += mr.usage.input; tout += mr.usage.output;
+        ctx.out("  \x1b[36m" + mp.name + "\x1b[0m\n" + mr.text.trim().split("\n").map(function(l){ return "    " + l; }).join("\n") + "\n");
+      }
+      ctx.out("  \x1b[36mエンジニア\x1b[0m  全員の案をもとに、アプリを書きます。\n");
+    }
+    var pr = A.prompt(req, refs, said);
     ctx.out("  送るもの: 要望 " + req.length + " 文字" + (metas.length ? "、参考文献 " + metas.length + " 件 (" + metas.map(function(x){ return x.title; }).join("、") + ")" : "、参考文献なし") + " — 合わせて " + pr.chars + " 文字" + (pr.cut ? " (長いので " + pr.cut + " 件を途中で切った)" : "") + "\n");
     ctx.out(dim("  API キーは送信の認証にだけ使い、ファイルには書きません。利用料は、キーの持ち主にかかります。書き上がるまで数十秒〜数分かかります。") + "\n");
     var r, last = 0;
     try { r = await A.call({ key: key, model: model, system: pr.system, user: pr.user, fetch: eng.fetch, onText: function(n){ if (n - last >= 4000){ last = n; ctx.out(dim("  … " + n + " 文字") + "\n"); } } }); }
-    catch (e){ ctx.err(v.cmd + " ai: " + (e && e.message ? e.message : e)); return 1; }
+    catch (e){ ctx.err(v.cmd + " " + sub + ": " + (e && e.message ? e.message : e)); return 1; }
+    calls.push({ name: meet ? "エンジニア (生成)" : "生成", input: r.usage.input, output: r.usage.output, chars: pr.chars }); tin += r.usage.input; tout += r.usage.output; r.usage = { input: tin, output: tout };
     var got = A.parse(r.text);
     if (r.stop === "refusal"){ ctx.err(v.cmd + " ai: AI がこの要望を断りました。" + (r.text ? "\n  " + r.text.slice(0, 300) : "")); return 1; }
     if (!got.html){ ctx.err(v.cmd + " ai: 返事の中にアプリ (HTML) がありませんでした。返事の先頭:\n  " + r.text.slice(0, 300).replace(/\n/g, "\n  ")); return 1; }
@@ -247,16 +262,18 @@ function w9Programs(eng){
     while (ctx.fs.exists(dir + "/plan.md")){ dir = "/home/bada/kikaku/" + slug + "-" + n; n++; } if (n > 2) slug = slug + "-" + (n - 1);
     var today = new Date().toISOString().slice(0, 10), plan = { name: name, kind: "ai", purpose: req.replace(/\s+/g, " ").slice(0, 200), source: req, users: "", author: "", version: "1.0.0", slug: slug, homepage: "", unbuilt: [],
       refs: metas.map(function(x){ return x.title + (x.title !== x.name ? " (" + x.name + ")" : "") + " — " + (x.kind === "pdf" ? "PDF" + (x.pages ? " " + x.pages + " ページ" : "") : x.kind === "code" ? "ソースコード" : "文書") + "、" + x.chars + " 文字、" + x.date + " 投稿" + (x.note ? "、" + x.note : ""); }),
-      ai: { model: r.model, notes: got.notes, input: r.usage.input, output: r.usage.output } };
+      ai: { model: r.model, notes: got.notes, input: r.usage.input, output: r.usage.output, meet: meet ? A.ROLES.map(function(x){ return x.name; }).join("・") : "" } };
     var html = K.kkAiSeal(got.html), made = K.kkAiMake(plan, html, v), short = dir.replace(/^\/home\/bada/, "~");
     if (r.stop === "max_tokens") ctx.out("\x1b[33m  返事が長さの上限で切れました。アプリが途中までの可能性があります。\x1b[0m\n");
     ctx.fs.mkdir(dir + "/shiryo", true); ctx.fs.write(dir + "/plan.md", K.kkPlanMd(plan, v));
-    ctx.fs.write(dir + "/ai.md", ["# AI の記録: " + name, "", "- モデル: " + r.model, "- 日付: " + today, "- 使用量: 入力 " + r.usage.input + " トークン、出力 " + r.usage.output + " トークン", "- 終わり方: " + (r.stop || "不明"), "- 送ったもの: 要望 " + req.length + " 文字、参考文献 " + metas.length + " 件、合わせて " + pr.chars + " 文字" + (pr.cut ? " (" + pr.cut + " 件を途中で切った)" : ""), "", "## AI の覚え書き (内容は確かめていない)", ""].concat(got.notes.length ? got.notes.map(function(x){ return "- " + x; }) : ["(覚え書きは無かった)"]).concat([""]).join("\n"));
+    ctx.fs.write(dir + "/ai.md", ["# AI の記録: " + name, "", "- モデル: " + r.model, "- 日付: " + today, "- 使用量: 入力 " + r.usage.input + " トークン、出力 " + r.usage.output + " トークン", "- 終わり方: " + (r.stop || "不明"), "- 送ったもの: 要望 " + req.length + " 文字、参考文献 " + metas.length + " 件" + (pr.cut ? " (" + pr.cut + " 件を途中で切った)" : "") + "。送信 " + calls.length + " 回: " + calls.map(function(c){ return c.name + " " + c.chars + " 文字 (入力 " + c.input + "・出力 " + c.output + " トークン)"; }).join("、"), "", "## AI の覚え書き (内容は確かめていない)", ""].concat(got.notes.length ? got.notes.map(function(x){ return "- " + x; }) : ["(覚え書きは無かった)"]).concat([""]).join("\n"));
+    if (meet) ctx.fs.write(dir + "/kaigi.md", ["# 会議録: " + name, "", "- 議題 (要望): " + (req || "(要望は書かれていない)"), "- 出席: " + A.ROLES.map(function(x){ return x.name; }).join("・") + "。どれも外部の AI (" + r.model + ") が演じた役で、人ではない。", "- 日付: " + today, "- 発言は AI が書いたままで、内容は確かめていない。このあと、エンジニアの役が全員の案をもとにアプリを書いた。", ""].concat(said.map(function(x, i){ return "## " + (i + 1) + ". " + x.name + "\n\n" + x.text + "\n"; })).join("\n"));
     metas.forEach(function(x, i){ ctx.fs.write(dir + "/shiryo/" + (i + 1) + "-" + x.file.replace(/^\d+-/, ""), lib.read(x)); });
     made.steps.forEach(function(st){ ctx.out(dim(st[0] + "  " + String(st[1]).replace(/\n/g, "\n    ")) + "\n"); });
     if (got.notes.length){ ctx.out("  AI の覚え書き:\n"); got.notes.slice(0, 12).forEach(function(x){ ctx.out(dim("    - " + x) + "\n"); }); }
     var cnt = kkWrite(ctx, dir, made.files, null);
-    ctx.out(gold(name) + " — " + (cnt + 2) + " ファイルを " + short + " に書きました  (使用量: 入力 " + r.usage.input + "・出力 " + r.usage.output + " トークン)\n");
+    if (meet) ctx.out("  会議録        " + short + "/kaigi.md\n");
+    ctx.out(gold(name) + " — " + (cnt + (meet ? 3 : 2)) + " ファイルを " + short + " に書きました  (使用量: 入力 " + r.usage.input + "・出力 " + r.usage.output + " トークン)\n");
     ctx.out("  アプリ        open " + short + "/www/index.html\n  論文          open " + short + "/paper.html\n  一式を保存    zip " + short + "\n");
     ctx.out("\x1b[33m  外部の AI が書いたアプリです。形だけを検査しました (" + made.facts.passed + " / " + made.facts.checks.length + ")。動作が要望どおりかは確かめていません。開いて試してください。\x1b[0m\n");
     return made.facts.passed === made.facts.checks.length ? 0 : 1;
@@ -264,7 +281,8 @@ function w9Programs(eng){
   /* 企画の命令なら終了コードを返す。そうでなければ null。 */
   function kikaku(v, a, ctx){
     if (a[0] === "kaigi" || a[0] === "会議") return K ? kkKaigi(v, a.slice(1), ctx) : 2;
-    if (a[0] === "ai") return K ? kkAi(v, a.slice(1), ctx) : 2;
+    if (a[0] === "ai") return K ? kkAi(v, a.slice(1), ctx, false) : 2;
+    if (a[0] === "aikaigi" || a[0] === "ai-kaigi") return K ? kkAi(v, a.slice(1), ctx, true) : 2;
     if (a[0] !== "plan" && a[0] !== "make" && a[0] !== "paper") return null;
     if (!K){ ctx.err(v.cmd + ": 企画の機能が組み込まれていません"); return 2; }
     var rest = a.slice(1), dir;
