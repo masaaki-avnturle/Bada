@@ -404,6 +404,7 @@ function w9Shell(io, fs, programs){
       "  bada-claude make 企画文…                同じことを BadaClaude が行う (前提と限界を書き出す)",
       "  open FILE    zip DIR                    作ったものを窓で見る / 一式を zip で保存",
       "  bada [FILE | -e 'コード']               量子プログラミング言語 Bada",
+      "  toukou                                  レポート・論文を投稿する窓 (会議 → アプリ)。端末からは bada-gpt kaigi レポート.md 要望",
       "  studio                                  Bada 橋工房 (アプリを作るアプリ) を窓で開く",
       "  vim FILE                                エディタ          mlterm [-e コマンド]  端末を開く",
       "",

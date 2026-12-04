@@ -222,8 +222,10 @@ function kmAirChirp(rate){
   return out;
 }
 function kmAirRefState(d){ var re = new Float64Array(d), im = new Float64Array(d), a = 1 / Math.sqrt(d); for (var k = 0; k < d; k++){ re[k] = a * Math.cos(KM_AIR.ref[k % 8]); im[k] = a * Math.sin(KM_AIR.ref[k % 8]); } return { re: re, im: im }; }
+/* 終わりの合図: 中身の決まった波を最後に 1 個置く。受け手はこれが見つからなければ「途中で切れた」と分かる */
+function kmAirEndState(d){ var re = new Float64Array(d), im = new Float64Array(d), a = 1 / Math.sqrt(d); for (var k = 0; k < d; k++){ var ph = KM_AIR.ref[(7 - k % 8)] + (k % 2 ? Math.PI : 0); re[k] = a * Math.cos(ph); im[k] = a * Math.sin(ph); } return { re: re, im: im }; }
 function kmAirEncode(states, rate){
-  var A = KM_AIR, d = states[0].re.length, all = [kmAirRefState(d), kmAirRefState(d)].concat(states), ns = Math.round((A.cp + A.tu) * rate), n0 = Math.round((A.lead + A.chirp + A.gap) * rate);
+  var A = KM_AIR, d = states[0].re.length, all = [kmAirRefState(d), kmAirRefState(d)].concat(states, [kmAirEndState(d)]), ns = Math.round((A.cp + A.tu) * rate), n0 = Math.round((A.lead + A.chirp + A.gap) * rate);
   var out = new Float32Array(n0 + all.length * ns + Math.round(A.tail * rate)), ch = kmAirChirp(rate), g = A.gain * Math.sqrt(8 / d);
   out.set(ch, Math.round(A.lead * rate));
   all.forEach(function(v, i){
@@ -274,21 +276,30 @@ function kmAirDecode(samples, rate, d){
     for (k = 0; k < d; k++){ y = kmAirTone(samples, rate, at(n), kmAirFreq(k)); if (!y) throw new Error("思念波が途中で切れています。最後まで聞いてから止めてください。"); var q = div(y, [ref.re[k], ref.im[k]]); H[k][0] += q[0] / 2; H[k][1] += q[1] / 2; }
     [f1, f2].forEach(function(f, i){ y = kmAirTone(samples, rate, at(n), f); P[i][0] += y[0] / 2; P[i][1] += y[1] / 2; });
   }
-  var out = [], qual = 0, last = 0;
+  var out = [], qual = 0, last = 0, off = 0;
   for (n = 2; n < 4000; n++){
-    var y1 = kmAirTone(samples, rate, at(n), f1), y2 = kmAirTone(samples, rate, at(n), f2); if (!y1 || !y2) break;
+    var y1 = kmAirTone(samples, rate, at(n) + off, f1), y2 = kmAirTone(samples, rate, at(n) + off, f2); if (!y1 || !y2) break;
     var r1 = div(y1, P[0]), r2 = div(y2, P[1]), m1 = Math.hypot(r1[0], r1[1]), m2 = Math.hypot(r2[0], r2[1]); if ((m1 + m2) / 2 < 0.3) break;
     var ph1 = Math.atan2(r1[1], r1[0]), dph = Math.atan2(r2[1], r2[0]) - ph1; while (dph - last > Math.PI) dph -= 2 * Math.PI; while (dph - last < -Math.PI) dph += 2 * Math.PI; last = dph; /* 時計のずれは波ごとに少しずつしか進まないので、前の波の傾きに続けて読む */
     var re = new Float64Array(d), im = new Float64Array(d), norm = 0;
     for (k = 0; k < d; k++){
-      var c = div(kmAirTone(samples, rate, at(n), kmAirFreq(k)), H[k]), ph = -(ph1 + dph * (kmAirFreq(k) - f1) / (f2 - f1)), cs = Math.cos(ph), sn = Math.sin(ph);
+      var c = div(kmAirTone(samples, rate, at(n) + off, kmAirFreq(k)), H[k]), ph = -(ph1 + dph * (kmAirFreq(k) - f1) / (f2 - f1)), cs = Math.cos(ph), sn = Math.sin(ph);
       re[k] = c[0] * cs - c[1] * sn; im[k] = c[0] * sn + c[1] * cs; norm += re[k] * re[k] + im[k] * im[k];
     }
     norm = Math.sqrt(norm) || 1; for (k = 0; k < d; k++){ re[k] /= norm; im[k] /= norm; }
     out.push({ re: re, im: im }); qual += Math.min(m1, m2) / Math.max(m1, m2);
+    /* 二台の時計がずれると聞き取りの窓が波から少しずつ滑る。目印の音の傾きから滑りを測り、次の波の窓を半分ずつ寄せる */
+    var step = -0.5 * dph / (2 * Math.PI * (f2 - f1)); off += step; last = dph + 2 * Math.PI * (f2 - f1) * step;
   }
   if (!out.length) throw new Error("合図のあとに思念波がありません。");
-  return { states: out, start: hit.t, score: hit.score, steady: qual / out.length };
+  /* 終わりの合図は最後の波のはず。雑音で余分な波を 1〜2 個読んだときのために、終わりから 3 個まで探す */
+  var end = kmAirEndState(d), total = out.length, complete = false, best = 0;
+  for (var back = 0; back < 3 && back < out.length && !complete; back++){
+    var lastS = out[out.length - 1 - back], er = 0, ei = 0;
+    for (k = 0; k < d; k++){ er += end.re[k] * lastS.re[k] + end.im[k] * lastS.im[k]; ei += end.re[k] * lastS.im[k] - end.im[k] * lastS.re[k]; }
+    best = Math.max(best, er * er + ei * ei); if (er * er + ei * ei > 0.8){ complete = true; out.length = out.length - 1 - back; }
+  }
+  return { states: out, start: hit.t, score: hit.score, steady: qual / total, complete: complete, end: best, drift: off };
 }
 
 /* Android (Cordova の APK) では、マイクを使う前に端末の許可を求める。ほかの環境では何もしない。 */
@@ -645,7 +656,8 @@ function kmStart(CFG, HASHI){
         try { m.ac.close(); } catch (x){}
         if (!decode) return;
         wsay("聞いた音 (" + (all.length / rate).toFixed(1) + " 秒) から思念波を取り出しています…");
-        setTimeout(guard(function(){ var r = kmAirDecode(all, rate, 1 << env.machines[env.from].n); plot(all.subarray(Math.round((r.start + KM_AIR.chirp + KM_AIR.gap) * rate))); readStates(r.states, "空中から思念波 " + r.states.length + " 波を聞き取り、通り道の癖と時計のずれを直して隠れ状態に戻し、橋に通して読みました。(合図のはっきりさ " + r.score.toFixed(0) + "、安定度 " + r.steady.toFixed(2) + ")"); }), 30);
+        setTimeout(guard(function(){ var r = kmAirDecode(all, rate, 1 << env.machines[env.from].n);
+          if (!r.complete){ if (r.states.length >= p.reps) readStates(r.states, ""); wsay("思念波が途中で切れました (終わりの合図が聞こえません。" + r.states.length + " 波まで、合図との一致 " + r.end.toFixed(2) + ")。" + (r.states.length >= p.reps ? "上の読みは途中までで、当てになりません。" : "") + "近づけて、もう一度流してください。", true); return; } plot(all.subarray(Math.round((r.start + KM_AIR.chirp + KM_AIR.gap) * rate))); readStates(r.states, "空中から思念波 " + r.states.length + " 波を聞き取り、通り道の癖と時計のずれを直して隠れ状態に戻し、橋に通して読みました。(合図のはっきりさ " + r.score.toFixed(0) + "、安定度 " + r.steady.toFixed(2) + ")"); }), 30);
       }
       function listen(){
         if (mic){ micStop(true); return; }

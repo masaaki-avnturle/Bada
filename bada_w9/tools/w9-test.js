@@ -3,7 +3,7 @@
  *   node bada_w9/tools/w9-test.js
  * 画面 (w9wm / 端末) は tools/ui-test.js がブラウザで検査する。 */
 "use strict";
-const vm = require("vm"), path = require("path");
+const vm = require("vm"), path = require("path"), fs = require("fs");
 const { parts, build, hashiEngine, rtSource } = require("./build.js");
 const K = require("../src/kikaku.js");
 const { w9Vfs, w9Shell, w9Parse } = require("../src/shell.js");
@@ -184,20 +184,47 @@ function ok(name, cond, detail){ if (cond){ pass++; console.log("  ✓ " + name)
   ok("思念波: 伝言と繰り返しの回数を説明から読む", c5.plan.screens[0].parts[0].arg === "繰り返し 5" && c5.plan.screens[0].parts[0].sub[0] === "文章: 明日の朝、橋で会おう" && c5.r.facts.cfg.screens[0].parts[0].reps === 5, c5.plan.screens[0].parts[0]);
   ok("思念波: 文章が波形だけで別の端末に届き、波形に文字列は無く、文字の回線では届かない", c5.r.facts.passed === c5.r.facts.checks.length && ["隠れ状態が戻る", "文章「明日の朝、橋で会おう」がそのまま届く", "文章の文字列は入っていない", "同じ文章は届かない"].every((k) => c5.r.facts.checks.some((x) => x.name.indexOf(k) >= 0 && x.ok)) && c5.r.facts.rows.some((x) => x[1] === "80 × 5 = 400 波"), c5.r.facts.checks.filter((x) => /思念波|文字の回線/.test(x.name)));
   ok("空中の思念波: 生成時に模擬の通り道 (遅れ・反響・こもり・雑音・時計のずれ) で文章が届くことを確かめる", ["隠れ状態が戻る (忠実度 > 0.95)", "マイクの音から読むと、文章「明日の朝、橋で会おう」がそのまま届く", "雑音だけの音は、思念波として読まない"].every((k) => c5.r.facts.checks.some((x) => /空中/.test(x.name) && x.name.indexOf(k) >= 0 && x.ok)) && /RECORD_AUDIO/.test(c5.r.files["cordova/config.xml"]) && /cordova-plugin-android-permissions/.test(c5.r.files["cordova/config.xml"]), c5.r.facts.checks.filter((x) => /空中/.test(x.name)));
-  ok("空中の思念波の中核: 48000 → 44100 Hz の別の機器、遅れ、反響、時計のずれ ±150 ppm、雑音を通して隠れ状態が戻る", (function(){ const c = { TextEncoder, TextDecoder }; vm.createContext(c); vm.runInContext(rtSource().split("/* ── 画面 ──")[0] + "\nthis.k = { enc: kmAirEncode, dec: kmAirDecode };", c);
+  ok("空中の思念波の中核: 48000 → 44100 Hz の別の機器、遅れ、反響、時計のずれ (±900 ppm まで。窓が 5 ms 滑っても追う)、雑音を通して隠れ状態が戻り、途中で切れた音は切れたと分かる", (function(){ const c = { TextEncoder, TextDecoder }; vm.createContext(c); vm.runInContext(rtSource().split("/* ── 画面 ──")[0] + "\nthis.k = { enc: kmAirEncode, dec: kmAirDecode };", c);
     let sd = 5; const r = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; }, g = () => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
     const fid = (a, b) => { let x = 0, y = 0; for (let k = 0; k < a.re.length; k++){ x += a.re[k] * b.re[k] + a.im[k] * b.im[k]; y += a.re[k] * b.im[k] - a.im[k] * b.re[k]; } return x * x + y * y; };
     const chan = (w, rs, rr, o) => { const ratio = rs / rr * (1 + o.ppm * 1e-6), lead = Math.round(o.delay * rr), n = Math.floor(w.length / ratio), out = new Float32Array(lead + n + Math.round(0.5 * rr)); for (let i = 0; i < n; i++){ const x = i * ratio, j = Math.floor(x), f = x - j; out[lead + i] = (w[j] || 0) * (1 - f) + (w[j + 1] || 0) * f; } const e = Math.round(o.echoT * rr); for (let i = out.length - 1; i >= e; i--) out[i] += o.echo * out[i - e]; let y = 0; for (let i = 0; i < out.length; i++){ y += o.lp * (out[i] - y); out[i] = o.gain * y + o.noise * g(); } return out; };
-    return [[48000, 44100, 8, { ppm: 120, delay: 1.234, echo: 0.35, echoT: 0.007, lp: 0.25, gain: 0.2, noise: 0.004 }], [44100, 48000, 8, { ppm: -150, delay: 0.8, echo: 0.5, echoT: 0.011, lp: 0.15, gain: 0.08, noise: 0.004 }], [48000, 16000, 4, { ppm: 60, delay: 0.5, echo: 0.3, echoT: 0.004, lp: 0.5, gain: 0.3, noise: 0.01 }]].every(([rs, rr, d, o]) => {
+    return [[48000, 48000, 8, { ppm: 900, delay: 0.3, echo: 0.2, echoT: 0.005, lp: 0.5, gain: 0.3, noise: 0.003 }], [48000, 48000, 8, { ppm: -900, delay: 0.3, echo: 0.2, echoT: 0.005, lp: 0.5, gain: 0.3, noise: 0.003 }], [48000, 44100, 8, { ppm: 120, delay: 1.234, echo: 0.35, echoT: 0.007, lp: 0.25, gain: 0.2, noise: 0.004 }], [44100, 48000, 8, { ppm: -150, delay: 0.8, echo: 0.5, echoT: 0.011, lp: 0.15, gain: 0.08, noise: 0.004 }], [48000, 16000, 4, { ppm: 60, delay: 0.5, echo: 0.3, echoT: 0.004, lp: 0.5, gain: 0.3, noise: 0.01 }]].every(([rs, rr, d, o]) => {
       const st = []; for (let i = 0; i < 120; i++){ const re = new Float64Array(d), im = new Float64Array(d); let n = 0; for (let k = 0; k < d; k++){ re[k] = g(); im[k] = g(); n += re[k] * re[k] + im[k] * im[k]; } n = Math.sqrt(n); for (let k = 0; k < d; k++){ re[k] /= n; im[k] /= n; } st.push({ re, im }); }
       const w = c.k.enc(st, rs), res = c.k.dec(chan(w, rs, rr, o), rr, d); let pk = 0; for (const x of w) pk = Math.max(pk, Math.abs(x));
-      return pk < 0.95 && res.states.length === 120 && res.states.every((v, i) => fid(v, st[i]) > 0.95); }) && (function(){ try { c.k.dec(new Float32Array(48000), 48000, 8); return false; } catch (e){ return /始まりの合図/.test(e.message); } })(); })());
+      return pk < 0.95 && res.complete === true && c.k.dec(chan(w.subarray(0, w.length >> 1), rs, rr, o), rr, d).complete === false && res.states.length === 120 && res.states.every((v, i) => fid(v, st[i]) > 0.95); }) && (function(){ try { c.k.dec(new Float32Array(48000), 48000, 8); return false; } catch (e){ return /始まりの合図/.test(e.message); } })(); })());
   ok("思念波の中核: 波形 ⇄ 隠れ状態、文章 ⇄ かけら、WAV の読み書き", (function(){ const c = {}; vm.createContext(c); c.TextEncoder = TextEncoder; c.TextDecoder = TextDecoder; vm.runInContext(rtSource().split("/* ── 画面 ──")[0] + "\nthis.k = { enc: kmWaveEncode, dec: kmWaveDecode, tc: kmTextChunks, ct: kmChunksText, wav: kmWav, rd: kmWavRead, N: KM_WAVE_N };", c);
     const st = [{ re: Float64Array.from([0.5, 0, -0.5, 0]), im: Float64Array.from([0, 0.5, 0, -0.5]) }, { re: Float64Array.from([1, 0, 0, 0]), im: new Float64Array(4) }], w = c.k.enc(st), back = c.k.dec(c.k.rd(c.k.wav(w)), 4);
     const close = back.every((v, i) => Array.from(v.re).every((x, k) => Math.abs(x - st[i].re[k]) < 1e-3) && Array.from(v.im).every((x, k) => Math.abs(x - st[i].im[k]) < 1e-3));
     let bad = ""; try { c.k.rd(new ArrayBuffer(60)); } catch (e){ bad = e.message; }
     return w.length === 2 * c.k.N && Math.max.apply(null, Array.from(w).map(Math.abs)) <= 1 && close && c.k.ct(c.k.tc("橋 hashi 🌉", 3)) === "橋 hashi 🌉" && c.k.tc("a", 3).join() === "011,000,010" && /WAV\) ではありません/.test(bad); })());
   ok("範囲の外の数は直して、そう書く", (function(){ const d = K.kkParse("量子の橋。9量子ビット、40層"); return /qubits 3 /.test(d.screens[0].parts[0].program) && /layers 16/.test(d.screens[0].parts[0].program) && d.notes.assumed.filter((x) => /なので/.test(x)).length === 2; })());
+  /* 会議: 投稿されたレポート・論文を手がかりにして、要望のアプリを作る */
+  {
+    const rep = fs.readFileSync(path.join(__dirname, "fixtures", "report-karada.md"), "utf8"), tex = fs.readFileSync(path.join(__dirname, "fixtures", "report-hashi.tex"), "utf8");
+    const meet = (req, reps) => { const k = K.kkKaigi(reps || [{ name: "karada.md", text: rep }], req, V, env), md = K.kkPlanMd(k.plan, V), plan = K.kkReadPlan(md); return { k, md, plan, r: K.kkMake(plan, V, env) }; };
+    const R = K.kgRead(rep, "karada.md", K.kmCore(env));
+    ok("会議: 資料から手がかりを拾う (式 3・表の項目・定義 3・問いと答え 1・手順 4・時間・要点)", R.formulas.map((f) => f.name + "=" + f.expr).join(";") === "BMI=体重 / (身長/100)^2;標準体重=22 * (身長/100)^2;肥満度=(体重 - 標準体重) / 標準体重 * 100" && R.fields === "日付:date, 体重:number, 歩数:number, メモ:string" && R.rows === 2 && R.defs.length === 3 && R.defs[0].term === "体格指数" && R.qa.length === 1 && R.qa[0].a === "22" && R.steps.join() === "準備体操をする,20分歩く,水を飲む,5分休む" && R.times.join() === "5分" && R.points.length === 1 && !R.mech, R);
+    let a = meet("BMIを計算して、体重を記録してグラフで見たい。ログインも");
+    ok("会議: 要望にあるものだけ、資料の手がかりで作る (式と表の項目を採用、ほかは見送り)", a.plan.kind === "compose" && a.plan.screens.map((x) => x.parts.map((p) => p.type + ":" + p.arg).join()).join(" / ") === "record:日付:date, 体重:number, 歩数:number, メモ:string / chart:体重 を 日 ごと / calc:BMI = 体重 / (身長/100)^2" && a.k.decisions.filter((d) => d.state === "採用").map((d) => d.part).join() === "計算,記録" && a.k.decisions.filter((d) => d.state === "見送り").length === 5 && a.plan.unbuilt.join() === "ログイン・利用者の認証" && a.r.facts.passed === a.r.facts.checks.length, [a.md, a.k.decisions]);
+    ok("会議: 会議録に 読み上げ・突き合わせ・検査・決定 と、採用の理由が残り、論文にも資料のことを書く", ["## 1. 資料の読み上げ", "## 2. 要望との突き合わせ", "## 3. 検査", "## 4. 決定", "| 計算 | 採用 |", "| クイズ | 見送り |", "人でも AI でもない", "資料の内容が正しいかどうかは確かめていない"].every((x) => a.k.minutes.indexOf(x) >= 0) && /^資料: 「体格と運動の記録に関するレポート」$/m.test(a.md) && /投稿された資料「体格と運動の記録に関するレポート」を会議/.test(a.r.files["paper.md"]) && /資料から: 式 BMI/.test(a.md), a.k.minutes);
+    a = meet("");
+    ok("会議: 要望を書かなければ、資料にあるものから組む (記録・タイマー・計算・クイズ・カード・チェックリスト・要点)", a.plan.name === "体格と運動の記録に関するレポート" && a.plan.screens.map((x) => x.parts.map((p) => p.type).join()).join() === "record,timer,calc,quiz,card,check,text" && a.plan.screens[2].parts[0].arg.split(" ; ").length === 3 && a.plan.screens[3].parts[0].sub.length === 4 && /^「BMI が 22 になる体重」に当たる言葉は\? \| 標準体重 \| /.test(a.plan.screens[3].parts[0].sub[2]) && a.plan.unbuilt.length === 0 && a.r.facts.passed === a.r.facts.checks.length, a.md);
+    a = meet("クイズ: 1+1は? | 2 | 3。単語帳も");
+    ok("会議: 要望に中身が書かれていれば、そちらを優先する", a.plan.screens[0].parts[0].type === "quiz" && a.plan.screens[0].parts[0].sub.join() === "1+1は? | 2 | 3" && a.k.decisions.filter((d) => d.part === "クイズ")[0].state === "見送り", [a.md, a.k.decisions]);
+    a = meet("歩数を数えるカウンターがほしい");
+    ok("会議: 資料に手がかりが無い要望は、標準のまま作り、採用 0 件と言う", a.plan.screens.map((x) => x.parts.map((p) => p.type).join()).join() === "counter" && a.k.plan.meeting.adopted === 0 && /資料から採用できた手がかりは無かった/.test(a.k.minutes), a.k.minutes);
+    a = meet("テキストを介さずにコンピューター同士で交信するアプリ", [{ name: "hashi.tex", text: tex }]);
+    const prog = a.plan.screens[0].parts[0].program || "";
+    ok("会議: LaTeX の論文に書かれた仕組み (2 量子ビット・種 5 と 9・4 層・較正 16・200 歩) で交信アプリを作る", a.plan.screens[0].parts[0].type === "link" && /machine Alice qubits 2 seed 5/.test(prog) && /machine Bob qubits 2 seed 9/.test(prog) && /layers 4/.test(prog) && /200/.test(prog) && !a.k.plan.notes.assumed.some((x) => /量子ビット数が書かれていない|橋の層の数が書かれていない/.test(x)) && a.r.facts.passed === a.r.facts.checks.length, [prog, a.k.plan.notes]);
+    a = meet("計算アプリ", [{ name: "x.md", text: "# 雑記\n今日は晴れだった。a = b + である。n = 3 とする。x <= y + 1 のとき。" }]);
+    ok("会議: 式として読めないもの・定数・比較は拾わず、手がかりが無いと言う", a.k.reports[0].formulas.length === 0 && /\| 計算 \| 標準 \|/.test(a.k.minutes) && a.plan.screens[0].parts[0].type === "dentaku", [a.k.reports[0].formulas, a.md]);
+    w.fs.mkdir("/home/bada/toukou", true); w.fs.write("/home/bada/toukou/r.md", rep);
+    r = await w.run("bada-gpt kaigi toukou/r.md 'BMIを計算して体重を記録したい'");
+    ok("bada-gpt kaigi: 会議の発言を出し、会議録・企画書・資料の写し・アプリ・論文を書く", r.st === 0 && /司会/.test(r.out) && /✓ 計算 \[採用\]/.test(r.out) && ["plan.md", "kaigi.md", "shiryo/1-r.md", "www/index.html", "paper.md"].every((f) => w.fs.isFile("/home/bada/kikaku/karada/" + f)) && /BMI = 体重/.test(w.fs.read("/home/bada/kikaku/karada/plan.md")), r.out);
+    r = await w.run("bada-gpt kaigi"); const r2 = await w.run("touch a.pdf; bada-claude kaigi a.pdf クイズ");
+    ok("bada-gpt kaigi: 資料が無い・読めない形式のときは、そう言う", r.st === 2 && /使い方/.test(r.out) && r2.st === 2 && /読めません/.test(r2.out), [r, r2]);
+    await w.run("rm -r kikaku/karada");
+  }
   /* 企画書を書き換えて、画面と部品を足す */
   r = await w.run("bada-claude make BMIを計算するアプリ"); ok("bada-claude make (compose)", r.st === 0 && w.fs.isFile("/home/bada/kikaku/bmi/www/index.html") && /画面や部品を変えるには/.test(r.out), r.out);
   const bmiPlan = w.fs.read("/home/bada/kikaku/bmi/plan.md");

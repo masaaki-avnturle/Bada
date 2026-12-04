@@ -137,6 +137,7 @@ function w9Programs(eng){
     "  " + v.cmd + " make [DIR]       plan.md から アプリ + APK・EXE・Ubuntu のビルド一式 + 論文 を作る",
     "  " + v.cmd + " make 企画文…     企画書を作って、そのまま全部作る",
     "  " + v.cmd + " paper [DIR]      論文だけ作り直す",
+    "  " + v.cmd + " kaigi レポート.md [要望…]   レポート・論文を読んで会議し、それを手がかりに要望のアプリを作る (貼り付けて投稿する窓: toukou)",
     "  " + v.cmd + " make --parts     企画書に書ける部品の一覧 (画面と部品は plan.md の行を足す・直すだけで変えられる)",
     "  できたもの:  open DIR/www/index.html (アプリ)   open DIR/paper.html (論文)   zip DIR (一式を保存)",
     "  APK・EXE・AppImage・deb の実体は、一式を GitHub に置くと Actions が作る (DIR/README.md に手順)",
@@ -189,8 +190,29 @@ function w9Programs(eng){
     if (!plan.author) ctx.out(dim("  論文の著者が空欄です。plan.md の 作者: に書いて " + v.cmd + " paper " + short + " で作り直せます。") + "\n");
     return r.facts.passed === r.facts.checks.length ? 0 : 1;
   }
+  /* 会議: 投稿されたレポート・論文を読み、要望と突き合わせて企画を立て、そのまま全部作る */
+  function kkKaigi(v, rest, ctx){
+    var reps = [], i = 0;
+    for (; i < rest.length && ctx.fs.isFile(ctx.path(rest[i])); i++){
+      if (/\.(pdf|docx?|xlsx?|pptx?|odt|zip|png|jpe?g)$/i.test(rest[i])){ ctx.err(v.cmd + " kaigi: " + rest[i] + " は読めません。文章のファイル (.md .txt .tex .html) にして投稿してください (PDF や Word は、中の文章を貼り付ける)"); return 2; }
+      reps.push({ name: ctx.fs.base(ctx.path(rest[i])), text: ctx.fs.read(ctx.path(rest[i])) });
+    }
+    if (!reps.length){ ctx.err("使い方: " + v.cmd + " kaigi レポート.md [レポート2.md …] [要望…]\n  レポート・論文を読んで会議し、それを手がかりに要望のアプリを作る。要望を書かなければ、資料にあるものから組む。\n  レポートを貼り付けて投稿する窓:  toukou"); return 2; }
+    if (reps.some(function(r){ return !r.text.trim(); })){ ctx.err(v.cmd + " kaigi: 資料が空です"); return 1; }
+    var req = rest.slice(i).join(" "), r = K.kkKaigi(reps, req, v, kkEnv()), plan = r.plan, dir = "/home/bada/kikaku/" + plan.slug, short = dir.replace(/^\/home\/bada/, "~");
+    if (ctx.fs.exists(dir + "/plan.md")){ ctx.err(v.cmd + ": すでに企画書があります: " + dir + "/plan.md  (作り直すなら rm -r " + dir + ")"); return 1; }
+    ctx.out(gold(v.name + " の会議") + "  — 資料 " + plan.report + "\n");
+    r.talk.forEach(function(t){ ctx.out("  \x1b[36m" + t[0] + "\x1b[0m  " + t[1] + "\n"); });
+    r.decisions.forEach(function(d){ ctx.out(dim("    " + (d.state === "採用" ? "✓" : d.state === "見送り" ? "−" : "・") + " " + d.part + " [" + d.state + "] " + d.why) + "\n"); });
+    ctx.fs.mkdir(dir + "/shiryo", true); ctx.fs.write(dir + "/plan.md", K.kkPlanMd(plan, v)); ctx.fs.write(dir + "/kaigi.md", r.minutes);
+    reps.forEach(function(x, n){ ctx.fs.write(dir + "/shiryo/" + (n + 1) + "-" + x.name.replace(/[^\w.\-]/g, "_"), x.text); });
+    ctx.out("  会議録 " + short + "/kaigi.md   企画書 " + short + "/plan.md   資料の写し " + short + "/shiryo/\n");
+    kkUnbuilt(plan.unbuilt, ctx, "  ");
+    return kkBuild(v, dir, ctx, false);
+  }
   /* 企画の命令なら終了コードを返す。そうでなければ null。 */
   function kikaku(v, a, ctx){
+    if (a[0] === "kaigi" || a[0] === "会議") return K ? kkKaigi(v, a.slice(1), ctx) : 2;
     if (a[0] !== "plan" && a[0] !== "make" && a[0] !== "paper") return null;
     if (!K){ ctx.err(v.cmd + ": 企画の機能が組み込まれていません"); return 2; }
     var rest = a.slice(1), dir;
@@ -311,6 +333,10 @@ function w9Programs(eng){
     else if (a.length){ ctx.err("使い方: mlterm [-e コマンド…]"); return 2; }
     if (!ctx.io.open){ ctx.err("mlterm: ここでは窓を開けません"); return 1; }
     ctx.io.open("mlterm", cmd); return 0;
+  };
+  P.toukou = P.post = function(a, ctx){
+    if (!ctx.io.open){ ctx.err("toukou: ここでは窓を開けません"); return 1; }
+    ctx.io.open("post"); ctx.out("投稿の窓を開きました。レポート・論文を貼り付けて (またはファイルを選んで)、要望を書き、「会議して作る」を押します。\n"); return 0;
   };
   P.studio = P["zone-studio"] = function(a, ctx){
     if (!ctx.io.open){ ctx.err("studio: ここでは窓を開けません"); return 1; }

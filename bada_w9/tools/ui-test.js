@@ -69,7 +69,7 @@ async function shot(page, name){ if (SHOTS) await page.screenshot({ path: path.j
 
   /* w9wm: ≡ → New → タップで既定の大きさ */
   await page.locator(".w9-mb").tap();
-  ok("≡ でメニュー (New / Reshape / Move / Delete / Hide + 仮想画面)", (await page.$$eval(".w9-menu.open > button", (b) => b.map((x) => x.textContent))).join(",") === "New,Reshape,Move,Delete,Hide" && (await page.$$(".w9-menu .scr button")).length === 4);
+  ok("≡ でメニュー (New / Reshape / Move / Delete / Hide / 投稿 + 仮想画面)", (await page.$$eval(".w9-menu.open > button", (b) => b.map((x) => x.textContent))).join(",") === "New,Reshape,Move,Delete,Hide,投稿 (レポート→会議→アプリ)" && (await page.$$(".w9-menu .scr button")).length === 4);
   await shot(page, "tablet-menu");
   await page.locator(".w9-menu button", { hasText: "New" }).tap();
   await page.touchscreen.tap(300, 200); await page.waitForTimeout(200);
@@ -347,26 +347,26 @@ async function shot(page, name){ if (SHOTS) await page.screenshot({ path: path.j
       await L.locator("textarea[aria-label='渡す文章']").fill("明日の朝、橋で会おう");
       await L.getByRole("button", { name: "スピーカーで流す (空中へ)", exact: true }).click();
       const air = await one.pg.evaluate(() => window.__air);
-      ok("スピーカーで流す: 合図と基準の波つきの音を出す (文章のかけら 80 × 3 回 + 基準 2 波)", !!air && /スピーカーで流しています/.test(await L.locator(".wnote").textContent()) && Math.abs(air.w.length / air.rate - (0.4 + 242 * 0.048 + 0.3)) < 0.01 && air.w.reduce((m, x) => Math.max(m, Math.abs(x)), 0) < 0.95, air && [air.rate, air.w.length]);
+      ok("スピーカーで流す: 合図と基準の波つきの音を出す (文章のかけら 80 × 3 回 + 基準 2 波 + 終わりの合図 1 波)", !!air && /スピーカーで流しています/.test(await L.locator(".wnote").textContent()) && Math.abs(air.w.length / air.rate - (0.4 + 243 * 0.048 + 0.3)) < 0.01 && air.w.reduce((m, x) => Math.max(m, Math.abs(x)), 0) < 0.95, air && [air.rate, air.w.length]);
       if (air){
         /* 空気の代わり: 前後の無音、小さめの音量、弱い雑音。16 ビットの WAV にして偽のマイクの入力にする */
         const pre = Math.round(1.5 * air.rate), post = Math.round(2.5 * air.rate), pcm = Buffer.alloc(44 + 2 * (pre + air.w.length + post)); let sd = 12345;
         pcm.write("RIFF", 0); pcm.writeUInt32LE(pcm.length - 8, 4); pcm.write("WAVEfmt ", 8); pcm.writeUInt32LE(16, 16); pcm.writeUInt16LE(1, 20); pcm.writeUInt16LE(1, 22); pcm.writeUInt32LE(air.rate, 24); pcm.writeUInt32LE(air.rate * 2, 28); pcm.writeUInt16LE(2, 32); pcm.writeUInt16LE(16, 34); pcm.write("data", 36); pcm.writeUInt32LE(pcm.length - 44, 40);
         for (let i = 0; i < pre + air.w.length + post; i++){ sd = (sd * 1664525 + 1013904223) >>> 0; const x = 0.4 * (air.w[i - pre] || 0) + 0.003 * (sd / 4294967296 - 0.5); pcm.writeInt16LE(Math.round(x * 32767), 44 + 2 * i); }
         const mw = path.join(dir, "air.wav"); fs.writeFileSync(mw, pcm);
-        /* 録音は実時間で進むので、機械が混んでいると音が途切れることがある。そのときアプリは「途切れた」と言うので、利用者と同じく流し直す (3 回まで) */
+        /* 録音は実時間で進むので、機械が混んでいると音が途切れることがある。そのときアプリは「途切れた」と言うので、利用者と同じく流し直す (6 回まで。偽のマイクは 10 ms 単位で音を落とすことがあり、そのときは終わりの合図が合わない) */
         let b2, pm, er2, heard = false, tries = [];
-        for (let t = 0; t < 3 && !heard; t++){
+        for (let t = 0; t < 6 && !heard; t++){
           if (b2) await b2.close();
           b2 = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-file-for-fake-audio-capture=" + mw + "%noloop"] });
           const c2 = await b2.newContext({ viewport: { width: 800, height: 1280 }, permissions: ["microphone"] }); pm = await c2.newPage(); er2 = []; pm.on("pageerror", (e) => er2.push(e.message));
           await pm.goto("file://" + mf); await pm.locator(".part-link button").first().click(); await pm.waitForFunction(() => /橋ができました/.test(document.querySelector(".part-link .note").textContent), null, { timeout: 30000 });
           await pm.locator(".part-link").getByRole("button", { name: "マイクで聞く", exact: true }).click();
-          await pm.waitForFunction(() => /空中から思念波|誤りがあります|使えません|途切れたか/.test(document.querySelector(".part-link .wnote").textContent), null, { timeout: 60000 }).catch(() => {});
+          await pm.waitForFunction(() => /空中から思念波|誤りがあります|使えません|途切れたか|途中で切れました/.test(document.querySelector(".part-link .wnote").textContent), null, { timeout: 60000 }).catch(() => {});
           const note = await pm.locator(".part-link .wnote").textContent(); tries.push(note); heard = /空中から思念波/.test(note);
         }
-        if (tries.length > 1) console.log("    (録音が途切れて流し直した: " + (tries.length - 1) + " 回 — " + tries[0].slice(0, 60) + ")");
-        ok("マイクで聞く: 読み違いを成功と言わない (途切れたときは、途切れたと言う)", tries.slice(0, -1).every((n) => /途切れたか|誤りがあります/.test(n)), tries);
+        if (tries.length > 1) console.log("    (録音が途切れて流し直した: " + (tries.length - 1) + " 回 — " + tries[0].slice(0, 90) + ")");
+        ok("マイクで聞く: 読み違いを成功と言わない (途切れたときは、途切れたと言う)", tries.slice(0, -1).every((n) => /途切れたか|途中で切れました|誤りがあります/.test(n)), tries);
         ok("マイクで聞く: 別の端末がマイクの音から思念波を取り出し、流し終わると自動で読んで、送り手の文章を受け手が読む", heard && (await pm.locator(".part-link .got").textContent()) === "明日の朝、橋で会おう" && /240 波/.test(await pm.locator(".part-link .wnote").textContent()) && er2.length === 0, [await pm.locator(".part-link .wnote").textContent(), er2]);
         await b2.close();
         /* 合図の無い音 (無音) を聞いたときは、読めないと言う */
@@ -391,6 +391,26 @@ async function shot(page, name){ if (SHOTS) await page.screenshot({ path: path.j
     ok("bada-gpt make: 要望を画面に直し、作れない要望を知らせる", /［体の記録］記録 ［グラフ］グラフ ［BMI］計算/.test(await page.$$eval(".w9-win .t-out", (e) => e.map((x) => x.innerText).join("\n"))) && /✗ ログイン・利用者の認証/.test(await page.$$eval(".w9-win .t-out", (e) => e.map((x) => x.innerText).join("\n"))), (await page.$$eval(".w9-win .t-out", (e) => e.map((x) => x.innerText).join("\n"))).slice(-500));
     ok("できたアプリが窓で開き、タブが要望どおり", (await kf.locator(".tabs button").allTextContents()).join() === "体の記録,グラフ,BMI");
     await shot(page, "compose-in-w9");
+    await ctx.close();
+    /* 投稿の窓: レポートを貼り付けて要望を書く → 会議 → アプリが窓で開く */
+    ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    page = await ctx.newPage(); const perr = []; page.on("pageerror", (e) => perr.push(e.message)); await page.goto(URL_); await page.waitForTimeout(600);
+    await page.keyboard.type("toukou"); await page.keyboard.press("Enter");
+    const post = page.locator(".w9-post"); await post.waitFor();
+    await post.locator("input[aria-label='資料のファイル']").setInputFiles(path.join(__dirname, "fixtures", "report-karada.md"));
+    await page.waitForFunction(() => /読み込みました/.test(document.querySelector(".w9-post-note").textContent));
+    ok("投稿の窓: ファイルを選ぶと本文と題が入る", /BMI = 体重/.test(await post.locator("textarea").inputValue()) && (await post.locator("input[aria-label='資料の題']").inputValue()) === "report-karada");
+    await post.locator("input[aria-label='要望']").fill("BMIを計算して、体重を記録してグラフで見たい");
+    await post.getByRole("button", { name: "会議して作る" }).click();
+    await page.waitForFunction(() => /一式を保存/.test(Array.from(document.querySelectorAll(".w9-win .t-out")).map((x) => x.innerText).join("\n")), null, { timeout: 30000 });
+    const kout = await page.$$eval(".w9-win .t-out", (e) => e.map((x) => x.innerText).join("\n"));
+    ok("投稿 → 会議: 発言と採用・見送りが端末に出て、資料の式と表の項目でアプリができる", /司会/.test(kout) && /読み手/.test(kout) && /✓ 計算 \[採用\]/.test(kout) && /✓ 記録 \[採用\]/.test(kout) && /− クイズ \[見送り\]/.test(kout) && /会議録 ~\/kikaku\/karada\/kaigi.md/.test(kout) && perr.length === 0, [kout.slice(-1500), perr]);
+    await page.keyboard.type("open kikaku/karada"); await page.keyboard.press("Enter");
+    const ph = await page.waitForSelector('iframe.w9-frame[title="index.html"]', { timeout: 20000 }); const pf = await ph.contentFrame(); await pf.waitForLoadState("load");
+    await pf.locator(".tabs button").nth(2).click();
+    const ins = pf.locator(".part-calc input"); await ins.nth(0).fill("65"); await ins.nth(1).fill("170");
+    ok("会議で作ったアプリ: タブは 体の記録・グラフ・計算 で、資料の式 BMI = 体重 / (身長/100)^2 で計算する (65 kg・170 cm → 22.49…)", (await pf.locator(".tabs button").allTextContents()).join() === "体の記録,グラフ,計算" && /22\.49/.test(await pf.locator(".part-calc").textContent()), await pf.locator(".part-calc").textContent());
+    await shot(page, "kaigi-in-w9");
     await ctx.close();
   }
 

@@ -190,6 +190,7 @@ function w9Wm(root, opts){
     item("Move", function(){ setPending({ mode: "move", hint: "Move — 窓をつかんで動かす" }); });
     item("Delete", function(){ pick("Delete — 閉じる窓を選ぶ", close); });
     item("Hide", function(){ pick("Hide — 隠す窓を選ぶ", function(w){ w.hidden = true; if (top === w) top = null; focus(topShown()); layout(); }); });
+    if (opts.onPost) item("投稿 (レポート→会議→アプリ)", function(){ opts.onPost(); });
     var hid = wins.filter(function(w){ return w.hidden; });
     if (hid.length){ rule(); hid.forEach(function(w){ item(w.title, function(){ w.hidden = false; w.screen = screen; focus(w); }, "hid"); }); }
     rule();
@@ -267,13 +268,13 @@ function w9Boot(root, cfg){
   /* キーボードが出ても入力行が隠れないよう、見えている高さに合わせる */
   var vv = window.visualViewport;
   function fit(){ root.style.height = (vv ? vv.height : window.innerHeight) + "px"; window.scrollTo(0, 0); wm.layout(); }
-  var wm = w9Wm(root, { onNew: function(r){ openTerm(null, r); } });
+  var wm = w9Wm(root, { onNew: function(r){ openTerm(null, r); }, onPost: function(){ openPost(); } });
   if (vv) vv.addEventListener("resize", fit);
   window.addEventListener("resize", fit);
 
   function openTerm(cmd, rect, banner){
     var term = w9Term(), n = ++termN, win;
-    term.io.open = function(kind, arg){ if (kind === "mlterm") openTerm(arg || null, null); else if (kind === "studio") openStudio(); else if (kind === "view") openView(arg); };
+    term.io.open = function(kind, arg){ if (kind === "mlterm") openTerm(arg || null, null); else if (kind === "studio") openStudio(); else if (kind === "view") openView(arg); else if (kind === "post") openPost(); };
     term.io.download = function(name, bytes, type){
       try { var a = document.createElement("a"), url = URL.createObjectURL(new Blob([bytes], { type: type || "application/octet-stream" })); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(url); }, 60000); return true; }
       catch (e){ return false; }
@@ -298,6 +299,36 @@ function w9Boot(root, cfg){
     var s = wm.size(), w = Math.min(760, s.w - 16), h = Math.min(s.h - 70, 760);
     return wm.open({ title: o.title, body: f, rect: { x: Math.max(8, s.w - w - 8), y: 8, w: w, h: h }, onClose: function(){ URL.revokeObjectURL(url); } });
   }
+  /* 投稿の窓: レポート・論文を貼り付けて (またはファイルで) 投稿し、要望を書いて、会議 → アプリ */
+  var postWin = null;
+  function openPost(){
+    if (postWin && wm.wins().indexOf(postWin) >= 0){ postWin.hidden = false; wm.focus(postWin); return; }
+    function el(tag, attrs, text){ var e = document.createElement(tag); for (var k in attrs || {}) e.setAttribute(k, attrs[k]); if (text) e.textContent = text; return e; }
+    var box = el("div", { "class": "w9-post" }), name = el("input", { type: "text", "aria-label": "資料の題", placeholder: "資料の題 (空なら最初の行)" }), body = el("textarea", { "aria-label": "レポート・論文の本文", placeholder: "ここにレポート・論文の本文を貼り付ける (Markdown・文章・LaTeX)。\n式 (名前 = 式)、表、用語の定義 (X とは Y である)、問いと答え、番号つきの手順 が手がかりになります。" });
+    var file = el("input", { type: "file", accept: ".md,.txt,.tex,.html,.htm,text/*", "aria-label": "資料のファイル" }), req = el("input", { type: "text", "aria-label": "要望", placeholder: "要望 (例: BMI を計算して体重を記録したい)。空なら資料にあるものから作る" });
+    var who = el("select", { "aria-label": "担当" }), go = el("button", { type: "button" }, "会議して作る"), note = el("div", { "class": "w9-post-note" });
+    [["bada-gpt", "BadaGPT"], ["bada-claude", "BadaClaude"]].forEach(function(x){ var o = el("option", { value: x[0] }, x[1]); who.appendChild(o); });
+    box.appendChild(el("div", { "class": "w9-post-h" }, "レポート・論文を投稿 → 会議 → アプリ"));
+    box.appendChild(el("div", { "class": "w9-post-s" }, "投稿した資料は端末の中 (~/toukou/) に保存されるだけで、外へは送られません。PDF や Word は読めないので、中の文章を貼り付けてください。"));
+    [name, body, file, req].forEach(function(x){ box.appendChild(x); });
+    var bar = el("div", { "class": "w9-post-bar" }); bar.appendChild(who); bar.appendChild(go); box.appendChild(bar); box.appendChild(note);
+    file.addEventListener("change", function(){
+      var f = file.files && file.files[0]; if (!f) return;
+      if (/\.(pdf|docx?|xlsx?|pptx?|odt|zip|png|jpe?g)$/i.test(f.name)){ note.textContent = f.name + " は読めません。中の文章を貼り付けてください。"; file.value = ""; return; }
+      var fr = new FileReader(); fr.onload = function(){ body.value = String(fr.result); if (!name.value) name.value = f.name.replace(/\.[^.]+$/, ""); note.textContent = f.name + " を読み込みました (" + body.value.length + " 文字)。"; }; fr.readAsText(f);
+    });
+    go.addEventListener("click", function(){
+      var text = body.value; if (!text.trim()){ note.textContent = "レポート・論文の本文を貼り付けるか、ファイルを選んでください。"; return; }
+      var n = 1; while (fs.exists("/home/bada/toukou/report-" + n + ".md")) n++;
+      var path = "/home/bada/toukou/report-" + n + ".md"; fs.mkdir("/home/bada/toukou", true);
+      fs.write(path, (name.value.trim() && !/^#\s/.test(text.trim()) ? "# " + name.value.trim() + "\n\n" : "") + text);
+      var cmd = who.value + " kaigi ~/toukou/report-" + n + ".md" + (req.value.trim() ? " '" + req.value.trim().replace(/'/g, "’") + "'" : "");
+      note.textContent = "~/toukou/report-" + n + ".md に保存して、会議を始めました (端末の窓を見てください)。";
+      openTerm(cmd, null);
+    });
+    var s = wm.size(), w = Math.min(620, s.w - 16), h = Math.min(s.h - 70, 600);
+    postWin = wm.open({ title: "投稿 (レポート → 会議 → アプリ)", body: box, rect: { x: 8, y: 8, w: w, h: h }, onClose: function(){ postWin = null; } });
+  }
   var studioWin = null;
   function openStudio(){
     if (studioWin && wm.wins().indexOf(studioWin) >= 0){ studioWin.hidden = false; wm.focus(studioWin); return; }
@@ -317,6 +348,7 @@ function w9Boot(root, cfg){
     "企画 → アプリ・APK/EXE/Ubuntu・論文: \u001b[32mbada-gpt make 企画文\u001b[0m  /  \u001b[32mbada-claude make 企画文\u001b[0m",
     "橋のプログラムを書く:             vim ~/bada/mostik.bada  →  bada-mostik ~/bada/mostik.bada",
     "量子プログラミング言語 Bada:      bada ~/bada/hello.bada",
+    "レポート・論文を投稿 → 会議 → アプリ: \u001b[32mtoukou\u001b[0m  (窓)  /  bada-gpt kaigi レポート.md 要望",
     "橋工房 (アプリを作るアプリ):      studio",
     "コマンドの一覧:                   help",
     "窓の操作 (w9wm):                  背景を長押し / 右クリック / 右下の ≡",
@@ -329,6 +361,6 @@ function w9Boot(root, cfg){
   } else {
     out.bash = openTerm(null, { x: 6, y: 6, w: s.w - 12, h: Math.min(s.h - 60, 560) }, banner);
   }
-  out.wm = wm; out.fs = fs; out.openTerm = openTerm; out.openStudio = openStudio;
+  out.wm = wm; out.fs = fs; out.openTerm = openTerm; out.openStudio = openStudio; out.openPost = openPost;
   return out;
 }
