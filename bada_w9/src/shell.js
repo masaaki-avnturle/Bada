@@ -405,6 +405,7 @@ function w9Shell(io, fs, programs){
       "  open FILE    zip DIR                    作ったものを窓で見る / 一式を zip で保存",
       "  bada [FILE | -e 'コード']               量子プログラミング言語 Bada",
       "  toukou                                  PDF・レポート・ソースコードを投稿する窓 (参考文献の棚に保存 → 会議 → アプリ)",
+      "  apikey [set キー [--keep] | clear | model 名前]   外部の AI (Claude) を使うための自分の API キー。入れなければ何も外へ送らない",
       "  bunken [add ファイル | show N | rm N | on N | off N]   参考文献の棚。会議は bada-gpt kaigi 要望",
       "  studio                                  Bada 橋工房 (アプリを作るアプリ) を窓で開く",
       "  vim FILE                                エディタ          mlterm [-e コマンド]  端末を開く",

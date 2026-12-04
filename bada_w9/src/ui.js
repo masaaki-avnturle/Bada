@@ -293,7 +293,10 @@ function w9Boot(root, cfg){
   /* 作ったアプリや論文を窓で開く */
   function openView(o){
     var url = URL.createObjectURL(new Blob([o.html], { type: "text/html" })), f = document.createElement("iframe");
-    f.className = "w9-frame"; f.title = o.title; f.allow = "microphone"; f.src = url; /* 交信の「マイクで聞く」のため */
+    f.className = "w9-frame"; f.title = o.title;
+    /* 外部の AI が書いたアプリは、砂場の中で開く (この画面の保存領域や API キーに触れさせない)。そのため、窓の中では保存が効かない */
+    if (/<meta name="generator" content="bada-w9-ai">/.test(o.html)){ f.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-downloads"); f.srcdoc = o.html; }
+    else { f.allow = "microphone"; f.src = url; } /* 交信の「マイクで聞く」のため */
     /* Android の APK では、窓の中のアプリがマイクの許可を求められるように cordova.js を読んでおく */
     if (!window.cordova && !openView.cdv && /Android/.test(navigator.userAgent) && location.protocol === "https:" && location.hostname === "localhost"){ openView.cdv = 1; var cs = document.createElement("script"); cs.src = "cordova.js"; cs.onerror = function(){}; document.head.appendChild(cs); }
     var s = wm.size(), w = Math.min(760, s.w - 16), h = Math.min(s.h - 70, 760);
@@ -309,13 +312,21 @@ function w9Boot(root, cfg){
     var file = el("input", { type: "file", multiple: "", accept: ".pdf,.md,.txt,.tex,.html,.htm,.js,.mjs,.ts,.jsx,.tsx,.py,.c,.h,.cc,.cpp,.hpp,.java,.rb,.go,.rs,.php,.sh,.bada,.kt,.swift,.cs,.sql,.lua,.pl,.r,.scala,.dart,text/*,application/pdf", "aria-label": "参考文献のファイル" });
     var req = el("input", { type: "text", "aria-label": "要望", placeholder: "要望 (例: BMI を計算して体重を記録したい)。空でもよい (参考文献にあるものから作る)" });
     var who = el("select", { "aria-label": "担当" }), go = el("button", { type: "button" }, "会議して作る");
+    var aiBox = el("div", { "class": "w9-post-ai" }), aiOn = el("input", { type: "checkbox", "aria-label": "外部の AI に書いてもらう" }), aiKey = el("input", { type: "password", "aria-label": "Anthropic API キー", placeholder: "自分の Anthropic API キー (sk-ant-…)", autocomplete: "off" }), aiKeep = el("input", { type: "checkbox", "aria-label": "API キーをこの端末に覚える" });
+    var aiL1 = el("label", { "class": "w9-post-opt" }), aiL2 = el("label", { "class": "w9-post-opt" }), aiMore = el("div", { "class": "w9-post-aimore" });
+    aiL1.appendChild(aiOn); aiL1.appendChild(el("span", { "class": "w9-post-t" }, "外部の AI (Claude) に自由に書いてもらう"));
+    aiL2.appendChild(aiKeep); aiL2.appendChild(el("span", { "class": "w9-post-s" }, "キーをこの端末に覚える (付けなければ、この画面を閉じるまで)"));
+    aiMore.appendChild(el("div", { "class": "w9-post-s" }, "これを選ぶと、要望と、印を付けた参考文献の文字が api.anthropic.com に送られ、キーの持ち主に利用料がかかります。決まった部品に限らず作れますが、できたアプリが要望どおりに動くかは確かめられません。選ばなければ、何も外へ送らず、端末の中の手順 (会議) で作ります。"));
+    aiMore.appendChild(aiKey); aiMore.appendChild(aiL2); aiBox.appendChild(aiL1); aiBox.appendChild(aiMore); aiMore.hidden = true;
+    if (cfg.engines.ai){ aiKeep.checked = cfg.engines.ai.key.kept(); if (cfg.engines.ai.key.get()) aiKey.placeholder = "入力済み: " + cfg.engines.ai.key.mask() + " (変えるときだけ入れる)"; }
+    aiOn.addEventListener("change", function(){ aiMore.hidden = !aiOn.checked; go.textContent = aiOn.checked ? "外部の AI に送って作る" : "会議して作る"; });
     var paste = el("details", { "class": "w9-post-paste" }), pname = el("input", { type: "text", "aria-label": "貼り付ける資料の名前", placeholder: "名前 (例: memo.md、calc.py)" }), pbody = el("textarea", { "aria-label": "貼り付ける資料の本文", placeholder: "文章やソースコードを貼り付けて「棚に保存」を押す" }), psave = el("button", { type: "button" }, "棚に保存");
     [["bada-gpt", "BadaGPT"], ["bada-claude", "BadaClaude"]].forEach(function(x){ who.appendChild(el("option", { value: x[0] }, x[1])); });
     paste.appendChild(el("summary", {}, "ファイルが無いとき: 貼り付けて保存する")); paste.appendChild(pname); paste.appendChild(pbody); paste.appendChild(psave);
     box.appendChild(el("div", { "class": "w9-post-h" }, "参考文献を投稿 → 会議 → アプリ"));
     box.appendChild(el("div", { "class": "w9-post-s" }, "PDF・レポート・論文・ソースコードを選ぶと、参考文献の棚 (~/bunken) に保存されます。保存した資料は会議の手がかりと論文の参考文献になり、要望の欄には入りません。外へは送りません。"));
     box.appendChild(file); box.appendChild(paste); box.appendChild(el("div", { "class": "w9-post-h2" }, "参考文献の棚 (印を付けたものを会議で読む)")); box.appendChild(list);
-    box.appendChild(el("div", { "class": "w9-post-h2" }, "要望")); box.appendChild(req);
+    box.appendChild(el("div", { "class": "w9-post-h2" }, "要望")); box.appendChild(req); if (cfg.engines.ai) box.appendChild(aiBox);
     var bar = el("div", { "class": "w9-post-bar" }); bar.appendChild(who); bar.appendChild(go); box.appendChild(bar); box.appendChild(note);
     function draw(){
       var l = lib.list(); list.textContent = "";
@@ -352,6 +363,13 @@ function w9Boot(root, cfg){
       var m = keep({ name: nm, text: pbody.value }); pbody.value = ""; pname.value = ""; note.textContent = "「" + m.title + "」を棚に保存しました。";
     });
     go.addEventListener("click", function(){
+      if (aiOn.checked){
+        var A = cfg.engines.ai; if (aiKey.value.trim()) A.key.set(aiKey.value, aiKeep.checked); else if (A.key.get()) A.key.set(A.key.get(), aiKeep.checked);
+        if (!A.key.get()){ note.textContent = "API キーを入れてください (入れなければ、外部の AI は使えません)。"; return; }
+        if (!req.value.trim() && !lib.list().some(function(x){ return x.use; })){ note.textContent = "要望を書くか、参考文献に印を付けてください。"; return; }
+        aiKey.value = ""; aiKey.placeholder = "入力済み: " + A.key.mask() + " (変えるときだけ入れる)";
+        note.textContent = "外部の AI に送りました (端末の窓を見てください。数十秒〜数分かかります)。"; openTerm("bada-claude ai" + (req.value.trim() ? " '" + req.value.trim().replace(/'/g, "’") + "'" : ""), null); return;
+      }
       if (!lib.list().some(function(x){ return x.use; })){ note.textContent = "会議で読む参考文献がありません。ファイルを選んで保存し、印を付けてください。"; return; }
       var cmd = who.value + " kaigi" + (req.value.trim() ? " '" + req.value.trim().replace(/'/g, "’") + "'" : "");
       note.textContent = "会議を始めました (端末の窓を見てください)。"; openTerm(cmd, null);

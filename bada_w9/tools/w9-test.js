@@ -11,7 +11,10 @@ const { w9Programs } = require("../src/programs.js");
 
 const p = parts(), sb = {};
 vm.createContext(sb); vm.runInContext(p.bada, sb); vm.runInContext(p.engines, sb);
-const engines = { hashi: sb.W9_HASHI, hashiSrc: hashiEngine(), rtSrc: rtSource(), gpt: sb.W9_GPT, bada: sb.BadaLang, kk: K };
+const { W9Ai } = require("../src/ai.js");
+/* 外部の AI は呼ばない。fetch を差し替えて、送ったものを記録し、決まった返事を返す */
+const net = { calls: [], reply: null };
+const engines = { hashi: sb.W9_HASHI, hashiSrc: hashiEngine(), rtSrc: rtSource(), gpt: sb.W9_GPT, bada: sb.BadaLang, kk: K, ai: W9Ai, fetch: async (url, o) => { net.calls.push({ url, o }); return net.reply(url, o); } };
 const strip = (s) => s.replace(/\u001b\[[0-9;]*m/g, "");
 
 function world(store){
@@ -201,14 +204,14 @@ function ok(name, cond, detail){ if (cond){ pass++; console.log("  ✓ " + name)
   /* 会議: 投稿されたレポート・論文を手がかりにして、要望のアプリを作る */
   {
     const rep = fs.readFileSync(path.join(__dirname, "fixtures", "report-karada.md"), "utf8"), tex = fs.readFileSync(path.join(__dirname, "fixtures", "report-hashi.tex"), "utf8");
-    const meet = (req, reps) => { const k = K.kkKaigi(reps || [{ name: "karada.md", text: rep }], req, V, env), md = K.kkPlanMd(k.plan, V), plan = K.kkReadPlan(md); return { k, md, plan, r: K.kkMake(plan, V, env) }; };
+    const meet = (req, reps) => { const k = K.kkKaigi(reps || [{ name: "karada.md", text: rep }], req, V, env), md = K.kkPlanMd(k.plan, V), plan = K.kkReadPlan(md); plan.docs = k.plan.docs; return { k, md, plan, r: K.kkMake(plan, V, env) }; };
     const R = K.kgRead(rep, "karada.md", K.kmCore(env));
     ok("会議: 資料から手がかりを拾う (式 3・表の項目・定義 3・問いと答え 1・手順 4・時間・要点)", R.formulas.map((f) => f.name + "=" + f.expr).join(";") === "BMI=体重 / (身長/100)^2;標準体重=22 * (身長/100)^2;肥満度=(体重 - 標準体重) / 標準体重 * 100" && R.fields === "日付:date, 体重:number, 歩数:number, メモ:string" && R.rows === 2 && R.defs.length === 3 && R.defs[0].term === "体格指数" && R.qa.length === 1 && R.qa[0].a === "22" && R.steps.join() === "準備体操をする,20分歩く,水を飲む,5分休む" && R.times.join() === "5分" && R.points.length === 1 && !R.mech, R);
     let a = meet("BMIを計算して、体重を記録してグラフで見たい。ログインも");
-    ok("会議: 要望にあるものだけ、資料の手がかりで作る (式と表の項目を採用、ほかは見送り)", a.plan.kind === "compose" && a.plan.screens.map((x) => x.parts.map((p) => p.type + ":" + p.arg).join()).join(" / ") === "record:日付:date, 体重:number, 歩数:number, メモ:string / chart:体重 を 日 ごと / calc:BMI = 体重 / (身長/100)^2" && a.k.decisions.filter((d) => d.state === "採用").map((d) => d.part).join() === "計算,記録" && a.k.decisions.filter((d) => d.state === "見送り").length === 5 && a.plan.unbuilt.join() === "ログイン・利用者の認証" && a.r.facts.passed === a.r.facts.checks.length, [a.md, a.k.decisions]);
+    ok("会議: 要望にあるものだけ、資料の手がかりで作る (式と表の項目を採用、ほかは見送り)", a.plan.kind === "compose" && a.plan.screens.map((x) => x.parts.map((p) => p.type + ":" + p.arg).join()).join(" / ") === "record:日付:date, 体重:number, 歩数:number, メモ:string / chart:体重 を 日 ごと / calc:BMI = 体重 / (身長/100)^2" && a.k.decisions.filter((d) => d.state === "採用").map((d) => d.part).join() === "計算,記録" && a.k.decisions.filter((d) => d.state === "見送り").length === 6 && a.plan.unbuilt.join() === "ログイン・利用者の認証" && a.r.facts.passed === a.r.facts.checks.length, [a.md, a.k.decisions]);
     ok("会議: 会議録に 読み上げ・突き合わせ・検査・決定 と、採用の理由が残り、論文にも資料のことを書く", ["## 1. 資料の読み上げ", "## 2. 要望との突き合わせ", "## 3. 検査", "## 4. 決定", "| 計算 | 採用 |", "| クイズ | 見送り |", "人でも AI でもない", "資料の内容が正しいかどうかは確かめていない"].every((x) => a.k.minutes.indexOf(x) >= 0) && /^資料: 「体格と運動の記録に関するレポート」$/m.test(a.md) && /投稿された資料「体格と運動の記録に関するレポート」を会議/.test(a.r.files["paper.md"]) && /資料から: 式 BMI/.test(a.md), a.k.minutes);
     a = meet("");
-    ok("会議: 要望を書かなければ、資料にあるものから組む (記録・タイマー・計算・クイズ・カード・チェックリスト・要点)", a.plan.name === "体格と運動の記録に関するレポート" && a.plan.screens.map((x) => x.parts.map((p) => p.type).join()).join() === "record,timer,calc,quiz,card,check,text" && a.plan.screens[2].parts[0].arg.split(" ; ").length === 3 && a.plan.screens[3].parts[0].sub.length === 4 && /^「BMI が 22 になる体重」に当たる言葉は\? \| 標準体重 \| /.test(a.plan.screens[3].parts[0].sub[2]) && a.plan.unbuilt.length === 0 && a.r.facts.passed === a.r.facts.checks.length, a.md);
+    ok("会議: 要望を書かなければ、資料にあるものから組む (記録・タイマー・計算・クイズ・カード・チェックリスト・資料・要点)", a.plan.name === "体格と運動の記録に関するレポート" && a.plan.screens.map((x) => x.parts.map((p) => p.type).join()).join() === "record,timer,calc,quiz,card,check,doc,text" && a.plan.screens[2].parts[0].arg.split(" ; ").length === 3 && a.plan.screens[3].parts[0].sub.length === 4 && /^「BMI が 22 になる体重」に当たる言葉は\? \| 標準体重 \| /.test(a.plan.screens[3].parts[0].sub[2]) && a.plan.unbuilt.length === 0 && a.r.facts.passed === a.r.facts.checks.length, a.md);
     a = meet("クイズ: 1+1は? | 2 | 3。単語帳も");
     ok("会議: 要望に中身が書かれていれば、そちらを優先する", a.plan.screens[0].parts[0].type === "quiz" && a.plan.screens[0].parts[0].sub.join() === "1+1は? | 2 | 3" && a.k.decisions.filter((d) => d.part === "クイズ")[0].state === "見送り", [a.md, a.k.decisions]);
     a = meet("歩数を数えるカウンターがほしい");
@@ -234,7 +237,7 @@ function ok(name, cond, detail){ if (cond){ pass++; console.log("  ✓ " + name)
     ok("ソースコードから式を拾う (代入・return・アロー関数。文字列や自分自身を使う代入は拾わない)", RC.formulas.map((f) => f.name + " = " + f.expr).join(" ; ") === "sub = price * count ; total = sub * 1.1 ; perHead = ceil(total / people)" && RC.funcs.join() === "total,perHead", RC);
     let b = meet("", [{ name: "report-karada.pdf", kind: "pdf", pages: pdf.pages, title: pdf.title, text: pdf.text, date: "2026-12-04" }, { name: "ryokin.js", text: code, date: "2026-12-04" }]);
     ok("会議: PDF とソースコードは参考文献になり、目的・企画の原文 (要望の欄) には何も入らない", b.plan.purpose === "" && b.plan.source === "" && /^目的: $/m.test(b.md) && /## 企画の原文\n\s*\n## 立案の記録/.test(b.md) && b.plan.refs.length === 2 && /^体格と運動の記録に関するレポート \(report-karada\.pdf\) — PDF 1 ページ、\d+ 文字、2026-12-04 投稿$/.test(b.plan.refs[0]) && /^ryokin\.js — ソースコード \d+ 行/.test(b.plan.refs[1]) && b.plan.name === "体格と運動の記録に関するレポート", [b.md.slice(0, 400), b.plan.refs]);
-    ok("会議: PDF の式・定義・手順と、ソースコードの式から部品を組み、論文の参考文献に 2 件だけ載せる", b.plan.screens.map((x) => x.parts.map((p) => p.type).join()).join() === "timer,calc,quiz,card,check,text" && /BMI = 体重 \/ \(身長\/100\)\^2/.test(b.plan.screens[1].parts[0].arg) && /perHead = ceil\(total \/ people\)/.test(b.plan.screens[1].parts[0].arg) && /## 参考文献\n\n- \[1\] 体格と運動の記録に関するレポート \(report-karada\.pdf\)[^\n]*\n- \[2\] ryokin\.js/.test(b.r.files["paper.md"]) && /これ以外の文献は挙げていない/.test(b.r.files["paper.md"]) && /参考文献から組み立てた/.test(b.r.files["paper.md"]) && b.r.facts.passed === b.r.facts.checks.length, [b.md, b.r.files["paper.md"].slice(-600)]);
+    ok("会議: PDF の式・定義・手順と、ソースコードの式から部品を組み、論文の参考文献に 2 件だけ載せる", b.plan.screens.map((x) => x.parts.map((p) => p.type).join()).join() === "timer,calc,quiz,card,check,doc,text" && /BMI = 体重 \/ \(身長\/100\)\^2/.test(b.plan.screens[1].parts[0].arg) && /perHead = ceil\(total \/ people\)/.test(b.plan.screens[1].parts[0].arg) && /## 参考文献\n\n- \[1\] 体格と運動の記録に関するレポート \(report-karada\.pdf\)[^\n]*\n- \[2\] ryokin\.js/.test(b.r.files["paper.md"]) && /これ以外の文献は挙げていない/.test(b.r.files["paper.md"]) && /参考文献から組み立てた/.test(b.r.files["paper.md"]) && b.r.facts.passed === b.r.facts.checks.length, [b.md, b.r.files["paper.md"].slice(-600)]);
     b = meet("割り勘の計算アプリ", [{ name: "ryokin.js", text: code }]);
     ok("会議: 要望の欄には要望の文だけが入る (ソースコードの式は部品になり、中身は要望に混ざらない)", b.plan.purpose === "割り勘の計算アプリ" && b.plan.source === "割り勘の計算アプリ" && b.plan.screens[0].parts[0].type === "calc" && /sub = price \* count/.test(b.plan.screens[0].parts[0].arg) && b.md.split("## 企画の原文")[1].split("## ")[0].trim() === "割り勘の計算アプリ", b.md);
     await w.run("rm -r bunken");
@@ -248,6 +251,51 @@ function ok(name, cond, detail){ if (cond){ pass++; console.log("  ✓ " + name)
     r = await w.run("bunken rm 2 && bunken on 1 && bunken && bunken rm 9");
     ok("bunken: 消す・印を付ける・無い番号は断る", r.st === 1 && /消しました: \[2\] ryokin\.js/.test(r.out) && !/\[2\]/.test(r.out.split("参考文献の棚")[1] || "") && /番号 9 の参考文献はありません/.test(r.out) && !w.fs.isFile("/home/bada/bunken/2-ryokin.js"), r.out);
     await w.run("rm -r kikaku/keisan bunken");
+  }
+  /* PDF の表と、資料を引く部品 */
+  {
+    const { w9PdfText } = require("../src/pdf.js"), zp = await w9PdfText(new Uint8Array(fs.readFileSync(path.join(__dirname, "fixtures", "report-zaiko.pdf"))));
+    ok("PDF: 升目の置き場所がそろった行を、表として読む (見出し 4 列 + 3 行)。ふつうの文は表にしない", /\| 品名 \| 個数 \| 単価 \| 仕入れ日 \|\n\| --- \| --- \| --- \| --- \|\n\| りんご \| 12 \| 150 \| 2026-11-01 \|\n\| みかん \| 30 \| 60 \| 2026-11-03 \|\n\| バナナ \| 8 \| 210 \| 2026-11-05 \|/.test(zp.text) && /^店の在庫を週に一度数えた。結果を次の表に示す。$/m.test(zp.text) && /^棚卸しは月曜の朝に行う。/m.test(zp.text), zp.text);
+    const reps = [{ name: "report-zaiko.pdf", text: zp.text, kind: "pdf", pages: zp.pages, title: "在庫の調べ" }];
+    let k = K.kkKaigi(reps, "在庫を記録して、資料を言葉で探したい", V, env), plan = K.kkReadPlan(K.kkPlanMd(k.plan, V));
+    const shape = plan.screens.map((x) => x.title + "=" + x.parts.map((p) => p.type + ":" + p.arg).join()).join(" / ");
+    ok("会議: PDF の表の見出しが記録の項目になり、「探したい」で資料の部品が入る", /record:品名:string, 個数:number, 単価:number, 仕入れ日:date/.test(shape) && /資料を引く=doc:/.test(shape) && k.decisions.some((d) => d.part === "資料 (全文を言葉で探す)" && d.state === "採用") && /^- 資料$/m.test(K.kkPlanMd(k.plan, V)), [shape, k.decisions]);
+    let threw = ""; try { K.kkMake(plan, V, env); } catch (e) { threw = e.message; }
+    plan.docs = k.plan.docs; const r = K.kkMake(plan, V, env), C = K.kmCore(env), cfgDoc = K.kmResolve(plan, env).screens.map((x) => x.parts.filter((p) => p.type === "doc")[0]).filter(Boolean)[0];
+    const f1 = C.docFind(cfgDoc.docs, "みかん", 100), f2 = C.docFind(cfgDoc.docs, "2026-11 バナナ", 100), f3 = C.docFind(cfgDoc.docs, "ぶどう", 100);
+    ok("資料の部品: 参考文献の文字をアプリの中に持ち、言葉を含む行を探す (写しが無ければ作らずに知らせる)", /参考文献の写しがありません/.test(threw) && r.files["www/index.html"].indexOf("棚卸しは月曜の朝に行う") > 0 && f1.total === 1 && /みかん \| 30 \| 60/.test(f1.hits[0].text) && f2.total === 1 && /バナナ/.test(f2.hits[0].text) && f3.total === 0 && r.facts.passed === r.facts.checks.length && r.facts.checks.filter((c) => /資料/.test(c.name)).length >= 2 && !r.facts.untested.some((x) => /資料/.test(x)), [threw, f1, f2, r.facts.checks.filter((c) => !c.ok)]);
+    k = K.kkKaigi(reps, "在庫の合計を計算したい", V, env);
+    ok("会議: 要望に「探す」などが無ければ、資料の部品は入れずに見送りと書く", !k.plan.screens.some((x) => x.parts.some((p) => p.type === "doc")) && k.decisions.some((d) => d.part === "資料 (全文を言葉で探す)" && d.state === "見送り"), k.decisions);
+    w.fs.write("/home/bada/z.md", "# 在庫のメモ\n\n| 品名 | 個数 |\n| --- | --- |\n| りんご | 12 |\n\n棚卸しは月曜の朝に行う。\n");
+    const r2 = await w.run("bunken add z.md && bada-gpt kaigi 在庫を記録して資料を検索したい && bada-gpt make kikaku/zaiko");
+    ok("bada-gpt kaigi → make: 企画の shiryo/ の写しから、資料の部品を作り直せる", r2.st === 0 && w.fs.read("/home/bada/kikaku/zaiko/www/index.html").indexOf("棚卸しは月曜の朝に行う") > 0 && /^- 資料$/m.test(w.fs.read("/home/bada/kikaku/zaiko/plan.md")), r2.out.slice(-600));
+    await w.run("rm -r kikaku/zaiko bunken z.md");
+  }
+  /* 外部の AI (Claude API) に書いてもらう — API は模擬 */
+  {
+    const reply = fs.readFileSync(path.join(__dirname, "fixtures", "ai-reply.txt"), "utf8"), sse = (text, stop) => new Response(["event: message_start", "data: " + JSON.stringify({ type: "message_start", message: { model: "claude-opus-5-5", usage: { input_tokens: 321 } } }), ""].concat(text.match(/[\s\S]{1,700}/g).map((c) => "data: " + JSON.stringify({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: c } }))).concat(["data: " + JSON.stringify({ type: "message_delta", delta: { stop_reason: stop || "end_turn" }, usage: { output_tokens: 654 } }), ""]).join("\n"), { status: 200 });
+    net.reply = () => sse(reply); W9Ai.key.set("", false);
+    r = await w.run("bada-claude ai 来客を数えるアプリ");
+    ok("ai: API キーを入れていなければ、何も送らずに断る", r.st === 2 && /API キーがありません/.test(r.out) && net.calls.length === 0, r.out);
+    w.fs.write("/home/bada/t.md", "# 体格のメモ\n標準体重 = 22 × (身長/100)^2\n"); await w.run("apikey set sk-ant-test-0000000000KEY1 && bunken add t.md");
+    r = await w.run("bada-claude ai '来客を数えるアプリ。みんなで共有したい'");
+    const sent = net.calls[0] ? JSON.parse(net.calls[0].o.body) : {}, d = "/home/bada/kikaku/raikyaku/";
+    ok("ai: 要望と棚の参考文献を、決めた形で api.anthropic.com に送る (ストリーミング、キーはヘッダだけ)", net.calls.length === 1 && net.calls[0].url === "https://api.anthropic.com/v1/messages" && net.calls[0].o.headers["x-api-key"] === "sk-ant-test-0000000000KEY1" && net.calls[0].o.headers["anthropic-version"] === "2026-10-21" && sent.model === "claude-opus-5-5" && sent.stream === true && sent.max_tokens === 64000 && !("temperature" in sent) && /<request>\n来客を数えるアプリ。みんなで共有したい\n<\/request>/.test(sent.messages[0].content) && /<reference index="1" name="t.md"[\s\S]*標準体重 = 22 × \(身長\/100\)\^2/.test(sent.messages[0].content) && /一枚で完結/.test(sent.system) && net.calls[0].o.body.indexOf("sk-ant") < 0, [net.calls.length, sent]);
+    const html = w.fs.isFile(d + "www/index.html") ? w.fs.read(d + "www/index.html") : "", pl = w.fs.isFile(d + "plan.md") ? w.fs.read(d + "plan.md") : "";
+    ok("ai: 返ってきた HTML をアプリ本体にし、通信を止める CSP を差し込み、一式 (ビルド・論文・企画書・記録・資料の写し) を書く", r.st === 0 && /来客カウンター/.test(html) && html.indexOf(K.KK_AI_CSP) >= 0 && /<meta name="generator" content="bada-w9-ai">/.test(html) && ["cordova/config.xml", "electron/package.json", ".github/workflows/build.yml", "paper.md", "paper.tex", "paper.html", "README.md", "ai.md", "shiryo/1-t.md"].every((f) => w.fs.isFile(d + f)) && /^種類: ai$/m.test(pl) && /^モデル: claude-opus-5-5$/m.test(pl) && /^目的: 来客を数えるアプリ。みんなで共有したい$/m.test(pl) && /## 参考文献\n\n- \[1\] 体格のメモ \(t\.md\)/.test(pl) && /共有の機能は作れなかった/.test(pl), [r.out, pl]);
+    const paper = w.fs.isFile(d + "paper.md") ? w.fs.read(d + "paper.md") : "", all = w.fs.list(d.slice(0, -1)).map((f) => w.fs.isFile(d + f) ? w.fs.read(d + f) : "").join("") + html + paper;
+    ok("ai: 論文と端末に、外部の AI が書いたこと・形しか検査していないことを書き、API キーはどのファイルにも残さない", /外部の AI モデル claude-opus-5-5 が書いた/.test(paper) && /動作が要望どおりかどうかは確かめていない/.test(paper) && /入力 321 トークン、出力 654 トークン/.test(paper) && /## 参考文献/.test(paper) && /動作が要望どおりかは確かめていません/.test(r.out) && /形だけを検査しました \(4 \/ 4\)/.test(r.out) && all.indexOf("sk-ant") < 0 && Object.keys(JSON.parse(JSON.stringify(w.fs.list("/home/bada")))).length > 0 && !/sk-ant-test/.test(w.fs.read("/home/bada/bunken/index.json")), [r.out, paper.slice(0, 600)]);
+    w.fs.write(d + "www/index.html", html.replace("＋1", "＋１")); const before = net.calls.length; r = await w.run("bada-claude make kikaku/raikyaku");
+    ok("ai で作ったものの make: AI は呼ばず、手で直した本体のままビルド一式と論文を作り直す", r.st === 0 && net.calls.length === before && /＋１/.test(w.fs.read(d + "www/index.html")) && w.fs.read(d + "www/index.html").split(K.KK_AI_CSP).length === 2, r.out);
+    const fx = K.kkAiFacts(K.kkAiSeal("<html><head><script src=\"https://cdn.example.com/x.js\"></script></head><body><script>var a = ;</script></body></html>"));
+    ok("ai の形の検査: 外部のスクリプトの読み込みと、文法の誤りを不合格にする", fx.checks[1].ok === false && /cdn\.example\.com/.test(fx.checks[1].detail) && fx.checks[2].ok === false && fx.checks[3].ok === true, fx.checks);
+    net.reply = () => new Response(JSON.stringify({ type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } }), { status: 401 }); r = await w.run("bada-gpt ai 電卓");
+    net.reply = () => sse("すみません、HTML は書けません。"); const r2 = await w.run("bada-gpt ai 電卓");
+    net.reply = () => sse(reply, "max_tokens"); const r3 = await w.run("bada-gpt ai 来客");
+    ok("ai: キーの誤り・HTML の無い返事・長さで切れた返事を、そのとおりに知らせる", r.st === 1 && /API キーが正しくありません \[HTTP 401 authentication_error\]/.test(r.out) && r2.st === 1 && /アプリ \(HTML\) がありませんでした/.test(r2.out) && /返事が長さの上限で切れました/.test(r3.out) && w.fs.isFile("/home/bada/kikaku/raikyaku-2/www/index.html"), [r.out, r2.out, r3.out]);
+    r = await w.run("apikey; apikey clear; apikey; bada-claude ai 電卓");
+    ok("apikey: 状態は伏せ字で見せ、消したあとは送らない", /API キー: sk-ant-…KEY1 \(26 文字\)/.test(r.out) && /API キー: \(未設定\)/.test(r.out) && r.st === 2 && !/0000000000/.test(r.out), r.out);
+    await w.run("rm -r kikaku/raikyaku kikaku/raikyaku-2 bunken t.md");
   }
   /* 企画書を書き換えて、画面と部品を足す */
   r = await w.run("bada-claude make BMIを計算するアプリ"); ok("bada-claude make (compose)", r.st === 0 && w.fs.isFile("/home/bada/kikaku/bmi/www/index.html") && /画面や部品を変えるには/.test(r.out), r.out);

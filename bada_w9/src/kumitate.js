@@ -131,6 +131,13 @@ function kmDur(s){
   while ((m = re.exec(s))){ hit = true; var u = (m[2] || "分").toLowerCase(); t += parseFloat(m[1]) * (u === "時間" || u === "h" ? 3600 : u === "秒" || u === "s" ? 1 : 60); }
   return hit ? Math.round(t) : 0;
 }
+/* 資料の中から、言葉を含む行を探す (空白で区切った言葉を、どれも含む行。大文字と小文字は区別しない) */
+function kmDocFind(docs, q, lim){
+  q = String(q || "").trim().toLowerCase(); var hits = [], n = 0; if (!q) return { hits: hits, total: 0 };
+  var ws = q.split(/\s+/);
+  (docs || []).forEach(function(d, di){ String(d.text).split("\n").forEach(function(l, li){ var s = l.toLowerCase(); if (!ws.every(function(w){ return s.indexOf(w) >= 0; })) return; n++; if (hits.length < (lim || 100)) hits.push({ d: di, line: li, text: l.trim() }); }); });
+  return { hits: hits, total: n };
+}
 function kmClock(sec){ sec = Math.max(0, Math.round(sec)); var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; function z(n){ return (n < 10 ? "0" : "") + n; } return (h ? h + ":" : "") + z(m) + ":" + z(s); }
 function kmRng(seed){ var a = seed >>> 0; return function(){ a = (a + 0x6D2B79F5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function kmShuffle(arr, rnd){ var a = arr.slice(); for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(rnd() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
@@ -507,6 +514,20 @@ function kmStart(CFG, HASHI){
         cnt.textContent = n + " / " + p.items.length + (n === p.items.length ? "  すべて済み" : "");
       }
       return draw;
+    },
+
+    doc: function(p, card){
+      var chars = 0; p.docs.forEach(function(d){ chars += d.text.length; });
+      var inp = el("input", { type: "search", "aria-label": "資料を探す言葉", placeholder: "探す言葉 (空白で区切ると、どれも含む行)", oninput: function(){ S[p.id] = inp.value; save(); find(); } }), cnt = el("div", { class: "note", role: "status" }), list = el("div", { class: "doc-hits" });
+      inp.value = typeof S[p.id] === "string" ? S[p.id] : "";
+      function find(){
+        list.textContent = ""; var r = kmDocFind(p.docs, inp.value, 100);
+        cnt.textContent = inp.value.trim() ? (r.total ? r.total + " 行に見つかりました" + (r.total > r.hits.length ? " (最初の " + r.hits.length + " 行)" : "") : "見つかりません") : "資料 " + p.docs.length + " 件、" + chars + " 文字" + (p.cut ? " (長いので途中まで)" : "") + "。資料から取り出した文字をそのまま載せています。";
+        r.hits.forEach(function(h){ list.appendChild(el("p", { class: "doc-hit" }, [el("b", { text: "[" + (p.nums[h.d]) + "] " }), document.createTextNode(h.text)])); });
+      }
+      card.appendChild(inp); card.appendChild(cnt); card.appendChild(list);
+      p.docs.forEach(function(d, i){ card.appendChild(el("details", {}, [el("summary", { text: "[" + p.nums[i] + "] " + d.title + " (" + d.text.length + " 文字)" }), el("pre", { class: "doc-text", text: d.text })])); });
+      find();
     },
 
     memo: function(p, card){

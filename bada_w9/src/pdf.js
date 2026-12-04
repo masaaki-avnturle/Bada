@@ -100,9 +100,11 @@ async function w9PdfText(bytes){
     var cref = pg.dict.match(/\/Contents\s*(\[[^\]]*\]|\d+\s+\d+\s+R)/), content = "", cr = /(\d+)\s+\d+\s+R/g, c2;
     while (cref && (c2 = cr.exec(cref[1]))){ var cd = await data(objs[c2[1]]); if (cd) content += lat(cd) + "\n"; }
     /* 本文の演算子を順に読む */
-    var F = null, line = "", lines = [], lineY = null, tx = 0, ty = 0, stack = [], p = 0, n = content.length;
-    function pos(){ if (lineY !== null && Math.abs(ty - lineY) > 2.5) nl(); lineY = ty; } /* 同じ高さに置かれた文字は同じ行 */
-    function nl(){ if (line.trim()) lines.push(line.replace(/\s+$/, "")); line = ""; }
+    var F = null, line = "", lines = [], lineY = null, tx = 0, ty = 0, stack = [], p = 0, n = content.length, xs = [], lastX = null;
+    /* 同じ高さに置かれた文字は同じ行。行の中で置き場所 (x) が変わったところに区切り (タブ) を入れておき、あとで表かどうかを見る */
+    var M = [1, 0, 0, 1, 0, 0], MS = [], TL = 0; /* 図形の変換 (cm)。表の升目は、これで置き場所を決めていることがある */
+    function pos(){ var X = tx * M[0] + ty * M[2] + M[4], Y = tx * M[1] + ty * M[3] + M[5]; if (lineY !== null && Math.abs(Y - lineY) > 2.5) nl(); lineY = Y; if (lastX === null || Math.abs(X - lastX) > 0.5){ if (line) line += "\t"; xs.push(X); lastX = X; } }
+    function nl(){ if (line.trim()) lines.push({ t: line.replace(/[ \t]+$/, ""), xs: xs }); line = ""; xs = []; lastX = null; }
     function str(){ /* ( … ) */ var o = "", depth = 1; p++; while (p < n && depth){ var ch = content.charAt(p++); if (ch === "\\"){ var e = content.charAt(p++); if (/[0-7]/.test(e)){ var oc = e; while (oc.length < 3 && /[0-7]/.test(content.charAt(p))) oc += content.charAt(p++); o += String.fromCharCode(parseInt(oc, 8) & 255); } else if (e === "\r"){ if (content.charAt(p) === "\n") p++; } else if (e !== "\n") o += ({ n: "\n", r: "\r", t: "\t", b: "\b", f: "\f" })[e] || e; } else if (ch === "("){ depth++; o += ch; } else if (ch === ")"){ depth--; if (depth) o += ch; } else o += ch; } return o; }
     function hex(){ var e = content.indexOf(">", p), h = content.slice(p + 1, e).replace(/\s+/g, ""), o = ""; if (h.length % 2) h += "0"; for (var j = 0; j < h.length; j += 2) o += String.fromCharCode(parseInt(h.substr(j, 2), 16)); p = e + 1; return o; }
     while (p < n){
@@ -119,21 +121,36 @@ async function w9PdfText(bytes){
       if (tk.charAt(0) === "/"){ stack.push({ nm: tk.slice(1) }); continue; }
       var a = stack; stack = [];
       if (tk === "Tf"){ var nmv = a[a.length - 2]; F = nmv && nmv.nm ? fmap[nmv.nm] || null : null; }
-      else if (tk === "Tj" || tk === "'" || tk === "\""){ if (tk !== "Tj"){ nl(); lineY = null; } pos(); var sv = a[a.length - 1]; if (sv && sv.s !== undefined) line += show(sv.s, F); }
+      else if (tk === "Tj" || tk === "'" || tk === "\""){ if (tk !== "Tj"){ if (TL) ty -= TL; else { nl(); lineY = null; } } pos(); var sv = a[a.length - 1]; if (sv && sv.s !== undefined) line += show(sv.s, F); }
       else if (tk === "TJ"){ pos(); var av = a[a.length - 1]; if (av && av.a) av.a.forEach(function(it){ if (typeof it === "number"){ if (it < -250 && (!F || F.n === 1) && !/ $/.test(line)) line += " "; } else if (it && it.s !== undefined) line += show(it.s, F); }); }
-      else if (tk === "Td" || tk === "TD"){ tx += a[a.length - 2] || 0; ty += a[a.length - 1] || 0; }
+      else if (tk === "Td" || tk === "TD"){ tx += a[a.length - 2] || 0; ty += a[a.length - 1] || 0; if (tk === "TD") TL = -(a[a.length - 1] || 0); }
+      else if (tk === "TL"){ TL = typeof a[a.length - 1] === "number" ? a[a.length - 1] : 0; }
       else if (tk === "BT"){ tx = 0; ty = 0; }
-      else if (tk === "T*"){ nl(); lineY = null; }
+      else if (tk === "q"){ MS.push(M.slice()); }
+      else if (tk === "Q"){ if (MS.length) M = MS.pop(); }
+      else if (tk === "cm" && a.length >= 6){ var m6 = a.slice(-6); if (m6.every(function(v){ return typeof v === "number"; })) M = [m6[0] * M[0] + m6[1] * M[2], m6[0] * M[1] + m6[1] * M[3], m6[2] * M[0] + m6[3] * M[2], m6[2] * M[1] + m6[3] * M[3], m6[4] * M[0] + m6[5] * M[2] + M[4], m6[4] * M[1] + m6[5] * M[3] + M[5]]; }
+      else if (tk === "T*"){ if (TL) ty -= TL; else { nl(); lineY = null; } } /* 行送り。次の文字の高さが変わっていれば、そこで行が変わる */
       else if (tk === "Tm"){ tx = a[a.length - 2] || 0; ty = a[a.length - 1] || 0; }
       else if (tk === "ET"){ /* 行は続くことがある */ }
       else if (tk === "BI"){ var ei = content.indexOf("EI", p); p = ei < 0 ? n : ei + 2; }
     }
     nl();
+    /* 表: 同じ数 (2 以上) の区切りを持ち、区切りの置き場所がそろった行が 2 行以上続いたら、表の行として書き直す。それ以外の行の区切りは消す */
+    (function(){
+      var cells = lines.map(function(l){ var c = l.t.split("\t").map(function(x){ return x.trim(); }); return c.length >= 2 && c.length === l.xs.length && c.every(function(x){ return x; }) ? c : null; }), i = 0, out2 = [];
+      function same(a, b){ return cells[a] && cells[b] && cells[a].length === cells[b].length && lines[a].xs.every(function(x, k){ return Math.abs(x - lines[b].xs[k]) < 4; }); }
+      while (i < lines.length){
+        var j = i; while (j + 1 < lines.length && same(i, j + 1)) j++;
+        if (j > i){ for (var k = i; k <= j; k++){ out2.push("| " + cells[k].map(function(x){ return x.replace(/\|/g, "/"); }).join(" | ") + " |"); if (k === i) out2.push("|" + cells[k].map(function(){ return " --- "; }).join("|") + "|"); } i = j + 1; }
+        else { out2.push(lines[i].t.replace(/\t/g, "")); i++; }
+      }
+      lines = out2;
+    })();
     /* 行の折り返しをつなぐ: 長い行が句点などで終わっていなければ、次の行と同じ文とみなす */
     var maxw = 0, joined = [], cur = ""; lines.forEach(function(l){ var w = 0; for (var j = 0; j < l.length; j++) w += l.charCodeAt(j) > 255 ? 2 : 1; l = { t: l, w: w }; if (w > maxw) maxw = w; joined.push(l); });
     lines = []; joined.forEach(function(l, j){
       var cont = cur && true; cur += (cur && /[A-Za-z0-9,]$/.test(cur) && /^[A-Za-z0-9]/.test(l.t) ? " " : "") + l.t;
-      var nx = joined[j + 1]; if (!(l.w >= maxw * 0.85 && maxw > 30 && !/[。．.!?！？:：]$/.test(l.t) && nx && !/^(?:[-*・■●◆▶]|\d+[.)．]|[①-⑳]|\(\d+\)|#|[QA問答]\s*\d*[:：])/.test(nx.t))){ lines.push(cur); cur = ""; }
+      var nx = joined[j + 1]; if (!(l.w >= maxw * 0.85 && maxw > 30 && !/[。．.!?！？:：|]$/.test(l.t) && nx && !/^(?:[-*・■●◆▶|]|\d+[.)．]|[①-⑳]|\(\d+\)|#|[QA問答]\s*\d*[:：])/.test(nx.t))){ lines.push(cur); cur = ""; }
     });
     if (cur) lines.push(cur);
     out.push(lines.join("\n"));

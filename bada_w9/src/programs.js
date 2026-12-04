@@ -138,6 +138,7 @@ function w9Programs(eng){
     "  " + v.cmd + " make 企画文…     企画書を作って、そのまま全部作る",
     "  " + v.cmd + " paper [DIR]      論文だけ作り直す",
     "  " + v.cmd + " kaigi [資料…] [要望…]   参考文献の棚 (bunken) の資料を読んで会議し、それを手がかりに要望のアプリを作る (投稿の窓: toukou)",
+    "  " + v.cmd + " ai 要望…           外部の AI (Claude API) に、要望と棚の参考文献を送って、アプリを自由に書いてもらう (要 apikey。送信と利用料あり)",
     "  " + v.cmd + " make --parts     企画書に書ける部品の一覧 (画面と部品は plan.md の行を足す・直すだけで変えられる)",
     "  できたもの:  open DIR/www/index.html (アプリ)   open DIR/paper.html (論文)   zip DIR (一式を保存)",
     "  APK・EXE・AppImage・deb の実体は、一式を GitHub に置くと Actions が作る (DIR/README.md に手順)",
@@ -178,7 +179,15 @@ function w9Programs(eng){
     return n;
   }
   function kkBuild(v, dir, ctx, paperOnly){
-    var plan = K.kkReadPlan(ctx.fs.read(dir + "/plan.md")), r = K.kkMake(plan, v, kkEnv()), short = dir.replace(/^\/home\/bada/, "~");
+    var plan = K.kkReadPlan(ctx.fs.read(dir + "/plan.md")), short = dir.replace(/^\/home\/bada/, "~"), r;
+    if (plan.kind === "ai"){ /* 外部の AI が書いたアプリ: 本体はそのまま、ビルド一式と論文だけを作り直す */
+      if (!ctx.fs.isFile(dir + "/www/index.html")){ ctx.err(v.cmd + ": " + short + "/www/index.html がありません (AI が書いた本体)。" + v.cmd + " ai 要望 でやり直してください"); return 1; }
+      r = K.kkAiMake(plan, K.kkAiSeal(ctx.fs.read(dir + "/www/index.html")), v);
+    } else {
+      /* 資料の部品のために、企画の shiryo/ にある参考文献の写しを読む (番号の順) */
+      if (ctx.fs.isDir(dir + "/shiryo")) plan.docs = ctx.fs.list(dir + "/shiryo").filter(function(f){ return /^\d+-/.test(f) && ctx.fs.isFile(dir + "/shiryo/" + f); }).sort(function(a, b){ return parseInt(a, 10) - parseInt(b, 10); }).map(function(f, i){ return { title: ((plan.refs || [])[i] || f.replace(/^\d+-/, "")).split(" — ")[0].replace(/ \([^()]*\)$/, ""), text: ctx.fs.read(dir + "/shiryo/" + f) }; });
+      r = K.kkMake(plan, v, kkEnv());
+    }
     r.steps.forEach(function(st){ ctx.out(dim(st[0] + "  " + String(st[1]).replace(/\n/g, "\n    ")) + "\n"); });
     var n = kkWrite(ctx, dir, r.files, paperOnly ? /^paper\./ : null);
     ctx.out(gold(plan.name) + " — " + n + " ファイルを " + short + " に書きました\n");
@@ -186,6 +195,7 @@ function w9Programs(eng){
     ctx.out("  論文          open " + short + "/paper.html     (paper.md / paper.tex もあります)\n");
     if (!paperOnly) ctx.out("  一式を保存    zip " + short + "\n" + dim("  APK・EXE・Ubuntu アプリの実体は、この一式を GitHub に置くと Actions が作ります (" + short + "/README.md)。") + "\n");
     if (!paperOnly) kkUnbuilt(r.unbuilt, ctx, "  ");
+    if (!paperOnly && plan.kind === "ai") ctx.out("\x1b[33m  外部の AI が書いたアプリです。動作が要望どおりかは確かめていません。開いて試してください。\x1b[0m\n");
     if (!paperOnly && plan.kind === "compose") ctx.out(dim("  画面や部品を変えるには:  vim " + short + "/plan.md  →  " + v.cmd + " make " + short + "   (部品の一覧は " + v.cmd + " make --parts)") + "\n");
     if (!plan.author) ctx.out(dim("  論文の著者が空欄です。plan.md の 作者: に書いて " + v.cmd + " paper " + short + " で作り直せます。") + "\n");
     return r.facts.passed === r.facts.checks.length ? 0 : 1;
@@ -216,9 +226,45 @@ function w9Programs(eng){
     kkUnbuilt(plan.unbuilt, ctx, "  ");
     return kkBuild(v, dir, ctx, false);
   }
+  /* ai: 外部の AI (Claude API) に、要望と参考文献を送って、アプリを書いてもらう。
+   * ここだけは端末の外へ送る。利用者が自分の API キーを入れて、この命令を実行したときに限る。 */
+  async function kkAi(v, rest, ctx){
+    var A = eng.ai; if (!A){ ctx.err(v.cmd + " ai: この環境には組み込まれていません"); return 2; }
+    var key = A.key.get(), req = rest.join(" ").trim(), lib = w9Bunken(ctx.fs), metas = lib.list().filter(function(x){ return x.use; });
+    if (!key){ ctx.err(v.cmd + " ai: API キーがありません。自分の Anthropic API キーを  apikey set sk-ant-…  で入れるか、投稿の窓 (toukou) の欄に入れてください。\n  キーを入れて ai を実行すると、要望と参考文献の文字が api.anthropic.com に送られ、利用料がかかります。入れなければ、何も送りません (kaigi / make は端末の中だけで作ります)。"); return 2; }
+    if (!req && !metas.length){ ctx.err("使い方: " + v.cmd + " ai 要望…\n  要望と、参考文献の棚 (bunken) の印の付いた資料を、外部の AI (Claude) に送って、アプリを書いてもらう。"); return 2; }
+    var refs = metas.map(function(x){ return { name: x.name, kind: x.kind, title: x.title, text: lib.read(x) }; }), pr = A.prompt(req, refs), model = A.model.get();
+    ctx.out(gold(v.name + " → 外部の AI") + "  送信先 api.anthropic.com   モデル " + model + "\n");
+    ctx.out("  送るもの: 要望 " + req.length + " 文字" + (metas.length ? "、参考文献 " + metas.length + " 件 (" + metas.map(function(x){ return x.title; }).join("、") + ")" : "、参考文献なし") + " — 合わせて " + pr.chars + " 文字" + (pr.cut ? " (長いので " + pr.cut + " 件を途中で切った)" : "") + "\n");
+    ctx.out(dim("  API キーは送信の認証にだけ使い、ファイルには書きません。利用料は、キーの持ち主にかかります。書き上がるまで数十秒〜数分かかります。") + "\n");
+    var r, last = 0;
+    try { r = await A.call({ key: key, model: model, system: pr.system, user: pr.user, fetch: eng.fetch, onText: function(n){ if (n - last >= 4000){ last = n; ctx.out(dim("  … " + n + " 文字") + "\n"); } } }); }
+    catch (e){ ctx.err(v.cmd + " ai: " + (e && e.message ? e.message : e)); return 1; }
+    var got = A.parse(r.text);
+    if (r.stop === "refusal"){ ctx.err(v.cmd + " ai: AI がこの要望を断りました。" + (r.text ? "\n  " + r.text.slice(0, 300) : "")); return 1; }
+    if (!got.html){ ctx.err(v.cmd + " ai: 返事の中にアプリ (HTML) がありませんでした。返事の先頭:\n  " + r.text.slice(0, 300).replace(/\n/g, "\n  ")); return 1; }
+    var name = got.name || (req ? req.replace(/[。、\s].*$/, "").slice(0, 30) : metas[0].title) || "アプリ", slug = got.slug || K.kkSlug(name), dir = "/home/bada/kikaku/" + slug, n = 2;
+    while (ctx.fs.exists(dir + "/plan.md")){ dir = "/home/bada/kikaku/" + slug + "-" + n; n++; } if (n > 2) slug = slug + "-" + (n - 1);
+    var today = new Date().toISOString().slice(0, 10), plan = { name: name, kind: "ai", purpose: req.replace(/\s+/g, " ").slice(0, 200), source: req, users: "", author: "", version: "1.0.0", slug: slug, homepage: "", unbuilt: [],
+      refs: metas.map(function(x){ return x.title + (x.title !== x.name ? " (" + x.name + ")" : "") + " — " + (x.kind === "pdf" ? "PDF" + (x.pages ? " " + x.pages + " ページ" : "") : x.kind === "code" ? "ソースコード" : "文書") + "、" + x.chars + " 文字、" + x.date + " 投稿" + (x.note ? "、" + x.note : ""); }),
+      ai: { model: r.model, notes: got.notes, input: r.usage.input, output: r.usage.output } };
+    var html = K.kkAiSeal(got.html), made = K.kkAiMake(plan, html, v), short = dir.replace(/^\/home\/bada/, "~");
+    if (r.stop === "max_tokens") ctx.out("\x1b[33m  返事が長さの上限で切れました。アプリが途中までの可能性があります。\x1b[0m\n");
+    ctx.fs.mkdir(dir + "/shiryo", true); ctx.fs.write(dir + "/plan.md", K.kkPlanMd(plan, v));
+    ctx.fs.write(dir + "/ai.md", ["# AI の記録: " + name, "", "- モデル: " + r.model, "- 日付: " + today, "- 使用量: 入力 " + r.usage.input + " トークン、出力 " + r.usage.output + " トークン", "- 終わり方: " + (r.stop || "不明"), "- 送ったもの: 要望 " + req.length + " 文字、参考文献 " + metas.length + " 件、合わせて " + pr.chars + " 文字" + (pr.cut ? " (" + pr.cut + " 件を途中で切った)" : ""), "", "## AI の覚え書き (内容は確かめていない)", ""].concat(got.notes.length ? got.notes.map(function(x){ return "- " + x; }) : ["(覚え書きは無かった)"]).concat([""]).join("\n"));
+    metas.forEach(function(x, i){ ctx.fs.write(dir + "/shiryo/" + (i + 1) + "-" + x.file.replace(/^\d+-/, ""), lib.read(x)); });
+    made.steps.forEach(function(st){ ctx.out(dim(st[0] + "  " + String(st[1]).replace(/\n/g, "\n    ")) + "\n"); });
+    if (got.notes.length){ ctx.out("  AI の覚え書き:\n"); got.notes.slice(0, 12).forEach(function(x){ ctx.out(dim("    - " + x) + "\n"); }); }
+    var cnt = kkWrite(ctx, dir, made.files, null);
+    ctx.out(gold(name) + " — " + (cnt + 2) + " ファイルを " + short + " に書きました  (使用量: 入力 " + r.usage.input + "・出力 " + r.usage.output + " トークン)\n");
+    ctx.out("  アプリ        open " + short + "/www/index.html\n  論文          open " + short + "/paper.html\n  一式を保存    zip " + short + "\n");
+    ctx.out("\x1b[33m  外部の AI が書いたアプリです。形だけを検査しました (" + made.facts.passed + " / " + made.facts.checks.length + ")。動作が要望どおりかは確かめていません。開いて試してください。\x1b[0m\n");
+    return made.facts.passed === made.facts.checks.length ? 0 : 1;
+  }
   /* 企画の命令なら終了コードを返す。そうでなければ null。 */
   function kikaku(v, a, ctx){
     if (a[0] === "kaigi" || a[0] === "会議") return K ? kkKaigi(v, a.slice(1), ctx) : 2;
+    if (a[0] === "ai") return K ? kkAi(v, a.slice(1), ctx) : 2;
     if (a[0] !== "plan" && a[0] !== "make" && a[0] !== "paper") return null;
     if (!K){ ctx.err(v.cmd + ": 企画の機能が組み込まれていません"); return 2; }
     var rest = a.slice(1), dir;
@@ -339,6 +385,15 @@ function w9Programs(eng){
     else if (a.length){ ctx.err("使い方: mlterm [-e コマンド…]"); return 2; }
     if (!ctx.io.open){ ctx.err("mlterm: ここでは窓を開けません"); return 1; }
     ctx.io.open("mlterm", cmd); return 0;
+  };
+  /* 外部の AI を使うための API キー (自分の Anthropic のキー)。入れなければ、何も外へ送らない */
+  P.apikey = function(a, ctx){
+    var A = eng.ai; if (!A){ ctx.err("apikey: この環境には組み込まれていません"); return 2; }
+    if (a[0] === "set" && a[1]){ A.key.set(a[1], a[2] === "--keep"); ctx.out("API キーを入れました: " + A.key.mask() + (a[2] === "--keep" ? "  (この端末に覚えました。消すには apikey clear)" : "  (この窓を閉じるまで。覚えさせるなら apikey set キー --keep)") + "\n" + dim("端末の履歴にキーが残ります。気になるときは、投稿の窓 (toukou) の欄から入れてください。") + "\n"); return 0; }
+    if (a[0] === "clear"){ A.key.set("", false); ctx.out("API キーを消しました。外へは何も送りません。\n"); return 0; }
+    if (a[0] === "model"){ A.model.set(a[1] || ""); ctx.out("モデル: " + A.model.get() + "\n"); return 0; }
+    if (a.length){ ctx.err("使い方: apikey                 いまの状態\n        apikey set キー [--keep]  入れる (--keep でこの端末に覚える)\n        apikey clear           消す\n        apikey model [名前]     使うモデル (空で既定に戻す)"); return 2; }
+    ctx.out("API キー: " + A.key.mask() + (A.key.kept() ? "  (この端末に覚えている)" : "") + "\nモデル: " + A.model.get() + "\n" + dim("キーを入れて  bada-claude ai 要望  を実行したときだけ、要望と参考文献が api.anthropic.com に送られます。") + "\n"); return 0;
   };
   /* 参考文献の棚 */
   P.bunken = P.refs = function(a, ctx){

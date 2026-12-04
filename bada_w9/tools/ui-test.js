@@ -420,6 +420,43 @@ async function shot(page, name){ if (SHOTS) await page.screenshot({ path: path.j
     const ins = pf.locator(".part-calc input"); await ins.nth(0).fill("65"); await ins.nth(1).fill("170");
     ok("会議で作ったアプリ: PDF の式 BMI = 体重 / (身長/100)^2 で計算する (65 kg・170 cm → 22.49…)", tabs.indexOf("計算") >= 0 && /22\.49/.test(await pf.locator(".part-calc").textContent()), [tabs, await pf.locator(".part-calc").textContent()]);
     await shot(page, "kaigi-in-w9");
+    /* 資料を引く部品: 棚の PDF の文字をアプリの中に持ち、言葉で探す */
+    {
+      const had = await page.evaluate(() => { W9.fs.rm("/home/bada/kikaku/karada", true); return W9.fs.list("/home/bada/kikaku"); }); /* 同じ名前の企画があると作らないので、前のを消しておく */
+      await reqIn.fill("体重を記録して、資料を言葉で探したい"); await post.getByRole("button", { name: "会議して作る" }).click();
+      await page.waitForFunction((h) => W9.fs.list("/home/bada/kikaku").some((d) => h.indexOf(d) < 0 && W9.fs.isFile("/home/bada/kikaku/" + d + "/paper.md")), had, { timeout: 30000 });
+      const nd = await page.evaluate((h) => W9.fs.list("/home/bada/kikaku").filter((d) => h.indexOf(d) < 0)[0], had);
+      await page.keyboard.type("open kikaku/" + nd); await page.keyboard.press("Enter");
+      const dh = await page.waitForSelector('iframe.w9-frame[title="index.html"] >> nth=1', { timeout: 30000, state: "attached" }); const df = await dh.contentFrame(); await df.waitForLoadState("load");
+      const dt = await df.locator(".tabs button").allTextContents(); await df.locator(".tabs button").nth(dt.indexOf("資料を引く")).click();
+      await df.locator(".part-doc input[type=search]").fill("標準体重 肥満度");
+      const hits = await df.locator(".part-doc .doc-hit").allTextContents(), st1 = await df.locator(".part-doc [role=status]").textContent();
+      await df.locator(".part-doc input[type=search]").fill("ぶどう"); const st2 = await df.locator(".part-doc [role=status]").textContent();
+      ok("資料を引く: PDF から取り出した文字を言葉で探せる (どれも含む行だけ。無い言葉は見つからない)", dt.indexOf("資料を引く") >= 0 && hits.length >= 1 && hits.every((x) => /標準体重/.test(x) && /肥満度/.test(x)) && /行に見つかりました/.test(st1) && st2 === "見つかりません", [dt, hits, st1, st2]);
+      await shot(page, "shiryo-in-w9");
+    }
+    /* 外部の AI に書いてもらう — api.anthropic.com への通信は、ここで受け止めて模擬の返事を返す (本物へは出さない) */
+    {
+      const reply = fs.readFileSync(fx("ai-reply.txt"), "utf8"), seen = [];
+      const body = ["event: message_start", "data: " + JSON.stringify({ type: "message_start", message: { model: "claude-opus-5-5", usage: { input_tokens: 111 } } }), ""].concat(reply.match(/[\s\S]{1,500}/g).map((c) => "data: " + JSON.stringify({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: c } }))).concat(["data: " + JSON.stringify({ type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 222 } }), ""]).join("\n");
+      await ctx.route("https://api.anthropic.com/**", (route) => { const q = route.request(); seen.push({ url: q.url(), method: q.method(), headers: q.headers(), body: q.postData() }); route.fulfill({ status: 200, headers: { "content-type": "text/event-stream", "access-control-allow-origin": "*" }, body }); });
+      await post.locator(".w9-win-title, .w9-post-h").first().click().catch(() => {});
+      const goB = post.locator(".w9-post-bar button");
+      const before = await goB.textContent(); await post.locator("input[aria-label='外部の AI に書いてもらう']").check();
+      ok("投稿の窓: 外部の AI を選ぶと、送り先と利用料の説明とキーの欄が出て、ボタンの名前が変わる", before === "会議して作る" && (await goB.textContent()) === "外部の AI に送って作る" && /api\.anthropic\.com に送られ、キーの持ち主に利用料がかかります/.test(await post.locator(".w9-post-aimore").textContent()) && await post.locator("input[aria-label='Anthropic API キー']").isVisible(), [before, await goB.textContent()]);
+      await reqIn.fill("来客を数えるアプリ"); await goB.click();
+      ok("投稿の窓: キーを入れずに押しても、何も送らない", /API キーを入れてください/.test(await post.locator(".w9-post-note").textContent()) && seen.length === 0, seen.length);
+      await post.locator("input[aria-label='Anthropic API キー']").fill("sk-ant-test-0000000000KEY2"); await goB.click();
+      await page.waitForFunction(() => /動作が要望どおりかは確かめていません/.test(Array.from(document.querySelectorAll(".w9-win .t-out")).map((x) => x.innerText).join("\n")), null, { timeout: 30000 });
+      const posts = seen.filter((x) => x.method === "POST"), sent = posts[0] ? JSON.parse(posts[0].body) : {}, store = await page.evaluate(() => JSON.stringify(Object.keys(localStorage).map((k) => localStorage.getItem(k))));
+      ok("投稿 → 外部の AI: ボタンを押したときだけ、要望と印を付けた参考文献を 1 回送る (キーはヘッダだけ、端末には覚えない)", posts.length === 1 && posts[0].headers["x-api-key"] === "sk-ant-test-0000000000KEY2" && /<request>\n来客を数えるアプリ\n<\/request>/.test(sent.messages[0].content) && /report-karada\.pdf/.test(sent.messages[0].content) && !/ryokin\.js/.test(sent.messages[0].content) && store.indexOf("sk-ant") < 0 && (await post.locator("input[aria-label='Anthropic API キー']").inputValue()) === "", [posts.length, sent.messages && sent.messages[0].content.slice(0, 300)]);
+      await page.keyboard.type("open kikaku/raikyaku"); await page.keyboard.press("Enter");
+      const ah = await page.waitForSelector('iframe.w9-frame[sandbox]', { timeout: 20000 }); const af = await ah.contentFrame(); await af.waitForSelector("#add");
+      await af.locator("#add").click(); await af.locator("#add").click();
+      const leak = await af.evaluate(() => fetch("https://api.anthropic.com/v1/x").then(() => "sent", () => "blocked")), top = await af.evaluate(() => { try { return String(parent.W9); } catch (e) { return "blocked"; } });
+      ok("AI が書いたアプリ: 砂場の枠の中で動き (＋1 を 2 回 → 2)、外への通信と w9 本体への手出しは止められる", (await af.locator("#n").textContent()) === "2" && leak === "blocked" && top === "blocked" && (await ah.getAttribute("sandbox")).indexOf("allow-same-origin") < 0, [await af.locator("#n").textContent(), leak, top]);
+      await shot(page, "ai-in-w9");
+    }
     await ctx.close();
   }
 
