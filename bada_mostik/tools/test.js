@@ -349,6 +349,42 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
     ok(G.value("3.14 × r^2", { r: 2 }) === 12.56 && G.value("sqrt(a^2 + b^2)", { a: 3, b: 4 }) === 5 && G.value("2^-1 + (1 - 3) * -2", {}) === 4.5 && G.rhs("x = y = 2") === "" && G.rhs("E = ∫ f(x) dx") === "" && G.rhs("S = a × h ÷ 2") === "a × h ÷ 2" && (() => { try { G.value("1/0", {}); return false; } catch (e) { return /計算できません/.test(e.message); } })() && (() => { try { G.value("a+1", {}); return false; } catch (e) { return /a の値がありません/.test(e.message); } })(),
       "文献の式: 数・変数・+ − × ÷ ^・かっこ・sqrt の式は、数を入れて計算する。積分や等号が 2 つある式は、計算の対象にしない。0 で割る、値が無い、は知らせる");
   }
+  var councilTests = async () => {
+    console.log("Claude との会議 (利用者の API キー): 要望を分析し、アイデアを出し合い、エンジニア役がアプリを作る (通信は偽物で確かめる)");
+    const C = require("../src/council.js"), mt = hold("星の動きを眺めるプラネタリウムがほしい"), plan = K.planOf(mt), feats = plan.features.map(f => f.name);
+    const appHtml = extra => "<!doctype html>\n<html lang=\"ja\"><head><meta charset=\"utf-8\"><title>星空アプリ</title></head><body><h1>星空アプリ</h1><ul>" + feats.map(f => "<li>" + f + "</li>").join("") + "</ul><canvas id=\"sky\"></canvas>" + (extra || "") + "<script>var stars = [];for (var i = 0; i < 50; i++) stars.push({ x: i * 7 % 300, y: i * 13 % 200 });document.title = 'star ' + stars.length;</script></body></html>";
+    const sse = (text, stop) => { const ev = [{ type: "message_start", message: {} }].concat(text.match(/[\s\S]{1,90}/g).map(t => ({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: t } })), [{ type: "message_delta", delta: { stop_reason: stop || "end_turn" } }, { type: "message_stop" }]); return ev.map(e => "event: " + e.type + "\ndata: " + JSON.stringify(e) + "\n\n").join(""); };
+    // 偽の接続先: 送られた依頼を覚えて、役ごとの決まった返事を返す
+    const fake = builds => { const calls = []; const f = async (url, init) => { const b = JSON.parse(init.body); calls.push({ url, headers: init.headers, body: b });
+      if (b.stream) { const txt = sse(builds[Math.min(calls.filter(c => c.body.stream).length - 1, builds.length - 1)]), enc = new TextEncoder().encode(txt); let i = 0; return { ok: true, status: 200, body: { getReader: () => ({ read: async () => i < enc.length ? { done: false, value: enc.subarray(i, i += 37) } : { done: true } }) } }; }
+      const who = /あなたは企画の担当/.test(b.system) ? "企画の案: 星図を Canvas に描く。" : /あなたはエンジニアです。企画の/.test(b.system) ? "技術: 赤経と赤緯を、時刻で回転させて平面に写す。" : /1 つの仕様にまとめる/.test(b.system) ? "■ アプリの名前\n星空アプリ\n■ 作らないもの・作れないもの\n現在地の取得 (通信が要る)" : "聞き取り: 星の動きを眺めたい。";
+      return { ok: true, status: 200, json: async () => ({ stop_reason: "end_turn", content: [{ type: "thinking", thinking: "" }, { type: "text", text: who }] }) }; }; f.calls = calls; return f; };
+    const said = [], f1 = fake(["```html\n" + appHtml() + "```\n以上です。"]), verify = h => K.verifyApp(h, plan, checkScript);
+    const r1 = await C.run({ provider: { key: "sk-ant-test", model: "" }, plan, request: "星の動きを眺めるプラネタリウムがほしい", refs: [{ name: "star.pdf", text: "恒星時 θ = 100.46 + 0.985647 × d" }], say: (w, l, t) => said.push(w + "|" + l), verify, fetch: f1 });
+    const c = f1.calls, b0 = c[0].body, b4 = c[4].body;
+    ok(r1.ok && r1.turns.map(t => t.role + ":" + t.id).join() === "planner:listen,kikaku:ideas,engineer:craft,planner:spec" && c.length === 5 && r1.app.html === appHtml() + "\n" && /Claude \(claude-opus-5-5\)/.test(r1.app.source) && said.join() === "プランナー (Claude)|要望を聞く,企画 (Claude)|可能性のアイデア,エンジニア (Claude)|具現化するテクニック,プランナー (Claude)|まとめ (作るもの),エンジニア (Claude)|製作,エンジニア (Claude)|製作",
+      "Claude が、プランナー (要望を聞く) → 企画 (アイデア) → エンジニア (テクニック) → プランナー (まとめ) の順に発言し、エンジニア役がアプリ本体を作る (呼び出しは 5 回)", r1.error + " " + said.join());
+    ok(c.every(x => x.url === "https://api.anthropic.com/v1/messages" && x.headers["x-api-key"] === "sk-ant-test" && x.headers["anthropic-version"] === "2026-10-21" && x.headers["anthropic-beta"] === "server-side-fallback-2026-07-01" && x.body.model === "claude-opus-5-5" && x.body.fallbacks === "default" && !("thinking" in x.body) && !("temperature" in x.body)) && b0.output_config.effort === "medium" && !b0.stream && b4.output_config.effort === "high" && b4.stream === true && b4.max_tokens === 64000,
+      "呼び出しの形: Messages API、既定のモデル claude-opus-5-5、断られたときの代替 (fallbacks)、発言は effort medium、製作は effort high・ストリーミング・64000 トークン。thinking や temperature は送らない", JSON.stringify(b4).slice(0, 200));
+    const u2 = c[2].body.messages[0].content, u4 = b4.messages[0].content;
+    ok(/【利用者の要望】\n星の動きを眺めるプラネタリウムがほしい/.test(u2) && /\[1\] star\.pdf\n恒星時 θ = 100\.46/.test(u2) && feats.every(n => u2.includes(n)) && /■ プランナー \(要望を聞く\)\n聞き取り/.test(u2) && /■ 企画 \(可能性のアイデア\)\n企画の案/.test(u2) && !/■ エンジニア/.test(u2) && /■ エンジニア \(具現化するテクニック\)\n技術: 赤経/.test(u4) && /■ プランナー \(まとめ \(作るもの\)\)/.test(u4) && /自己完結の HTML アプリ/.test(b4.system),
+      "どの役にも、要望・企画・参考文献の抜粋と、それまでの全員の発言が渡る (エンジニアの製作には、4 つの発言すべて)");
+    const f2 = fake([appHtml("<script src=\"https://cdn.example/x.js\"></script>"), appHtml()]), r2 = await C.run({ provider: { key: "k", model: "claude-sonnet-5-5" }, plan, request: "星", refs: [], verify, fetch: f2 });
+    const f3 = fake([appHtml("<script>var = ;</script>")]), r3 = await C.run({ provider: { key: "k" }, plan, request: "星", refs: [], verify, fetch: f3 });
+    ok(r2.ok && f2.calls.length === 6 && /外部の資源や通信を使っている/.test(f2.calls[5].body.messages[0].content) && /【前回のアプリ本体】/.test(f2.calls[5].body.messages[0].content) && r2.app.html === appHtml() + "\n" && f2.calls[0].body.model === "claude-sonnet-5-5" && r2.report.some(x => /× エンジニア — 製作/.test(x)) && r2.report.some(x => /○ エンジニア — 手直し: 検査に合格/.test(x)) && !r3.ok && r3.app === null && r3.turns.length === 4 && f3.calls.length === 6 && /検査に通りませんでした: スクリプトの構文エラー/.test(r3.error),
+      "作ったアプリが検査に通らなければ、見つかった問題を伝えて 1 回だけ直させる。それでも通らなければ、使わない", r2.report.join(" / ") + " | " + r3.error);
+    const bad = async (status, msg) => ({ ok: false, status, json: async () => ({ error: { message: msg } }) }), r4 = await C.run({ provider: { key: "bad" }, plan, request: "星", verify, fetch: () => bad(401, "invalid x-api-key") }), r5 = await C.run({ provider: {}, plan, request: "星", verify });
+    const r6 = await C.run({ provider: { key: "k" }, plan, request: "星", verify, fetch: async () => ({ ok: true, status: 200, json: async () => ({ stop_reason: "refusal", content: [] }) }) }), r7 = await C.run({ provider: { key: "k" }, plan, request: "星", verify, fetch: async () => { throw new Error("offline"); } });
+    const rd = C.sseReader(); rd.feed("event: x\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_del"); rd.feed("ta\",\"text\":\"あ\"}}\n\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"x\"}}\ndata: {\"type\":\"error\",\"error\":{\"message\":\"overloaded\"}}"); const rr = rd.done();
+    ok(!r4.ok && r4.turns.length === 0 && /Claude API 401: invalid x-api-key/.test(r4.error) && /API キーがありません/.test(r5.error) && /Claude が依頼を断りました/.test(r6.error) && /通信できませんでした: offline/.test(r7.error) && rr.text === "あ" && rr.error === "overloaded",
+      "キーが違う・キーが無い・断られた・通信できない、は理由を返す (落ちない)。ストリームは、途中で切れた行もつないで読み、エラーの知らせを拾う", [r4.error, r5.error, r6.error, r7.error].join(" | "));
+    L.refClear(); const d = L.deliverables(mt, r1.app, { checkScript, council: r1 }), cert = JSON.parse(d.files["audit/certificate.json"]), disc = d.files["council/discussion.md"], pm = d.files["paper/paper.md"];
+    ok(d.files["index.html"] === appHtml() + "\n" && /Claude \(claude-opus-5-5\)/.test(d.source) && d.audit.ok && L.verifyKit(d.files).ok && /## 企画 — 可能性のアイデア\n\n企画の案: 星図を Canvas に描く。/.test(disc) && /要望: 星の動きを眺めるプラネタリウムがほしい/.test(disc) && /## Claude との会議/.test(pm) && /発言とアプリの中身の正しさは、検算の対象ではない/.test(pm) && cert.council.model === "claude-opus-5-5" && cert.council.app_made_by_council === true && cert.council.turns.length === 4 && d.council.ok && !L.verifyKit(Object.assign({}, d.files, { "council/discussion.md": disc + "x" })).ok,
+      "成果物: Claude のエンジニア役が作ったアプリが本体になり、ビルド一式の検査と封印が合う。会議の発言の全文 (council/discussion.md) と論文の節、証明書の記録が加わる (封印の対象)", d.source);
+    const d3 = L.deliverables(mt, null, { checkScript, council: r3 }), d0 = L.deliverables(mt, null, { checkScript });
+    ok(d3.audit.made.ok && d3.files["index.html"] === d0.files["index.html"] && d3.council && !d3.council.ok && JSON.parse(d3.files["audit/certificate.json"]).council.app_made_by_council === false && /アプリ本体は同梱のエンジン \(BadaClaude\) が作った/.test(d3.files["paper/paper.md"]) && /同梱のエンジン \(BadaClaude\) が作りました/.test(d3.files["council/discussion.md"]) && d0.council === null && !d0.files["council/discussion.md"] && JSON.parse(d0.files["audit/certificate.json"]).council === null,
+      "Claude が作ったアプリを使えなかったとき: 同梱のエンジンのアプリになり、そのことを記録に書く。Claude を使わないときは、これまでと同じ");
+  };
   console.log("実際の長い論文の PDF: 書体の種類・図の部品・上付き・ページ数");
   {
     const Pdf = require("../src/pdf.js"), raw = t => Uint8Array.from(Buffer.from(t, "latin1"));
@@ -543,7 +579,7 @@ console.log("配布する HTML");
 const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const built = require("child_process").spawnSync(process.execPath, [path.join(__dirname, "build.js"), "--check"], { encoding: "utf8" });
 ok(built.status === 0, "index.html は src/ から作ったものと同じ", built.stderr);
-ok(/<title>BadaMostik<\/title>/.test(html) && /<h1>BadaMostik<\/h1>/.test(html) && !/badameeting:plugins/.test(html) && /BadaMostikLink\.deliverables\(meeting, app, \{ checkScript: checkScript \}\)/.test(html) && /id="linkinfo"/.test(html), "画面への差分が入っている");
+ok(/<title>BadaMostik<\/title>/.test(html) && /<h1>BadaMostik<\/h1>/.test(html) && !/badameeting:plugins/.test(html) && /BadaMostikLink\.deliverables\(meeting, app, \{ checkScript: checkScript, council: council \}\)/.test(html) && /BadaMostikCouncil\.run\(/.test(html) && /id="council" checked/.test(html) && /id="linkinfo"/.test(html), "画面への差分が入っている");
 const scripts = Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g), m => m[1]);
 ok(scripts.length === 2 && scripts.every(s => checkScript(s) === null), "スクリプトの構文", scripts.map(checkScript).join(" / "));
 // 画面なしで、同梱したライブラリだけを動かす (ブラウザと同じ読み込み方)
@@ -563,5 +599,4 @@ if (!loadErr) {
   ok(res.docs > 2000 && /1\.64493/.test(res.calc), "配布版で BadaClaude の頭脳が起動して答える (文書 " + res.docs + " 件)");
 }
 
-console.log("\n" + pass + " passed, " + fail + " failed");
-process.exit(fail ? 1 : 0);
+councilTests().then(() => { console.log("\n" + pass + " passed, " + fail + " failed"); process.exit(fail ? 1 : 0); }, e => { console.error(e); process.exit(1); });

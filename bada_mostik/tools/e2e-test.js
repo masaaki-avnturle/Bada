@@ -427,6 +427,40 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
     await n.close();
   }
 
+  console.log("Claude との会議 (API キー): 要望を分析してアイデアを出し合い、エンジニア役がアプリを作る (接続先は偽物に差し替える)");
+  {
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "POST, OPTIONS" };
+    const mock = async (pg, mode) => { const calls = []; await pg.route("https://api.anthropic.com/v1/messages", async route => {
+      const rq = route.request(); if (rq.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+      const b = JSON.parse(rq.postData()); calls.push({ body: b, key: rq.headers()["x-api-key"] });
+      if (mode === "badkey") return route.fulfill({ status: 401, headers: Object.assign({ "content-type": "application/json" }, cors), body: JSON.stringify({ type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } }) });
+      if (b.stream) {
+        const feats = (b.messages[0].content.match(/初版の機能 \(この名前を画面に表示する\): (.*)/) || ["", ""])[1].split("、");
+        const html = "<!doctype html>\n<html lang=\"ja\"><head><meta charset=\"utf-8\"><title>星空アプリ</title></head><body><h1>星空アプリ</h1><ul>" + feats.map(f => "<li>" + f + "</li>").join("") + "</ul><button id=\"turn\">星を回す</button><p id=\"angle\">0 度</p><p>作れないもの: 現在地の取得 (通信が要る)</p><script>var a = 0;document.getElementById('turn').onclick = function () { a = (a + 15) % 360; document.getElementById('angle').textContent = a + ' 度'; };</script></body></html>";
+        const ev = [{ type: "message_start", message: {} }].concat(html.match(/[\s\S]{1,120}/g).map(t => ({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: t } })), [{ type: "message_delta", delta: { stop_reason: "end_turn" } }, { type: "message_stop" }]);
+        return route.fulfill({ status: 200, headers: Object.assign({ "content-type": "text/event-stream" }, cors), body: ev.map(e => "event: " + e.type + "\ndata: " + JSON.stringify(e) + "\n\n").join("") });
+      }
+      const sy = b.system, text = /あなたは企画の担当/.test(sy) ? "企画の案: 星図を画面に描き、ボタンで時刻を進める。" : /企画のアイデアを、実際に動くものにする/.test(sy) ? "技術: 角度を 15 度ずつ回す。" : /1 つの仕様にまとめる/.test(sy) ? "■ アプリの名前\n星空アプリ\n■ 作らないもの・作れないもの\n現在地の取得 (通信が要る)" : "聞き取り: 星の動きを眺めたい。";
+      return route.fulfill({ status: 200, headers: Object.assign({ "content-type": "application/json" }, cors), body: JSON.stringify({ stop_reason: "end_turn", content: [{ type: "text", text }] }) });
+    }); return calls; };
+    const info = pg => pg.evaluate(() => { const d = BadaMostikApp.delivery(), logs = Array.from(document.querySelectorAll("#log .msg"), e => e.textContent); return { html: d.files["index.html"], source: d.source, ok: d.audit.ok, kit: BadaMostikLink.verifyKit(d.files).ok, disc: d.files["council/discussion.md"] || "", council: d.council, paper: /## Claude との会議/.test(d.files["paper/paper.md"]), made: document.getElementById("madebox").textContent, logs, who: logs.filter(t => /\(Claude\)/.test(t)).map(t => (t.match(/(プランナー|企画|エンジニア) \(Claude\)(要望を聞く|可能性のアイデア|具現化するテクニック|まとめ \(作るもの\)|製作)/) || []).slice(1).join(":")), kind: d.audit.made && d.audit.made.ok ? d.audit.made.kind.id : "" }; });
+    const p1 = await open(), calls = await mock(p1, "ok"); await p1.evaluate(() => { document.getElementById("ai0key").value = "sk-ant-e2e"; });
+    await send(p1, "星の動きを眺めるプラネタリウムがほしい"); await delivered(p1); const r = await info(p1);
+    ok(calls.length === 5 && calls.every(c => c.key === "sk-ant-e2e" && c.body.model === "claude-opus-5-5") && calls[4].body.stream === true && r.who.join() === "プランナー:要望を聞く,企画:可能性のアイデア,エンジニア:具現化するテクニック,プランナー:まとめ (作るもの),エンジニア:製作,エンジニア:製作" && r.logs.some(t => /企画の案: 星図を画面に描き/.test(t)) && r.logs.some(t => /要望・企画・参考文献の抜粋を api\.anthropic\.com に送ります/.test(t)),
+      "Claude のキーを入れて要望を送る → 会議の記録に、プランナー・企画・エンジニア (Claude) の発言が順に出る。接続先への呼び出しは 5 回で、送ることを先に知らせる", r.who.join() + " calls " + calls.length);
+    ok(/<title>星空アプリ<\/title>/.test(r.html) && /^Claude \(claude-opus-5-5\)/.test(r.source) && r.ok && r.kit && r.council && r.council.ok && r.paper && /## 企画 — 可能性のアイデア/.test(r.disc) && /要望: 星の動きを眺めるプラネタリウムがほしい/.test(r.disc) && /✅ アプリが出来ました: 星空アプリ/.test(r.made) && /Claude \(claude-opus-5-5\) が、プランナー・企画・エンジニアの役で要望を分析し/.test(r.made),
+      "エンジニア役の Claude が作ったアプリが成果物になる (型に無い要望でも、汎用の記録にならない)。検査と封印が合い、会議の発言の全文が同梱される", r.source + " " + r.made.slice(0, 60));
+    const cf = path.join(tmp, "council-app.html"); fs.writeFileSync(cf, r.html); const ca = await open({ width: 420, height: 700 }); await ca.goto("file://" + cf); await ca.click("#turn"); await ca.click("#turn");
+    ok(await ca.textContent("#angle") === "30 度" && /現在地の取得/.test(await ca.textContent("body")), "出来たアプリを開いて動かせる (ボタンで 30 度回る)。作れないものが、アプリに書いてある");
+    if (shots) await p1.screenshot({ path: path.join(shots, "mostik-11-council.png"), fullPage: true });
+    await ca.close(); await p1.close();
+    const p2 = await open(), c2 = await mock(p2, "badkey"); await p2.evaluate(() => { document.getElementById("ai0key").value = "sk-ant-wrong"; }); await send(p2, "星の動きを眺めるプラネタリウムがほしい"); await delivered(p2); const r2 = await info(p2);
+    const p3 = await open(), c3 = await mock(p3, "ok"); await p3.evaluate(() => { document.getElementById("ai0key").value = "sk-ant-e2e"; document.getElementById("council").checked = false; }); await send(p3, "タスク管理アプリを作りたい"); await delivered(p3); const r3 = await info(p3);
+    const p4 = await open(), c4 = await mock(p4, "ok"); await send(p4, "タスク管理アプリを作りたい"); await delivered(p4); const r4 = await info(p4);
+    ok(r2.logs.some(t => /Claude と会議できませんでした: .*Claude API 401: invalid x-api-key.*同梱のエンジンで続けます/.test(t)) && r2.kind === "records" && r2.ok && r2.kit && !r2.council && c2.length >= 1 && c3.length === 1 && !r3.council && r3.who.length === 0 && c4.length === 0 && r4.kind === "todo" && !r4.council,
+      "キーが違うときは、理由を知らせて、同梱のエンジンで続ける。「Claude と会議する」を外すと会議はしない。キーが無ければ、どこにも送らず、これまでと同じ", [r2.kind, c2.length, c3.length, c4.length, r4.kind].join(" "));
+    await p2.close(); await p3.close(); await p4.close();
+  }
   console.log("思念波 (文字を送らない) でも同じ成果物");
   const w = await open();
   await w.check("#thought");

@@ -32,8 +32,8 @@
   var B = req("BadaEngine", "../../bada_claude/src/engine.js"), Lab = req("BadaLab", "../../bada_claude/src/lab.js");
   var K = req("BadaMostik", "../../bada_meeting/src/mostik.js");
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
-  var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js");
-  var VERSION = "2.10.0", BRAID = [1, 1, 1];
+  var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js"), Council = req("BadaMostikCouncil", "./council.js");
+  var VERSION = "2.11.0", BRAID = [1, 1, 1];
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)
   var PLATFORM_STEP = "0.35", PHASES = [["要件定義", "0.15"], ["設計", "0.15"], ["実装", "1"], ["試験", "0.25"], ["公開準備", "0.05"]];
 
@@ -400,6 +400,15 @@
     var focus = G.terms(String(agenda || ""), 40).map(function (t) { return t[0]; }).filter(function (w) { return !GENERIC.test(w); }).slice(0, 8);
     return { refs: out, focus: focus, terms: G.terms(all.join("\n"), 24) };
   }
+  // Claude との会議 (council.js) に渡すもの: 利用者が書いた要望と、参考文献の本文
+  function requestOf(meeting) { var t = meeting && meeting.msgs && meeting.msgs[0] ? String(meeting.msgs[0].text) : ""; return REQUESTS[t] || t; }
+  function refTexts() { return REFS.map(function (r) { return { name: r.name, text: r.text }; }); }
+  function councilSection(c) {
+    return "\n## Claude との会議\n\n利用者の API キーで Claude (" + c.model + ") を呼び、会議の 3 つの役 (プランナー・企画・エンジニア) を順に務めさせた。要望を聞き取り (プランナー)、仕組みのアイデアを出し (企画)、具現化の方法を示し (エンジニア)、1 つの仕様にまとめた (プランナー)。" +
+      (c.ok ? "アプリ本体は、この仕様から、エンジニア役の Claude が作った。機械的な検査 (完結した文書か・外部の資源や通信を使っていないか・機能の名前があるか・スクリプトの構文) に通ったものである。" : "エンジニア役の Claude が作ったアプリ本体は使えなかったので (" + c.error + ")、アプリ本体は同梱のエンジン (BadaClaude) が作った。") +
+      "発言の全文は `council/discussion.md` にある。Claude は言語モデルであり、発言とアプリの中身の正しさは、検算の対象ではない (検算したのは、企画の数値と、ビルド一式である)。\n\n" +
+      c.turns.map(function (t) { return "- **" + t.name + " — " + t.label + "**: " + t.text.replace(/\s+/g, " ").slice(0, 160) + (t.text.length > 160 ? "…" : ""); }).join("\n") + "\n";
+  }
   function takeForced() { var f = forced; forced = null; return f; }
   // 画面: 参考文献の一覧 (box の中に作る)。say は記録に 1 行足す関数
   function refsUI(box, say) { refBox = box; refSay = say; refsLoad(); refsRender(); }
@@ -489,6 +498,7 @@
     var lines = [];
     if (info.parts.length > 1) lines.push("要望の " + info.parts.length + " つを 1 つにまとめました: " + info.parts.join("、") + " (アプリの上のボタンで切り替えます)");
     if (info.fallback) lines.push("要望から、作るアプリを読み取れませんでした。汎用の「" + info.parts.join("") + "」の型になっています。作れる型は /mostik 型、説明の読み取りは /mostik 読む <説明> で確かめられます。どんな要望でも作るには、生成 AI (F10) の設定が要ります。");
+    if (d.council) lines.push(d.council.ok ? "Claude (" + d.council.model + ") が、プランナー・企画・エンジニアの役で要望を分析し、アイデアを出し合って、エンジニア役がこのアプリを作りました。発言の全文は、成果物の council/discussion.md にあります。" : "Claude との会議はしましたが、Claude が作ったアプリは使えませんでした (" + d.council.error + ")。同梱のエンジン (BadaClaude) が作ったアプリです。");
     if (info.refs && info.library) lines.push("参考文献 " + info.refs + " 件の文章を、アプリの「資料」の画面に入れました (言葉で探す・回数を数える・文献の式に数を入れて計算する)。");
     if (info.fromRefs) lines.push("要望の言葉からは、アプリの型を読み取れませんでした。参考文献の中身を使う「資料」のアプリにしてあります。要望に書かれた働きそのものは、入っていません。");
     if (info.cannot.length) lines.push("作れなかった部分: " + info.cannot.map(function (x) { return "「" + x.word + "」(" + x.why + ")"; }).join("、"));
@@ -828,6 +838,8 @@
     if (rp) { files["paper/paper.md"] += reportSection(rp); if (!rp.fromRefs) files["report/report.txt"] = rp.text; }
     var refs = REFS.slice();
     if (refs.length) { files["paper/paper.md"] += referencesSection(refs); refs.forEach(function (r, i) { files[refFile(r, i)] = r.text; }); }
+    var cn = opts && opts.council && opts.council.turns && opts.council.turns.length ? opts.council : null;
+    if (cn) { files["council/discussion.md"] = Council.minutes(cn, requestOf(meeting)); files["paper/paper.md"] += councilSection(cn); }
     var paperSeal = sealText(files["paper/paper.md"]), hashes = {};
     Object.keys(files).sort().forEach(function (n) { hashes[n] = E.hex(E.sha256(files[n])); });
     var cert = sealCert({ issuer: "BadaMostik " + VERSION + " (Mostik + BadaGPT + BadaClaude + 未知事前エンジン " + U.VERSION + ")", kit: d.name, agenda: rep.plan.agenda,
@@ -836,6 +848,7 @@
         laws: rep.logic.laws.map(function (r) { return { id: r.id, claim: r.claim, status: r.status, ok: r.ok }; }), behaviors: rep.logic.behaviors } : null,
       references: refs.length ? refs.map(function (r, i) { return { name: r.name, kind: r.kind, chars: r.chars, sha256: r.sha256, hints: r.hints, file: refFile(r, i) }; }) : null,
       report: rp ? { title: rp.title, chars: rp.chars, sha256: rp.sha256, how: rp.how, hints: rp.hints.map(function (h) { return { id: h.id, name: h.name, count: h.count, quotes: h.quotes }; }), agenda: rp.agenda } : null,
+      council: cn ? { model: cn.model, app_made_by_council: cn.ok === true, turns: cn.turns.map(function (t) { return { role: t.role, label: t.label, chars: t.text.length }; }), log: cn.report, file: "council/discussion.md" } : null,
       verdict: rep.ok ? "consistent" : "inconsistent", checks: rep.checks.map(function (c) { return { id: c.id, title: c.title, ok: c.ok }; }),
       recomputed_in_bada: rep.claude.ok ? rep.claude.values : null, three_way_agreement: rep.agree,
       unknown_prior: rep.prior.claims.map(function (p) { return { id: p.id, claim: p.claim, status: p.status }; }),
@@ -843,7 +856,7 @@
       note: "確かめたのは数値のつじつまである。封印は改変に気づくためのもので、秘密を守るものではない。" });
     files["audit/certificate.json"] = JSON.stringify(cert, null, 2) + "\n";
     var z = K.zip(files);
-    return { plan: d.plan, name: d.name, source: d.source, files: files, packages: pk, zip: z, sha256: E.hex(E.sha256(z)), audit: rep, certificate: cert };
+    return { plan: d.plan, name: d.name, source: d.source, files: files, packages: pk, zip: z, sha256: E.hex(E.sha256(z)), audit: rep, certificate: cert, council: cn ? { model: cn.model, ok: cn.ok === true, turns: cn.turns.length, error: cn.error || "" } : null };
   }
   // 受け取った成果物 (files) を確かめる: 証明書の封印 (BadaGPT)・論文の封印 (BadaClaude)・各ファイルのハッシュ
   function verifyKit(files) {
@@ -1007,7 +1020,7 @@
     ];
   }
 
-  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, refAdd: refAdd, refList: refList, refRemove: refRemove, refClear: refClear, refsReport: refsReport, refsUI: refsUI, agendaFrom: agendaFrom, takeForced: takeForced, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
+  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, refAdd: refAdd, refList: refList, refRemove: refRemove, refClear: refClear, refsReport: refsReport, refsUI: refsUI, requestOf: requestOf, refTexts: refTexts, agendaFrom: agendaFrom, takeForced: takeForced, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
     priorClaims: priorClaims, priorJudge: priorJudge, sealText: sealText, sealCert: sealCert, claudeCheckSeal: claudeCheckSeal, crossCheck: crossCheck, summary: summary, auditMd: auditMd, deliverables: deliverables, verifyKit: verifyKit, kitNote: kitNote,
     downloads: downloads, askGpt: askGpt, askClaude: askClaude, bootClaude: bootClaude, plugins: plugins };
   if (typeof module !== "undefined" && module.exports) module.exports = global.BadaMostikLink;
