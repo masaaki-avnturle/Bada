@@ -264,6 +264,18 @@ function w9Wm(root, opts){
 function w9Boot(root, cfg){
   var store = null;
   try { store = window.localStorage; store.getItem("w9.vfs"); } catch (e){ store = null; }
+  /* AI が書いたアプリを、見えない砂場の枠で実際に読み込み、起きた誤りを集める (操作はしない) */
+  if (!cfg.engines.tryRun) cfg.engines.tryRun = function(html){
+    return new Promise(function(done){
+      var id = "t" + Math.random().toString(36).slice(2), errs = [], f = document.createElement("iframe"), fin = false, timer;
+      var probe = "<script>(function(){var I=\"" + id + "\";function s(m){try{parent.postMessage({w9try:I,m:String(m).slice(0,300)},\"*\")}catch(e){}}window.addEventListener(\"error\",function(e){s(e.message+(e.lineno?\" (\"+e.lineno+\" 行目)\":\"\"))});window.addEventListener(\"unhandledrejection\",function(e){s(\"Promise: \"+(e.reason&&e.reason.message||e.reason))});window.addEventListener(\"load\",function(){setTimeout(function(){var b=document.body;s(\"\\u0000done:\"+(b?b.innerText.trim().length+b.querySelectorAll(\"button,input,select,textarea,canvas,svg,a\").length:0))},500)})})()<\/script>";
+      function end(o){ if (fin) return; fin = true; clearTimeout(timer); window.removeEventListener("message", on); if (f.parentNode) f.parentNode.removeChild(f); done(o); }
+      function on(e){ var d = e.data; if (!d || d.w9try !== id) return; if (String(d.m).indexOf("\u0000done:") === 0) end({ errors: errs, empty: String(d.m).slice(6) === "0", timeout: false }); else if (errs.length < 8 && errs.indexOf(d.m) < 0) errs.push(d.m); }
+      window.addEventListener("message", on); timer = setTimeout(function(){ end({ errors: errs, empty: false, timeout: true }); }, 5000);
+      f.setAttribute("sandbox", "allow-scripts"); f.setAttribute("aria-hidden", "true"); f.style.cssText = "position:fixed;left:-9999px;top:0;width:360px;height:640px;visibility:hidden";
+      f.srcdoc = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, function(m){ return m + probe; }) : probe + html; document.body.appendChild(f);
+    });
+  };
   var fs = w9Vfs(store, cfg.seed), programs = w9Programs(cfg.engines), termN = 0;
   /* キーボードが出ても入力行が隠れないよう、見えている高さに合わせる */
   var vv = window.visualViewport;
@@ -312,8 +324,8 @@ function w9Boot(root, cfg){
     var file = el("input", { type: "file", multiple: "", accept: ".pdf,.md,.txt,.tex,.html,.htm,.js,.mjs,.ts,.jsx,.tsx,.py,.c,.h,.cc,.cpp,.hpp,.java,.rb,.go,.rs,.php,.sh,.bada,.kt,.swift,.cs,.sql,.lua,.pl,.r,.scala,.dart,text/*,application/pdf", "aria-label": "参考文献のファイル" });
     var req = el("input", { type: "text", "aria-label": "要望", placeholder: "要望 (例: BMI を計算して体重を記録したい)。空でもよい (参考文献にあるものから作る)" });
     var who = el("select", { "aria-label": "担当" }), go = el("button", { type: "button" }, "会議して作る");
-    var aiBox = el("div", { "class": "w9-post-ai" }), aiOn = el("input", { type: "checkbox", "aria-label": "外部の AI に書いてもらう" }), aiKey = el("input", { type: "password", "aria-label": "Anthropic API キー", placeholder: "自分の Anthropic API キー (sk-ant-…)", autocomplete: "off" }), aiKeep = el("input", { type: "checkbox", "aria-label": "API キーをこの端末に覚える" }), aiMeet = el("input", { type: "checkbox", "aria-label": "三役で会議してから作る" }), aiL3 = el("label", { "class": "w9-post-opt" }); aiMeet.checked = true;
-    aiL3.appendChild(aiMeet); aiL3.appendChild(el("span", { "class": "w9-post-s" }, "プランナー・企画・エンジニアの三役で会議してから作る (送信と利用料が 4 回ぶん。外すと 1 回で書く)"));
+    var aiBox = el("div", { "class": "w9-post-ai" }), aiOn = el("input", { type: "checkbox", "aria-label": "外部の AI に書いてもらう" }), aiKey = el("input", { type: "password", "aria-label": "Anthropic API キー", placeholder: "自分の Anthropic API キー (sk-ant-…)", autocomplete: "off" }), aiKeep = el("input", { type: "checkbox", "aria-label": "API キーをこの端末に覚える" }), aiMeet = el("input", { type: "checkbox", "aria-label": "会議してから作る" }), aiL3 = el("label", { "class": "w9-post-opt" }); aiMeet.checked = true;
+    aiL3.appendChild(aiMeet); aiL3.appendChild(el("span", { "class": "w9-post-s" }, "プランナー・企画・予見・エンジニアで会議してから作り、動かして検査し、誤りを直す (送信と利用料が 6〜8 回ぶん。外すと 1 回で書くだけ)"));
     var aiL1 = el("label", { "class": "w9-post-opt" }), aiL2 = el("label", { "class": "w9-post-opt" }), aiMore = el("div", { "class": "w9-post-aimore" });
     aiL1.appendChild(aiOn); aiL1.appendChild(el("span", { "class": "w9-post-t" }, "外部の AI (Claude) に自由に書いてもらう"));
     aiL2.appendChild(aiKeep); aiL2.appendChild(el("span", { "class": "w9-post-s" }, "キーをこの端末に覚える (付けなければ、この画面を閉じるまで)"));
@@ -411,6 +423,6 @@ function w9Boot(root, cfg){
   } else {
     out.bash = openTerm(null, { x: 6, y: 6, w: s.w - 12, h: Math.min(s.h - 60, 560) }, banner);
   }
-  out.wm = wm; out.fs = fs; out.openTerm = openTerm; out.openStudio = openStudio; out.openPost = openPost;
+  out.wm = wm; out.fs = fs; out.openTerm = openTerm; out.openStudio = openStudio; out.openPost = openPost; out.engines = cfg.engines;
   return out;
 }

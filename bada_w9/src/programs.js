@@ -138,7 +138,7 @@ function w9Programs(eng){
     "  " + v.cmd + " make 企画文…     企画書を作って、そのまま全部作る",
     "  " + v.cmd + " paper [DIR]      論文だけ作り直す",
     "  " + v.cmd + " kaigi [資料…] [要望…]   参考文献の棚 (bunken) の資料を読んで会議し、それを手がかりに要望のアプリを作る (投稿の窓: toukou)",
-    "  " + v.cmd + " aikaigi 要望…      外部の AI が プランナー・企画・エンジニア の三役で会議し、全員の案からエンジニアがアプリを書く (要 apikey。送信 4 回)",
+    "  " + v.cmd + " aikaigi 要望…      外部の AI が プランナー・企画・予見・エンジニア の役で会議し、エンジニアがアプリを書き、動かして検査し、誤りを直す (要 apikey。送信 6〜8 回)",
     "  " + v.cmd + " ai 要望…           外部の AI (Claude API) に、要望と棚の参考文献を送って、アプリを自由に書いてもらう (要 apikey。送信と利用料あり)",
     "  " + v.cmd + " make --parts     企画書に書ける部品の一覧 (画面と部品は plan.md の行を足す・直すだけで変えられる)",
     "  できたもの:  open DIR/www/index.html (アプリ)   open DIR/paper.html (論文)   zip DIR (一式を保存)",
@@ -233,11 +233,11 @@ function w9Programs(eng){
     var A = eng.ai, sub = meet ? "aikaigi" : "ai"; if (!A){ ctx.err(v.cmd + " " + sub + ": この環境には組み込まれていません"); return 2; }
     var key = A.key.get(), req = rest.join(" ").trim(), lib = w9Bunken(ctx.fs), metas = lib.list().filter(function(x){ return x.use; });
     if (!key){ ctx.err(v.cmd + " ai: API キーがありません。自分の Anthropic API キーを  apikey set sk-ant-…  で入れるか、投稿の窓 (toukou) の欄に入れてください。\n  キーを入れて ai を実行すると、要望と参考文献の文字が api.anthropic.com に送られ、利用料がかかります。入れなければ、何も送りません (kaigi / make は端末の中だけで作ります)。"); return 2; }
-    if (!req && !metas.length){ ctx.err("使い方: " + v.cmd + " " + sub + " 要望…\n" + (meet ? "  外部の AI (Claude) が プランナー・企画・エンジニア の三役で順に会議し、全員の案からエンジニアがアプリを書く (送信 4 回)。\n" : "") + "  要望と、参考文献の棚 (bunken) の印の付いた資料を、外部の AI (Claude) に送って、アプリを書いてもらう。"); return 2; }
+    if (!req && !metas.length){ ctx.err("使い方: " + v.cmd + " " + sub + " 要望…\n" + (meet ? "  外部の AI (Claude) が プランナー・企画・予見・エンジニア の役で順に会議し、全員の案からエンジニアがアプリを書き、動かして検査し、誤りを直す (送信 6〜8 回)。\n" : "") + "  要望と、参考文献の棚 (bunken) の印の付いた資料を、外部の AI (Claude) に送って、アプリを書いてもらう。"); return 2; }
     var refs = metas.map(function(x){ return { name: x.name, kind: x.kind, title: x.title, text: lib.read(x) }; }), model = A.model.get(), said = [], calls = [], tin = 0, tout = 0;
     ctx.out(gold(v.name + " → 外部の AI" + (meet ? " の会議" : "")) + "  送信先 api.anthropic.com   モデル " + model + "\n");
     if (meet){
-      ctx.out("  出席: " + A.ROLES.map(function(x){ return x.name; }).join("・") + " (どれも外部の AI が演じる役)。要望と参考文献を 4 回送ります (三人の発言 + アプリの生成)。利用料も 4 回ぶんかかります。\n");
+      ctx.out("  出席: " + A.ROLES.map(function(x){ return x.name; }).join("・") + " (どれも外部の AI が演じる役。予見は推測で、予知ではありません)。\n  送信は 6 〜 8 回です (四人の発言・アプリの生成・検査、誤りがあれば直しを 2 回まで)。そのぶんの利用料がかかります。\n");
       for (var ri = 0; ri < A.ROLES.length; ri++){
         var mp = A.meetPrompt(ri, req, refs, said), mr;
         try { mr = await A.call({ key: key, model: model, system: mp.system, user: mp.user, maxTokens: mp.maxTokens, fetch: eng.fetch }); }
@@ -258,6 +258,34 @@ function w9Programs(eng){
     var got = A.parse(r.text);
     if (r.stop === "refusal"){ ctx.err(v.cmd + " ai: AI がこの要望を断りました。" + (r.text ? "\n  " + r.text.slice(0, 300) : "")); return 1; }
     if (!got.html){ ctx.err(v.cmd + " ai: 返事の中にアプリ (HTML) がありませんでした。返事の先頭:\n  " + r.text.slice(0, 300).replace(/\n/g, "\n  ")); return 1; }
+    /* 会議のあと: 実際に読み込んで誤りを拾い、検査の役に読ませ、見つかった所をエンジニアに直させる (2 回まで) */
+    var fixlog = [], remain = [];
+    if (meet){
+      for (var round = 0; round <= 2; round++){
+        var sealed0 = K.kkAiSeal(got.html), fx0 = K.kkAiFacts(sealed0), probs = fx0.checks.filter(function(c){ return !c.ok; }).map(function(c){ return "形の検査: " + c.name + (c.detail ? " — " + c.detail : ""); }), ran = null, rv = null, how = [];
+        if (r.stop === "max_tokens") probs.push("返事が長さの上限で切れ、HTML が途中で終わっている。同じ機能を、より短く書き直す");
+        if (eng.tryRun){ try { ran = await eng.tryRun(sealed0); } catch (e){ ran = null; } }
+        if (ran){ ran.errors.forEach(function(x){ probs.push("動かしたときの誤り: " + x); }); if (ran.timeout) probs.push("読み込みが 5 秒たっても終わらない"); else if (ran.empty) probs.push("読み込んでも、画面に何も出ない"); how.push("読み込んで動かした (誤り " + ran.errors.length + " 件)"); }
+        else how.push("この環境では動かして確かめられない (形の検査だけ)");
+        if (round === 0){
+          var vp = A.reviewPrompt(req, said, got.html), vr = null;
+          try { vr = await A.call({ key: key, model: model, system: vp.system, user: vp.user, maxTokens: vp.maxTokens, fetch: eng.fetch }); } catch (e){ how.push("検査の役は答えなかった (" + (e && e.message ? e.message : e) + ")"); }
+          if (vr){ calls.push({ name: "検査", input: vr.usage.input, output: vr.usage.output, chars: vp.chars }); tin += vr.usage.input; tout += vr.usage.output; rv = A.parseReview(vr.text); rv.items.forEach(function(x){ probs.push("検査の指摘: " + x); }); how.push(rv.known ? "検査の役が読んだ (" + (rv.ok ? "合格" : "直す " + rv.items.length + " 件") + ")" : "検査の役の返事から判定を読み取れなかった"); }
+        }
+        fixlog.push({ round: round, how: how, probs: probs.slice(), unknown: rv ? rv.unknown : "" }); remain = probs;
+        ctx.out("  \x1b[36m検査\x1b[0m  " + (round ? "直し " + round + " 回目のあと: " : "") + how.join("、") + (probs.length ? "\n" + probs.map(function(x){ return dim("    ✗ " + x); }).join("\n") : " — 見つかった誤りはありません") + "\n");
+        if (!probs.length || round === 2) break;
+        ctx.out("  \x1b[36mエンジニア\x1b[0m  見つかった " + probs.length + " 件を直します (" + (round + 1) + " 回目)。\n");
+        var rp = A.repairPrompt(pr, got.html, probs), r2 = null;
+        try { r2 = await A.call({ key: key, model: model, system: rp.system, user: rp.user, fetch: eng.fetch }); } catch (e){ fixlog.push({ round: round + 1, how: ["直しの送信で止まった (" + (e && e.message ? e.message : e) + ")。直す前のアプリを残す"], probs: probs.slice(), unknown: "" }); ctx.out(dim("    直しの送信で止まりました。直す前のアプリを残します。") + "\n"); break; }
+        calls.push({ name: "エンジニア (直し " + (round + 1) + ")", input: r2.usage.input, output: r2.usage.output, chars: rp.chars }); tin += r2.usage.input; tout += r2.usage.output;
+        var g2 = A.parse(r2.text);
+        if (r2.stop === "refusal" || !g2.html){ fixlog.push({ round: round + 1, how: ["直しの返事にアプリが無かった。直す前のアプリを残す"], probs: probs.slice(), unknown: "" }); ctx.out(dim("    直しの返事にアプリがありませんでした。直す前のアプリを残します。") + "\n"); break; }
+        got = { name: got.name || g2.name, slug: got.slug || g2.slug, notes: g2.notes.length ? g2.notes : got.notes, html: g2.html }; r.stop = r2.stop;
+      }
+      if (remain.length) got.notes = got.notes.concat(remain.map(function(x){ return "直しきれずに残った所 (Bada w9 の検査から): " + x; }));
+      r.usage = { input: tin, output: tout };
+    }
     var name = got.name || (req ? req.replace(/[。、\s].*$/, "").slice(0, 30) : metas[0].title) || "アプリ", slug = got.slug || K.kkSlug(name), dir = "/home/bada/kikaku/" + slug, n = 2;
     while (ctx.fs.exists(dir + "/plan.md")){ dir = "/home/bada/kikaku/" + slug + "-" + n; n++; } if (n > 2) slug = slug + "-" + (n - 1);
     var today = new Date().toISOString().slice(0, 10), plan = { name: name, kind: "ai", purpose: req.replace(/\s+/g, " ").slice(0, 200), source: req, users: "", author: "", version: "1.0.0", slug: slug, homepage: "", unbuilt: [],
@@ -267,12 +295,13 @@ function w9Programs(eng){
     if (r.stop === "max_tokens") ctx.out("\x1b[33m  返事が長さの上限で切れました。アプリが途中までの可能性があります。\x1b[0m\n");
     ctx.fs.mkdir(dir + "/shiryo", true); ctx.fs.write(dir + "/plan.md", K.kkPlanMd(plan, v));
     ctx.fs.write(dir + "/ai.md", ["# AI の記録: " + name, "", "- モデル: " + r.model, "- 日付: " + today, "- 使用量: 入力 " + r.usage.input + " トークン、出力 " + r.usage.output + " トークン", "- 終わり方: " + (r.stop || "不明"), "- 送ったもの: 要望 " + req.length + " 文字、参考文献 " + metas.length + " 件" + (pr.cut ? " (" + pr.cut + " 件を途中で切った)" : "") + "。送信 " + calls.length + " 回: " + calls.map(function(c){ return c.name + " " + c.chars + " 文字 (入力 " + c.input + "・出力 " + c.output + " トークン)"; }).join("、"), "", "## AI の覚え書き (内容は確かめていない)", ""].concat(got.notes.length ? got.notes.map(function(x){ return "- " + x; }) : ["(覚え書きは無かった)"]).concat([""]).join("\n"));
-    if (meet) ctx.fs.write(dir + "/kaigi.md", ["# 会議録: " + name, "", "- 議題 (要望): " + (req || "(要望は書かれていない)"), "- 出席: " + A.ROLES.map(function(x){ return x.name; }).join("・") + "。どれも外部の AI (" + r.model + ") が演じた役で、人ではない。", "- 日付: " + today, "- 発言は AI が書いたままで、内容は確かめていない。このあと、エンジニアの役が全員の案をもとにアプリを書いた。", ""].concat(said.map(function(x, i){ return "## " + (i + 1) + ". " + x.name + "\n\n" + x.text + "\n"; })).join("\n"));
+    if (meet) ctx.fs.write(dir + "/kaigi.md", ["# 会議録: " + name, "", "- 議題 (要望): " + (req || "(要望は書かれていない)"), "- 出席: " + A.ROLES.map(function(x){ return x.name; }).join("・") + "。どれも外部の AI (" + r.model + ") が演じた役で、人ではない。", "- 日付: " + today, "- 発言は AI が書いたままで、内容は確かめていない。予見の発言は推測であって、予知ではない。このあと、エンジニアの役が全員の案をもとにアプリを書いた。", ""].concat(said.map(function(x, i){ return "## " + (i + 1) + ". " + x.name + "\n\n" + x.text + "\n"; })).concat(["## " + (said.length + 1) + ". 検査と直し", ""]).concat(fixlog.map(function(f){ return "- " + (f.round ? "直し " + f.round + " 回目のあと" : "書き上がった直後") + ": " + f.how.join("、") + (f.probs.length ? "\n" + f.probs.map(function(x){ return "  - ✗ " + x; }).join("\n") : "。見つかった誤りは無い") + (f.unknown ? "\n  - 未確認 (検査の役): " + f.unknown : ""); })).concat(["", remain.length ? "**直しきれずに残った所が " + remain.length + " 件ある。** アプリは残った状態のまま保存した。" : "見つかった誤りは、すべて直したか、初めから無かった。ただし、確かめたのは読み込んだときの誤りと、検査の役がコードを読んで分かる範囲だけで、ボタンを押して操作した結果は確かめていない。", ""]).join("\n"));
     metas.forEach(function(x, i){ ctx.fs.write(dir + "/shiryo/" + (i + 1) + "-" + x.file.replace(/^\d+-/, ""), lib.read(x)); });
     made.steps.forEach(function(st){ ctx.out(dim(st[0] + "  " + String(st[1]).replace(/\n/g, "\n    ")) + "\n"); });
     if (got.notes.length){ ctx.out("  AI の覚え書き:\n"); got.notes.slice(0, 12).forEach(function(x){ ctx.out(dim("    - " + x) + "\n"); }); }
     var cnt = kkWrite(ctx, dir, made.files, null);
     if (meet) ctx.out("  会議録        " + short + "/kaigi.md\n");
+    if (meet && remain.length) ctx.out("\x1b[33m  直しきれずに残った所が " + remain.length + " 件あります (会議録の「検査と直し」)。\x1b[0m\n");
     ctx.out(gold(name) + " — " + (cnt + (meet ? 3 : 2)) + " ファイルを " + short + " に書きました  (使用量: 入力 " + r.usage.input + "・出力 " + r.usage.output + " トークン)\n");
     ctx.out("  アプリ        open " + short + "/www/index.html\n  論文          open " + short + "/paper.html\n  一式を保存    zip " + short + "\n");
     ctx.out("\x1b[33m  外部の AI が書いたアプリです。形だけを検査しました (" + made.facts.passed + " / " + made.facts.checks.length + ")。動作が要望どおりかは確かめていません。開いて試してください。\x1b[0m\n");
