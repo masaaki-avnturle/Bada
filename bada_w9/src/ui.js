@@ -190,7 +190,7 @@ function w9Wm(root, opts){
     item("Move", function(){ setPending({ mode: "move", hint: "Move — 窓をつかんで動かす" }); });
     item("Delete", function(){ pick("Delete — 閉じる窓を選ぶ", close); });
     item("Hide", function(){ pick("Hide — 隠す窓を選ぶ", function(w){ w.hidden = true; if (top === w) top = null; focus(topShown()); layout(); }); });
-    if (opts.onPost) item("投稿 (レポート→会議→アプリ)", function(){ opts.onPost(); });
+    if (opts.onPost) item("投稿 (参考文献→会議→アプリ)", function(){ opts.onPost(); });
     var hid = wins.filter(function(w){ return w.hidden; });
     if (hid.length){ rule(); hid.forEach(function(w){ item(w.title, function(){ w.hidden = false; w.screen = screen; focus(w); }, "hid"); }); }
     rule();
@@ -299,35 +299,66 @@ function w9Boot(root, cfg){
     var s = wm.size(), w = Math.min(760, s.w - 16), h = Math.min(s.h - 70, 760);
     return wm.open({ title: o.title, body: f, rect: { x: Math.max(8, s.w - w - 8), y: 8, w: w, h: h }, onClose: function(){ URL.revokeObjectURL(url); } });
   }
-  /* 投稿の窓: レポート・論文を貼り付けて (またはファイルで) 投稿し、要望を書いて、会議 → アプリ */
+  /* 投稿の窓: PDF・レポート・ソースコードを参考文献の棚に保存し、要望を書いて、会議 → アプリ。
+   * 資料は棚 (~/bunken) に保存されるだけで、要望の欄には入らない。 */
   var postWin = null;
   function openPost(){
     if (postWin && wm.wins().indexOf(postWin) >= 0){ postWin.hidden = false; wm.focus(postWin); return; }
     function el(tag, attrs, text){ var e = document.createElement(tag); for (var k in attrs || {}) e.setAttribute(k, attrs[k]); if (text) e.textContent = text; return e; }
-    var box = el("div", { "class": "w9-post" }), name = el("input", { type: "text", "aria-label": "資料の題", placeholder: "資料の題 (空なら最初の行)" }), body = el("textarea", { "aria-label": "レポート・論文の本文", placeholder: "ここにレポート・論文の本文を貼り付ける (Markdown・文章・LaTeX)。\n式 (名前 = 式)、表、用語の定義 (X とは Y である)、問いと答え、番号つきの手順 が手がかりになります。" });
-    var file = el("input", { type: "file", accept: ".md,.txt,.tex,.html,.htm,text/*", "aria-label": "資料のファイル" }), req = el("input", { type: "text", "aria-label": "要望", placeholder: "要望 (例: BMI を計算して体重を記録したい)。空なら資料にあるものから作る" });
-    var who = el("select", { "aria-label": "担当" }), go = el("button", { type: "button" }, "会議して作る"), note = el("div", { "class": "w9-post-note" });
-    [["bada-gpt", "BadaGPT"], ["bada-claude", "BadaClaude"]].forEach(function(x){ var o = el("option", { value: x[0] }, x[1]); who.appendChild(o); });
-    box.appendChild(el("div", { "class": "w9-post-h" }, "レポート・論文を投稿 → 会議 → アプリ"));
-    box.appendChild(el("div", { "class": "w9-post-s" }, "投稿した資料は端末の中 (~/toukou/) に保存されるだけで、外へは送られません。PDF や Word は読めないので、中の文章を貼り付けてください。"));
-    [name, body, file, req].forEach(function(x){ box.appendChild(x); });
+    var lib = w9Bunken(fs), box = el("div", { "class": "w9-post" }), list = el("div", { "class": "w9-post-list", "aria-label": "参考文献の棚" }), note = el("div", { "class": "w9-post-note" });
+    var file = el("input", { type: "file", multiple: "", accept: ".pdf,.md,.txt,.tex,.html,.htm,.js,.mjs,.ts,.jsx,.tsx,.py,.c,.h,.cc,.cpp,.hpp,.java,.rb,.go,.rs,.php,.sh,.bada,.kt,.swift,.cs,.sql,.lua,.pl,.r,.scala,.dart,text/*,application/pdf", "aria-label": "参考文献のファイル" });
+    var req = el("input", { type: "text", "aria-label": "要望", placeholder: "要望 (例: BMI を計算して体重を記録したい)。空でもよい (参考文献にあるものから作る)" });
+    var who = el("select", { "aria-label": "担当" }), go = el("button", { type: "button" }, "会議して作る");
+    var paste = el("details", { "class": "w9-post-paste" }), pname = el("input", { type: "text", "aria-label": "貼り付ける資料の名前", placeholder: "名前 (例: memo.md、calc.py)" }), pbody = el("textarea", { "aria-label": "貼り付ける資料の本文", placeholder: "文章やソースコードを貼り付けて「棚に保存」を押す" }), psave = el("button", { type: "button" }, "棚に保存");
+    [["bada-gpt", "BadaGPT"], ["bada-claude", "BadaClaude"]].forEach(function(x){ who.appendChild(el("option", { value: x[0] }, x[1])); });
+    paste.appendChild(el("summary", {}, "ファイルが無いとき: 貼り付けて保存する")); paste.appendChild(pname); paste.appendChild(pbody); paste.appendChild(psave);
+    box.appendChild(el("div", { "class": "w9-post-h" }, "参考文献を投稿 → 会議 → アプリ"));
+    box.appendChild(el("div", { "class": "w9-post-s" }, "PDF・レポート・論文・ソースコードを選ぶと、参考文献の棚 (~/bunken) に保存されます。保存した資料は会議の手がかりと論文の参考文献になり、要望の欄には入りません。外へは送りません。"));
+    box.appendChild(file); box.appendChild(paste); box.appendChild(el("div", { "class": "w9-post-h2" }, "参考文献の棚 (印を付けたものを会議で読む)")); box.appendChild(list);
+    box.appendChild(el("div", { "class": "w9-post-h2" }, "要望")); box.appendChild(req);
     var bar = el("div", { "class": "w9-post-bar" }); bar.appendChild(who); bar.appendChild(go); box.appendChild(bar); box.appendChild(note);
-    file.addEventListener("change", function(){
-      var f = file.files && file.files[0]; if (!f) return;
-      if (/\.(pdf|docx?|xlsx?|pptx?|odt|zip|png|jpe?g)$/i.test(f.name)){ note.textContent = f.name + " は読めません。中の文章を貼り付けてください。"; file.value = ""; return; }
-      var fr = new FileReader(); fr.onload = function(){ body.value = String(fr.result); if (!name.value) name.value = f.name.replace(/\.[^.]+$/, ""); note.textContent = f.name + " を読み込みました (" + body.value.length + " 文字)。"; }; fr.readAsText(f);
+    function draw(){
+      var l = lib.list(); list.textContent = "";
+      if (!l.length){ list.appendChild(el("div", { "class": "w9-post-s" }, "まだありません。上でファイルを選んでください。")); return; }
+      l.forEach(function(m){
+        var row = el("label", { "class": "w9-post-row" }), cb = el("input", { type: "checkbox", "aria-label": m.title + " を会議で読む" }), rm = el("button", { type: "button", "aria-label": m.title + " を棚から消す" }, "消す");
+        cb.checked = !!m.use; cb.addEventListener("change", function(){ lib.setUse(m.id, cb.checked); });
+        rm.addEventListener("click", function(e){ e.preventDefault(); lib.remove(m.id); note.textContent = "「" + m.title + "」を棚から消しました。"; draw(); });
+        row.appendChild(cb); row.appendChild(el("span", { "class": "w9-post-t" }, "[" + m.id + "] " + m.title));
+        row.appendChild(el("span", { "class": "w9-post-s" }, m.name + " ・ " + (m.kind === "pdf" ? "PDF " + (m.pages || 0) + " ページ" : m.kind === "code" ? "ソースコード" : "文書") + " ・ " + m.chars + " 文字" + (m.note ? " ・ " + m.note : ""))); row.appendChild(rm); list.appendChild(row);
+      });
+    }
+    function keep(o){ var m = lib.add(o); draw(); return m; }
+    async function take(f){
+      if (/\.(docx?|xlsx?|pptx?|odt|zip|png|jpe?g|gif)$/i.test(f.name)) return f.name + " は読めません (PDF・文章・ソースコードを選ぶ)";
+      if (/\.pdf$/i.test(f.name) || f.type === "application/pdf"){
+        var r; try { r = await w9PdfText(new Uint8Array(await f.arrayBuffer())); } catch (e){ return f.name + ": " + e.message; }
+        var none = !r.text.trim(), title = /^\(?(?:anonymous|untitled)\)?$/i.test(r.title) ? "" : r.title;
+        var m = keep({ name: f.name, kind: "pdf", pages: r.pages, title: title || (none ? f.name.replace(/\.pdf$/i, "") : ""), text: r.text, note: none ? "文字を取り出せなかった (画像の PDF か、対応表の無い字)" : r.lost ? "読めない字が " + r.lost + " 個あった" : "" });
+        return "「" + m.title + "」(PDF " + r.pages + " ページ) を保存しました" + (none ? "。ただし文字を取り出せなかったので、会議の手がかりにはなりません (参考文献には載ります)" : " — " + m.chars + " 文字");
+      }
+      var text = await f.text(); if (!text.trim()) return f.name + " は空です";
+      if (/\u0000/.test(text.slice(0, 2000))) return f.name + " は文章のファイルではありません";
+      var m2 = keep({ name: f.name, text: text }); return "「" + m2.title + "」(" + (m2.kind === "code" ? "ソースコード" : "文書") + ") を保存しました — " + m2.chars + " 文字";
+    }
+    file.addEventListener("change", async function(){
+      var fl = Array.prototype.slice.call(file.files || []), msgs = []; note.textContent = "読み込んでいます…";
+      for (var i = 0; i < fl.length; i++){ try { msgs.push(await take(fl[i])); } catch (e){ msgs.push(fl[i].name + ": " + (e && e.message ? e.message : e)); } }
+      file.value = ""; note.textContent = msgs.join(" ／ ");
+    });
+    psave.addEventListener("click", function(){
+      if (!pbody.value.trim()){ note.textContent = "貼り付ける本文がありません。"; return; }
+      var n = 1, nm = pname.value.trim().replace(/[\/\\]/g, "_"); if (!nm){ while (lib.list().some(function(x){ return x.name === "memo-" + n + ".md"; })) n++; nm = "memo-" + n + ".md"; }
+      var m = keep({ name: nm, text: pbody.value }); pbody.value = ""; pname.value = ""; note.textContent = "「" + m.title + "」を棚に保存しました。";
     });
     go.addEventListener("click", function(){
-      var text = body.value; if (!text.trim()){ note.textContent = "レポート・論文の本文を貼り付けるか、ファイルを選んでください。"; return; }
-      var n = 1; while (fs.exists("/home/bada/toukou/report-" + n + ".md")) n++;
-      var path = "/home/bada/toukou/report-" + n + ".md"; fs.mkdir("/home/bada/toukou", true);
-      fs.write(path, (name.value.trim() && !/^#\s/.test(text.trim()) ? "# " + name.value.trim() + "\n\n" : "") + text);
-      var cmd = who.value + " kaigi ~/toukou/report-" + n + ".md" + (req.value.trim() ? " '" + req.value.trim().replace(/'/g, "’") + "'" : "");
-      note.textContent = "~/toukou/report-" + n + ".md に保存して、会議を始めました (端末の窓を見てください)。";
-      openTerm(cmd, null);
+      if (!lib.list().some(function(x){ return x.use; })){ note.textContent = "会議で読む参考文献がありません。ファイルを選んで保存し、印を付けてください。"; return; }
+      var cmd = who.value + " kaigi" + (req.value.trim() ? " '" + req.value.trim().replace(/'/g, "’") + "'" : "");
+      note.textContent = "会議を始めました (端末の窓を見てください)。"; openTerm(cmd, null);
     });
-    var s = wm.size(), w = Math.min(620, s.w - 16), h = Math.min(s.h - 70, 600);
-    postWin = wm.open({ title: "投稿 (レポート → 会議 → アプリ)", body: box, rect: { x: 8, y: 8, w: w, h: h }, onClose: function(){ postWin = null; } });
+    draw();
+    var s = wm.size(), w = Math.min(640, s.w - 16), h = Math.min(s.h - 70, 640);
+    postWin = wm.open({ title: "投稿 (参考文献 → 会議 → アプリ)", body: box, rect: { x: 8, y: 8, w: w, h: h }, onClose: function(){ postWin = null; } });
   }
   var studioWin = null;
   function openStudio(){
@@ -348,7 +379,7 @@ function w9Boot(root, cfg){
     "企画 → アプリ・APK/EXE/Ubuntu・論文: \u001b[32mbada-gpt make 企画文\u001b[0m  /  \u001b[32mbada-claude make 企画文\u001b[0m",
     "橋のプログラムを書く:             vim ~/bada/mostik.bada  →  bada-mostik ~/bada/mostik.bada",
     "量子プログラミング言語 Bada:      bada ~/bada/hello.bada",
-    "レポート・論文を投稿 → 会議 → アプリ: \u001b[32mtoukou\u001b[0m  (窓)  /  bada-gpt kaigi レポート.md 要望",
+    "PDF・論文・ソースを投稿 → 会議 → アプリ: \u001b[32mtoukou\u001b[0m (窓) → 棚 bunken → bada-gpt kaigi 要望",
     "橋工房 (アプリを作るアプリ):      studio",
     "コマンドの一覧:                   help",
     "窓の操作 (w9wm):                  背景を長押し / 右クリック / 右下の ≡",

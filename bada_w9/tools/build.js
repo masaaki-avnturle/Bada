@@ -54,7 +54,7 @@ function seed(){
 }
 function parts(){
   const engines = [hashiSource(), gptSource(), "var W9_SEED = " + js(seed()) + ";", "var W9_HASHI_SRC = " + js(hashiEngine()) + ";", "var W9_KM_RT = " + js(read(ROOT, "src", "kumitate.js")) + ";", "var W9_STUDIO = " + js(read(REPO, "bada_zone_studio", "index.html")) + ";"].join("\n");
-  const app = ['"use strict";', read(ROOT, "src", "shell.js"), read(ROOT, "src", "kikaku.js"), read(ROOT, "src", "programs.js"), read(ROOT, "src", "ui.js"),
+  const app = ['"use strict";', read(ROOT, "src", "shell.js"), read(ROOT, "src", "kikaku.js"), read(ROOT, "src", "pdf.js"), read(ROOT, "src", "programs.js"), read(ROOT, "src", "ui.js"),
     'var W9 = w9Boot(document.getElementById("w9"), { seed: W9_SEED, engines: { hashi: W9_HASHI, hashiSrc: W9_HASHI_SRC, rtSrc: W9_KM_RT, gpt: W9_GPT, bada: typeof BadaLang !== "undefined" ? BadaLang : null, kk: { kkKaigi: kkKaigi, kkParse: kkParse, kkPlanMd: kkPlanMd, kkReadPlan: kkReadPlan, kkMake: kkMake, kkZip: kkZip, KK_VOICES: KK_VOICES, KM_PARTS: KM_PARTS } }, studio: W9_STUDIO });'].join("\n");
   return { bada: read(REPO, "bada_gui_ide", "www", "bada.js"), engines: engines, app: app };
 }

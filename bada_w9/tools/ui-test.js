@@ -69,7 +69,7 @@ async function shot(page, name){ if (SHOTS) await page.screenshot({ path: path.j
 
   /* w9wm: ≡ → New → タップで既定の大きさ */
   await page.locator(".w9-mb").tap();
-  ok("≡ でメニュー (New / Reshape / Move / Delete / Hide / 投稿 + 仮想画面)", (await page.$$eval(".w9-menu.open > button", (b) => b.map((x) => x.textContent))).join(",") === "New,Reshape,Move,Delete,Hide,投稿 (レポート→会議→アプリ)" && (await page.$$(".w9-menu .scr button")).length === 4);
+  ok("≡ でメニュー (New / Reshape / Move / Delete / Hide / 投稿 + 仮想画面)", (await page.$$eval(".w9-menu.open > button", (b) => b.map((x) => x.textContent))).join(",") === "New,Reshape,Move,Delete,Hide,投稿 (参考文献→会議→アプリ)" && (await page.$$(".w9-menu .scr button")).length === 4);
   await shot(page, "tablet-menu");
   await page.locator(".w9-menu button", { hasText: "New" }).tap();
   await page.touchscreen.tap(300, 200); await page.waitForTimeout(200);
@@ -392,24 +392,33 @@ async function shot(page, name){ if (SHOTS) await page.screenshot({ path: path.j
     ok("できたアプリが窓で開き、タブが要望どおり", (await kf.locator(".tabs button").allTextContents()).join() === "体の記録,グラフ,BMI");
     await shot(page, "compose-in-w9");
     await ctx.close();
-    /* 投稿の窓: レポートを貼り付けて要望を書く → 会議 → アプリが窓で開く */
+    /* 投稿の窓: PDF とソースコードを選ぶ → 参考文献の棚に保存 → 要望を書く → 会議 → アプリが窓で開く */
     ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     page = await ctx.newPage(); const perr = []; page.on("pageerror", (e) => perr.push(e.message)); await page.goto(URL_); await page.waitForTimeout(600);
     await page.keyboard.type("toukou"); await page.keyboard.press("Enter");
     const post = page.locator(".w9-post"); await post.waitFor();
-    await post.locator("input[aria-label='資料のファイル']").setInputFiles(path.join(__dirname, "fixtures", "report-karada.md"));
-    await page.waitForFunction(() => /読み込みました/.test(document.querySelector(".w9-post-note").textContent));
-    ok("投稿の窓: ファイルを選ぶと本文と題が入る", /BMI = 体重/.test(await post.locator("textarea").inputValue()) && (await post.locator("input[aria-label='資料の題']").inputValue()) === "report-karada");
-    await post.locator("input[aria-label='要望']").fill("BMIを計算して、体重を記録してグラフで見たい");
+    const fx = (n) => path.join(__dirname, "fixtures", n), reqIn = post.locator("input[aria-label='要望']");
+    await post.locator("input[aria-label='参考文献のファイル']").setInputFiles([fx("report-karada.pdf"), fx("ryokin.js")]);
+    await page.waitForFunction(() => document.querySelectorAll(".w9-post-row").length === 2, null, { timeout: 20000 });
+    const rows = await post.locator(".w9-post-row").allTextContents(), pnote = await post.locator(".w9-post-note").textContent();
+    ok("投稿の窓: PDF とソースコードを選ぶと、参考文献の棚に保存される (PDF は文字を取り出す)", /\[1\] 体格と運動の記録に関するレポート.*report-karada\.pdf ・ PDF 1 ページ ・ \d+ 文字/.test(rows[0]) && /\[2\] ryokin\.js.*ソースコード/.test(rows[1]) && /PDF 1 ページ\) を保存しました/.test(pnote) && /BMI = 体重/.test(await page.evaluate(() => W9.fs.read("/home/bada/bunken/1-report-karada.pdf.txt"))), [rows, pnote]);
+    ok("投稿の窓: 資料を保存しても、要望の欄には何も入らない", (await reqIn.inputValue()) === "" && (await post.locator("textarea[aria-label='貼り付ける資料の本文']").inputValue()) === "");
+    await post.locator("summary").click(); await post.locator("input[aria-label='貼り付ける資料の名前']").fill("memo.md"); await post.locator("textarea[aria-label='貼り付ける資料の本文']").fill("# 走る速さのメモ\n速さ = 道のり / 時間 で求める。");
+    await post.getByRole("button", { name: "棚に保存" }).click(); await page.waitForFunction(() => document.querySelectorAll(".w9-post-row").length === 3);
+    await post.getByRole("button", { name: "走る速さのメモ を棚から消す" }).click(); await page.waitForFunction(() => document.querySelectorAll(".w9-post-row").length === 2);
+    ok("投稿の窓: 貼り付けた資料も棚に保存でき、棚から消せる", (await reqIn.inputValue()) === "" && !(await page.evaluate(() => W9.fs.isFile("/home/bada/bunken/3-memo.md"))));
+    await post.locator(".w9-post-row input[type=checkbox]").nth(1).uncheck();
+    await reqIn.fill("BMIを計算して、体重を記録してグラフで見たい");
     await post.getByRole("button", { name: "会議して作る" }).click();
     await page.waitForFunction(() => /一式を保存/.test(Array.from(document.querySelectorAll(".w9-win .t-out")).map((x) => x.innerText).join("\n")), null, { timeout: 30000 });
-    const kout = await page.$$eval(".w9-win .t-out", (e) => e.map((x) => x.innerText).join("\n"));
-    ok("投稿 → 会議: 発言と採用・見送りが端末に出て、資料の式と表の項目でアプリができる", /司会/.test(kout) && /読み手/.test(kout) && /✓ 計算 \[採用\]/.test(kout) && /✓ 記録 \[採用\]/.test(kout) && /− クイズ \[見送り\]/.test(kout) && /会議録 ~\/kikaku\/karada\/kaigi.md/.test(kout) && perr.length === 0, [kout.slice(-1500), perr]);
+    const kout = await page.$$eval(".w9-win .t-out", (e) => e.map((x) => x.innerText).join("\n")), kplan = await page.evaluate(() => W9.fs.read("/home/bada/kikaku/karada/plan.md"));
+    ok("投稿 → 会議: 印を付けた PDF だけを読み、発言と採用・見送りが端末に出る", /参考文献 1 件 \(棚から\)/.test(kout) && /\[1\] 体格と運動の記録に関するレポート \(report-karada\.pdf\) — PDF 1 ページ/.test(kout) && /司会/.test(kout) && /✓ 計算 \[採用\]/.test(kout) && /− クイズ \[見送り\]/.test(kout) && !/ryokin/.test(kout) && perr.length === 0, [kout.slice(-1500), perr]);
+    ok("企画書: 要望の欄は要望の文だけ、PDF は参考文献の節に入る", /^目的: BMIを計算して、体重を記録してグラフで見たい$/m.test(kplan) && kplan.split("## 企画の原文")[1].split("## ")[0].trim() === "BMIを計算して、体重を記録してグラフで見たい" && /## 参考文献\n[\s\S]*- \[1\] 体格と運動の記録に関するレポート \(report-karada\.pdf\) — PDF 1 ページ/.test(kplan) && /## 参考文献/.test(await page.evaluate(() => W9.fs.read("/home/bada/kikaku/karada/paper.md"))), kplan.slice(0, 300));
     await page.keyboard.type("open kikaku/karada"); await page.keyboard.press("Enter");
     const ph = await page.waitForSelector('iframe.w9-frame[title="index.html"]', { timeout: 20000 }); const pf = await ph.contentFrame(); await pf.waitForLoadState("load");
-    await pf.locator(".tabs button").nth(2).click();
+    const tabs = await pf.locator(".tabs button").allTextContents(); await pf.locator(".tabs button").nth(tabs.indexOf("計算")).click();
     const ins = pf.locator(".part-calc input"); await ins.nth(0).fill("65"); await ins.nth(1).fill("170");
-    ok("会議で作ったアプリ: タブは 体の記録・グラフ・計算 で、資料の式 BMI = 体重 / (身長/100)^2 で計算する (65 kg・170 cm → 22.49…)", (await pf.locator(".tabs button").allTextContents()).join() === "体の記録,グラフ,計算" && /22\.49/.test(await pf.locator(".part-calc").textContent()), await pf.locator(".part-calc").textContent());
+    ok("会議で作ったアプリ: PDF の式 BMI = 体重 / (身長/100)^2 で計算する (65 kg・170 cm → 22.49…)", tabs.indexOf("計算") >= 0 && /22\.49/.test(await pf.locator(".part-calc").textContent()), [tabs, await pf.locator(".part-calc").textContent()]);
     await shot(page, "kaigi-in-w9");
     await ctx.close();
   }

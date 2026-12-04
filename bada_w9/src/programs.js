@@ -137,7 +137,7 @@ function w9Programs(eng){
     "  " + v.cmd + " make [DIR]       plan.md から アプリ + APK・EXE・Ubuntu のビルド一式 + 論文 を作る",
     "  " + v.cmd + " make 企画文…     企画書を作って、そのまま全部作る",
     "  " + v.cmd + " paper [DIR]      論文だけ作り直す",
-    "  " + v.cmd + " kaigi レポート.md [要望…]   レポート・論文を読んで会議し、それを手がかりに要望のアプリを作る (貼り付けて投稿する窓: toukou)",
+    "  " + v.cmd + " kaigi [資料…] [要望…]   参考文献の棚 (bunken) の資料を読んで会議し、それを手がかりに要望のアプリを作る (投稿の窓: toukou)",
     "  " + v.cmd + " make --parts     企画書に書ける部品の一覧 (画面と部品は plan.md の行を足す・直すだけで変えられる)",
     "  できたもの:  open DIR/www/index.html (アプリ)   open DIR/paper.html (論文)   zip DIR (一式を保存)",
     "  APK・EXE・AppImage・deb の実体は、一式を GitHub に置くと Actions が作る (DIR/README.md に手順)",
@@ -190,23 +190,29 @@ function w9Programs(eng){
     if (!plan.author) ctx.out(dim("  論文の著者が空欄です。plan.md の 作者: に書いて " + v.cmd + " paper " + short + " で作り直せます。") + "\n");
     return r.facts.passed === r.facts.checks.length ? 0 : 1;
   }
-  /* 会議: 投稿されたレポート・論文を読み、要望と突き合わせて企画を立て、そのまま全部作る */
+  /* 会議: 保存された参考文献 (レポート・論文・PDF・ソースコード) を読み、要望と突き合わせて企画を立て、そのまま全部作る。
+   * 資料は参考文献の棚 (~/bunken) に保存され、要望の欄には入らない。 */
   function kkKaigi(v, rest, ctx){
-    var reps = [], i = 0;
+    var lib = w9Bunken(ctx.fs), i = 0, added = [];
     for (; i < rest.length && ctx.fs.isFile(ctx.path(rest[i])); i++){
-      if (/\.(pdf|docx?|xlsx?|pptx?|odt|zip|png|jpe?g)$/i.test(rest[i])){ ctx.err(v.cmd + " kaigi: " + rest[i] + " は読めません。文章のファイル (.md .txt .tex .html) にして投稿してください (PDF や Word は、中の文章を貼り付ける)"); return 2; }
-      reps.push({ name: ctx.fs.base(ctx.path(rest[i])), text: ctx.fs.read(ctx.path(rest[i])) });
+      var nm = ctx.fs.base(ctx.path(rest[i])), tx = ctx.fs.read(ctx.path(rest[i]));
+      if (/\.pdf$/i.test(nm)){ ctx.err(v.cmd + " kaigi: PDF は投稿の窓で選んでください (toukou)。窓が PDF から文字を取り出して、参考文献の棚に保存します"); return 2; }
+      if (/\.(docx?|xlsx?|pptx?|odt|zip|png|jpe?g)$/i.test(nm)){ ctx.err(v.cmd + " kaigi: " + rest[i] + " は読めません。PDF・文章 (.md .txt .tex .html)・ソースコードを投稿してください"); return 2; }
+      if (!tx.trim()){ ctx.err(v.cmd + " kaigi: " + rest[i] + " は空です"); return 1; }
+      added.push(lib.add({ name: nm, text: tx }));
     }
-    if (!reps.length){ ctx.err("使い方: " + v.cmd + " kaigi レポート.md [レポート2.md …] [要望…]\n  レポート・論文を読んで会議し、それを手がかりに要望のアプリを作る。要望を書かなければ、資料にあるものから組む。\n  レポートを貼り付けて投稿する窓:  toukou"); return 2; }
-    if (reps.some(function(r){ return !r.text.trim(); })){ ctx.err(v.cmd + " kaigi: 資料が空です"); return 1; }
+    var metas = added.length ? added : lib.list().filter(function(x){ return x.use; });
+    if (!metas.length){ ctx.err("使い方: " + v.cmd + " kaigi [資料のファイル…] [要望…]\n  参考文献の棚 (bunken) に保存した資料を読んで会議し、それを手がかりに要望のアプリを作る。\n  資料は 投稿の窓 (toukou) か bunken add ファイル で保存する。PDF は投稿の窓で。要望を書かなければ、資料にあるものから組む。"); return 2; }
+    var reps = metas.map(function(x){ return { name: x.name, text: lib.read(x), kind: x.kind, title: x.title, pages: x.pages, note: x.note, date: x.date }; });
     var req = rest.slice(i).join(" "), r = K.kkKaigi(reps, req, v, kkEnv()), plan = r.plan, dir = "/home/bada/kikaku/" + plan.slug, short = dir.replace(/^\/home\/bada/, "~");
     if (ctx.fs.exists(dir + "/plan.md")){ ctx.err(v.cmd + ": すでに企画書があります: " + dir + "/plan.md  (作り直すなら rm -r " + dir + ")"); return 1; }
-    ctx.out(gold(v.name + " の会議") + "  — 資料 " + plan.report + "\n");
+    ctx.out(gold(v.name + " の会議") + "  — 参考文献 " + metas.length + " 件" + (added.length ? " (棚に保存しました)" : " (棚から)") + "\n");
+    plan.refs.forEach(function(x, n){ ctx.out(dim("    [" + (n + 1) + "] " + x) + "\n"); });
     r.talk.forEach(function(t){ ctx.out("  \x1b[36m" + t[0] + "\x1b[0m  " + t[1] + "\n"); });
     r.decisions.forEach(function(d){ ctx.out(dim("    " + (d.state === "採用" ? "✓" : d.state === "見送り" ? "−" : "・") + " " + d.part + " [" + d.state + "] " + d.why) + "\n"); });
     ctx.fs.mkdir(dir + "/shiryo", true); ctx.fs.write(dir + "/plan.md", K.kkPlanMd(plan, v)); ctx.fs.write(dir + "/kaigi.md", r.minutes);
-    reps.forEach(function(x, n){ ctx.fs.write(dir + "/shiryo/" + (n + 1) + "-" + x.name.replace(/[^\w.\-]/g, "_"), x.text); });
-    ctx.out("  会議録 " + short + "/kaigi.md   企画書 " + short + "/plan.md   資料の写し " + short + "/shiryo/\n");
+    metas.forEach(function(x, n){ ctx.fs.write(dir + "/shiryo/" + (n + 1) + "-" + x.file.replace(/^\d+-/, ""), lib.read(x)); });
+    ctx.out("  会議録 " + short + "/kaigi.md   企画書 " + short + "/plan.md   参考文献の写し " + short + "/shiryo/\n");
     kkUnbuilt(plan.unbuilt, ctx, "  ");
     return kkBuild(v, dir, ctx, false);
   }
@@ -334,9 +340,36 @@ function w9Programs(eng){
     if (!ctx.io.open){ ctx.err("mlterm: ここでは窓を開けません"); return 1; }
     ctx.io.open("mlterm", cmd); return 0;
   };
+  /* 参考文献の棚 */
+  P.bunken = P.refs = function(a, ctx){
+    var lib = w9Bunken(ctx.fs), l, n;
+    if (a[0] === "add"){
+      if (a.length < 2){ ctx.err("使い方: bunken add ファイル…   (PDF は投稿の窓 toukou で)"); return 2; }
+      for (n = 1; n < a.length; n++){
+        var f = ctx.path(a[n]); if (!ctx.fs.isFile(f)){ ctx.err("bunken: " + a[n] + ": そのようなファイルはありません"); return 1; }
+        if (/\.(pdf|docx?|xlsx?|pptx?|odt|zip|png|jpe?g)$/i.test(f)){ ctx.err("bunken: " + a[n] + " は端末からは保存できません (PDF は投稿の窓 toukou で選ぶ)"); return 2; }
+        var m = lib.add({ name: ctx.fs.base(f), text: ctx.fs.read(f) }); ctx.out("保存しました: [" + m.id + "] " + m.title + "  (" + m.kind + "、" + m.chars + " 文字)\n");
+      }
+      return 0;
+    }
+    if (a[0] === "rm" || a[0] === "on" || a[0] === "off" || a[0] === "show"){
+      var hit = lib.list().filter(function(x){ return String(x.id) === a[1]; })[0];
+      if (!hit){ ctx.err("bunken: 番号 " + (a[1] || "") + " の参考文献はありません"); return 1; }
+      if (a[0] === "rm"){ lib.remove(hit.id); ctx.out("消しました: [" + hit.id + "] " + hit.title + "\n"); }
+      else if (a[0] === "show") ctx.out(lib.read(hit) + "\n");
+      else { lib.setUse(hit.id, a[0] === "on"); ctx.out("[" + hit.id + "] " + hit.title + " を会議で" + (a[0] === "on" ? "使う" : "使わない") + "ようにしました\n"); }
+      return 0;
+    }
+    if (a.length){ ctx.err("使い方: bunken            一覧\n        bunken add ファイル…  保存する\n        bunken show 番号 / rm 番号 / on 番号 / off 番号"); return 2; }
+    l = lib.list();
+    if (!l.length){ ctx.out("参考文献の棚は空です。投稿の窓 (toukou) で PDF・レポート・ソースコードを選ぶか、bunken add ファイル で保存します。\n"); return 0; }
+    ctx.out(gold("参考文献の棚") + "  ~/bunken  (会議 bada-gpt kaigi 要望 は、印 ✓ の付いたものを読む)\n");
+    l.forEach(function(x){ ctx.out("  " + (x.use ? "✓" : "−") + " [" + x.id + "] " + x.title + "  " + dim(x.name + "、" + (x.kind === "pdf" ? "PDF " + (x.pages || 0) + " ページ" : x.kind === "code" ? "ソースコード" : "文書") + "、" + x.chars + " 文字、" + x.date + (x.note ? "、" + x.note : "")) + "\n"); });
+    return 0;
+  };
   P.toukou = P.post = function(a, ctx){
     if (!ctx.io.open){ ctx.err("toukou: ここでは窓を開けません"); return 1; }
-    ctx.io.open("post"); ctx.out("投稿の窓を開きました。レポート・論文を貼り付けて (またはファイルを選んで)、要望を書き、「会議して作る」を押します。\n"); return 0;
+    ctx.io.open("post"); ctx.out("投稿の窓を開きました。PDF・レポート・ソースコードを選ぶと参考文献の棚に保存されます。要望を書いて (空でもよい)「会議して作る」を押します。\n"); return 0;
   };
   P.studio = P["zone-studio"] = function(a, ctx){
     if (!ctx.io.open){ ctx.err("studio: ここでは窓を開けません"); return 1; }
@@ -371,3 +404,26 @@ function w9Programs(eng){
   return P;
 }
 if (typeof module !== "undefined") module.exports = { w9Programs: w9Programs };
+
+/* ── 参考文献の棚 (~/bunken): 投稿された PDF・レポート・ソースコードを保存する ──
+ * 端末の中のファイルとして残り、会議が読む。PDF は取り出した文字を保存する (PDF そのものは保存しない)。 */
+function w9RefKind(name){ return /\.pdf$/i.test(name) ? "pdf" : /\.(?:js|mjs|ts|jsx|tsx|py|c|h|cc|cpp|hpp|java|rb|go|rs|php|sh|bada|kt|swift|cs|sql|lua|pl|r|scala|dart)$/i.test(name) ? "code" : "doc"; }
+function w9Bunken(fs){
+  var DIR = "/home/bada/bunken", IDX = DIR + "/index.json";
+  function load(){ try { var l = JSON.parse(fs.read(IDX)); return Array.isArray(l) ? l.filter(function(x){ return x && fs.isFile(DIR + "/" + x.file); }) : []; } catch (e){ return []; } }
+  function save(l){ fs.mkdir(DIR, true); fs.write(IDX, JSON.stringify(l, null, 1)); }
+  return {
+    dir: DIR, list: load,
+    read: function(m){ return fs.read(DIR + "/" + m.file); },
+    add: function(o){
+      var l = load(), kind = o.kind || w9RefKind(o.name), text = String(o.text || ""), same = l.filter(function(x){ return x.name === o.name && fs.read(DIR + "/" + x.file) === text; })[0];
+      if (same){ same.use = true; save(l); return same; }
+      var id = l.reduce(function(a, x){ return Math.max(a, x.id); }, 0) + 1, first = (text.split("\n").filter(function(x){ return x.trim(); })[0] || "").replace(/^#+\s*/, "").trim();
+      var title = String(o.title || (kind === "code" ? o.name : first) || o.name).replace(/[「」『』\n]/g, "").slice(0, 30) || o.name;
+      var m = { id: id, name: o.name, file: id + "-" + o.name.replace(/[^\w.\-]/g, "_") + (kind === "pdf" ? ".txt" : ""), kind: kind, title: title, chars: text.replace(/\s/g, "").length, pages: o.pages || 0, note: o.note || "", date: new Date().toISOString().slice(0, 10), use: true };
+      fs.mkdir(DIR, true); fs.write(DIR + "/" + m.file, text); l.push(m); save(l); return m;
+    },
+    remove: function(id){ var l = load(), m = l.filter(function(x){ return x.id === id; })[0]; if (!m) return; try { fs.rm(DIR + "/" + m.file); } catch (e){ fs.write(DIR + "/" + m.file, ""); } save(l.filter(function(x){ return x.id !== id; })); },
+    setUse: function(id, on){ var l = load(); l.forEach(function(x){ if (x.id === id) x.use = !!on; }); save(l); }
+  };
+}

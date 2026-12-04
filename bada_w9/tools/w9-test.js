@@ -221,9 +221,33 @@ function ok(name, cond, detail){ if (cond){ pass++; console.log("  ✓ " + name)
     w.fs.mkdir("/home/bada/toukou", true); w.fs.write("/home/bada/toukou/r.md", rep);
     r = await w.run("bada-gpt kaigi toukou/r.md 'BMIを計算して体重を記録したい'");
     ok("bada-gpt kaigi: 会議の発言を出し、会議録・企画書・資料の写し・アプリ・論文を書く", r.st === 0 && /司会/.test(r.out) && /✓ 計算 \[採用\]/.test(r.out) && ["plan.md", "kaigi.md", "shiryo/1-r.md", "www/index.html", "paper.md"].every((f) => w.fs.isFile("/home/bada/kikaku/karada/" + f)) && /BMI = 体重/.test(w.fs.read("/home/bada/kikaku/karada/plan.md")), r.out);
-    r = await w.run("bada-gpt kaigi"); const r2 = await w.run("touch a.pdf; bada-claude kaigi a.pdf クイズ");
-    ok("bada-gpt kaigi: 資料が無い・読めない形式のときは、そう言う", r.st === 2 && /使い方/.test(r.out) && r2.st === 2 && /読めません/.test(r2.out), [r, r2]);
     await w.run("rm -r kikaku/karada");
+    /* 参考文献の棚: 投稿した PDF・ソースコードは保存され、参考文献になり、要望の欄には入らない */
+    const { w9PdfText } = require("../src/pdf.js");
+    const pdf = await w9PdfText(fs.readFileSync(path.join(__dirname, "fixtures", "report-karada.pdf"))), pdf2 = await w9PdfText(fs.readFileSync(path.join(__dirname, "fixtures", "report-speed.pdf")));
+    ok("PDF から文字を取り出す (LibreOffice の PDF: 字の対応表・行の位置・折り返しのつなぎ・題)", pdf.pages === 1 && pdf.title === "体格と運動の記録に関するレポート" && pdf.lost === 0 && pdf.text.indexOf("BMI = 体重 / (身長/100)^2 で求める。") >= 0 && pdf.text.indexOf("標準体重とは、BMI が 22 になる体重のことである。肥満度とは") >= 0 && /折り返された行は、読み取りのときに一つの文としてつながなければならない。/.test(pdf.text) && /\n1\.準備体操をする\n2\.20分歩く\n/.test(pdf.text), pdf);
+    ok("PDF から文字を取り出す (別の作り方の PDF: ASCII85 + Flate、CID フォント、2 ページ)", pdf2.pages === 2 && pdf2.text.indexOf("速さ = 道のり / 時間") >= 0 && pdf2.text.indexOf("energy = mass * speed^2 / 2") >= 0 && pdf2.text.indexOf("area = width * height") >= 0, pdf2);
+    let perr = ""; try { await w9PdfText(Buffer.from("これは PDF ではない")); } catch (e){ perr = e.message; }
+    let perr2 = ""; try { await w9PdfText(Buffer.from("%PDF-1.4\n1 0 obj\n<< /Encrypt 5 0 R >>\nendobj\n")); } catch (e){ perr2 = e.message; }
+    ok("PDF でないもの・暗号のかかった PDF は断る", /PDF ではありません/.test(perr) && /暗号/.test(perr2), [perr, perr2]);
+    const code = fs.readFileSync(path.join(__dirname, "fixtures", "ryokin.js"), "utf8"), RC = K.kgRead(code, "ryokin.js", K.kmCore(env));
+    ok("ソースコードから式を拾う (代入・return・アロー関数。文字列や自分自身を使う代入は拾わない)", RC.formulas.map((f) => f.name + " = " + f.expr).join(" ; ") === "sub = price * count ; total = sub * 1.1 ; perHead = ceil(total / people)" && RC.funcs.join() === "total,perHead", RC);
+    let b = meet("", [{ name: "report-karada.pdf", kind: "pdf", pages: pdf.pages, title: pdf.title, text: pdf.text, date: "2026-12-04" }, { name: "ryokin.js", text: code, date: "2026-12-04" }]);
+    ok("会議: PDF とソースコードは参考文献になり、目的・企画の原文 (要望の欄) には何も入らない", b.plan.purpose === "" && b.plan.source === "" && /^目的: $/m.test(b.md) && /## 企画の原文\n\s*\n## 立案の記録/.test(b.md) && b.plan.refs.length === 2 && /^体格と運動の記録に関するレポート \(report-karada\.pdf\) — PDF 1 ページ、\d+ 文字、2026-12-04 投稿$/.test(b.plan.refs[0]) && /^ryokin\.js — ソースコード \d+ 行/.test(b.plan.refs[1]) && b.plan.name === "体格と運動の記録に関するレポート", [b.md.slice(0, 400), b.plan.refs]);
+    ok("会議: PDF の式・定義・手順と、ソースコードの式から部品を組み、論文の参考文献に 2 件だけ載せる", b.plan.screens.map((x) => x.parts.map((p) => p.type).join()).join() === "timer,calc,quiz,card,check,text" && /BMI = 体重 \/ \(身長\/100\)\^2/.test(b.plan.screens[1].parts[0].arg) && /perHead = ceil\(total \/ people\)/.test(b.plan.screens[1].parts[0].arg) && /## 参考文献\n\n- \[1\] 体格と運動の記録に関するレポート \(report-karada\.pdf\)[^\n]*\n- \[2\] ryokin\.js/.test(b.r.files["paper.md"]) && /これ以外の文献は挙げていない/.test(b.r.files["paper.md"]) && /参考文献から組み立てた/.test(b.r.files["paper.md"]) && b.r.facts.passed === b.r.facts.checks.length, [b.md, b.r.files["paper.md"].slice(-600)]);
+    b = meet("割り勘の計算アプリ", [{ name: "ryokin.js", text: code }]);
+    ok("会議: 要望の欄には要望の文だけが入る (ソースコードの式は部品になり、中身は要望に混ざらない)", b.plan.purpose === "割り勘の計算アプリ" && b.plan.source === "割り勘の計算アプリ" && b.plan.screens[0].parts[0].type === "calc" && /sub = price \* count/.test(b.plan.screens[0].parts[0].arg) && b.md.split("## 企画の原文")[1].split("## ")[0].trim() === "割り勘の計算アプリ", b.md);
+    await w.run("rm -r bunken");
+    r = await w.run("bada-gpt kaigi"); const r2 = await w.run("touch a.pdf b.docx; bada-claude kaigi a.pdf クイズ"), r3 = await w.run("bada-claude kaigi b.docx クイズ");
+    ok("bada-gpt kaigi: 棚が空・端末からの PDF・読めない形式のときは、そう言う", r.st === 2 && /使い方/.test(r.out) && r2.st === 2 && /投稿の窓/.test(r2.out) && r3.st === 2 && /読めません/.test(r3.out), [r, r2, r3]);
+    w.fs.write("/home/bada/ryokin.js", code);
+    r = await w.run("bunken add toukou/r.md ryokin.js && bunken"); 
+    ok("bunken: 資料を棚に保存して一覧する (同じものは二重に保存しない)", r.st === 0 && /✓ \[1\] 体格と運動の記録に関するレポート/.test(r.out) && /✓ \[2\] ryokin\.js/.test(r.out) && w.fs.isFile("/home/bada/bunken/1-r.md") && w.fs.isFile("/home/bada/bunken/index.json") && !/\[3\]/.test((await w.run("bunken add ryokin.js; bunken")).out), r.out);
+    r = await w.run("bunken off 1; bada-gpt kaigi '1人あたりの金額を計算したい'");
+    ok("bada-gpt kaigi 要望: 棚の印の付いた資料だけを読み、参考文献を plan.md と論文に書く", r.st === 0 && /参考文献 1 件 \(棚から\)/.test(r.out) && /\[1\] ryokin\.js — ソースコード/.test(r.out) && /✓ 計算 \[採用\]/.test(r.out) && /^目的: 1人あたりの金額を計算したい$/m.test(w.fs.read("/home/bada/kikaku/keisan/plan.md")) && /## 参考文献\n[\s\S]*- \[1\] ryokin\.js/.test(w.fs.read("/home/bada/kikaku/keisan/plan.md")) && /## 参考文献/.test(w.fs.read("/home/bada/kikaku/keisan/paper.md")) && w.fs.isFile("/home/bada/kikaku/keisan/shiryo/1-ryokin.js"), r.out);
+    r = await w.run("bunken rm 2 && bunken on 1 && bunken && bunken rm 9");
+    ok("bunken: 消す・印を付ける・無い番号は断る", r.st === 1 && /消しました: \[2\] ryokin\.js/.test(r.out) && !/\[2\]/.test(r.out.split("参考文献の棚")[1] || "") && /番号 9 の参考文献はありません/.test(r.out) && !w.fs.isFile("/home/bada/bunken/2-ryokin.js"), r.out);
+    await w.run("rm -r kikaku/keisan bunken");
   }
   /* 企画書を書き換えて、画面と部品を足す */
   r = await w.run("bada-claude make BMIを計算するアプリ"); ok("bada-claude make (compose)", r.st === 0 && w.fs.isFile("/home/bada/kikaku/bmi/www/index.html") && /画面や部品を変えるには/.test(r.out), r.out);

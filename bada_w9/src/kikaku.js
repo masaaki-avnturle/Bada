@@ -115,6 +115,7 @@ function kkPlanMd(plan, voice){
   if (plan.kind === "bridge") l.push("## 橋のプログラム", "", "```bada", plan.program.replace(/\n+$/, ""), "```", "");
   if (plan.kind === "compose") l = l.concat(kmSpecMd(plan.screens));
   if (plan.unbuilt && plan.unbuilt.length){ l.push("## 作れなかった要望", "", "次のものは、このアプリの部品では作れないので入っていない (一台の端末の中で、通信せずに動くものだけを作る)。", ""); plan.unbuilt.forEach(function(u){ l.push("- " + u); }); l.push(""); }
+  if (plan.refs && plan.refs.length){ l.push("## 参考文献", "", "投稿されて保存された資料。会議の手がかりにしたもので、論文の参考文献の節にも載る (著者・年などの書誌は書き足す)。", ""); plan.refs.forEach(function(x, i){ l.push("- [" + (i + 1) + "] " + x); }); l.push(""); }
   l.push("## 企画の原文", "", plan.source || plan.purpose, "");
   if (plan.notes){
     l.push("## 立案の記録 (" + voice.name + ")", "");
@@ -138,8 +139,9 @@ function kkReadPlan(md){
   else if (plan.kind === "compose"){ plan.screens = kmSpecParse(md); if (!plan.screens.length) throw new Error("plan.md に「## 画面: 題」がありません (その下に「- 部品: 引数」を並べる)"); }
   else { m = md.match(/```bada\n([\s\S]*?)```/); plan.program = m ? m[1] : KK_BRIDGE_PROGRAM; }
   m = md.match(/\n## 作れなかった要望\n([\s\S]*?)(?=\n## |$)/); plan.unbuilt = m ? m[1].split("\n").filter(function(x){ return /^- /.test(x); }).map(function(x){ return x.slice(2).trim(); }) : [];
-  m = md.match(/\n## 企画の原文\n+([\s\S]*?)(?=\n## |$)/); plan.source = m ? m[1].trim() : plan.purpose;
+  m = md.match(/\n## 企画の原文\n([\s\S]*?)(?=\n## |$)/); plan.source = m ? m[1].trim() : plan.purpose;
   plan.report = get("資料");
+  m = md.match(/\n## 参考文献\n([\s\S]*?)(?=\n## |$)/); plan.refs = m ? m[1].split("\n").filter(function(x){ return /^- /.test(x); }).map(function(x){ return x.slice(2).replace(/^\[\d+\]\s*/, "").trim(); }) : [];
   var hp = get("ホームページ"); plan.homepage = /^https?:\/\/[^\s"<>]+$/.test(hp) ? hp : "";
   var en = get("英名").toLowerCase();
   plan.slug = /^[a-z][a-z0-9-]{0,31}$/.test(en) ? en : kkSlug(plan.name);
@@ -688,7 +690,7 @@ function kmPaperBlocks(plan, facts, voice){
   var meta = { title: plan.name + ": 企画書の記述から画面と部品を組み立てる、端末内で完結するアプリケーションの設計と実装", author: plan.author || "(著者名を plan.md の「作者:」に書いてください)", date: today,
     abstract: "「" + plan.name + "」は、" + cfg.screens.length + " 枚の画面と " + parts.length + " 個の部品 (" + kinds.join("・") + ") からなるアプリケーションである。画面と部品は企画書に一行ずつ書かれており、アプリはその記述のとおりに組み立てられる。本稿は企画から設計、実装、検査までを記す。アプリ本体は外部に依存しない一枚の HTML (" + facts.bytes + " 文字) で、同じ本体から Android の APK、Windows の EXE、Ubuntu の AppImage・deb を作る構成を示す。画面に触らない中核の関数を生成時に実行し、" + facts.checks.length + " 項目の検査のうち " + facts.passed + " 項目に合格した。" + (un.length ? "企画にあった要望のうち " + un.length + " 件は作れず、本文に明記した。" : "") };
   h("1. はじめに");
-  p("企画の原文は次のとおりである: " + (plan.source || plan.purpose) + (plan.users ? " 想定する利用者は " + plan.users + " である。" : "") + " ── 本アプリは通信を一切行わず、入力した内容を端末の中にだけ置く。");
+  p("企画の原文は次のとおりである: " + (plan.source || plan.purpose || "(要望の文は書かれていない。参考文献から組み立てた)") + (plan.users ? " 想定する利用者は " + plan.users + " である。" : "") + " ── 本アプリは通信を一切行わず、入力した内容を端末の中にだけ置く。");
   if (voice.id === "claude"){
     h("2. 前提と範囲"); n = 3;
     p("本稿が扱う範囲と、扱わないことを先に述べる。");
@@ -735,8 +737,8 @@ function kkPaperBlocks(plan, facts, voice){
     : "二台の機械がそれぞれ固有の凍結した変換を持つとき、一方の内部状態を他方が解釈できる状態へ写す小さな「橋」だけを訓練すれば、文字に直さずに考えかけの状態を渡せる。本稿はこの考え方を量子レジスタの上で定式化したプログラムをアプリケーションとしてまとめ、その場で実行して得た数値を報告する。" + (facts.rows.length ? "主な結果は表 1 のとおりである。" : "") + "検査は " + facts.checks.length + " 項目のうち " + facts.passed + " 項目に合格した。";
   var meta = { title: title, author: plan.author || "(著者名を plan.md の「作者:」に書いてください)", date: today, abstract: abs };
   h("1. はじめに");
-  p(rec ? "企画の原文は次のとおりである: " + (plan.source || plan.purpose) + (plan.users ? " 想定する利用者は " + plan.users + " である。" : "") + " ── 記録を付ける道具は多いが、通信を前提とするものは、圏外では使えず、記録が端末の外に出る。本アプリは通信を一切行わず、記録を端末の中にだけ置く。"
-        : "企画の原文は次のとおりである: " + (plan.source || plan.purpose) + " ── 機械どうしが言葉でやりとりすると、内部状態はいったん観測されて単語になり、重ね合わせの情報が失われる。橋はこの観測を挟まない。この考え方は Mostik が公表した「モデル同士を文字を介さずに交信させる」という方針に着想を得ているが、同社の方式の詳細は公開されておらず、本稿の実装はそれとは独立のものである。");
+  p(rec ? "企画の原文は次のとおりである: " + (plan.source || plan.purpose || "(要望の文は書かれていない。参考文献から組み立てた)") + (plan.users ? " 想定する利用者は " + plan.users + " である。" : "") + " ── 記録を付ける道具は多いが、通信を前提とするものは、圏外では使えず、記録が端末の外に出る。本アプリは通信を一切行わず、記録を端末の中にだけ置く。"
+        : "企画の原文は次のとおりである: " + (plan.source || plan.purpose || "(要望の文は書かれていない。参考文献から組み立てた)") + " ── 機械どうしが言葉でやりとりすると、内部状態はいったん観測されて単語になり、重ね合わせの情報が失われる。橋はこの観測を挟まない。この考え方は Mostik が公表した「モデル同士を文字を介さずに交信させる」という方針に着想を得ているが、同社の方式の詳細は公開されておらず、本稿の実装はそれとは独立のものである。");
   if (voice.id === "claude"){
     h("2. 前提と範囲");
     p("本稿が扱う範囲と、扱わないことを先に述べる。");
@@ -817,7 +819,8 @@ var KK_VOICES = {
 
 /* ── 企画 → ファイル一式 ── */
 function kkMake(plan, voice, env){
-  var steps = [], html = kkApp(plan, env), facts = kkFacts(plan, html, env), kit = kkKit(plan), doc = kkPaperBlocks(plan, facts, voice), files = {};
+  var steps = [], html = kkApp(plan, env), facts = kkFacts(plan, html, env), kit = kkKit(plan), doc = kkPaperBlocks(plan, facts, voice), files = {}, refs = plan.refs || [];
+  if (refs.length){ doc.blocks.push({ h: "参考文献" }); doc.blocks.push({ ul: refs.map(function(x, i){ return "[" + (i + 1) + "] " + x; }) }); doc.blocks.push({ p: "上は利用者が投稿した資料で、本アプリの企画の手がかりにしたものである。著者・発行年などの書誌は自動では分からないので、著者が書き足すこと。これ以外の文献は挙げていない。" }); }
   files["www/index.html"] = html;
   Object.keys(kit).forEach(function(k){ files[k] = kit[k]; });
   files["paper.md"] = kkPaperMd(doc); files["paper.tex"] = kkPaperTex(doc); files["paper.html"] = kkPaperHtml(doc);
@@ -845,7 +848,7 @@ function kkMake(plan, voice, env){
     steps.push(["③ 構成", "アプリ → ビルド一式 → 検査 → 論文 (前提と範囲・限界の節を立てる)"]);
     steps.push(["④ 草稿", "アプリ " + html.length + " 文字、ビルド一式 " + Object.keys(kit).length + " ファイル、論文 3 形式"]);
     steps.push(["⑤ 自己点検", facts.checks.map(function(c){ return (c.ok ? "✓ " : "✗ ") + c.name; }).join("\n")]);
-    steps.push(["⑥ 改稿と報告", facts.passed === facts.checks.length ? "不合格なし。論文には測った数値だけを書き、参考文献は捏造せず空にした" : "不合格あり。論文の検査の表にそのまま載せた"]);
+    steps.push(["⑥ 改稿と報告", facts.passed === facts.checks.length ? "不合格なし。論文には測った数値だけを書き、参考文献は" + (refs.length ? "投稿された " + refs.length + " 件だけを載せた (捏造しない)" : "捏造せず空にした") : "不合格あり。論文の検査の表にそのまま載せた"]);
   }
   return { files: files, steps: steps, facts: facts, unbuilt: un };
 }
@@ -896,7 +899,27 @@ function kgPlain(text, name){
   }
   return s;
 }
+var KG_CODE = /\.(?:js|mjs|ts|jsx|tsx|py|c|h|cc|cpp|hpp|java|rb|go|rs|php|sh|bada|kt|swift|cs|sql|lua|pl|r|scala|dart)$/i;
+/* ソースコード: 代入・return・アロー関数の右辺が式として読めるものを、式の手がかりにする */
+function kgReadCode(text, name, C){
+  var lines = String(text || "").replace(/\r\n?/g, "\n").split("\n"), R = { name: name, code: true, title: name, chars: text.replace(/\s/g, "").length, lineCount: lines.length, heads: [], formulas: [], funcs: [], fields: null, rows: 0, defs: [], qa: [], steps: [], times: [], mech: "", points: [], words: [] }, fn = null, m;
+  function take(nm, rhs, src){
+    rhs = rhs.replace(/(?:\/\/|#).*$/, "").replace(/;\s*$/, "").replace(/\*\*/g, "^").replace(/\b[Mm]ath\./g, "").trim();
+    if (!nm || !rhs || /["'`\[\]{}]|=>|\.[A-Za-z_]|\b(?:new|await|function|lambda)\b/.test(rhs) || R.formulas.some(function(f){ return f.name === nm; })) return;
+    var ast; try { ast = C.parse(rhs); } catch (e){ return; }
+    var vs = C.vars(ast); if (!vs.length || vs.indexOf(nm) >= 0 || !/[-+*\/^%(]/.test(rhs)) return;
+    R.formulas.push({ name: nm, unit: "", expr: rhs, vars: vs, src: src.trim().slice(0, 80) });
+  }
+  lines.forEach(function(l){
+    if ((m = l.match(/(?:function|def|fn|func|fun)\s+([A-Za-z_]\w*)\s*\(/))){ fn = m[1]; if (R.funcs.indexOf(fn) < 0) R.funcs.push(fn); var one = l.match(/return\s+(.+?);?\s*\}?\s*$/); if (one){ take(fn, one[1], l); fn = null; } return; }
+    if ((m = l.match(/(?:const|let|var)\s+([A-Za-z_]\w*)\s*=\s*(?:\([^)]*\)|[A-Za-z_]\w*)\s*=>\s*([^{].*)$/))){ if (R.funcs.indexOf(m[1]) < 0) R.funcs.push(m[1]); take(m[1], m[2], l); return; }
+    if (fn && (m = l.match(/^\s*return\s+(.+?);?\s*$/))){ take(fn, m[1], l); fn = null; return; }
+    if ((m = l.match(/^\s*(?:(?:const|let|var|double|float|int|long|auto|final|val|static|public|private)\s+)*([A-Za-z_]\w*)\s*(?::\s*\w+\s*)?=(?!=)\s*(.+)$/))) take(m[1], m[2], l);
+  });
+  return R;
+}
 function kgRead(text, name, C){
+  if (KG_CODE.test(name || "") && C) return kgReadCode(text, name, C);
   var s = kgPlain(text, name), lines = s.split("\n"), m, i;
   var R = { name: name || "レポート", chars: s.replace(/\s/g, "").length, heads: [], formulas: [], fields: null, rows: 0, defs: [], qa: [], steps: [], times: [], mech: "", points: [], words: [] };
   var tl = lines.filter(function(l){ return /^#\s+\S/.test(l); })[0];
@@ -980,10 +1003,11 @@ function kgCalcArg(fs, C, dropped){
   return { arg: arg(out), used: out };
 }
 function kkKaigi(reports, request, voice, env){
-  var C = kmCore(env), Rs = reports.map(function(r){ return kgRead(r.text, r.name, C); }), req = String(request || "").trim(), R = Rs[0];
+  var C = kmCore(env), Rs = reports.map(function(r){ var x = kgRead(r.text, r.name, C); if (r.title) x.title = String(r.title).replace(/[「」『』]/g, "").slice(0, 30); x.kind = r.kind || (x.code ? "code" : "doc"); x.pages = r.pages || 0; x.note = r.note || ""; x.date = r.date || ""; return x; }), req = String(request || "").trim(), R = Rs[0];
   if (!Rs.length) throw new Error("会議の資料 (レポート・論文) がありません");
   Rs.slice(1).forEach(function(x){
     x.formulas.forEach(function(f){ if (!R.formulas.some(function(g){ return g.name === f.name; })) R.formulas.push(f); });
+    if (R.code){ R.code = false; R.points = []; }
     ["defs", "qa", "steps", "times", "points", "heads", "words"].forEach(function(k){ R[k] = R[k].concat(x[k]); });
     if (!R.fields && x.fields){ R.fields = x.fields; R.rows = x.rows; R.fieldsSrc = x.fieldsSrc; }
     if (x.mech) R.mech = R.mech ? R.mech + "。" + x.mech : x.mech;
@@ -1010,13 +1034,16 @@ function kkKaigi(reports, request, voice, env){
     else if (H[k]) D.push({ k: k, state: "見送り", why: "資料に " + H[k] + " があるが、要望に無いので入れない (入れるなら要望に「" + L[k].replace(/ .*/, "") + "」と書く)" });
     else if (want[k]) D.push({ k: k, state: "標準", why: "要望にあるが、資料に手がかりが無いので、いつもの標準の値を置く" });
   });
-  if (use.record) add += "。項目: " + R.fields + "。";
-  if (use.timer) add += "。タイマー " + R.times.join(" ") + "。";
-  var base = req || "資料" + titles.split("・")[0] + "をもとにしたアプリ";
+  if (req && use.record) add += "。項目: " + R.fields + "。";
+  if (req && use.timer) add += "。タイマー " + R.times.join(" ") + "。";
+  var lead = Rs.filter(function(x){ return !x.code; })[0] || Rs[0];
+  var base = req || "資料「" + lead.title.replace(KG_CODE, "") + "」をもとにしたアプリ";
   function meet(got, notes){
     function drop(types, assumed, read){ var at = -1; for (var i = got.length - 1; i >= 0; i--) if (types.indexOf(got[i].part.type) >= 0){ got.splice(i, 1); at = i; } if (assumed) notes.assumed = notes.assumed.filter(function(x){ return !assumed.test(x); }); if (read) notes.read = notes.read.filter(function(x){ return !read.test(x); }); return at; }
     function put(at, x){ if (at >= 0) got.splice(at, 0, x); else got.push(x); }
     function part(type, screen, arg, sub, title){ return { screen: screen, part: { type: type, title: title || "", arg: arg || "", sub: sub || [] } }; }
+    /* 要望が無いときは、参考文献にあるものだけで組む (題の言葉から部品を思い付かない) */
+    if (!req){ got.length = 0; notes.read.length = 0; notes.assumed.length = 0; notes.unbuilt.length = 0; if (use.record) got.push(part("record", "記録", R.fields)); if (use.timer) got.push(part("timer", "タイマー", R.times.join(", "))); }
     if (use.calc){ put(drop(["calc", "dentaku"], /何を計算するか/, /の計算がほしい/), part("calc", "計算", calc.arg)); notes.read.push("資料から: 式 " + calc.used.map(function(f){ return f.name + " = " + f.expr; }).join(" ; ")); }
     if (use.quiz){ put(drop(["quiz"], /問題が書かれていない/), part("quiz", "クイズ", "", quizItems)); notes.read.push("資料から: クイズ " + quizItems.length + " 問"); }
     if (use.card){ put(drop(["card"], /カードの中身が書かれていない/), part("card", "カード", "", cardItems)); notes.read.push("資料から: カード " + cardItems.length + " 枚"); }
@@ -1033,13 +1060,18 @@ function kkKaigi(reports, request, voice, env){
   }
   var plan = kkParse(base, { add: add, meet: meet });
   plan.report = titles;
+  /* 投稿された資料は参考文献にする。要望の欄 (目的・企画の原文) には、要望に書かれた文だけを入れ、資料の中身や題は入れない */
+  plan.source = req; plan.purpose = req.replace(/\s+/g, " ").slice(0, 200);
+  plan.notes.read = plan.notes.read.filter(function(x){ return !/^かぎ括弧の中/.test(x) || req; });
+  if (!req) plan.notes.assumed.push("要望が書かれていないので、名前は参考文献の題から取り、目的は空欄にした");
+  plan.refs = Rs.map(function(x){ return x.title + (x.title !== x.name ? " (" + x.name + ")" : "") + " — " + (x.kind === "pdf" ? "PDF" + (x.pages ? " " + x.pages + " ページ" : "") : x.kind === "code" ? "ソースコード " + (x.lineCount || 0) + " 行" : "文書") + "、" + x.chars + " 文字" + (x.date ? "、" + x.date + " 投稿" : "") + (x.note ? "、" + x.note : ""); });
   /* 会議録 */
   var adopted = D.filter(function(d){ return d.state === "採用"; }), skipped = D.filter(function(d){ return d.state === "見送り"; }), std = D.filter(function(d){ return d.state === "標準"; });
-  var talk = [], md = ["# 会議録: " + plan.name, "", "- 議題 (要望): " + (req || "(要望は書かれていない。資料にあるものからアプリを組む)"), "- 資料: " + Rs.map(function(x){ return "「" + x.title + "」(" + x.name + "、" + x.chars + " 文字、見出し " + x.heads.length + " 個)"; }).join("、"),
-    "- 出席: 司会 (" + voice.name + ")・読み手・設計・検査。どれも Bada w9 の中の決まった手順で、人でも AI でもない。", "- 拾える手がかり: 式 (名前 = 式)・表の見出し・用語の定義 (X とは Y)・問いと答え・手順・時間・交信の仕組み・要点。これ以外の内容は読み取れない。", ""];
+  var talk = [], md = ["# 会議録: " + plan.name, "", "- 議題 (要望): " + (req || "(要望は書かれていない。資料にあるものからアプリを組む)"), "- 参考文献 (投稿され、保存された資料): " + Rs.map(function(x){ return "「" + x.title + "」(" + x.name + "、" + (x.kind === "pdf" ? "PDF、" : x.kind === "code" ? "ソースコード " + x.lineCount + " 行、" : "") + x.chars + " 文字" + (x.code ? "、関数 " + x.funcs.length + " 個" : "、見出し " + x.heads.length + " 個") + ")"; }).join("、"),
+    "- 出席: 司会 (" + voice.name + ")・読み手・設計・検査。どれも Bada w9 の中の決まった手順で、人でも AI でもない。", "- 拾える手がかり: 式 (名前 = 式)・表の見出し・用語の定義 (X とは Y)・問いと答え・手順・時間・交信の仕組み・要点。ソースコードからは、代入・return・アロー関数の右辺が式として読めるものだけ。PDF は文字の並びだけを読む (表や図の形は読めない)。これ以外の内容は読み取れない。", ""];
   function say(who, s){ talk.push([who, s]); md.push("**" + who + "**: " + s, ""); }
   md.push("## 1. 資料の読み上げ", "");
-  say("司会", "議題は「" + (req || "資料をもとにしたアプリを作る") + "」。資料 " + titles + " を読み上げてください。");
+  say("司会", (req ? "議題は「" + req + "」。" : "要望は書かれていない。参考文献にあるものからアプリを組む。") + "参考文献 " + titles + " を読み上げてください。");
   say("読み手", "資料は " + Rs.map(function(x){ return x.chars + " 文字"; }).join("・") + "。" + (R.heads.length ? "見出しは " + R.heads.slice(0, 8).join("／") + (R.heads.length > 8 ? " ほか" : "") + "。" : "見出しは無い。") + (R.words.length ? "よく出る語は " + R.words.join("・") + "。" : ""));
   var found = Object.keys(L).filter(function(k){ return H[k]; });
   say("読み手", found.length ? "アプリの手がかりを " + found.length + " 種類見つけた: " + found.map(function(k){ return L[k] + " ← " + H[k]; }).join("、") + "。" : "この資料からは、アプリの部品に直せる手がかり (式・表・定義・手順など) を見つけられなかった。");
