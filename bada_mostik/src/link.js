@@ -33,7 +33,7 @@
   var K = req("BadaMostik", "../../bada_meeting/src/mostik.js");
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
   var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js");
-  var VERSION = "2.9.0", BRAID = [1, 1, 1];
+  var VERSION = "2.10.0", BRAID = [1, 1, 1];
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)
   var PLATFORM_STEP = "0.35", PHASES = [["要件定義", "0.15"], ["設計", "0.15"], ["実装", "1"], ["試験", "0.25"], ["公開準備", "0.05"]];
 
@@ -160,7 +160,7 @@
   function kindOf(r) {
     var k = { id: String(r.id), name: String(r.name), score: r.score, hits: [].concat(r.hits || []), scores: String(r.scores), does: String(r.does), lacks: String(r.lacks) };
     if (k.id === "custom") { k.spec = JSON.parse(JSON.stringify(r.spec)); k.fields = String(r.fields); k.parts = String(r.parts); }
-    if (k.id === "suite") k.suite = JSON.parse(JSON.stringify(r.parts)).map(function (p) { return { id: String(p.id), name: String(p.name), hits: [].concat(p.hits || []) }; });
+    if (k.id === "suite") { k.suite = JSON.parse(JSON.stringify(r.parts)).map(function (p) { return { id: String(p.id), name: String(p.name), hits: [].concat(p.hits || []) }; }); if (r.spec) k.spec = JSON.parse(JSON.stringify(r.spec)); }
     k.cannot = JSON.parse(JSON.stringify(r.cannot || [])); k.fallback = r.fallback === true;
     return k;
   }
@@ -360,7 +360,7 @@
   function refsReport() {
     var reps = REFS.map(function (x) { return readReport(x.text); }), good = reps.filter(function (r) { return r.ok; }), names = REFS.map(function (x) { return "「" + x.name + "」"; }).join("");
     if (!REFS.length) return { ok: false, agenda: "", note: "参考文献がありません。「📎 参考文献を追加」でファイルを選んでください。", label: "参考文献" };
-    if (!good.length) return { ok: false, agenda: "", note: "参考文献 " + REFS.length + " 件 " + names + " から、作るアプリの手がかりを読み取れませんでした。会議は始めません。作りたいアプリを、発言の欄に短い文で書いてください (参考文献は、論文に載せます)。", label: "参考文献" };
+    if (!good.length) return { ok: true, agenda: LIB_AGENDA, label: "参考文献", note: "参考文献 " + REFS.length + " 件 " + names + " から、作るアプリの型の手がかりは読み取れませんでした。参考文献の文章を使う「資料」のアプリを作ります (言葉で探す・回数を数える・文献の式に数を入れて計算する)。" };
     var r = good[0], byKind = good.filter(function (g) { return g.hints.length; });
     if (byKind.length >= 2) {
       var seen = {}, hints = []; byKind.forEach(function (g) { g.hints.forEach(function (h) { if (!seen[h.id] && hints.length < 4) { seen[h.id] = 1; hints.push(h); } }); });
@@ -375,10 +375,30 @@
     var rp = reportOf(text); if (rp) { rp.label = "レポート"; return rp; }
     if (kind !== "agenda" || !REFS.length) return null;
     var names = REFS.map(function (x) { return "「" + x.name + "」"; }).join(""), k = chooseKind({ agenda: String(text), domain: "" });
-    if (k && !k.fallback) return { ok: true, agenda: text, label: "参考文献", note: "参考文献 " + REFS.length + " 件 " + names + " を添えて、会議を始めます (議題は、書かれた要望のままです。参考文献は、成果物の論文に載せて同梱します)。" };
-    var rr = refsReport();
-    if (rr.ok) { REPORTS[rr.agenda] = rr.report; return { ok: true, agenda: rr.agenda, label: "参考文献", note: "書かれた要望からは、作るアプリを読み取れなかったので、参考文献から議題を読み取りました。\n" + rr.note }; }
-    return { ok: true, agenda: text, label: "参考文献", note: "参考文献 " + REFS.length + " 件からは、作るアプリの手がかりを読み取れませんでした。書かれた要望のまま、会議を始めます。" };
+    if (k && !k.fallback) return { ok: true, agenda: text, label: "参考文献", note: "参考文献 " + REFS.length + " 件 " + names + " を添えて、会議を始めます (議題は、書かれた要望のままです)。参考文献の文章は、アプリの「資料」の画面に入れて、言葉で探したり、式に数を入れて計算したりできるようにします。成果物の論文にも載せて同梱します。" };
+    // 要望から型を読み取れない: 参考文献に、一覧の型の手がかりがあれば、その議題にする。無ければ、要望のまま「資料」のアプリにする
+    var rr = refsReport(), cn = cannotOfText(text), cnote = cn.length ? "\n要望のうち、作れないもの: " + cn.map(function (x) { return "「" + x.word + "」(" + x.why + ")"; }).join("、") + "。" : "";
+    if (rr.ok && rr.report && rr.report.kind && rr.report.kind.id !== "custom") { REPORTS[rr.agenda] = rr.report; REQUESTS[rr.agenda] = String(text); return { ok: true, agenda: rr.agenda, label: "参考文献", note: "書かれた要望からは、作るアプリを読み取れなかったので、参考文献から議題を読み取りました。要望にあった言葉は、「資料」の画面で探す言葉として並べます。" + cnote + "\n" + rr.note }; }
+    return { ok: true, agenda: text, label: "参考文献", note: "書かれた要望からは、作るアプリの型を読み取れませんでした。参考文献 " + REFS.length + " 件 " + names + " の文章を使う「資料」のアプリを作ります (言葉で探す・回数を数える・文献の式に数を入れて計算する)。要望にあった言葉は、資料を探す言葉として並べます。要望に書かれた働きそのものは、入りません。" + cnote };
+  }
+  var REQUESTS = {}, LIB_AGENDA = "参考文献を探す資料集のアプリを作る";
+  function cannotOfText(t) { try { var I = makerInterp(); return JSON.parse(JSON.stringify(I.call(I.global.get("cannot_of"), [String(t).slice(0, 20000)]))); } catch (e) { return []; } }
+  // 「資料」の型 (kinds/library.js) の計算の部分を、ここでも使う (段落に分ける・言葉を数える)
+  var LIB = null;
+  function libLogic() { if (!LIB) { var m = /\/\*LOGIC\*\/([\s\S]*?)\/\*END LOGIC\*\//.exec(makerSource().kinds.library); LIB = new Function(m[1] + "\nreturn LOGIC;")(); } return LIB; }
+  var LIB_MAX = 300000, GENERIC = /^(アプリ|アプリケーション|ソフト|ソフトウェア|開発|作成|機能|要望|参考文献|文献|資料|資料集|論文|項目|便利|道具|週間|か月|ヶ月|向け|作り|作る|app|apps|application|make|want|with)$/i;
+  // 参考文献と要望から、アプリに入れる資料を作る → {refs: [{name, kind, chars, title, passages, formulas, tables, figures, cut, kept}], focus, terms} か null
+  function libraryOf(refs, agenda) {
+    if (!refs || !refs.length) return null;
+    var G = libLogic(), share = Math.floor(LIB_MAX / refs.length), all = [];
+    var out = refs.map(function (r) {
+      var body = String(r.text).replace(/^(レポート: 〔[^\n]*〕|プログラム \([^\n]*\): ?|レポート: |論文: )\n?/, ""), ps = G.split(body, 400), keep = [], n = 0, rep = readReport(r.text), ex = rep.extras || {};
+      for (var i = 0; i < ps.length && n + ps[i].length <= share; i++) { keep.push(ps[i]); n += ps[i].length; }
+      all = all.concat(keep);
+      return { name: r.name, kind: r.kind, chars: r.chars, title: String(r.title || "").slice(0, 80), passages: keep, formulas: (ex.formulas || []).slice(0, 40), tables: (ex.tables || []).slice(0, 10), figures: (ex.figures || []).slice(0, 30), cut: keep.length < ps.length, kept: n };
+    });
+    var focus = G.terms(String(agenda || ""), 40).map(function (t) { return t[0]; }).filter(function (w) { return !GENERIC.test(w); }).slice(0, 8);
+    return { refs: out, focus: focus, terms: G.terms(all.join("\n"), 24) };
   }
   function takeForced() { var f = forced; forced = null; return f; }
   // 画面: 参考文献の一覧 (box の中に作る)。say は記録に 1 行足す関数
@@ -441,8 +461,9 @@
   // 企画からアプリ本体を作る: 生成プログラム maker.bada を、BadaClaude の Bada 処理系で実行する
   function claudeMake(plan) {
     try {
-      var src = makerSource(), I = makerInterp();
-      var r = I.call(I.global.get("make_app"), [JSON.parse(JSON.stringify(plan)), K.kitFiles(plan, "")["app/electron/package.json"].match(/"name": "([^"]+)"/)[1] + ":state"]);
+      var src = makerSource(), I = makerInterp(), pl = JSON.parse(JSON.stringify(plan));
+      if (!pl.library || !Array.isArray(pl.library.refs)) pl.library = { refs: [], focus: [], terms: [] };
+      var r = I.call(I.global.get("make_app"), [pl, K.kitFiles(plan, "")["app/electron/package.json"].match(/"name": "([^"]+)"/)[1] + ":state"]);
       if (!r || typeof r.html !== "string") throw new Error("結果の形が違います");
       var kind = kindOf(r.kind);
       return { ok: true, html: r.html, kind: kind, version: String(r.version), screens: r.screens, entities: r.entities, features: r.features, later: r.later, steps: I.steps, program: src.bada };
@@ -455,7 +476,7 @@
     var t = String(html || ""), title = (t.match(/<title>([^<]*)<\/title>/) || [])[1] || "アプリ", plan = null;
     try { plan = JSON.parse(t.match(/\nvar PLAN = (.*);\n/)[1]); } catch (e) { }
     var rep = plan && plan.report || {}, parts = plan && plan.parts ? plan.parts.map(function (p) { return p.name; }) : plan ? [plan.kind_name] : [];
-    return { title: title.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">"), kind: plan ? plan.kind : "", parts: parts, cannot: rep.cannot || [], fallback: rep.fallback === true, ours: !!plan };
+    return { title: title.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">"), kind: plan ? plan.kind : "", parts: parts, cannot: rep.cannot || [], fallback: rep.fallback === true, ours: !!plan, refs: rep.refs || 0, library: !!(plan && plan.library), fromRefs: rep.from_refs === true };
   }
   // 成果物の欄の先頭に「作ったアプリ」の箱を出す: 何を作ったか、作れなかったもの、その場で開くボタン。say は記録に 1 行足す関数
   function present(d, box, say) {
@@ -468,6 +489,8 @@
     var lines = [];
     if (info.parts.length > 1) lines.push("要望の " + info.parts.length + " つを 1 つにまとめました: " + info.parts.join("、") + " (アプリの上のボタンで切り替えます)");
     if (info.fallback) lines.push("要望から、作るアプリを読み取れませんでした。汎用の「" + info.parts.join("") + "」の型になっています。作れる型は /mostik 型、説明の読み取りは /mostik 読む <説明> で確かめられます。どんな要望でも作るには、生成 AI (F10) の設定が要ります。");
+    if (info.refs && info.library) lines.push("参考文献 " + info.refs + " 件の文章を、アプリの「資料」の画面に入れました (言葉で探す・回数を数える・文献の式に数を入れて計算する)。");
+    if (info.fromRefs) lines.push("要望の言葉からは、アプリの型を読み取れませんでした。参考文献の中身を使う「資料」のアプリにしてあります。要望に書かれた働きそのものは、入っていません。");
     if (info.cannot.length) lines.push("作れなかった部分: " + info.cannot.map(function (x) { return "「" + x.word + "」(" + x.why + ")"; }).join("、"));
     lines.forEach(function (t, i) { var p = el("div", "note", t); p.id = "madeline" + i; if (/作れ|読み取れ/.test(t) && !/まとめました/.test(t)) p.setAttribute("style", "color:#ffb86b"); wrap.appendChild(p); });
     var row = el("div", "row"); row.setAttribute("style", "margin-top:8px");
@@ -535,7 +558,7 @@
     if (!parts.length || blocks.length !== parts.length) return null;
     var rep = { kind: "suite", name: plan.kind_name, ok: true, cases: [], laws: [], behaviors: [], bada: "", error: null, parts: [] }, badas = [];
     parts.forEach(function (p, i) {
-      var one = logicOne(Kinds.byId(p.kind), blocks[i]);
+      var one = logicOne(p.kind === "custom" ? Kinds.customSpec(plan.spec, p.name) : Kinds.byId(p.kind), blocks[i]);
       if (!one) { rep.ok = false; rep.error = (rep.error ? rep.error + " / " : "") + "「" + p.name + "」の検算の仕様が無い"; return; }
       var tag = function (r, pre) { var c = {}; for (var k in r) c[k] = r[k]; c.title = "【" + p.name + "】" + r.title; if (r.id) c.id = pre + (i + 1) + "-" + r.id.slice(1); return c; };
       rep.cases = rep.cases.concat(one.cases.map(function (r) { return tag(r, "C"); })); rep.laws = rep.laws.concat(one.laws.map(function (r) { return tag(r, "L"); })); rep.behaviors = rep.behaviors.concat(one.behaviors.map(function (r) { return tag(r, ""); }));
@@ -786,7 +809,8 @@
     var plan0 = K.planOf(meeting); if (!plan0) return null;
     var checkScript = opts && opts.checkScript, made = null;
     if (!appSource) {                                    // 外部の生成 AI のアプリ本体が無ければ、BadaClaude が作る。検査に通らなければ Mostik の雛形
-      made = claudeMake(plan0);
+      var lib = libraryOf(REFS, REQUESTS[meeting.msgs[0].text] || plan0.agenda);
+      made = claudeMake(lib ? Object.assign({}, plan0, { library: lib }) : plan0);
       if (made.ok) { var mv = K.verifyApp(made.html, plan0, checkScript); if (mv.ok) appSource = { html: made.html, source: "BadaClaude (Bada の生成プログラム maker.bada " + made.version + ")" }; else made = { ok: false, error: "検査に通らない: " + mv.problems.join(" / ") }; }
     }
     var d = K.deliverables(meeting, appSource); if (!d) return null;

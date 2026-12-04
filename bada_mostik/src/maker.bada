@@ -18,7 +18,7 @@
 # できあがるアプリ: 型の画面 (予約・販売・学習・家計簿など)・機能の進み具合・日程・書き出し。
 # 型の画面で動くこと以外 (通知や決済、ほかの端末との共有など) は実装しない。
 # ══════════════════════════════════════════════════════════════════
-MAKER_VERSION := "2.9.0"
+MAKER_VERSION := "2.10.0"
 
 fn esc(s) {
   return replace(replace(replace(replace(replace(str(s), "&", "&amp;"), "<", "&lt;"), ">", "&gt;"), "\"", "&quot;"), "'", "&#39;")
@@ -98,6 +98,43 @@ fn custom_lacks(spec) {
 fn custom_kind(spec, scores) {
   return {id: "custom", name: spec.name, score: 0, hits: [], by_domain: false, does: custom_does(spec), lacks: custom_lacks(spec), spec: spec,
           fields: join(map(spec.fields, field_label), "、"), parts: join(map(spec.features, |f| FEATURE_JA[f]) + map(spec.widgets, |w| WIDGET_JA[w]), "・"), scores: scores}
+}
+
+# ── 資料: 参考文献があれば、その文章を使う「資料」の画面をアプリに加える ──
+fn lib_kind(plan, scores) {
+  kd := KINDS[0]
+  for k in KINDS {
+    if k.id == "library" { kd = k }
+  }
+  return {id: "library", name: kd.name, score: 0, hits: ["参考文献 " + str(len(plan.library.refs)) + " 件"], by_domain: false, does: kd.does, lacks: kd.lacks, scores: scores}
+}
+
+fn has_part(parts, id) {
+  found := false
+  for p in parts {
+    if p.id == id { found = true }
+  }
+  return found
+}
+
+# 参考文献がある: 要望から型を読み取れたら、その型に「資料」を足して 1 つにまとめる。読み取れなければ「資料」だけのアプリにする
+fn with_library(kind, plan) {
+  if len(plan.library.refs) == 0 { return kind }
+  if kind.id == "library" { return kind }
+  lib := lib_kind(plan, kind.scores)
+  if kind.fallback {
+    lib.cannot = kind.cannot
+    lib.fallback = false
+    return lib
+  }
+  parts := [kind]
+  if kind.id == "suite" { parts = kind.parts }
+  if has_part(parts, "library") { return kind }
+  out := suite_kind(parts + [lib], kind.scores)
+  out.cannot = kind.cannot
+  out.fallback = false
+  if kind.id == "custom" { out.spec = kind.spec }
+  return out
 }
 
 # ── 作れないもの: 要望にこの言葉があれば、その部分は作れないと、理由を付けて知らせる ──
@@ -205,10 +242,22 @@ fn cannot_text(cannot) { return join(map(cannot, |c| "「" + c.word + "」(" + c
 fn part_plan(p) { return {kind: p.id, name: p.name} }
 
 fn make_app(plan, key) {
-  kind := choose_kind(plan)
+  base := choose_kind(plan)
+  kind := with_library(base, plan)
+  refs_n := len(plan.library.refs)
+  has_lib := kind.id == "library"
+  if kind.id == "suite" { has_lib = has_part(kind.parts, "library") }
   # 題名は会議が決めた分野から。型が分野と別のもの (議題の言葉から選んだもの) なら、型の名前にする
   title := plan.domain + "アプリ"
   if kind.by_domain == false { title = kind.name + "アプリ" }
+  # 「資料」だけのアプリは、要望にあった言葉 (2 つまで) を題名にする
+  if kind.id == "library" && len(plan.library.focus) > 0 {
+    fw := []
+    for w in plan.library.focus {
+      if len(fw) < 2 { fw <- w }
+    }
+    title = join(fw, "・") + "の資料アプリ"
+  }
   names := map(plan.features, |f| f.name)
   later := map(plan.later, |f| f.name)
   entities := plan.entities
@@ -226,9 +275,10 @@ fn make_app(plan, key) {
   }
   data := {key: key, title: title, kind: kind.id, kind_name: kind.name, deck: deck, features: map(plan.features, feature_data), later: later, entities: entities,
            milestones: map(plan.milestones, milestone_data), total_weeks: plan.total_weeks, team: plan.team}
-  data.report = {cannot: kind.cannot, fallback: kind.fallback}
+  data.report = {cannot: kind.cannot, fallback: kind.fallback, refs: refs_n, from_refs: base.fallback && refs_n > 0}
+  if has_lib { data.library = plan.library }
   if kind.id == "suite" { data.parts = map(parts, part_plan) }
-  if kind.id == "custom" { data.spec = {fields: kind.spec.fields, features: kind.spec.features, widgets: kind.spec.widgets, group_by: kind.spec.group_by} }
+  if base.id == "custom" { data.spec = {fields: base.spec.fields, features: base.spec.features, widgets: base.spec.widgets, group_by: base.spec.group_by} }
   data_json := replace(json(data), "<", "\\u003c")
 
   h := []
@@ -254,6 +304,12 @@ fn make_app(plan, key) {
   }
   if kind.id != "custom" && kind.id != "suite" {
     h <- "<p class='note'>会議の決定から BadaClaude が Bada のプログラムで作った「" + esc(kind.name) + "」の型のアプリです。できること: " + esc(kind.does) + "。まだ無いもの: " + esc(kind.lacks) + "。</p>"
+  }
+  if has_lib && refs_n > 0 {
+    h <- "<p class='note' id='fromrefs'>参考文献 " + str(refs_n) + " 件から取り出した文章を、「資料」の画面に入れてあります。言葉で探す、回数を数える、文献にあった式に数を入れて計算する、ができます。</p>"
+  }
+  if base.fallback && refs_n > 0 {
+    h <- "<p class='note warn' id='refsonly'>要望の言葉からは、作るアプリの型を読み取れませんでした。参考文献の中身を使う「資料」のアプリにしてあります。要望にあった言葉は、資料を探す言葉として並べています。</p>"
   }
   if kind.fallback { h <- "<p class='note warn' id='fallback'>要望から、作るアプリを読み取れませんでした。どの企画にも使える「" + esc(kind.name) + "」の型にしてあります。要望どおりのアプリではありません。</p>" }
   if len(kind.cannot) > 0 { h <- "<p class='note warn' id='cannot'>要望のうち、作れなかったもの: " + esc(cannot_text(kind.cannot)) + "。この部分は、アプリに入っていません。</p>" }

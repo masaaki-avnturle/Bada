@@ -140,9 +140,9 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
   const Kinds = require("../src/kinds.js"), U = (function (self, module) { return require("../vendor/unknown_prior_engine.js"); })();
   const hold = text => { const mt = new M.Meeting(); mt.build = true; let seq = 0; mt.add({ seq: seq++, role: "host", kind: "agenda", text }); for (let g = 0; g < 60 && !mt.done(); g++) for (const role of M.ORDER) { const x = mt.next(role); if (x) { mt.add(Object.assign({ seq: seq++, role }, x)); break; } } return mt; };
   const want = [["スマホ向けの予約アプリを 3か月で作りたい", "booking"], ["ネットショップを作りたい", "shop"], ["英単語の学習アプリ", "learn"], ["体重の記録アプリ", "health"], ["家計簿アプリを 2か月で作りたい", "ledger"], ["タスク管理アプリを作りたい", "todo"],
-    ["習慣トラッカー", "habit"], ["パズルゲーム", "game"], ["社内のチャット", "board"], ["分数の電卓", "calc"], ["日記とメモのアプリ", "notes"], ["在庫管理", "table"], ["便利な道具", "records"], ["音声認識アプリを作りたい", "speech"], ["リーマン予想解析アプリ", "riemann"], ["思念波で交信するアプリ", "mostik"]];
+    ["習慣トラッカー", "habit"], ["パズルゲーム", "game"], ["社内のチャット", "board"], ["分数の電卓", "calc"], ["日記とメモのアプリ", "notes"], ["在庫管理", "table"], ["便利な道具", "records"], ["音声認識アプリを作りたい", "speech"], ["リーマン予想解析アプリ", "riemann"], ["思念波で交信するアプリ", "mostik"], ["資料集のアプリ", "library"]];
   const made = want.map(([a]) => L.deliverables(hold(a), null, { checkScript }));
-  ok(Kinds.LIST.length === 16 && new Set(want.map(w => w[1])).size === 16 && made.every((x, i) => x.audit.made.ok && x.audit.made.kind.id === want[i][1]), "16 の議題から 16 種類の型が選ばれる", made.map(x => x.audit.made.ok ? x.audit.made.kind.id : x.audit.made.error).join());
+  ok(Kinds.LIST.length === 17 && new Set(want.map(w => w[1])).size === 17 && made.every((x, i) => x.audit.made.ok && x.audit.made.kind.id === want[i][1]), "17 の議題から 17 種類の型が選ばれる", made.map(x => x.audit.made.ok ? x.audit.made.kind.id : x.audit.made.error).join());
   ok(made.every(x => x.audit.ok && x.audit.logic && x.audit.logic.ok && x.audit.checks.length === 10 && L.verifyKit(x.files).ok), "どの型でも、検算 10 項目・アプリの計算・封印が合う", made.map(x => x.audit.checks.filter(c => !c.ok).map(c => c.id).join("+")).join());
   ok(made.every(x => K.verifyApp(x.files["index.html"], x.plan, checkScript).ok && x.files["index.html"].length < 40000 && x.files["index.html"].split("</script>").length === 2), "どの型のアプリ本体も Mostik の検査に通る (1 つ 40 KB 未満)");
   ok(made.every((x, i) => { const k = Kinds.byId(want[i][1]), h = x.files["index.html"]; return h.includes("data-tab='main'>" + k.name + "<") && h.includes('"kind":"' + k.id + '"') && h.includes(k.does); }), "アプリに型の名前と、できること・無いものが書いてある");
@@ -173,7 +173,7 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
     "学習の型の見本: 未知事前エンジンが想像した " + deck.length + " 問。○ は証明、× は反証されたもの (真偽が混ざる)");
   ok(!made[0].files["index.html"].includes("正しい? "), "見本の問題は、学習の型のアプリにだけ入る");
   const mp = L.plugins().filter(p => p.id === "mostik")[0], kindsText = mp.onCommand("型", { meeting: hold("予約アプリ") });
-  ok(Kinds.LIST.every(k => kindsText.includes("● " + k.name + " — ")) && /16 種類/.test(kindsText), "/mostik 型: 16 種類の型と手がかりの言葉が出る");
+  ok(Kinds.LIST.every(k => kindsText.includes("● " + k.name + " — ")) && /17 種類/.test(kindsText), "/mostik 型: 17 種類の型と手がかりの言葉が出る");
 
   console.log("リーマン予想解析の型");
   {
@@ -244,8 +244,8 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
     const th = L.thoughtAgenda(ask, base(ask)), w = L.wirePack({ seq: 0, role: "host", kind: "agenda", text: th.text }), rx = L.wireUnpack(JSON.parse(JSON.stringify(w)), new M.Meeting());
     ok(th.kinds.join() === "0,1" && th.text === "音声認識とリーマンのアプリを、Android 向けに、13 週間で作る" && w.k.join() === "0,1" && !/[^\x00-\x7f]/.test(JSON.stringify(w)) && rx.text === th.text && L.chooseKind({ agenda: rx.text, domain: "一般" }).suite.map(x => x.id).join() === "speech,riemann",
       "2 つの要望が、型の番号 [0, 1] として伝わり、受けた端末が同じ議題を作って、同じアプリ (音声認識・リーマン予想解析) になる。電文に文字は無い", JSON.stringify([th, w, rx && rx.text]));
-    const each = Kinds.LIST.filter(k => k.keys.length).map((k, i) => { const t = L.thoughtAgenda(k.name + "のアプリを作りたい", base(k.name + "のアプリを作りたい")), m = L.wireUnpack(L.wirePack({ seq: 0, role: "host", kind: "agenda", text: t.text }), new M.Meeting()); return t.kinds.join() === String(i) && m.text === t.text && L.chooseKind({ agenda: m.text, domain: "一般" }).id === k.id; });
-    ok(each.length === 15 && each.every(Boolean), "言葉で選べる 15 種類の型のどれも、番号で伝わって同じ型になる", each.join());
+    const each = Kinds.LIST.filter(k => k.keys.length).map((k, i) => { const nm = k.id === "library" ? "資料集" : k.name, t = L.thoughtAgenda(nm + "のアプリを作りたい", base(nm + "のアプリを作りたい")), m = L.wireUnpack(L.wirePack({ seq: 0, role: "host", kind: "agenda", text: t.text }), new M.Meeting()); return t.kinds.join() === String(i) && m.text === t.text && L.chooseKind({ agenda: m.text, domain: "一般" }).id === k.id; });
+    ok(each.length === 16 && each.every(Boolean), "言葉で選べる 16 種類の型のどれも、番号で伝わって同じ型になる", each.join());
     const d1 = L.thoughtAgenda("映画の感想アプリで、題名、評価、感想を記録したい", base("映画の感想アプリ")), d2 = L.thoughtAgenda("便利な道具", base("便利な道具")), plain = L.wirePack({ seq: 0, role: "host", kind: "agenda", text: base("便利な道具") });
     ok(d1.kinds.length === 0 && d1.text === base("映画の感想アプリ") && d2.kinds.length === 0 && plain.k === undefined && L.wireUnpack(plain, new M.Meeting()).text === base("便利な道具") && L.wireUnpack(Object.assign({}, w, { k: [99] }), new M.Meeting()).text === base(th.text) && L.wirePack({ role: "guest", kind: "comment", text: "今日は暑いですね" }) === null,
       "項目の説明 (組み立て) や、型を読み取れない要望は、これまでどおり分野の番号で伝わる。おかしな番号は使わない");
@@ -309,8 +309,8 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
     ok(g1.ok && g1.agenda === "音声認識のアプリを、Android 向けに、13 週間で作る" && g1.report.fromRefs && own.ok && own.agenda === "タスク管理アプリを作りたい" && /参考文献 1 件 「chromium-speech.pdf」 を添えて/.test(own.note) && vague.ok && vague.agenda === g1.agenda && /書かれた要望からは、作るアプリを読み取れなかったので、参考文献から議題を読み取りました/.test(vague.note),
       "要望を書けば、議題は書いたまま (参考文献は添えるだけ)。要望から読み取れないときと、何も書かないときは、参考文献から議題を読み取る", [g1.agenda, own.agenda, vague.agenda].join(" | "));
     const d1 = L.deliverables(hold(own.agenda), null, { checkScript }), c1 = JSON.parse(d1.files["audit/certificate.json"]), pm = d1.files["paper/paper.md"], rf = "references/01-chromium-speech.pdf.txt";
-    ok(d1.audit.ok && d1.audit.made.kind.id === "todo" && L.verifyKit(d1.files).ok && /## 参考文献/.test(pm) && /\[1\] chromium-speech.pdf — PDF、347 文字/.test(pm) && pm.includes(l1[0].sha256) && /高齢者にとって/.test(d1.files[rf]) && c1.references.length === 1 && c1.references[0].file === rf && c1.report === null && !d1.files["report/report.txt"] && !L.verifyKit(Object.assign({}, d1.files, { [rf]: "x" })).ok,
-      "成果物: 要望どおりのアプリ (タスク) が出来て、論文に「参考文献」の節が加わり、本文が references/ に同梱される (封印の対象)", Object.keys(d1.files).filter(n => /^ref|^report/.test(n)).join());
+    ok(d1.audit.ok && d1.audit.made.kind.id === "suite" && d1.audit.made.kind.suite.map(x => x.id).join() === "todo,library" && L.verifyKit(d1.files).ok && /## 参考文献/.test(pm) && /\[1\] chromium-speech.pdf — PDF、347 文字/.test(pm) && pm.includes(l1[0].sha256) && /高齢者にとって/.test(d1.files[rf]) && c1.references.length === 1 && c1.references[0].file === rf && c1.report === null && !d1.files["report/report.txt"] && !L.verifyKit(Object.assign({}, d1.files, { [rf]: "x" })).ok,
+      "成果物: 要望どおりのアプリ (タスク) に、参考文献の「資料」の画面が付く。論文に「参考文献」の節が加わり、本文が references/ に同梱される (封印の対象)", Object.keys(d1.files).filter(n => /^ref|^report/.test(n)).join());
     const a2 = L.refAdd("todo.py", enc(RP.code)), a3 = L.refAdd("街道.txt", enc(RP.none)), g2 = L.refsReport(), via = L.agendaFrom("便利な道具", "agenda"), d2 = L.deliverables(hold(via.agenda), null, { checkScript }), p2 = d2.files["paper/paper.md"];
     ok(a2.ok && /Python のプログラム/.test(a2.note) && a3.ok && /読み取った手がかり: なし/.test(a3.note) && L.refList().length === 3 && g2.ok && g2.report.hints.map(h => h.id).join() === "speech,todo" && g2.report.kind.id === "suite" && /参考文献 2 件の手がかりを合わせて/.test(g2.note) && d2.audit.ok && d2.audit.made.kind.id === "suite" && /## もとにしたレポート/.test(p2) && /本文は `references\/`/.test(p2) && /\[2\] todo.py — Python のプログラム/.test(p2) && /\[3\] 街道.txt — 文書/.test(p2) && !d2.files["report/report.txt"] && Object.keys(d2.files).filter(n => /^references\//.test(n)).length === 3 && L.verifyKit(d2.files).ok,
       "PDF とソースコードの 2 つの参考文献の手がかりを合わせて、1 つのアプリ (音声認識・タスク) にする。手がかりの無い文献も、参考文献として載る", g2.agenda);
@@ -318,8 +318,36 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
     const bad = L.refAdd("rl-enc.pdf", fx("rl-enc.pdf")), left = L.refList().map(r => r.name).join();
     L.refClear(); L.refAdd("街道.txt", enc(RP.none)); const g3 = L.refsReport(), keep = L.agendaFrom("便利な道具", "agenda"); L.refClear();
     const g4 = L.refsReport(), d0 = L.deliverables(hold("タスク管理アプリを作りたい"), null, { checkScript });
-    ok(!bad.ok && /暗号やパスワード/.test(bad.note) && left === "街道.txt,todo.py" && !g3.ok && /手がかりを読み取れませんでした。会議は始めません/.test(g3.note) && keep.agenda === "便利な道具" && /書かれた要望のまま/.test(keep.note) && !g4.ok && L.refList().length === 0 && L.agendaFrom("便利な道具", "agenda") === null && JSON.parse(d0.files["audit/certificate.json"]).references === null && !/## 参考文献/.test(d0.files["paper/paper.md"]),
-      "同じ名前は置き換え、削除できる。読めないファイルは加えない。手がかりが無ければ会議を始めない。参考文献が無ければ、これまでと同じ", left);
+    ok(!bad.ok && /暗号やパスワード/.test(bad.note) && left === "街道.txt,todo.py" && g3.ok && g3.agenda === "参考文献を探す資料集のアプリを作る" && L.chooseKind({ agenda: g3.agenda, domain: "" }).id === "library" && /「資料」のアプリを作ります/.test(g3.note) && keep.agenda === "便利な道具" && /「資料」のアプリを作ります/.test(keep.note) && /要望に書かれた働きそのものは、入りません/.test(keep.note) && !g4.ok && L.refList().length === 0 && L.agendaFrom("便利な道具", "agenda") === null && JSON.parse(d0.files["audit/certificate.json"]).references === null && !/## 参考文献/.test(d0.files["paper/paper.md"]),
+      "同じ名前は置き換え、削除できる。読めないファイルは加えない。手がかりが無ければ、参考文献の文章を使う「資料」のアプリにする。参考文献が無ければ、これまでと同じ", left);
+  }
+  console.log("参考文献があれば、要望に合わせて、その文章を使うアプリを作る (資料の型)");
+  {
+    const planOf = d => JSON.parse(d.files["index.html"].match(/\nvar PLAN = (.*);\n/)[1]), make = ag => { const a = L.agendaFrom(ag, "agenda"), d = L.deliverables(hold(a.agenda), null, { checkScript }); return { a, d, p: planOf(d), k: d.audit.made.kind, html: d.files["index.html"] }; };
+    const G = new Function(fs.readFileSync(path.join(__dirname, "..", "src", "kinds", "library.js"), "utf8").match(/\/\*LOGIC\*\/([\s\S]*?)\/\*END LOGIC\*\//)[1] + "\nreturn LOGIC;")();
+    L.refClear(); const big = new Uint8Array(fs.readFileSync(path.join(repo, "bada_claude", "sources", "contact_blueprint.pdf"))), ra = L.refAdd("contact.pdf", big);
+    const v = make("宇宙船の設計を調べる道具がほしい"), lib = v.p.library, ps = lib.refs[0].passages, src = L.loadReportFile("contact.pdf", big).text;
+    ok(ra.ok && v.a.agenda === "宇宙船の設計を調べる道具がほしい" && /「資料」のアプリを作ります/.test(v.a.note) && v.d.audit.ok && v.k.id === "library" && !v.k.fallback && v.p.title === "宇宙船・設計の資料アプリ" && v.p.report.from_refs === true && v.p.report.refs === 1 && /id='refsonly'/.test(v.html) && !/id='fallback'/.test(v.html) && L.verifyKit(v.d.files).ok && v.d.audit.logic.ok,
+      "型を読み取れない要望 + 参考文献 (37 ページの PDF) → 汎用の「記録」ではなく、文献の文章を使う「資料」のアプリになる。題名は要望の言葉から付け、要望どおりでないことをアプリに書く", v.p.title + " " + v.k.id + " " + v.a.note.slice(0, 60));
+    ok(ps.length > 2000 && !lib.refs[0].cut && lib.focus.join() === "宇宙船,設計" && lib.terms.length === 24 && lib.refs[0].formulas.length === 40 && G.count(ps, "設計") === (src.match(/設計/g) || []).length && G.find(ps, "ジンバル ポッド").length > 0 && ps.some(t => /異次元への輸送機/.test(t)),
+      "アプリに、文献の文章 (2000 段落あまり)・よく出てくる言葉・式が入る。要望の言葉 (宇宙船・設計) が探す言葉になり、言葉の回数は文献の本文と同じ", ps.length + " 段落・" + lib.focus.join() + "・" + G.count(ps, "設計") + " 回");
+    const w = make("ジンバル環とポッドの天気を見たい"), mi = L.madeInfo(w.html);
+    ok(w.k.id === "library" && w.p.report.cannot.length === 1 && w.p.report.cannot[0].word === "天気" && /要望のうち、作れないもの: 「天気」/.test(w.a.note) && /id='cannot'/.test(w.html) && mi.fromRefs && mi.library && mi.refs === 1 && mi.cannot[0].word === "天気" && w.p.library.focus.join() === "ジンバル,ポッド,天気",
+      "参考文献があっても、作れないもの (天気 = 外部のデータが要る) は、作れないと知らせる", w.a.note.slice(-60));
+    const t = make("タスク管理アプリを作りたい"), c = make("読書記録アプリ。項目: 題名、著者、評価"), cc = JSON.parse(c.d.files["audit/certificate.json"]);
+    ok(t.k.id === "suite" && t.k.suite.map(x => x.id).join() === "todo,library" && t.p.title === "タスク・資料アプリ" && t.p.parts.map(x => x.name).join() === "タスク,資料" && t.p.library.focus.join() === "タスク,管理" && /id='fromrefs'/.test(t.html) && !t.p.report.from_refs && t.d.audit.ok && t.d.audit.logic.ok && t.d.audit.logic.parts.length === 2 && L.verifyKit(t.d.files).ok,
+      "型を読み取れる要望 + 参考文献 → 要望どおりのアプリ (タスク) に「資料」の画面を足して、1 つにまとめる。両方の検算が合う", t.p.title);
+    ok(c.k.id === "suite" && c.k.suite.map(x => x.id).join() === "custom,library" && c.p.spec.fields.map(f => f.name).join() === "題名,著者,評価" && c.k.spec.fields.length === 3 && cc.app_kind.spec.fields.length === 3 && c.d.audit.ok && c.d.audit.logic.ok && c.d.audit.logic.behaviors.some(b => /【読書記録】記録を検索する/.test(b.title)) && c.d.audit.logic.cases.some(r => /【資料】言葉の回数/.test(r.title)) && L.verifyKit(c.d.files).ok,
+      "項目を並べた要望 (組み立て) + 参考文献 → 説明のとおりに組み立てたアプリに「資料」の画面を足す。組み立てた部分と資料の部分の検算が、どちらも合う", c.p.title);
+    L.refClear(); const long = "レポート: 長い資料\n" + "これは長い資料の文で、段落が続いていく。\n".repeat(20000); ["a.txt", "b.txt", "c.txt"].forEach(n => L.refAdd(n, new TextEncoder().encode(long)));
+    const m = make("長い資料を調べたい"), kept = m.p.library.refs.map(r => r.kept);
+    ok(m.k.id === "library" && kept.length === 3 && kept.every(n => n > 90000 && n <= 100000) && m.p.library.refs.every(r => r.cut) && m.html.length < 500000 && m.d.audit.ok,
+      "長い参考文献は、アプリに入れる文章を合わせて 30 万文字までにする (文献ごとに等分し、入れた文字数を示す)", kept.join());
+    L.refClear(); const n0 = (() => { const d = L.deliverables(hold("資料集のアプリ"), null, { checkScript }); return { p: planOf(d), k: d.audit.made.kind, ok: d.audit.ok }; })();
+    const plain = L.deliverables(hold("タスク管理アプリを作りたい"), null, { checkScript });
+    ok(n0.k.id === "library" && n0.p.library.refs.length === 0 && n0.ok && plain.audit.made.kind.id === "todo" && !planOf(plain).library, "参考文献が無いとき: 「資料集」の要望なら、自分で文章を足して使う資料のアプリ。ほかの要望は、これまでと同じ (資料は付かない)");
+    ok(G.value("3.14 × r^2", { r: 2 }) === 12.56 && G.value("sqrt(a^2 + b^2)", { a: 3, b: 4 }) === 5 && G.value("2^-1 + (1 - 3) * -2", {}) === 4.5 && G.rhs("x = y = 2") === "" && G.rhs("E = ∫ f(x) dx") === "" && G.rhs("S = a × h ÷ 2") === "a × h ÷ 2" && (() => { try { G.value("1/0", {}); return false; } catch (e) { return /計算できません/.test(e.message); } })() && (() => { try { G.value("a+1", {}); return false; } catch (e) { return /a の値がありません/.test(e.message); } })(),
+      "文献の式: 数・変数・+ − × ÷ ^・かっこ・sqrt の式は、数を入れて計算する。積分や等号が 2 つある式は、計算の対象にしない。0 で割る、値が無い、は知らせる");
   }
   console.log("実際の長い論文の PDF: 書体の種類・図の部品・上付き・ページ数");
   {

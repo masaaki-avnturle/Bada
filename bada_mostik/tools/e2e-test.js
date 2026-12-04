@@ -132,6 +132,8 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
     ["在庫管理", "table", async a => { await a.fill("#title", "ねじ, M3"); await a.fill("input[aria-label='区分']", "部品"); await a.fill("input[aria-label='数量']", "12"); await a.fill("input[aria-label='単価']", "300"); await a.click("button.primary");
       await a.click("#csvout"); const csv = await a.inputValue("#csv"); await a.click("#csvin");
       return csv === '名前,区分,数量,単価\n"ねじ, M3",部品,12,300' && /2 行 \(全 2 行\) · 数量の合計 24 · 金額の合計 7200 円/.test(await a.textContent("#count")); }],
+    ["資料集のアプリ", "library", async a => { const empty = await a.textContent("#libempty"); await a.fill("#libown", "りんごは赤い。みかんは橙色。\nりんごとみかんを並べる。"); await a.click("#libadd"); await a.fill("#libq", "りんご みかん"); const c = await a.textContent("#libcount"); await a.click(".libmark >> nth=0");
+      return /資料がまだありません/.test(empty) && /2 段落に見つかりました \(言葉の回数: りんご 2 回、みかん 2 回\)/.test(c) && /しおり \(1 件\)/.test(await a.textContent("#main")) && /自分で足した資料 段落 1/.test(await a.textContent("#libmarks")); }],
     ["便利な道具", "records", async a => { await a.fill("#title", "田中様 10 時"); await a.click("button.primary"); return /田中様 10 時/.test(await a.textContent("#list")) && /1 件 \(全 1 件・済み 0 件\)/.test(await a.textContent("#count")); }]
   ];
   for (const [agenda, id, drive] of KINDS) {
@@ -290,7 +292,7 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
   await send(p, "/mostik 読む 映画の感想アプリで題名・ジャンル・観た日・点数・ひとことを残す。ジャンルごとの平均を出す");
   ok(/項目: 題名 \(文字\)、ジャンル \(分類\)、観た日 \(日付\)、点数 \(数\)、ひとこと \(文字\)/.test(await lastLocal(p)) && /一覧に無いアプリとして/.test(await lastLocal(p)), "/mostik 読む: 説明文の読み取りを表示する");
   await send(p, "/mostik 型");
-  ok(/作れるアプリの型 \(16 種類\)/.test(await lastLocal(p)) && /● 家計簿 — /.test(await lastLocal(p)), "/mostik 型: 型の一覧");
+  ok(/作れるアプリの型 \(17 種類\)/.test(await lastLocal(p)) && /● 家計簿 — /.test(await lastLocal(p)), "/mostik 型: 型の一覧");
 
   console.log("思念波交信アプリ (mostik): 説明から作り、音の波で意味を受け渡す");
   {
@@ -353,33 +355,49 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
     const f = await open(), file = path.join(tmp, "report.md"); fs.writeFileSync(file, RP.speech);
     await f.setInputFiles("#reportfile", file); await f.waitForSelector("#reflist li");
     const loaded = await lastLocal(f), kept = await f.inputValue("#compose"); await f.click("#refsgo"); await delivered(f);
-    const fr = await f.evaluate(() => { const d = BadaMostikApp.delivery(); return { kind: d.audit.made.kind.id, ok: d.audit.ok, agenda: BadaMostikApp.meeting().msgs[0].text }; });
-    ok(/「report.md」\(文書・\d+ 文字\) を、参考文献に保存しました。発言の欄には入れません/.test(loaded) && kept === "" && fr.kind === "speech" && fr.ok && fr.agenda === "音声認識のアプリを、Android 向けに、13 週間で作る", "「📎 参考文献を追加」でファイルを選ぶ → 発言の欄は空のまま、参考文献に保存される。「参考文献から議題を作って会議を始める」→ 報告書から音声認識アプリが出来る", loaded + " " + JSON.stringify(fr));
+    const fr = await f.evaluate(() => { const d = BadaMostikApp.delivery(); return { kind: (d.audit.made.kind.suite || [d.audit.made.kind]).map(x => x.id).join(), ok: d.audit.ok, agenda: BadaMostikApp.meeting().msgs[0].text }; });
+    ok(/「report.md」\(文書・\d+ 文字\) を、参考文献に保存しました。発言の欄には入れません/.test(loaded) && kept === "" && fr.kind === "speech,library" && fr.ok && fr.agenda === "音声認識のアプリを、Android 向けに、13 週間で作る", "「📎 参考文献を追加」でファイルを選ぶ → 発言の欄は空のまま、参考文献に保存される。「参考文献から議題を作って会議を始める」→ 報告書から音声認識アプリが出来て、報告書の文章を探せる「資料」の画面が付く", loaded + " " + JSON.stringify(fr));
     const pdf = path.join(tmp, "paper.pdf"); fs.writeFileSync(pdf, "%PDF-1.4"); await f.setInputFiles("#reportfile", pdf); await f.waitForFunction(() => /paper\.pdf/.test(document.getElementById("log").textContent));
     ok(/「paper.pdf」を読み込めませんでした/.test(await lastLocal(f)), "中身の無い PDF は、読み込めないと知らせる", await lastLocal(f));
     const fixture = n => path.join(__dirname, "fixtures", n);
     const viaFile = async (file, shot) => { const q = await open(); await q.setInputFiles("#reportfile", file); await q.waitForSelector("#reflist li"); const loaded = await lastLocal(q) + (await q.inputValue("#compose") === "" ? "" : " [発言の欄に入った]"); await q.click("#refsgo"); await delivered(q);
-      const r = await q.evaluate(() => { const d = BadaMostikApp.delivery(), k = d.audit.made.kind; return { kind: k.id, fields: k.spec ? k.spec.fields.map(x => x.name).join() : "", feats: k.spec ? k.spec.features.join() : "", ok: d.audit.ok, kit: BadaMostikLink.verifyKit(d.files).ok, agenda: BadaMostikApp.meeting().msgs[0].text, paper: d.files["paper/paper.md"], notes: Array.from(document.querySelectorAll("#log .msg"), e => e.textContent).filter(t => /から、議題を読み取りました/.test(t)).join(""), refs: Object.keys(d.files).filter(n => /^references\//.test(n)).join() }; });
+      const r = await q.evaluate(() => { const d = BadaMostikApp.delivery(), k = d.audit.made.kind; return { kind: (k.suite || [k]).map(x => x.id).join(), fields: k.spec ? k.spec.fields.map(x => x.name).join() : "", feats: k.spec ? k.spec.features.join() : "", ok: d.audit.ok, kit: BadaMostikLink.verifyKit(d.files).ok, agenda: BadaMostikApp.meeting().msgs[0].text, paper: d.files["paper/paper.md"], notes: Array.from(document.querySelectorAll("#log .msg"), e => e.textContent).filter(t => /から、議題を読み取りました/.test(t)).join(""), refs: Object.keys(d.files).filter(n => /^references\//.test(n)).join() }; });
       r.loaded = loaded; r.made = await q.textContent("#madetitle"); if (shot && shots) await q.screenshot({ path: path.join(shots, shot), fullPage: true }); await q.close(); return r; };
     const p1 = await viaFile(fixture("chromium-speech.pdf"));
-    ok(/\(PDF・347 文字\) を、参考文献に保存しました。発言の欄には入れません/.test(p1.loaded) && !/発言の欄に入った/.test(p1.loaded) && p1.refs === "references/01-chromium-speech.pdf.txt" && /## 参考文献/.test(p1.paper) && p1.kind === "speech" && p1.ok && p1.kit && p1.agenda === "音声認識のアプリを、Android 向けに、13 週間で作る" && /✅ アプリが出来ました: 音声認識アプリ/.test(p1.made), "PDF の論文を参考文献に加える → 発言の欄には入らない。参考文献から議題を読み取って会議をし、音声認識アプリが出来る。論文に参考文献が載り、本文が同梱される", p1.loaded + " " + p1.agenda);
+    ok(/\(PDF・347 文字\) を、参考文献に保存しました。発言の欄には入れません/.test(p1.loaded) && !/発言の欄に入った/.test(p1.loaded) && p1.refs === "references/01-chromium-speech.pdf.txt" && /## 参考文献/.test(p1.paper) && p1.kind === "speech,library" && p1.ok && p1.kit && p1.agenda === "音声認識のアプリを、Android 向けに、13 週間で作る" && /✅ アプリが出来ました: 音声認識・資料アプリ/.test(p1.made), "PDF の論文を参考文献に加える → 発言の欄には入らない。参考文献から議題を読み取って会議をし、音声認識アプリが出来る。論文に参考文献が載り、本文が同梱される", p1.loaded + " " + p1.agenda);
     const p2 = await viaFile(fixture("chromium-table.pdf"), "mostik-8-pdf.png");
-    ok(p2.kind === "custom" && p2.fields === "名前,日付,体重,歩数,メモ" && /chart/.test(p2.feats) && p2.ok && p2.kit && /数式・図・表: 数式 1 個/.test(p2.notes) && /表 1 個 \(見出し: 日付、体重、歩数、メモ\)/.test(p2.notes) && /グラフがあるので、グラフの機能を付けます/.test(p2.notes) && /レポートにあった数式・図・表/.test(p2.paper), "表・グラフ・数式・画像のある PDF → 表の見出しを項目にした、グラフ付きのアプリが出来る。記録と論文に、数式・図・表が載る", p2.agenda + " " + p2.fields + " " + p2.feats);
+    ok(p2.kind === "custom,library" && p2.fields === "名前,日付,体重,歩数,メモ" && /chart/.test(p2.feats) && p2.ok && p2.kit && /数式・図・表: 数式 1 個/.test(p2.notes) && /表 1 個 \(見出し: 日付、体重、歩数、メモ\)/.test(p2.notes) && /グラフがあるので、グラフの機能を付けます/.test(p2.notes) && /レポートにあった数式・図・表/.test(p2.paper), "表・グラフ・数式・画像のある PDF → 表の見出しを項目にした、グラフ付きのアプリが出来る。記録と論文に、数式・図・表が載る", p2.agenda + " " + p2.fields + " " + p2.feats);
     const p3 = await viaFile(fixture("word-table.docx")), py = path.join(tmp, "todo.py"); fs.writeFileSync(py, RP.code); const p4 = await viaFile(py);
-    ok(/\(Word・\d+ 文字\) を、参考文献に保存しました/.test(p3.loaded) && p3.kind === "custom" && p3.fields === "名前,日付,体重,歩数,メモ" && p3.ok, "Word (.docx) の報告書を選んで発言する → 同じアプリが出来る", p3.loaded);
-    ok(/\(Python のプログラム・\d+ 文字\) を、参考文献に保存しました/.test(p4.loaded) && p4.kind === "todo" && p4.ok && /プログラムの名前・コメント・文字列に繰り返し出てくる言葉から/.test(p4.notes), "プログラムのファイル (todo.py) を選んで発言する → 名前からタスクのアプリが出来る", p4.loaded + " " + p4.agenda);
+    ok(/\(Word・\d+ 文字\) を、参考文献に保存しました/.test(p3.loaded) && p3.kind === "custom,library" && p3.fields === "名前,日付,体重,歩数,メモ" && p3.ok, "Word (.docx) の報告書を選んで発言する → 同じアプリが出来る", p3.loaded);
+    ok(/\(Python のプログラム・\d+ 文字\) を、参考文献に保存しました/.test(p4.loaded) && p4.kind === "todo,library" && p4.ok && /プログラムの名前・コメント・文字列に繰り返し出てくる言葉から/.test(p4.notes), "プログラムのファイル (todo.py) を選んで発言する → 名前からタスクのアプリが出来る", p4.loaded + " " + p4.agenda);
     {
       const o = await open(); await o.setInputFiles("#reportfile", [fixture("chromium-speech.pdf"), py]); await o.waitForFunction(() => document.querySelectorAll("#reflist li").length === 2);
       const head = await o.textContent("#refshead"), items = await o.locator("#reflist li span").allTextContents(), empty = await o.inputValue("#compose");
       ok(/参考文献 \(2 件\)/.test(head) && items.some(t => /📎 chromium-speech.pdf — PDF・347 文字・手がかり: 音声認識/.test(t)) && items.some(t => /📎 todo.py — Python のプログラム/.test(t)) && empty === "", "ファイルを 2 つ選ぶと、参考文献の一覧に並ぶ (発言の欄は空のまま)", head + " " + items.join(" / "));
       await o.reload(); await o.waitForSelector("#reflist li"); const again = await o.locator("#reflist li").count();
       await send(o, "家計簿アプリを 2か月で作りたい"); await delivered(o);
-      const r = await o.evaluate(() => { const d = BadaMostikApp.delivery(), c = JSON.parse(d.files["audit/certificate.json"]); return { kind: d.audit.made.kind.id, agenda: BadaMostikApp.meeting().msgs[0].text, refs: c.references.map(x => x.name).join(), files: Object.keys(d.files).filter(n => /^references\//.test(n)).length, paper: /## 参考文献/.test(d.files["paper/paper.md"]), kit: BadaMostikLink.verifyKit(d.files).ok, notes: Array.from(document.querySelectorAll("#log .msg"), e => e.textContent).filter(t => /を添えて、会議を始めます/.test(t)).length }; });
-      ok(again === 2 && r.kind === "ledger" && r.agenda === "家計簿アプリを 2か月で作りたい" && r.refs === "chromium-speech.pdf,todo.py" && r.files === 2 && r.paper && r.kit && r.notes === 1, "参考文献は開き直しても残る。要望を書いて発言すると、議題は書いたまま (家計簿) で、参考文献が論文と成果物に付く", JSON.stringify(r));
+      const r = await o.evaluate(() => { const d = BadaMostikApp.delivery(), c = JSON.parse(d.files["audit/certificate.json"]); return { kind: (d.audit.made.kind.suite || [d.audit.made.kind]).map(x => x.id).join(), agenda: BadaMostikApp.meeting().msgs[0].text, refs: c.references.map(x => x.name).join(), files: Object.keys(d.files).filter(n => /^references\//.test(n)).length, paper: /## 参考文献/.test(d.files["paper/paper.md"]), kit: BadaMostikLink.verifyKit(d.files).ok, notes: Array.from(document.querySelectorAll("#log .msg"), e => e.textContent).filter(t => /を添えて、会議を始めます/.test(t)).length }; });
+      ok(again === 2 && r.kind === "ledger,library" && r.agenda === "家計簿アプリを 2か月で作りたい" && r.refs === "chromium-speech.pdf,todo.py" && r.files === 2 && r.paper && r.kit && r.notes === 1, "参考文献は開き直しても残る。要望を書いて発言すると、議題は書いたまま (家計簿) で、参考文献が論文と成果物に付く", JSON.stringify(r));
       if (shots) await o.screenshot({ path: path.join(shots, "mostik-9-references.png") });
       await o.locator("#reflist li button.refdel").first().click(); const one = await o.locator("#reflist li").count(); await o.click("#refsclear");
       ok(one === 1 && await o.isHidden("#refs") && /すべて削除しました/.test(await lastLocal(o)), "参考文献を 1 件ずつ、またはすべて削除できる");
       await o.close();
+    }
+    {
+      // 型を読み取れない要望 + 参考文献 → 文献の文章を使う「資料」のアプリ。出来たアプリを開いて、探す・式を計算する
+      const v = await open(); await v.setInputFiles("#reportfile", fixture("chromium-table.pdf")); await v.waitForSelector("#reflist li");
+      await send(v, "散布図のことを調べる道具がほしい"); await delivered(v);
+      const vr = await v.evaluate(() => { const d = BadaMostikApp.delivery(), k = d.audit.made.kind; return { kind: k.id, ok: d.audit.ok, logic: d.audit.logic.ok, kit: BadaMostikLink.verifyKit(d.files).ok, html: d.files["index.html"], agenda: BadaMostikApp.meeting().msgs[0].text, note: Array.from(document.querySelectorAll("#log .msg"), e => e.textContent).filter(t => /「資料」のアプリを作ります/.test(t)).length, made: document.getElementById("madebox").textContent }; });
+      const lf = path.join(tmp, "library-refs.html"); fs.writeFileSync(lf, vr.html); const a = await open({ width: 480, height: 900 }); a.setDefaultTimeout(5000); await a.goto("file://" + lf);
+      const title = await a.title(), warn = await a.textContent("#refsonly"), focus = await a.locator("#libfocus .chip").allTextContents(); await a.click("#libfocus .chip >> nth=0"); const cnt = await a.textContent("#libcount"), hit = await a.textContent("#libhits");
+      const ftxt = await a.locator("#libformulas li .t").allTextContents(); await a.fill("#libformulas .libvar[data-var='w']", "60"); await a.fill("#libformulas .libvar[data-var='h']", "2"); const out = await a.textContent("#libformulas .libout");
+      const figs = await a.textContent("#libfigs");
+      ok(vr.kind === "library" && vr.ok && vr.logic && vr.kit && vr.agenda === "散布図のことを調べる道具がほしい" && vr.note === 1 && /参考文献 1 件の文章を、アプリの「資料」の画面に入れました/.test(vr.made) && /要望に書かれた働きそのものは、入っていません/.test(vr.made) && title === "散布図の資料アプリ" && /参考文献の中身を使う「資料」のアプリにしてあります/.test(warn),
+        "型を読み取れない要望 (散布図のことを調べる道具) + 参考文献の PDF → 汎用の記録ではなく、文献の文章を使う「散布図の資料アプリ」が出来る。要望どおりでない点を、画面とアプリに書く", title + " " + vr.kind + " " + vr.made.slice(0, 80));
+      ok(/^散布図 \([1-9]\d*\)$/.test(focus[0]) && /段落に見つかりました \(言葉の回数: 散布図 [1-9]\d* 回\)/.test(cnt) && /散布図/.test(hit) && ftxt.join() === "BMI = w ÷ h^2" && out === "= 15" && /表の見出し: \[1\] 日付、体重、歩数、メモ/.test(figs),
+        "出来たアプリを開く: 要望の言葉 (散布図) で文献を探せる。文献の式 BMI = w ÷ h^2 に w = 60、h = 2 を入れると 15。表の見出しが載る", focus.join() + " " + cnt + " " + out);
+      if (shots) await a.screenshot({ path: path.join(shots, "mostik-10-library.png"), fullPage: true });
+      await a.close(); await v.close();
     }
     {
       // 長い PDF (300 ページ・80 万文字あまり) と、実際の 37 ページの日本語の文書 (Type3 の書体)
@@ -387,7 +405,7 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
       for (let pg = 1; pg <= N; pg++) { let t = "BT /F1 10 Tf 72 780 Td 12 TL (" + (pg === 1 ? "A long study of speech. We propose to develop a speech recognition app for Android." : "Page " + pg + " continues the discussion.") + ") Tj "; for (let ln = 1; ln <= 38; ln++) t += "T* (Line " + ln + " of page " + pg + " holds ordinary words that fill the width of a page.) Tj "; objs.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents " + (5 + 2 * (pg - 1)) + " 0 R >>", st(t + "ET")); }
       const long = path.join(tmp, "long-paper.pdf"); fs.writeFileSync(long, Buffer.from("%PDF-1.4\n" + objs.map((b, i) => (i + 1) + " 0 obj\n" + b + "\nendobj\n").join("") + "trailer\n<< /Root 1 0 R >>\n%%EOF\n", "latin1"));
       const p5 = await viaFile(long);
-      ok(/\(PDF・8\d{5} 文字\) を、参考文献に保存しました/.test(p5.loaded) && !/開き直すと消えます/.test(p5.loaded) && p5.kind === "speech" && p5.ok && p5.kit && p5.refs === "references/01-long-paper.pdf.txt", "300 ページ (80 万文字あまり) の PDF を参考文献に加える → 最後まで読んで保存し、音声認識アプリが出来る", p5.loaded.slice(0, 120) + " " + p5.agenda);
+      ok(/\(PDF・8\d{5} 文字\) を、参考文献に保存しました/.test(p5.loaded) && !/開き直すと消えます/.test(p5.loaded) && p5.kind === "speech,library" && p5.ok && p5.kit && p5.refs === "references/01-long-paper.pdf.txt", "300 ページ (80 万文字あまり) の PDF を参考文献に加える → 最後まで読んで保存し、音声認識アプリが出来る", p5.loaded.slice(0, 120) + " " + p5.agenda);
       const real = path.join(__dirname, "..", "..", "bada_claude", "sources", "contact_blueprint.pdf"), h = await open(); await h.setInputFiles("#reportfile", real); await h.waitForSelector("#reflist li", { timeout: 60000 });
       const rl = await lastLocal(h), rt = await h.evaluate(() => JSON.parse(localStorage.getItem("badamostik:references"))[0].text);
       ok(/\(PDF・16\d{4} 文字\) を、参考文献に保存しました/.test(rl) && /異次元への輸送機 3 次元設計図書/.test(rt) && /量子プログラミング言語 Bada/.test(rt), "実際の文書 (37 ページ・日本語・Type3 の書体の PDF) を参考文献に加える → 16 万文字あまりを読んで保存する", rl.slice(0, 100));
