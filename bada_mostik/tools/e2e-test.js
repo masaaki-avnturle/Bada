@@ -339,6 +339,37 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
     await q.close();
   }
 
+  console.log("レポート・論文を投稿すると、読み取った議題で会議をして、アプリを作る");
+  {
+    const RP = require("./reports.js"), q = await open();
+    await send(q, RP.two); await delivered(q);
+    const r = await q.evaluate(() => { const d = BadaMostikApp.delivery(), c = JSON.parse(d.files["audit/certificate.json"]); return { kind: d.audit.made.kind.id, parts: (d.audit.made.kind.suite || []).map(x => x.id).join(), ok: d.audit.ok, kit: BadaMostikLink.verifyKit(d.files).ok, agenda: BadaMostikApp.meeting().msgs[0].text, n: BadaMostikApp.meeting().msgs.length, rep: c.report && c.report.title, paper: /## もとにしたレポート/.test(d.files["paper/paper.md"]), has: !!d.files["report/report.txt"], compose: document.getElementById("compose").value }; });
+    const notes = await q.evaluate(() => Array.from(document.querySelectorAll("#log .msg"), e => e.textContent).filter(t => /レポートを読みました/.test(t)).join(""));
+    ok(r.kind === "suite" && r.parts === "riemann,speech" && r.ok && r.kit && r.agenda === "リーマンと音声認識のアプリを、Web 向けに作る" && r.n > 5 && r.rep === "素数の分布と零点の数値的検証、および結果の音声による読み上げ入力" && r.paper && r.has && r.compose === "", "論文 (LaTeX) を貼って「発言する」→ 議題を読み取って会議が進み、要望の 2 つをまとめたアプリが出来る。論文と証明書に、もとにしたレポートが載る", JSON.stringify(r).slice(0, 400));
+    ok(/手がかり \(アプリを作る・提案すると書かれた文/.test(notes) && /● リーマン予想解析/.test(notes) && /● 音声認識/.test(notes) && /読み取った議題: 「リーマンと音声認識のアプリを/.test(notes) && /✅ アプリが出来ました: リーマン予想解析・音声認識アプリ/.test(await q.textContent("#madetitle")), "記録に、読み取った手がかりと根拠の文、議題が出る", notes.slice(0, 300));
+    if (shots) await q.screenshot({ path: path.join(shots, "mostik-7-report.png"), fullPage: true });
+    await q.close();
+
+    const f = await open(), file = path.join(tmp, "report.md"); fs.writeFileSync(file, RP.speech);
+    await f.setInputFiles("#reportfile", file); await f.waitForFunction(() => document.getElementById("compose").value.length > 100);
+    const loaded = await lastLocal(f); await f.click("#say"); await delivered(f);
+    const fr = await f.evaluate(() => { const d = BadaMostikApp.delivery(); return { kind: d.audit.made.kind.id, ok: d.audit.ok, agenda: BadaMostikApp.meeting().msgs[0].text }; });
+    ok(/「report.md」を発言の欄に読み込みました/.test(loaded) && fr.kind === "speech" && fr.ok && fr.agenda === "音声認識のアプリを、Android 向けに、13 週間で作る", "「📄 レポート・論文を読み込む」でファイルを選んで発言する → 報告書から音声認識アプリが出来る", loaded + " " + JSON.stringify(fr));
+    const pdf = path.join(tmp, "paper.pdf"); fs.writeFileSync(pdf, "%PDF-1.4"); await f.setInputFiles("#reportfile", pdf); await f.waitForTimeout(300);
+    ok(/「paper.pdf」は読み込めません/.test(await lastLocal(f)) && /本文を写して発言の欄に貼り付けてください/.test(await lastLocal(f)), "PDF は読み込めないことを知らせる (本文を貼り付けてもらう)");
+    await f.close();
+
+    const c = await open(); await send(c, RP.custom); await delivered(c);
+    const cr = await c.evaluate(() => { const d = BadaMostikApp.delivery(), k = d.audit.made.kind; return { kind: k.id, fields: k.spec.fields.map(x => x.name).join(), ok: d.audit.ok }; });
+    ok(cr.kind === "custom" && cr.fields === "題名,著者,読んだ日,評価,感想" && cr.ok, "項目を並べた文のあるレポート → 説明のとおりに組み立てたアプリが出来る", JSON.stringify(cr));
+    await c.close();
+
+    const n = await open(); await send(n, RP.none); await n.waitForTimeout(500);
+    const nn = await lastLocal(n), started = await n.evaluate(() => BadaMostikApp.meeting().msgs.length);
+    ok(/手がかりを読み取れませんでした。会議は始めません/.test(nn) && started === 0 && (await n.inputValue("#compose")).length > 100, "手がかりの無い文章では、会議を始めずに理由を知らせる (貼った文章は消さない)", nn.slice(0, 120) + " " + started);
+    await n.close();
+  }
+
   console.log("思念波 (文字を送らない) でも同じ成果物");
   const w = await open();
   await w.check("#thought");

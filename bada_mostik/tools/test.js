@@ -252,6 +252,23 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
     const mt = hold(th.text), dd = L.deliverables(mt, null, { checkScript });
     ok(dd.audit.ok && dd.audit.made.kind.id === "suite" && dd.audit.logic.ok, "思念波で伝わった議題から、要望どおりのアプリが出来る");
   }
+  console.log("レポート・論文の投稿: 読み取った手がかりを議題にして、会議から製作まで");
+  {
+    const RP = require("./reports.js"), r1 = L.reportOf(RP.speech), r2 = L.reportOf(RP.two), r3 = L.reportOf(RP.custom), r4 = L.reportOf(RP.none), r5 = L.reportOf(RP.weather);
+    ok(r1.ok && r1.agenda === "音声認識のアプリを、Android 向けに、13 週間で作る" && r1.report.title === "高齢者の見守りにおける音声入力の活用に関する報告" && r1.report.hints.map(h => h.id).join() === "speech" && /提案する/.test(r1.report.hints[0].quotes[0]) && /→ 作るアプリ: 音声認識/.test(r1.note) && /この議題で会議を始めます/.test(r1.note),
+      "報告書 (Markdown): 「〜のアプリを開発することを提案する」の文から、音声認識・Android・3 か月を読み取って議題にする", r1.agenda);
+    ok(r2.ok && r2.report.hints.map(h => h.id).join() === "riemann,speech" && r2.report.kind.id === "suite" && r2.report.title === "素数の分布と零点の数値的検証、および結果の音声による読み上げ入力" && !/\\section|documentclass/.test(r2.note), "論文 (LaTeX): 2 つの要望 (零点の解析ツール・音声認識) を読み取って、1 つのアプリにまとめる議題にする", r2.agenda);
+    ok(r3.ok && r3.report.kind.id === "custom" && r3.report.kind.spec.fields.map(f => f.name).join() === "題名,著者,読んだ日,評価,感想" && r3.report.kind.spec.name === "読書の記録" && r3.report.kind.spec.features.includes("month") && r3.report.hints.length === 0 && /項目を並べた文から/.test(r3.note), "レポート: 項目を並べた文 (題名、著者、読んだ日、評価、感想を記録する) から、説明のとおりに組み立てる議題にする", r3.agenda);
+    ok(!r4.ok && r4.agenda === "" && /手がかりを読み取れませんでした。会議は始めません/.test(r4.note) && !r5.ok && /作れないもの: 「天気」/.test(r5.note) && /「地図」/.test(r5.note), "手がかりの無い文章や、作れないもの (天気・地図) だけのレポートでは、会議を始めず、理由を知らせる");
+    ok(L.reportOf("スマホ向けの予約アプリを\n3か月で作りたい") === null && L.reportOf("/mostik 型") === null && L.isReport(RP.none) && L.isReport("論文: 予約アプリ"), "短い議題や命令は、レポートとして読まない (200 文字以上か、先頭に「レポート:」「論文:」がある文章を読む)");
+    const d1 = L.deliverables(hold(r2.agenda), null, { checkScript }), c1 = JSON.parse(d1.files["audit/certificate.json"]), pm = d1.files["paper/paper.md"];
+    ok(d1.audit.ok && d1.audit.made.kind.id === "suite" && d1.audit.logic.ok && L.verifyKit(d1.files).ok && c1.report.title === r2.report.title && c1.report.sha256 === r2.report.sha256 && c1.report.hints.length === 2 && /## もとにしたレポート/.test(pm) && pm.includes(r2.report.sha256) && d1.files["report/report.txt"] === RP.two && c1.files["report/report.txt"].length === 64,
+      "レポートから始めた会議の成果物: 要望どおりのアプリが出来て、論文と証明書に、もとにしたレポートと手がかりが載る (本文も同梱。封印が合う)");
+    const d0 = L.deliverables(hold("タスク管理アプリを作りたい"), null, { checkScript }), t = Object.assign({}, d1.files, { "report/report.txt": RP.two + "x" });
+    ok(JSON.parse(d0.files["audit/certificate.json"]).report === null && !d0.files["report/report.txt"] && !/もとにしたレポート/.test(d0.files["paper/paper.md"]) && !L.verifyKit(t).ok && L.verifyKit(t).changed.join() === "report/report.txt", "レポートを使わない会議の成果物は変わらない。同梱したレポートを書き換えると、封印の確認で気づく");
+    const cmd = L.plugins().find(p => p.id === "mostik"), help = cmd.onCommand("レポート", {}), tryit = cmd.onCommand("レポート " + RP.speech, {});
+    ok(/発言の欄にレポートや論文の本文を貼り付けて/.test(help) && /読み取った議題: 「音声認識のアプリを/.test(tryit) && /試し読みです。会議は始めません/.test(tryit), "/mostik レポート: 使い方と、試し読み");
+  }
   console.log("要望どおりに作る: いくつかのアプリをまとめる、作れないものを知らせる");
   {
     const pk = (a, dom) => L.chooseKind({ agenda: a, domain: dom || "一般" });

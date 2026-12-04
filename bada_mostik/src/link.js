@@ -33,7 +33,7 @@
   var K = req("BadaMostik", "../../bada_meeting/src/mostik.js");
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
   var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js");
-  var VERSION = "2.5.0", BRAID = [1, 1, 1];
+  var VERSION = "2.6.0", BRAID = [1, 1, 1];
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)
   var PLATFORM_STEP = "0.35", PHASES = [["要件定義", "0.15"], ["設計", "0.15"], ["実装", "1"], ["試験", "0.25"], ["公開準備", "0.05"]];
 
@@ -195,6 +195,72 @@
     var m = K.unpack(obj, meeting);
     if (m && m.kind === "agenda" && validKinds(obj.k)) m.text = kindsAgenda(obj.k, m.text);
     return m;
+  }
+  /* レポート・論文の投稿: 文章を読んで、作るアプリの手がかりを探し、会議の議題にする。
+   * 言語モデルではない。文の意味は分からず、型の手がかりの言葉と、項目を並べた文を探すだけである */
+  var REPORTS = {};
+  function cleanReport(t) {
+    return String(t).replace(/\r/g, "").replace(/^\s*%.*$/gm, "").replace(/\\(?:title|section|subsection|subsubsection|paragraph|textbf|emph|textit|caption|author)\*?\{([^}]*)\}/g, "\n$1\n")
+      .replace(/\\(?:begin|end)\{[^}]*\}/g, "\n").replace(/\\[a-zA-Z]+\*?(?:\[[^\]]*\])?/g, " ").replace(/<[^>]+>/g, " ").replace(/^\s*#{1,6}\s*/gm, "").replace(/^\s*[-*+]\s+/gm, "").replace(/[{}$*`|>]/g, " ");
+  }
+  function isReport(text) { var t = String(text); return t.charAt(0) !== "/" && (/^\s*(レポート|論文|報告書?|report|paper)\s*[:：]/i.test(t) || t.trim().length >= 200); }
+  var WANT_A = /アプリ|ソフト|ツール|システム|プログラム/, WANT_B = /作|開発|実装|提案|構築|設計|必要|欲し|ほし|求め|目指|目的|実現/;
+  var FIELD_RE = /項目[:：は]|入力項目|記録するのは|を(記録|入力|登録|管理|保存|追加|メモ)/;
+  function readReport(raw) {
+    var src = String(raw).replace(/^\s*(レポート|論文|報告書?|report|paper)\s*[:：]/i, ""), tm = src.match(/\\title\{([^}]*)\}/), text = cleanReport(src);
+    var lines = text.split("\n").map(function (l) { return l.trim(); }).filter(Boolean), title = (tm ? tm[1] : lines[0] || "").split(/[。．]/)[0].trim().slice(0, 60);
+    var sents = text.split(/[。．\n!?！？]+/).map(function (x) { return x.replace(/\s+/g, " ").trim(); }).filter(function (x) { return x.length >= 4; });
+    var wants = sents.filter(function (x) { return WANT_A.test(x) && WANT_B.test(x); });
+    var out = { ok: false, title: title, chars: src.trim().length, sentences: sents.length, wants: wants.length, hints: [], spec: null, agenda: "", kind: null, cannot: [], how: "", sha256: E.hex(E.sha256(src)), text: src.slice(0, 200000) };
+    var tally = function (list) {
+      return Kinds.LIST.filter(function (k) { return k.keys.length; }).map(function (k) {
+        var hit = function (x) { return k.keys.some(function (w) { return x.indexOf(w) >= 0; }); }, q = list.filter(hit), first = list.findIndex(hit);
+        return { id: k.id, name: k.name, word: k.keys[0], count: q.length + (hit(title) ? 3 : 0), first: first < 0 ? 1e9 : first, quotes: q.slice(0, 2).map(function (x) { return x.length > 70 ? x.slice(0, 70) + "…" : x; }) };
+      }).filter(function (h) { return h.count > 0; });
+    };
+    var pick = tally(wants), fromWants = pick.length > 0, top;
+    var whole = !fromWants;
+    if (!fromWants) { pick = tally(sents); top = Math.max.apply(null, pick.map(function (h) { return h.count; }).concat(0)); pick = pick.filter(function (h) { return h.count >= Math.max(2, 0.4 * top); }); }
+    else { top = Math.max.apply(null, pick.map(function (h) { return h.count; })); pick = pick.filter(function (h) { return h.count >= 0.34 * top; }); }
+    pick.sort(function (a, b) { return b.count - a.count || a.first - b.first; }); pick = pick.slice(0, fromWants ? 4 : 3).sort(function (a, b) { return a.first - b.first; });
+    // 項目を並べた文 (「A、B、C を記録する」「項目: A、B」) があれば、説明のとおりに組み立てる候補にする
+    var cands = sents.filter(function (x) { return FIELD_RE.test(x) && /[、,・]/.test(x); }).slice(0, 6), i, lead = (wants[0] || title || "記録アプリ").replace(/^(そこで|また|さらに|そのため|よって|したがって|本稿では|本報告では|本論文では|私たちは|我々は)[、,]?\s*/, "").slice(0, 40);
+    for (i = 0; i < cands.length && !out.spec; i++) {
+      var nx = sents[sents.indexOf(cands[i]) + 1] || "", ag = lead.split(/の?アプリ|ツール/)[0].split("を")[0].slice(0, 14) + "アプリ。" + cands[i] + (nx.length <= 60 && /合計|平均|グラフ|月ごと|月別|期限|ランキング|順位|最大|最小|タイマー|抽選/.test(nx) ? "。" + nx : ""), kc = chooseKind({ agenda: ag, domain: "" });
+      if (kc && kc.id === "custom") out.spec = { agenda: ag, sentence: cands[i], kind: kc };
+    }
+    if (whole && out.spec) pick = [];                    // 項目を並べた文があれば、全体に散らばった言葉よりも優先する
+    if (pick.length) {
+      var base = K.agendaText(K.agendaSpec(text.slice(0, 6000))), j = base.indexOf("のアプリを");
+      out.hints = pick; out.agenda = pick.map(function (h) { return h.word; }).join("と") + (j >= 0 ? base.slice(j) : "のアプリを作る");
+      out.how = fromWants ? "アプリを作る・提案すると書かれた文 (" + wants.length + " 文) にある言葉から" : "レポート全体で繰り返し出てくる言葉から";
+    } else if (out.spec) { out.agenda = out.spec.agenda; out.how = "項目を並べた文から"; }
+    if (out.agenda) { out.kind = chooseKind({ agenda: out.agenda, domain: "" }); out.ok = !!out.kind && !out.kind.fallback; }
+    try { var I = makerInterp(); out.cannot = JSON.parse(JSON.stringify(I.call(I.global.get("cannot_of"), [text.slice(0, 20000)]))); } catch (e) { out.cannot = []; }
+    return out;
+  }
+  function reportNote(r) {
+    var L = ["レポートを読みました: 「" + r.title + "」 (" + r.chars + " 文字・" + r.sentences + " 文)"];
+    if (!r.ok) return L.concat(["⚠ このレポートから、作るアプリの手がかりを読み取れませんでした。会議は始めません。"], r.cannot.length ? ["  レポートに出てくるが、作れないもの: " + r.cannot.map(function (c) { return "「" + c.word + "」(" + c.why + ")"; }).join("、")] : [], [ "  読み取れるのは、型の手がかりの言葉 (/mostik 型 で一覧) と、項目を並べた文 (「A、B、C を記録する」「項目: A、B」) です。",
+      "  レポートに「〜のアプリを作る」「〜を記録する」のような文を足すか、作りたいアプリを短い文で議題にしてください。"]).join("\n");
+    if (r.hints.length) { L.push("手がかり (" + r.how + "):"); r.hints.forEach(function (h) { L.push("  ● " + h.name + " — " + h.count + " 点" + (h.quotes.length ? "。例: 「" + h.quotes.join("」「") + "」" : "")); }); }
+    else L.push("手がかり (" + r.how + "): 「" + r.spec.sentence + "」");
+    if (r.hints.length && r.spec) L.push("  (項目を並べた文もありました: 「" + r.spec.sentence + "」。説明のとおりに組み立てたいときは、この文を議題にしてください)");
+    L.push("読み取った議題: 「" + r.agenda + "」", "→ 作るアプリ: " + kindLabel(r.kind));
+    if (r.cannot.length) L.push("レポートに出てくるが、作れないもの: " + r.cannot.map(function (c) { return "「" + c.word + "」(" + c.why + ")"; }).join("、"));
+    L.push("この議題で会議を始めます。読み取りは言葉を探すだけで、レポートの内容を理解しているわけではありません。違っていたら、作りたいアプリを短い文で議題にしてください。");
+    return L.join("\n");
+  }
+  // 画面から: 投稿された文がレポートなら、読み取って覚えておく → {ok, agenda, note}。レポートでなければ null
+  function reportOf(text) {
+    if (!isReport(text)) return null;
+    var r = readReport(text); if (r.ok) REPORTS[r.agenda] = r;
+    return { ok: r.ok, agenda: r.agenda, note: reportNote(r), report: r };
+  }
+  function reportSection(r) {
+    var hints = r.hints.length ? r.hints.map(function (h) { return "- " + h.name + " (" + h.count + " 点)" + (h.quotes.length ? ": 「" + h.quotes.join("」「") + "」" : ""); }).join("\n") : "- 項目を並べた文: 「" + r.spec.sentence + "」";
+    return "\n## もとにしたレポート\n\nこの企画は、投稿されたレポート「" + r.title + "」(" + r.chars + " 文字、SHA-256 `" + r.sha256 + "`、本文は `report/report.txt`) から読み取った議題で、会議を開いて決めた。\n\n読み取った手がかり (" + r.how + "):\n\n" + hints +
+      "\n\n読み取った議題: 「" + r.agenda + "」\n\n読み取りは、型の手がかりの言葉と、項目を並べた文を探すだけで、レポートの内容を理解したものではない。" + (r.cannot.length ? "レポートに出てくるが作れないもの: " + r.cannot.map(function (c) { return "「" + c.word + "」(" + c.why + ")"; }).join("、") + "。" : "") + "\n";
   }
   function chooseKind(plan) {
     try { var I = makerInterp(); return kindOf(I.call(I.global.get("choose_kind"), [JSON.parse(JSON.stringify(plan))])); }
@@ -584,12 +650,15 @@
     files["audit/audit.md"] = auditMd(rep);
     files["audit/estimate.bada"] = rep.claude.src;
     if (rep.logic) files["audit/logic.bada"] = rep.logic.bada;
+    var rp = REPORTS[meeting.msgs[0].text] || null;
+    if (rp) { files["paper/paper.md"] += reportSection(rp); files["report/report.txt"] = rp.text; }
     var paperSeal = sealText(files["paper/paper.md"]), hashes = {};
     Object.keys(files).sort().forEach(function (n) { hashes[n] = E.hex(E.sha256(files[n])); });
     var cert = sealCert({ issuer: "BadaMostik " + VERSION + " (Mostik + BadaGPT + BadaClaude + 未知事前エンジン " + U.VERSION + ")", kit: d.name, agenda: rep.plan.agenda,
       app_made_by: d.source, app_kind: made && made.ok ? { id: made.kind.id, name: made.kind.name, chosen_by: kindReason(made.kind), scores: made.kind.scores, spec: made.kind.spec || null, parts: made.kind.suite || null, cannot: made.kind.cannot, fallback: made.kind.fallback } : null,
       app_logic: rep.logic ? { ok: rep.logic.ok, cases: rep.logic.cases.map(function (r) { return { id: r.id, claim: r.expr + " = " + r.exact, app: r.app, status: r.status, ok: r.ok }; }),
         laws: rep.logic.laws.map(function (r) { return { id: r.id, claim: r.claim, status: r.status, ok: r.ok }; }), behaviors: rep.logic.behaviors } : null,
+      report: rp ? { title: rp.title, chars: rp.chars, sha256: rp.sha256, how: rp.how, hints: rp.hints.map(function (h) { return { id: h.id, name: h.name, count: h.count, quotes: h.quotes }; }), agenda: rp.agenda } : null,
       verdict: rep.ok ? "consistent" : "inconsistent", checks: rep.checks.map(function (c) { return { id: c.id, title: c.title, ok: c.ok }; }),
       recomputed_in_bada: rep.claude.ok ? rep.claude.values : null, three_way_agreement: rep.agree,
       unknown_prior: rep.prior.claims.map(function (p) { return { id: p.id, claim: p.claim, status: p.status }; }),
@@ -735,6 +804,9 @@
           }), ["", "一覧に無いアプリ: 議題に機能の説明を書くと (例: 「読書記録アプリ。本の題名、著者、読んだ日、評価、感想を記録して、月ごとの冊数と平均を見たい」)、読み取った項目と部品から組み立てます。",
             "  項目の型: 文字・長い文・数・お金・日付・時刻・分類・チェック / 集計と部品: 合計・平均・最小と最大・グラフ・月ごと・分類ごと・残りの日数・順位・済みの割合・抽選・タイマー・数取り",
             "  読み取りを試すには /mostik 読む <説明>", "", "思念波 (文字を送らない) の会議では、議題の文章は送らず、型の番号 (4 つまで) と分野の番号を送ります。項目の説明 (組み立て) は伝わりません。"]).join("\n");
+          var rr = String(args || "").trim().match(/^(?:レポート|論文|report|paper)\s*([\s\S]*)$/i);
+          if (rr) return rr[1].trim() ? reportNote(readReport(rr[1])).replace("この議題で会議を始めます。", "(試し読みです。会議は始めません。発言の欄にレポートを貼って「発言する」を押すと、会議が始まります)") :
+            "レポートや論文から作る: 発言の欄にレポートや論文の本文を貼り付けて (または「📄 レポート・論文を読み込む」でファイルを選んで)「発言する」を押すと、作るアプリの手がかりを読み取って議題にし、会議から製作まで進めます。\n  200 文字以上の文章か、先頭に「レポート:」「論文:」と書いた文章を、レポートとして読みます。\n  試し読み: /mostik レポート <本文>";
           var rd = String(args || "").trim().match(/^(?:読む|よむ|read)\s*([\s\S]*)$/i);
           if (rd) {
             if (!rd[1].trim()) return "/mostik 読む <アプリの説明> — 説明文から、どんな項目と機能を読み取るかを表示します (会議を始める前に試せます)。\n  例: /mostik 読む 読書記録アプリ。本の題名、著者、読んだ日、評価、感想を記録して、月ごとの冊数と平均を見たい";
@@ -758,7 +830,7 @@
     ];
   }
 
-  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
+  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, isReport: isReport, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
     priorClaims: priorClaims, priorJudge: priorJudge, sealText: sealText, sealCert: sealCert, claudeCheckSeal: claudeCheckSeal, crossCheck: crossCheck, summary: summary, auditMd: auditMd, deliverables: deliverables, verifyKit: verifyKit, kitNote: kitNote,
     downloads: downloads, askGpt: askGpt, askClaude: askClaude, bootClaude: bootClaude, plugins: plugins };
   if (typeof module !== "undefined" && module.exports) module.exports = global.BadaMostikLink;
