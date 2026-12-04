@@ -9,7 +9,9 @@
  *   2. 企画       — 可能性のアイデア: 仕組みの案をいくつか出し、端末の中だけで出来る形にする
  *   3. エンジニア — 具現化するテクニック: 案ごとに、データの持ち方・計算の方法・画面の作り方
  *   4. プランナー — まとめ: 全員のアイデアから、作るものを 1 つの仕様にする (作れない部分も書く)
- *   5. エンジニア — 製作: 仕様からアプリ本体を作る。機械的な検査 (mostik.js の verifyApp) に通らなければ、1 回だけ直す
+ *   (3 のあと) 未知事前エンジン — 判定役: 発言の中の命題 (和の公式・整除・多項式の恒等式) を、作る前に 証明 / 反証 / 不明 に分ける
+ *   5. エンジニア — 製作: 仕様からアプリ本体を作る。検査 (mostik.js の verifyApp と、隔離した枠での試運転) に通るまで 3 回まで直し、
+ *      それでも通らなければ中心の働きだけの縮小版を作る。それも駄目なら、同梱のエンジンが作るアプリになる (アプリは必ず出来る)
  *
  * 呼び出し方: このアプリは単一の HTML で、ビルド工程も依存パッケージも持たないので、SDK ではなく fetch で
  * Claude の Messages API (https://api.anthropic.com/v1/messages) を直接呼ぶ (bada_meeting の genai.js と同じ)。
@@ -18,7 +20,7 @@
  */
 (function (global) {
   "use strict";
-  var DEFAULT_MODEL = "claude-opus-5-5", API = "https://api.anthropic.com/v1/messages", REF_MAX = 60000;
+  var DEFAULT_MODEL = "claude-opus-5-5", API = "https://api.anthropic.com/v1/messages", REF_MAX = 60000, REPAIRS = 3;
 
   // ストリーミングの応答 (SSE) を読む。feed(文字) を何度か呼び、done() で {text, stop, error} を得る
   function sseReader() {
@@ -45,7 +47,9 @@
       // 安全上の理由で断られたとき、サーバー側で代わりのモデルに回す
       if (/^claude-(opus-5|sonnet-5-5|fable-5-[12])/.test(model)) { headers["anthropic-beta"] = "server-side-fallback-2026-07-01"; body.fallbacks = "default"; }
       if (o.stream) body.stream = true;
-      var res = await fetchFn(API, { method: "POST", headers: headers, body: JSON.stringify(body) }), j;
+      // 混雑や一時的な障害 (429・5xx) は、間を置いて 2 回までやり直す
+      var res, j, wait = o.wait || function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+      for (var n = 0; ; n++) { res = await fetchFn(API, { method: "POST", headers: headers, body: JSON.stringify(body) }); if (res.ok || n >= 2 || !(res.status === 429 || res.status >= 500)) break; await wait(n ? 8000 : 2000); }
       if (!res.ok) { j = await res.json().catch(function () { return null; }); return { ok: false, error: "Claude API " + res.status + (j && j.error && j.error.message ? ": " + j.error.message : "") }; }
       if (o.stream) {
         var rd = sseReader(), r;
@@ -76,10 +80,10 @@
       ask: "要望を満たす仕組みのアイデアを 3〜5 個、提案してください。アイデアごとに、(a) 何が出来るか、(b) どういう仕組みで動くか、(c) 端末の中だけで出来るか、を書いてください。参考文献があれば、その内容 (式・手順・データの項目) をどう使うかも書いてください。最後に、いちばん勧める組み合わせを 1 つ挙げてください。" },
     { id: "craft", role: "engineer", name: "エンジニア", label: "具現化するテクニック",
       system: "あなたはエンジニアです。企画のアイデアを、実際に動くものにする技術を示す役です。",
-      ask: "企画のアイデアを具現化する方法を書いてください。アイデアごとに、(a) データの持ち方、(b) 計算や処理の方法 (式や手順を具体的に)、(c) 画面と操作、(d) むずかしい点と、その避け方。ブラウザーの中だけで使える機能 (Canvas、Web Audio、localStorage、ファイルの読み込みなど) で作れる形にしてください。実現できないアイデアは、できないと言ってください。" },
+      ask: "企画のアイデアを具現化する方法を書いてください。アイデアごとに、(a) データの持ち方、(b) 計算や処理の方法 (式や手順を具体的に)、(c) 画面と操作、(d) むずかしい点と、その避け方。ブラウザーの中だけで使える機能 (Canvas、Web Audio、localStorage、ファイルの読み込みなど) で作れる形にしてください。実現できないアイデアは、できないと言ってください。\n最後に、計算に使う式のうち、次のどれかの形で書けるものを、「命題: 」で始まる行として 1 行ずつ書いてください (会議の判定役の未知事前エンジンが、作る前に、証明か反証かを厳密に判定します。この形で書けない式は、書かなくて構いません)。\n  命題: sum(k=1..n, 2k-1) = n^2      (和の公式。一変数の多項式)\n  命題: 6 | n^3 - n                  (整数 n で常に割り切れる)\n  命題: (x+1)^2 = x^2 + 2x + 1       (一変数の多項式の恒等式)" },
     { id: "spec", role: "planner", name: "プランナー", label: "まとめ (作るもの)",
       system: "あなたはプランナーです。全員のアイデアを 1 つの仕様にまとめる役です。",
-      ask: "ここまでの全員の発言から、作るアプリの仕様を 1 つにまとめてください。次の見出しで書いてください。\n■ アプリの名前\n■ 画面と操作 (箇条書き)\n■ 働き (計算や処理を、エンジニアの方法のとおりに)\n■ データ (保存するもの)\n■ 要望のうち、作らないもの・作れないもの (理由つき。無ければ「なし」)" }
+      ask: "ここまでの全員の発言から、作るアプリの仕様を 1 つにまとめてください。未知事前エンジンが反証した式は使わず、正しい式に直してください。次の見出しで書いてください。\n■ アプリの名前\n■ 画面と操作 (箇条書き)\n■ 働き (計算や処理を、エンジニアの方法のとおりに)\n■ データ (保存するもの)\n■ 要望のうち、作らないもの・作れないもの (理由つき。無ければ「なし」)" }
   ];
   var BUILD_SYSTEM = "あなたはエンジニアです。会議でまとまった仕様から、自己完結の HTML アプリを 1 つ作ります。" +
     "条件: (1) <!doctype html> で始まり </html> で終わる 1 つの HTML 文書だけを返す。説明文やコードの囲み (```) は書かない。 (2) 外部の資源 (CDN・画像・フォント・スクリプト) を読み込まず、通信もしない。" +
@@ -103,33 +107,85 @@
    *   o.say(名前, 見出し, 本文) 発言を画面に出す  o.verify(html) → {ok, problems}  o.fetch
    * → {ok, app: {html, source} | null, turns: [{id, role, name, label, text}], report: [..], model, error} */
   async function run(o) {
-    var p = o.provider || {}, model = p.model || DEFAULT_MODEL, say = o.say || function () { }, out = { ok: false, app: null, turns: [], report: [], model: model, error: "" };
+    var p = o.provider || {}, model = p.model || DEFAULT_MODEL, say = o.say || function () { }, out = { ok: false, app: null, turns: [], report: [], claims: [], reduced: false, model: model, error: "" };
     if (!p.key) { out.error = "Claude の API キーがありません"; return out; }
     var base = "【利用者の要望】\n" + String(o.request || "").trim() + "\n\n" + planBlock(o.plan) + refBlock(o.refs);
     var talk = function () { return out.turns.length ? "\n\n【ここまでの発言】\n" + out.turns.map(function (t) { return "■ " + t.name + " (" + t.label + ")\n" + t.text; }).join("\n\n") : ""; };
     for (var i = 0; i < STEPS.length; i++) {
-      var s = STEPS[i], a = await ask(p, COMMON + s.system, base + talk() + "\n\n【あなたへの依頼】\n" + s.ask, { fetch: o.fetch, maxTokens: 6000, effort: "medium" });
+      var s = STEPS[i], a = await ask(p, COMMON + s.system, base + talk() + "\n\n【あなたへの依頼】\n" + s.ask, { fetch: o.fetch, wait: o.wait, maxTokens: 6000, effort: "medium" });
       if (!a.ok) { out.error = s.name + " (" + s.label + ") の発言を得られませんでした: " + a.error; out.report.push("× " + s.name + ": " + a.error); return out; }
       var turn = { id: s.id, role: s.role, name: s.name, label: s.label, text: a.text.trim() + (a.truncated ? "\n(発言が長く、途中で切れました)" : "") };
       out.turns.push(turn); out.report.push("○ " + s.name + " — " + s.label); say(s.name + " (Claude)", s.label, turn.text);
+      if (s.id === "craft" && o.judge) {                     // 判定役: 企画とエンジニアが書いた命題を、作る前に判定する
+        var js = o.judge(out.turns.map(function (t) { return t.text; }).join("\n")) || [], JA = { proved: "証明", disproved: "反証", unknown: "不明" };
+        var jt = js.length ? js.map(function (c) { return "- " + (JA[c.status] || c.status) + ": " + c.claim + (c.by && c.by !== "未知事前エンジン" ? " [" + c.by + "]" : "") + (c.method ? " — " + c.method : "") + (c.corrected ? " (正しくは " + c.corrected + ")" : c.counter ? " (反例 " + c.counter + ")" : ""); }).join("\n") +
+          (js.some(function (c) { return c.status === "disproved"; }) ? "\n反証した式は、仕様に入れないでください。" : "")
+          : "判定できる形 (和の公式・整除・一変数の多項式の恒等式) の命題は、発言にありませんでした。式の正しさは、判定していません。";
+        out.claims = js; out.turns.push({ id: "judge", role: "prior", name: "未知事前エンジン", label: "式の判定 (作る前)", text: jt });
+        out.report.push("○ 未知事前エンジン — 式の判定: 証明 " + js.filter(function (c) { return c.status === "proved"; }).length + "・反証 " + js.filter(function (c) { return c.status === "disproved"; }).length + "・不明 " + js.filter(function (c) { return c.status === "unknown"; }).length);
+        say("未知事前エンジン", "式の判定 (作る前)", jt);
+      }
     }
-    // 製作: 全員の発言とまとめた仕様から、エンジニア役がアプリ本体を作る
+    // 製作: 全員の発言とまとめた仕様から、エンジニア役がアプリ本体を作る。
+    // 検査 (形の検査 + 試運転) に通るまで、見つかった問題を伝えて直す (REPAIRS 回まで)。それでも通らなければ、中心の働きだけの縮小版を作る
+    var opts = { fetch: o.fetch, wait: o.wait, maxTokens: 64000, effort: "high", stream: true };
+    var check = async function (r) {
+      if (!r.ok) return { html: "", fatal: true, problems: [r.error] };
+      var h = extractHtml(r.text); if (!h) return { html: "", cut: r.truncated, problems: ["HTML 文書が見つからない" + (r.truncated ? " (応答が長すぎて途中で切れた)" : "")] };
+      var v = o.verify ? await o.verify(h) : { ok: true, problems: [] }; return { html: h, ok: v.ok, problems: v.problems || [] };
+    };
+    var attempt = async function (label, ask0, repairs) {
+      var c = await check(await ask(p, BUILD_SYSTEM, ask0, opts));
+      out.report.push((c.ok ? "○ " : "× ") + "エンジニア — " + label + ": " + (c.ok ? "検査に合格" : c.problems.join(" / ")));
+      for (var k = 1; !c.ok && !c.fatal && c.html && k <= repairs; k++) {
+        say("エンジニア (Claude)", "手直し " + k, "検査で見つかった点を直しています: " + c.problems.join(" / "));
+        c = await check(await ask(p, BUILD_SYSTEM, ask0 + "\n\n【前回のアプリ本体】\n" + c.html + "\n\n【検査で見つかった問題】\n- " + c.problems.join("\n- ") + "\n\nこの問題をすべて直した、完全な HTML 文書を返してください。", opts));
+        out.report.push((c.ok ? "○ " : "× ") + "エンジニア — " + label + "の手直し " + k + ": " + (c.ok ? "検査に合格" : c.problems.join(" / ")));
+      }
+      return c;
+    };
     var buildAsk = base + talk() + "\n\n【あなたへの依頼】\nプランナーがまとめた仕様のとおりに、アプリ本体を作ってください。全員のアイデアのうち、仕様に入ったものを、実際に動く形で実装してください。";
     say("エンジニア (Claude)", "製作", "全員のアイデアをもとに、アプリ本体を作っています…");
-    var b = await ask(p, BUILD_SYSTEM, buildAsk, { fetch: o.fetch, maxTokens: 64000, effort: "high", stream: true });
-    var html = b.ok ? extractHtml(b.text) : "", v = html ? (o.verify ? o.verify(html) : { ok: true, problems: [] }) : { ok: false, problems: [b.ok ? "HTML 文書が見つからない" + (b.truncated ? " (応答が途中で切れた)" : "") : b.error] };
-    out.report.push((v.ok ? "○ " : "× ") + "エンジニア — 製作: " + (v.ok ? "検査に合格" : v.problems.join(" / ")));
-    if (!v.ok && b.ok && html) {                             // 検査で見つかった点を伝えて、1 回だけ直してもらう
-      say("エンジニア (Claude)", "手直し", "検査で見つかった点を直しています: " + v.problems.join(" / "));
-      var f = await ask(p, BUILD_SYSTEM, buildAsk + "\n\n【前回のアプリ本体】\n" + html + "\n\n【機械的な検査で見つかった問題】\n- " + v.problems.join("\n- ") + "\n\nこの問題をすべて直した、完全な HTML 文書を返してください。", { fetch: o.fetch, maxTokens: 64000, effort: "high", stream: true });
-      var h2 = f.ok ? extractHtml(f.text) : "", v2 = h2 ? o.verify(h2) : { ok: false, problems: [f.ok ? "HTML 文書が見つからない" : f.error] };
-      out.report.push((v2.ok ? "○ " : "× ") + "エンジニア — 手直し: " + (v2.ok ? "検査に合格" : v2.problems.join(" / ")));
-      if (v2.ok) { html = h2; v = v2; }
+    var c = await attempt("製作", buildAsk, REPAIRS), reduced = false;
+    if (!c.ok && !c.fatal) {                                 // 縮小版: 中心の働きだけを、短く確実に
+      reduced = true; say("エンジニア (Claude)", "縮小版", "仕様のとおりのアプリは検査に通りませんでした (" + c.problems.join(" / ") + ")。中心の働きだけの縮小版を作ります。");
+      c = await attempt("縮小版", buildAsk + "\n\n【縮小版の依頼】\n仕様のとおりのアプリは、検査に通りませんでした (" + c.problems.join(" / ") + ")。" +
+        "仕様のうち、要望の中心になる働きを 1〜2 個だけ選び、それだけを確実に動く形で、短く (全体で 1,500 行以内) 作ってください。省いた働きは、アプリの中に「この版では省いたもの」として書いてください。", 1);
     }
-    if (!v.ok) { out.error = "Claude のエンジニア役が作ったアプリは、検査に通りませんでした: " + v.problems.join(" / "); say("エンジニア (Claude)", "製作", out.error + " 同梱のエンジン (BadaClaude) が作るアプリに切り替えます。"); return out; }
-    out.ok = true; out.app = { html: html, source: "Claude (" + model + ") — 会議でプランナー・企画・エンジニアの役を務めてアイデアを出し合い、エンジニア役が作ったもの" };
-    say("エンジニア (Claude)", "製作", "アプリ本体が出来ました (" + html.length + " 文字)。機械的な検査 (完結した文書か・外部の資源や通信を使っていないか・機能の名前があるか・スクリプトの構文) に通りました。");
+    if (!c.ok) { out.error = "Claude のエンジニア役が作ったアプリは、検査に通りませんでした: " + c.problems.join(" / "); say("エンジニア (Claude)", "製作", out.error + " 同梱のエンジン (BadaClaude) が作るアプリに切り替えます。"); return out; }
+    out.ok = true; out.reduced = reduced; out.app = { html: c.html, source: "Claude (" + model + ") — 会議でプランナー・企画・エンジニアの役を務めてアイデアを出し合い、エンジニア役が作ったもの" + (reduced ? " (中心の働きだけの縮小版)" : "") };
+    say("エンジニア (Claude)", "製作", "アプリ本体が出来ました (" + c.html.length + " 文字" + (reduced ? "。中心の働きだけの縮小版" : "") + ")。検査 (完結した文書か・外部の資源や通信を使っていないか・機能の名前があるか・スクリプトの構文・試運転) に通りました。");
     return out;
+  }
+  /* 試運転: 作ったアプリを、隔離した枠 (sandbox の iframe。親のページにも保存領域にも触れない) で実際に開き、
+   * 読み込みから少しの間に実行時エラーが出ないか、画面に何か表示されるかを見る。ブラウザーの外 (Node) では、何もせずに通す。
+   * → Promise<{ok, problems, skipped}> */
+  function trialRun(html, ms) {
+    return new Promise(function (resolve) {
+      if (typeof document === "undefined" || !document.body) return resolve({ ok: true, problems: [], skipped: true });
+      var id = "t" + Date.now() + Math.random().toString(36).slice(2), errs = [], fr = document.createElement("iframe"), fin = false, timer;
+      // 枠の中に先に入れる小さな見張り: エラーを親に知らせる。隔離した枠では localStorage が使えないので、その場かぎりの代わりを置く
+      var probe = "<script>(function(){var I='" + id + "';function s(m){m.badaTrial=I;try{parent.postMessage(m,'*')}catch(e){}}" +
+        "['localStorage','sessionStorage'].forEach(function(n){try{window[n].length}catch(e){var M={};try{Object.defineProperty(window,n,{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(M,k)?M[k]:null},setItem:function(k,v){M[k]=String(v)},removeItem:function(k){delete M[k]},clear:function(){M={}},key:function(i){return Object.keys(M)[i]||null},get length(){return Object.keys(M).length}}})}catch(e2){}}});" +
+        "window.addEventListener('error',function(e){s({error:String(e.message||'error')+(e.lineno?' ('+e.lineno+' 行目あたり)':'')})});" +
+        "window.addEventListener('unhandledrejection',function(e){s({error:'Promise: '+String(e.reason&&e.reason.message||e.reason)})});" +
+        "window.addEventListener('load',function(){setTimeout(function(){var b=document.body;s({done:1,text:b?(b.innerText||'').trim().length:0,controls:document.querySelectorAll('button,input,select,textarea,canvas,svg,a').length})}," + (ms || 700) + ")})})();<\/script>";
+      var t = String(html), m = /<!doctype html[^>]*>/i.exec(t), at = m ? m.index + m[0].length : 0;
+      function end(extra) {
+        if (fin) return; fin = true; clearTimeout(timer); window.removeEventListener("message", on); if (fr.parentNode) fr.parentNode.removeChild(fr);
+        var pr = errs.slice(0, 5).map(function (e) { return "試運転で実行時エラー: " + e; }).concat(extra || []); resolve({ ok: !pr.length, problems: pr });
+      }
+      function on(e) {
+        var d = e.data; if (!d || d.badaTrial !== id || e.source !== fr.contentWindow) return;
+        if (d.error) { if (errs.indexOf(d.error) < 0) errs.push(d.error); }
+        else if (d.done) end(!d.text && !d.controls ? ["試運転で、画面に何も表示されない"] : []);
+      }
+      window.addEventListener("message", on);
+      timer = setTimeout(function () { end(errs.length ? [] : ["試運転が終わらない (読み込みの途中で止まっている)"]); }, (ms || 700) + 6000);
+      fr.setAttribute("sandbox", "allow-scripts"); fr.setAttribute("aria-hidden", "true"); fr.id = "trialframe";
+      fr.style.cssText = "position:fixed;left:-9999px;top:0;width:420px;height:720px;border:0;visibility:hidden";
+      fr.srcdoc = t.slice(0, at) + probe + t.slice(at); document.body.appendChild(fr);
+    });
   }
   // 会議の記録 (成果物に同梱する)
   function minutes(c, request) {
@@ -137,7 +193,7 @@
       "\n\n## 製作の経過\n\n" + c.report.map(function (r) { return "- " + r; }).join("\n") + "\n\n" + (c.ok ? "アプリ本体は、この会議のエンジニア役 (Claude) が作りました。" : "アプリ本体は、同梱のエンジン (BadaClaude) が作りました (" + c.error + ")。") + "\n";
   }
 
-  var api = { run: run, ask: ask, sseReader: sseReader, extractHtml: extractHtml, minutes: minutes, STEPS: STEPS, DEFAULT_MODEL: DEFAULT_MODEL, REF_MAX: REF_MAX };
+  var api = { run: run, ask: ask, trialRun: trialRun, REPAIRS: REPAIRS, sseReader: sseReader, extractHtml: extractHtml, minutes: minutes, STEPS: STEPS, DEFAULT_MODEL: DEFAULT_MODEL, REF_MAX: REF_MAX };
   global.BadaMostikCouncil = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

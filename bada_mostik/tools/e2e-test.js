@@ -436,11 +436,11 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
       if (mode === "badkey") return route.fulfill({ status: 401, headers: Object.assign({ "content-type": "application/json" }, cors), body: JSON.stringify({ type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } }) });
       if (b.stream) {
         const feats = (b.messages[0].content.match(/初版の機能 \(この名前を画面に表示する\): (.*)/) || ["", ""])[1].split("、");
-        const html = "<!doctype html>\n<html lang=\"ja\"><head><meta charset=\"utf-8\"><title>星空アプリ</title></head><body><h1>星空アプリ</h1><ul>" + feats.map(f => "<li>" + f + "</li>").join("") + "</ul><button id=\"turn\">星を回す</button><p id=\"angle\">0 度</p><p>作れないもの: 現在地の取得 (通信が要る)</p><script>var a = 0;document.getElementById('turn').onclick = function () { a = (a + 15) % 360; document.getElementById('angle').textContent = a + ' 度'; };</script></body></html>";
+        const html = "<!doctype html>\n<html lang=\"ja\"><head><meta charset=\"utf-8\"><title>星空アプリ</title></head><body><h1>星空アプリ</h1><ul>" + feats.map(f => "<li>" + f + "</li>").join("") + "</ul><button id=\"turn\">星を回す</button><p id=\"angle\">0 度</p><p>作れないもの: 現在地の取得 (通信が要る)</p><script>" + (mode === "runtime" && calls.filter(c => c.body.stream).length === 1 ? "starMap.draw();" : "") + "var a = Number(localStorage.getItem('star') || 0); localStorage.setItem('star', String(a));document.getElementById('turn').onclick = function () { a = (a + 15) % 360; document.getElementById('angle').textContent = a + ' 度'; };</script></body></html>";
         const ev = [{ type: "message_start", message: {} }].concat(html.match(/[\s\S]{1,120}/g).map(t => ({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: t } })), [{ type: "message_delta", delta: { stop_reason: "end_turn" } }, { type: "message_stop" }]);
         return route.fulfill({ status: 200, headers: Object.assign({ "content-type": "text/event-stream" }, cors), body: ev.map(e => "event: " + e.type + "\ndata: " + JSON.stringify(e) + "\n\n").join("") });
       }
-      const sy = b.system, text = /あなたは企画の担当/.test(sy) ? "企画の案: 星図を画面に描き、ボタンで時刻を進める。" : /企画のアイデアを、実際に動くものにする/.test(sy) ? "技術: 角度を 15 度ずつ回す。" : /1 つの仕様にまとめる/.test(sy) ? "■ アプリの名前\n星空アプリ\n■ 作らないもの・作れないもの\n現在地の取得 (通信が要る)" : "聞き取り: 星の動きを眺めたい。";
+      const sy = b.system, text = /あなたは企画の担当/.test(sy) ? "企画の案: 星図を画面に描き、ボタンで時刻を進める。" : /企画のアイデアを、実際に動くものにする/.test(sy) ? "技術: 角度を 15 度ずつ回す。\n命題: (x+15)^2 = x^2 + 30x + 225\n命題: sum(k=1..n, k) = n^2" : /1 つの仕様にまとめる/.test(sy) ? "■ アプリの名前\n星空アプリ\n■ 作らないもの・作れないもの\n現在地の取得 (通信が要る)" : "聞き取り: 星の動きを眺めたい。";
       return route.fulfill({ status: 200, headers: Object.assign({ "content-type": "application/json" }, cors), body: JSON.stringify({ stop_reason: "end_turn", content: [{ type: "text", text }] }) });
     }); return calls; };
     const info = pg => pg.evaluate(() => { const d = BadaMostikApp.delivery(), logs = Array.from(document.querySelectorAll("#log .msg"), e => e.textContent); return { html: d.files["index.html"], source: d.source, ok: d.audit.ok, kit: BadaMostikLink.verifyKit(d.files).ok, disc: d.files["council/discussion.md"] || "", council: d.council, paper: /## Claude との会議/.test(d.files["paper/paper.md"]), made: document.getElementById("madebox").textContent, logs, who: logs.filter(t => /\(Claude\)/.test(t)).map(t => (t.match(/(プランナー|企画|エンジニア) \(Claude\)(要望を聞く|可能性のアイデア|具現化するテクニック|まとめ \(作るもの\)|製作)/) || []).slice(1).join(":")), kind: d.audit.made && d.audit.made.ok ? d.audit.made.kind.id : "" }; });
@@ -460,6 +460,15 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
     ok(r2.logs.some(t => /Claude と会議できませんでした: .*Claude API 401: invalid x-api-key.*同梱のエンジンで続けます/.test(t)) && r2.kind === "records" && r2.ok && r2.kit && !r2.council && c2.length >= 1 && c3.length === 1 && !r3.council && r3.who.length === 0 && c4.length === 0 && r4.kind === "todo" && !r4.council,
       "キーが違うときは、理由を知らせて、同梱のエンジンで続ける。「Claude と会議する」を外すと会議はしない。キーが無ければ、どこにも送らず、これまでと同じ", [r2.kind, c2.length, c3.length, c4.length, r4.kind].join(" "));
     await p2.close(); await p3.close(); await p4.close();
+    ok(r.logs.some(t => /未知事前エンジン式の判定 \(作る前\)[\s\S]*証明: \(x\+15\)\^2 = x\^2 \+ 30x \+ 225[\s\S]*反証: sum\(k=1\.\.n, k\) = n\^2[\s\S]*正しくは 1\/2 n\^2 \+ 1\/2 n/.test(t)) && /■ 未知事前エンジン \(式の判定 \(作る前\)\)/.test(calls[3].body.messages[0].content) && /## 未知事前エンジン — 式の判定/.test(r.disc),
+      "未知事前エンジンが判定役として会議に入る: エンジニア役が書いた式を、作る前に証明・反証し (正しい式つき)、その結果がまとめに渡り、記録に残る");
+    const p5 = await open(), c5 = await mock(p5, "runtime"); await p5.evaluate(() => { document.getElementById("ai0key").value = "sk-ant-e2e"; }); await send(p5, "星の動きを眺めるプラネタリウムがほしい"); await delivered(p5); const r5 = await info(p5);
+    ok(c5.length === 6 && /試運転で実行時エラー: .*starMap is not defined/.test(c5[5].body.messages[0].content) && !/starMap/.test(r5.html) && r5.council && r5.council.ok && r5.ok && r5.kit && r5.logs.some(t => /手直し 1[\s\S]*試運転で実行時エラー/.test(t)) && !(await p5.$("#trialframe")) && calls.length === 5,
+      "試運転: 作ったアプリを隔離した枠で実際に開き、実行時エラー (構文の検査では見つからない) を拾って、エンジニア役に直させる。localStorage を使うアプリは、試運転で落ちない", (c5[5] ? c5[5].body.messages[0].content.match(/試運転[^\n]*/) || [""] : ["呼び出し " + c5.length])[0]);
+    // 試運転の枠の中で起こした (拾うはずの) エラーは、ページのエラーには数えない。それ以外は数える
+    const trialErrs = errors.filter(e => /starMap is not defined/.test(e)).length; for (let i = errors.length - 1; i >= 0; i--) if (/starMap is not defined/.test(errors[i])) errors.splice(i, 1);
+    ok(trialErrs === 1, "試運転の枠の中のエラーは 1 回だけ (直したあとのアプリでは出ない)", String(trialErrs));
+    await p5.close();
   }
   console.log("思念波 (文字を送らない) でも同じ成果物");
   const w = await open();
