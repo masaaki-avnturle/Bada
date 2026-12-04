@@ -321,6 +321,37 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
     ok(!bad.ok && /暗号やパスワード/.test(bad.note) && left === "街道.txt,todo.py" && !g3.ok && /手がかりを読み取れませんでした。会議は始めません/.test(g3.note) && keep.agenda === "便利な道具" && /書かれた要望のまま/.test(keep.note) && !g4.ok && L.refList().length === 0 && L.agendaFrom("便利な道具", "agenda") === null && JSON.parse(d0.files["audit/certificate.json"]).references === null && !/## 参考文献/.test(d0.files["paper/paper.md"]),
       "同じ名前は置き換え、削除できる。読めないファイルは加えない。手がかりが無ければ会議を始めない。参考文献が無ければ、これまでと同じ", left);
   }
+  console.log("実際の長い論文の PDF: 書体の種類・図の部品・上付き・ページ数");
+  {
+    const Pdf = require("../src/pdf.js"), raw = t => Uint8Array.from(Buffer.from(t, "latin1"));
+    const mk = objs => raw("%PDF-1.4\n" + objs.map((b, i) => (i + 1) + " 0 obj\n" + b + "\nendobj\n").join("") + "trailer\n<< /Root 1 0 R >>\n%%EOF\n");
+    const st = (t, head) => "<< " + (head || "") + "/Length " + t.length + " >>\nstream\n" + t + "\nendstream";
+    const doc = (fonts, content, extra, xo) => mk(["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << " + fonts + " >> " + (xo || "") + " >> /Contents 4 0 R >>", st(content)].concat(extra || []));
+    const helv = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
+    const cmap = "/CIDInit /ProcSet findresource begin 12 dict begin begincmap 1 begincodespacerange <0000> <ffff> endcodespacerange 1 beginbfrange <00> <02> [<91cf> <5b50> <8ad6>] endbfrange endcmap end end";
+    const a = Pdf.text(doc("/F1 5 0 R", "BT /F1 12 Tf 72 700 Td (\\000\\001\\002) Tj ET", ["<< /Type /Font /Subtype /Type3 /FirstChar 0 /LastChar 2 /Encoding << /Type /Encoding /Differences [ 0 /aj3855 /aj2244 /aj4743 ] >> /ToUnicode 6 0 R >>", st(cmap)]));
+    ok(a.text === "量子論" && a.lost === 0, "Type3 の書体 (matplotlib など): 対応表の符号の幅が 2 バイトと書かれていても、1 バイトの書体として読む", JSON.stringify(a.text));
+    const b = Pdf.text(doc("/F1 5 0 R /F2 6 0 R", "BT /F1 12 Tf 72 700 Td (\\001\\002\\003\\004 A) Tj 0 -14 Td /F2 12 Tf (\\000\\001\\021\\062) Tj ET", ["<< /Type /Font /Subtype /Type1 /BaseFont /Custom /Encoding << /Differences [ 1 /uni91CF /alpha /summation /u1F600 ] >> >>", "<< /Type /Font /Subtype /Type1 /BaseFont /ABCDEF+CMSY10 >>"]));
+    ok(b.text === "量α∑😀 A\n−·≡∈" && b.lost === 0, "対応表 (ToUnicode) の無い書体: 文字の名前 (/Differences の uni91CF・alpha・summation) と、TeX の記号の書体 (CMSY) の並びから読む", JSON.stringify(b.text));
+    const c = Pdf.text(doc("/F1 5 0 R", "BT /F1 12 Tf 72 700 Td <034B034D04650001036D> Tj ET", ["<< /Type /Font /Subtype /Type0 /BaseFont /Mincho /Encoding /Identity-H /DescendantFonts [6 0 R] >>", "<< /Type /Font /Subtype /CIDFontType0 /CIDSystemInfo << /Registry (Adobe) /Ordering (Japan1) /Supplement 6 >> >>"]));
+    ok(c.text === "あい亜 つ" && c.lost === 0, "対応表の無い日本語の書体 (Adobe-Japan1 の番号): 番号から文字にする", JSON.stringify(c.text));
+    const form = "<< /Type /XObject /Subtype /Form /BBox [0 0 595 842] /Matrix [1 0 0 1 0 0] /Resources << /Font << /G1 5 0 R >> /XObject << /Fm2 7 0 R /Fm1 6 0 R >> >> ";
+    const d = Pdf.text(doc("/F1 5 0 R", "BT /F1 12 Tf 72 760 Td (Body text) Tj ET q 1 0 0 1 0 -100 cm /Fm1 Do Q BT /F1 12 Tf 72 500 Td (After) Tj ET", [helv, st("BT /G1 9 Tf 80 700 Td (Figure label) Tj ET q /Fm2 Do Q /Fm1 Do", form.slice(3)), st("BT /G1 9 Tf 80 650 Td (Nested label) Tj ET", "/Type /XObject /Subtype /Form /BBox [0 0 1 1] ")], "/XObject << /Fm1 6 0 R >>"));
+    ok(d.ok && d.text.replace(/\s+/g, " ") === "Body text Figure label Nested label After", "図の部品 (Form XObject) の中の文字も読む。部品の中の部品も読み、自分自身を呼ぶ部品でも止まる", JSON.stringify(d.text));
+    const e = Pdf.text(doc("/F1 5 0 R", "BT /F1 10 Tf 72 700 Td (E = mc) Tj 33 3.6 Td /F1 7 Tf (2) Tj 5 -3.6 Td /F1 10 Tf ( + x) Tj 14 -1.5 Td /F1 7 Tf (i) Tj -52 -10.5 Td /F1 10 Tf (Next line) Tj ET", [helv]));
+    ok(e.text === "E = mc2 + xi\nNext line", "上付き・下付きの文字は、同じ行に続ける (行を分けない)", JSON.stringify(e.text));
+    // 300 ページの長い文書 (約 80 万文字)
+    const N = 300, objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [" + Array.from({ length: N }, (_, i) => (4 + 2 * i) + " 0 R").join(" ") + "] /Count " + N + " >>", helv];
+    for (let pg = 1; pg <= N; pg++) {
+      let t = "BT /F1 10 Tf 72 780 Td 12 TL (" + (pg === 1 ? "A long study of speech. We propose to develop a speech recognition app for Android." : "Page " + pg + " continues the discussion.") + ") Tj ";
+      for (let ln = 1; ln <= 38; ln++) t += "T* (Line " + ln + " of page " + pg + " holds ordinary words that fill the width of a page.) Tj ";
+      if (pg === N) t += "T* (LAST-PAGE-MARKER) Tj "; objs.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents " + (5 + 2 * (pg - 1)) + " 0 R >>", st(t + "ET"));
+    }
+    const big = mk(objs), t0 = Date.now(), f = L.loadReportFile("long.pdf", big), ms = Date.now() - t0, r = L.reportOf(f.text);
+    ok(f.ok && /300 ページ/.test(f.note) && f.text.length > 800000 && /LAST-PAGE-MARKER/.test(f.text) && !/先頭の/.test(f.note) && ms < 20000 && r.ok && r.report.kind.id === "speech", "300 ページ (80 万文字あまり) の PDF: 最後のページまで読み、議題 (音声認識) を読み取る", f.text.length + " 文字・" + ms + " ms・" + (r.agenda || r.note));
+    const over = L.loadReportFile("huge.txt", new TextEncoder().encode("レポート: 予約のアプリを作りたい。\n" + "あいうえお。".repeat(180000)));
+    ok(over.ok && over.text.length <= 1000000 + 20, "100 万文字を超える文書は、先頭の 100 万文字までを使う", String(over.text.length));
+  }
   console.log("要望どおりに作る: いくつかのアプリをまとめる、作れないものを知らせる");
   {
     const pk = (a, dom) => L.chooseKind({ agenda: a, domain: dom || "一般" });

@@ -170,40 +170,113 @@
     }
     return { map: map, width: width };
   }
+  /* Adobe-Japan1 の文字の番号 (CID) → 文字。対応表を持たない日本語の書体 (LaTeX の dvipdfmx など) で使う。
+   * 番号は JIS X 0208 の区点の順に並んでいるので、[番号の始まり, 終わり, 区点の通し番号] の組で持ち、文字にはブラウザーの EUC-JP の変換を使う */
+  var AJ_J = [634,664,1,667,669,34,674,692,41,694,740,61,741,748,119,749,755,135,756,770,153,771,778,175,780,789,203,790,815,220,816,841,252,842,924,282,925,1010,376,1011,1034,470,1035,1058,502,1059,1091,564,1092,1124,612,1125,4089,1410,4090,7477,4418,7555,7584,1128,7601,7607,1175,7608,7623,1191,8005,8007,8645,8092,8101,8634,8359,8421,8272,8423,8435,8336,8437,8473,8350,8474,8480,8388,8482,8488,8396,8490,8541,8404,8543,8547,8457,8549,8570,8463,8572,8578,8486,8584,8586,8498,8591,8598,8505,8600,8611,8514,8613,8621,8527,8623,8632,8537,8637,8685,8551,8687,8698,8601,8703,8714,8617], AJ_A = [2,60,33,66,92,97,232,243,33,245,290,46,296,322,97], AJ_K = [327,389,65377], ajCache = {}, eucDec = null;
+  function kuten(idx) {
+    try { eucDec = eucDec || new TextDecoder("euc-jp"); var t = eucDec.decode(Uint8Array.from([0xa1 + Math.floor(idx / 94), 0xa1 + idx % 94])); return t.length === 1 && t !== "�" ? t : ""; } catch (e) { return ""; }
+  }
+  function aj1(cid) {
+    if (ajCache[cid] !== undefined) return ajCache[cid];
+    var r = "", i;
+    if (cid === 1) r = " "; else if (cid === 633) r = "　";
+    for (i = 0; !r && i < AJ_A.length; i += 3) if (cid >= AJ_A[i] && cid <= AJ_A[i + 1]) r = String.fromCharCode(AJ_A[i + 2] + cid - AJ_A[i]);
+    for (i = 0; !r && i < AJ_K.length; i += 3) if (cid >= AJ_K[i] && cid <= AJ_K[i + 1]) r = String.fromCharCode(AJ_K[i + 2] + cid - AJ_K[i]);
+    for (i = 0; !r && i < AJ_J.length; i += 3) {
+      // 組と組のすき間は、前後のずれが同じなら、同じ並びの続きとして読む
+      var end = AJ_J[i + 1], nx = AJ_J[i + 3]; if (nx !== undefined && nx - AJ_J[i + 5] === AJ_J[i] - AJ_J[i + 2]) end = nx - 1;
+      if (cid >= AJ_J[i] && cid <= end) { r = kuten(AJ_J[i + 2] + cid - AJ_J[i]); break; }
+    }
+    return (ajCache[cid] = r);
+  }
+  /* 文字の名前 → 文字 (対応表の代わりに、名前の一覧 /Differences を持つ書体で使う) */
+  var GLYPH = {}, ACC = { acute: "́", grave: "̀", circumflex: "̂", dieresis: "̈", tilde: "̃", cedilla: "̧", caron: "̌", ring: "̊", macron: "̄", breve: "̆" };
+  ("space: ,exclam:!,quotedbl:\",numbersign:#,dollar:$,percent:%,ampersand:&,quotesingle:',quoteright:’,quoteleft:‘,parenleft:(,parenright:),asterisk:*,plus:+,comma:COMMA,hyphen:-,minus:−,period:.,slash:/,zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,colon:COLON,semicolon:;,less:<,equal:=,greater:>,question:?,at:@,bracketleft:[,backslash:\\,bracketright:],asciicircum:^,underscore:_,grave:`,braceleft:{,bar:|,braceright:},asciitilde:~," +
+   "quotedblleft:“,quotedblright:”,endash:–,emdash:—,bullet:•,ellipsis:…,dagger:†,daggerdbl:‡,section:§,paragraph:¶,copyright:©,registered:®,trademark:™,degree:°,plusminus:±,multiply:×,divide:÷,periodcentered:·,fi:fi,fl:fl,ff:ff,ffi:ffi,ffl:ffl,germandbls:ß,ae:æ,oe:œ,oslash:ø,AE:Æ,OE:Œ,Oslash:Ø,dotlessi:ı,exclamdown:¡,questiondown:¿,guillemotleft:«,guillemotright:»,nbspace: ,sterling:£,yen:¥,cent:¢,Euro:€,mu:μ,onehalf:½,onequarter:¼,threequarters:¾,onesuperior:¹,twosuperior:²,threesuperior:³," +
+   "alpha:α,beta:β,gamma:γ,delta:δ,epsilon:ε,zeta:ζ,eta:η,theta:θ,iota:ι,kappa:κ,lambda:λ,nu:ν,xi:ξ,omicron:ο,pi:π,rho:ρ,sigma:σ,tau:τ,upsilon:υ,phi:φ,chi:χ,psi:ψ,omega:ω,Alpha:Α,Beta:Β,Gamma:Γ,Delta:Δ,Epsilon:Ε,Zeta:Ζ,Eta:Η,Theta:Θ,Iota:Ι,Kappa:Κ,Lambda:Λ,Mu:Μ,Nu:Ν,Xi:Ξ,Omicron:Ο,Pi:Π,Rho:Ρ,Sigma:Σ,Tau:Τ,Upsilon:Υ,Phi:Φ,Chi:Χ,Psi:Ψ,Omega:Ω,theta1:ϑ,phi1:ϕ,omega1:ϖ,sigma1:ς," +
+   "lessequal:≤,greaterequal:≥,notequal:≠,approxequal:≈,similar:∼,congruent:≅,equivalence:≡,infinity:∞,partialdiff:∂,summation:∑,product:∏,integral:∫,radical:√,element:∈,notelement:∉,suchthat:∋,arrowright:→,arrowleft:←,arrowup:↑,arrowdown:↓,arrowboth:↔,arrowdblright:⇒,arrowdblleft:⇐,arrowdblboth:⇔,logicaland:∧,logicalor:∨,logicalnot:¬,intersection:∩,union:∪,propersubset:⊂,propersuperset:⊃,reflexsubset:⊆,reflexsuperset:⊇,gradient:∇,nabla:∇,emptyset:∅,universal:∀,existential:∃,angle:∠,perpendicular:⊥,therefore:∴,proportional:∝,asteriskmath:∗,minute:′,second:″,circleplus:⊕,circlemultiply:⊗,dotmath:⋅,fraction:⁄,angleleft:⟨,angleright:⟩,lozenge:◊,aleph:ℵ")
+    .split(",").forEach(function (kv) { var k = kv.indexOf(":"); GLYPH[kv.slice(0, k)] = kv.slice(k + 1).replace("COMMA", ",").replace("COLON", ":"); });
+  function glyphName(nm) {
+    var n = nm.split(".")[0], m;
+    if (GLYPH[n] !== undefined) return GLYPH[n];
+    if (/^[A-Za-z]$/.test(n)) return n;
+    if ((m = /^uni([0-9A-Fa-f]{4})+$/.test(n) && n.slice(3))) { var s = "", i; for (i = 0; i + 3 < m.length; i += 4) s += String.fromCharCode(parseInt(m.substr(i, 4), 16)); return s; }
+    if ((m = /^u([0-9A-Fa-f]{4,6})$/.exec(n))) { try { return String.fromCodePoint(parseInt(m[1], 16)); } catch (e) { return undefined; } }
+    if ((m = /^aj(\d+)$/.exec(n))) return aj1(+m[1]) || undefined;
+    if ((m = /^([A-Za-z])(acute|grave|circumflex|dieresis|tilde|cedilla|caron|ring|macron|breve)$/.exec(n))) return (m[1] + ACC[m[2]]).normalize("NFC");
+    return undefined;
+  }
+  /* TeX の書体 (Computer Modern) で、対応表が無いときの文字の並び */
+  var seq = function (from, chars) { var o = {}, a = Array.from(chars), i; for (i = 0; i < a.length; i++) o[from + i] = a[i]; return o; };
+  var TEX_TEXT = Object.assign(seq(0, "ΓΔΘΛΞΠΣΥΦΨΩ"), { 11: "ff", 12: "fi", 13: "fl", 14: "ffi", 15: "ffl", 16: "ı", 25: "ß", 26: "æ", 27: "œ", 28: "ø", 29: "Æ", 30: "Œ", 31: "Ø", 34: "”", 39: "’", 60: "¡", 62: "¿", 92: "“", 96: "‘", 123: "–", 124: "—" });
+  var TEX_MATH = Object.assign(seq(0, "ΓΔΘΛΞΠΣΥΦΨΩαβγδϵζηθικλμνξπρστυφχψωεϑϖϱςϕ"), { 58: ".", 59: ",", 60: "<", 61: "/", 62: ">", 64: "∂" });
+  var TEX_SYM = { 0: "−", 1: "·", 2: "×", 3: "∗", 4: "÷", 6: "±", 8: "⊕", 10: "⊗", 15: "•", 17: "≡", 18: "⊆", 19: "⊇", 20: "≤", 21: "≥", 24: "∼", 25: "≈", 26: "⊂", 27: "⊃", 28: "≪", 29: "≫", 32: "←", 33: "→", 34: "↑", 35: "↓", 36: "↔", 40: "⇐", 41: "⇒", 44: "⇔", 47: "∝", 48: "′", 49: "∞", 50: "∈", 51: "∋", 56: "∀", 57: "∃", 58: "¬", 59: "∅", 91: "∪", 92: "∩", 94: "∧", 95: "∨", 102: "{", 103: "}", 104: "⟨", 105: "⟩", 106: "|", 107: "∥", 110: "\\", 112: "√", 114: "∇", 115: "∫" };
+  var TEX_EX = { 80: "∑", 88: "∑", 81: "∏", 89: "∏", 82: "∫", 90: "∫", 112: "√", 113: "√", 114: "√", 115: "√" };
+  var WIN = { 0x80: "€", 0x85: "…", 0x91: "‘", 0x92: "’", 0x93: "“", 0x94: "”", 0x95: "•", 0x96: "–", 0x97: "—", 0x99: "™" };
+  var NONE = { kind: "none", width: 2, map: null };
   Doc.prototype.font = function (num) {
     this.fonts = this.fonts || {}; if (this.fonts[num]) return this.fonts[num];
-    var o = this.objs[num]; if (!o) return (this.fonts[num] = { kind: "none", width: 2, map: null });
-    var d = o.dict, tu = /\/ToUnicode\s+(\d+)\s+\d+\s+R/.exec(d), f = { kind: "latin", width: 1, map: null };
-    if (tu) { try { var c = parseCMap(latin(this.stream(+tu[1]))); f = { kind: "map", width: c.width, map: c.map }; } catch (e) { f = { kind: "none", width: 2, map: null }; } }
-    else if (/\/Encoding\s*\/(UniJIS-UCS2|UniJIS-UTF16|UniGB-UCS2|UniGB-UTF16|UniCNS-UCS2|UniCNS-UTF16|UniKS-UCS2|UniKS-UTF16)/.test(d)) f = { kind: "utf16", width: 2, map: null };
-    else if (/\/Encoding\s*\/(90ms|90msp|RKSJ|Ext-RKSJ)[A-Za-z-]*/.test(d)) f = { kind: "sjis", width: 0, map: null };
-    else if (/\/Subtype\s*\/Type0/.test(d)) f = { kind: "none", width: 2, map: null };
+    var o = this.objs[num]; if (!o) return (this.fonts[num] = NONE);
+    var d = o.dict, tu = /\/ToUnicode\s+(\d+)\s+\d+\s+R/.exec(d), f = null, type0 = /\/Subtype\s*\/Type0/.test(d);
+    if (tu) { try { var c = parseCMap(latin(this.stream(+tu[1]))); if (Object.keys(c.map).length) f = { kind: "map", width: type0 ? Math.max(2, c.width) : 1, map: c.map }; } catch (e) { f = null; } }
+    if (type0) {
+      // 子の書体 (DescendantFonts) の文字の集まりの名前 (Ordering)
+      var desc = this.sub(d, "DescendantFonts"), dn = refs(desc)[0], dd = desc + (dn !== undefined && this.objs[dn] ? this.objs[dn].dict : ""), japan = /\/Ordering\s*\(Japan1\)/.test(dd), enc = (/\/Encoding\s*\/([A-Za-z0-9-]+)/.exec(d) || ["", ""])[1], sub = null;
+      if (/^Uni[A-Za-z0-9]+-(UCS2|UTF16)/.test(enc)) sub = { kind: "utf16", width: 2 };
+      else if (/RKSJ/.test(enc)) sub = { kind: "sjis", width: 0 };
+      else if (/^EUC-/.test(enc)) sub = { kind: "euc", width: 0 };
+      else if (/^(H|V|78-H|78-V|Add-H|Add-V|Ext-H|Ext-V)$/.test(enc)) sub = { kind: "jis", width: 2 };
+      else if (/^Identity/.test(enc) && japan) sub = { kind: "aj1", width: 2 };
+      if (f && sub && sub.kind === "aj1") f.aj1 = true;                       // 対応表に無い番号は、Adobe-Japan1 として読む
+      f = f || (sub ? Object.assign({ map: null }, sub) : NONE);
+    } else {
+      // 1 バイトの書体: 文字の名前の一覧 (/Differences) と、TeX の書体の並び
+      var table = {}, base = (/\/BaseFont\s*\/(?:[A-Z]{6}\+)?([A-Za-z0-9-]+)/.exec(d) || ["", ""])[1], em = this.sub(d, "Encoding"), df = /\/Differences\s*\[([\s\S]*?)\]/.exec(em), code = 0, tk, re = /(\d+)|\/([^\s\/\[\]<>()]+)/g;
+      if (!tu) {
+        if (/^(CMMI|CMMIB)\d/.test(base)) table = Object.assign({}, TEX_MATH); else if (/^(CMSY|CMBSY)\d/.test(base)) table = Object.assign({}, TEX_SYM); else if (/^CMEX\d/.test(base)) table = Object.assign({}, TEX_EX);
+        else if (/^(CMR|CMBX|CMTI|CMSL|CMSS|CMCSC|CMB|CMBXTI|CMSSBX|CMSSI|CMDUNH|CMFF|CMU)\d/.test(base)) table = Object.assign({}, TEX_TEXT);
+      }
+      if (df) while ((tk = re.exec(df[1]))) { if (tk[1] !== undefined) code = +tk[1]; else { var u = glyphName(tk[2]); if (u !== undefined) table[code] = u; else if (!(code in table) && (code < 32 || code > 126)) table[code] = null; code++; } }
+      if (f) { f.simple = table; } else f = { kind: "simple", width: 1, map: table, type3: /\/Subtype\s*\/Type3/.test(d) && !df };
+    }
     return (this.fonts[num] = f);
   };
   function decodeWith(f, bytes, st) {
-    var s = "", i, c;
+    var s = "", i, c, u;
     if (!f || f.kind === "latin") { for (i = 0; i < bytes.length; i++) { c = bytes[i]; s += c === 9 || c === 10 || c === 13 ? " " : c >= 32 ? String.fromCharCode(c) : ""; } return s; }
+    if (f.kind === "simple") {
+      for (i = 0; i < bytes.length; i++) { c = bytes[i]; u = f.map[c]; if (u === null) st.lost++; else if (u !== undefined) s += u; else if (f.type3) st.lost++; else if (c >= 32 && c < 127) s += String.fromCharCode(c); else if (WIN[c]) s += WIN[c]; else if (c >= 160) s += String.fromCharCode(c); else if (c === 9 || c === 10 || c === 13) s += " "; }
+      return s;
+    }
     if (f.kind === "utf16") { for (i = 0; i + 1 < bytes.length; i += 2) s += String.fromCharCode(bytes[i] << 8 | bytes[i + 1]); return s; }
-    if (f.kind === "sjis") { try { return new TextDecoder("shift_jis").decode(Uint8Array.from(bytes)); } catch (e) { st.lost += bytes.length >> 1; return ""; } }
+    if (f.kind === "sjis" || f.kind === "euc") { try { return new TextDecoder(f.kind === "sjis" ? "shift_jis" : "euc-jp").decode(Uint8Array.from(bytes)); } catch (e) { st.lost += bytes.length >> 1; return ""; } }
+    if (f.kind === "jis") { for (i = 0; i + 1 < bytes.length; i += 2) { u = bytes[i] >= 0x21 && bytes[i] <= 0x7e && bytes[i + 1] >= 0x21 && bytes[i + 1] <= 0x7e ? kuten((bytes[i] - 0x21) * 94 + bytes[i + 1] - 0x21) : ""; if (u) s += u; else st.lost++; } return s; }
+    if (f.kind === "aj1") { for (i = 0; i + 1 < bytes.length; i += 2) { u = aj1(bytes[i] << 8 | bytes[i + 1]); if (u) s += u; else st.lost++; } return s; }
     if (f.kind === "none") { st.lost += bytes.length >> 1; return ""; }
-    for (i = 0; i + f.width <= bytes.length; i += f.width) { c = 0; for (var k = 0; k < f.width; k++) c = c << 8 | bytes[i + k]; var u = f.map[c]; if (u === undefined) st.lost++; else s += u; }
+    for (i = 0; i + f.width <= bytes.length; i += f.width) {
+      c = 0; for (var k = 0; k < f.width; k++) c = c << 8 | bytes[i + k]; u = f.map[c];
+      if (u === undefined && f.aj1) u = aj1(c) || undefined;
+      if (u === undefined && f.simple) { u = f.simple[c]; if (u === null || u === undefined) u = c >= 32 && c < 127 ? String.fromCharCode(c) : undefined; }
+      if (u === undefined) st.lost++; else s += u;
+    }
     return s;
   }
 
   /* ───────────── ページの命令から文字を取り出す ───────────── */
   var mul = function (a, b) { return [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]]; };
   Doc.prototype.pageText = function (num, st) {
-    var self = this, res = this.inherited(num, "Resources"), fd = this.sub(res, "Font"), fonts = {}, m, re = /\/([^\s\/<>\[\]()]+)\s+(\d+)\s+\d+\s+R/g;
-    while ((m = re.exec(fd))) fonts[m[1]] = +m[2];
+    var self = this, res = this.inherited(num, "Resources"), names = function (dict) { var out = {}, m, re = /\/([^\s\/<>\[\]()]+)\s+(\d+)\s+\d+\s+R/g; while ((m = re.exec(dict))) out[m[1]] = +m[2]; return out; }, fonts0 = names(this.sub(res, "Font")), xobjs0 = names(this.sub(res, "XObject"));
     var cm = /\/Contents\s*/.exec(this.objs[num].dict), ids = [];
     if (cm) { var rest = this.objs[num].dict.slice(cm.index + cm[0].length); if (rest.charAt(0) === "[") ids = refs(rest.slice(0, rest.indexOf("]") + 1)); else { var r1 = /^(\d+)\s+\d+\s+R/.exec(rest); if (r1) { var t = this.objs[+r1[1]]; ids = t && t.s < 0 && /^\s*\[/.test(t.dict) ? refs(t.dict) : [+r1[1]]; } } }
     var src = ids.map(function (id) { try { return latin(self.stream(id)); } catch (e) { st.skipped++; return ""; } }).join("\n");
-    var lines = [], cur = "", lastY = null, font = null, ctm = [1, 0, 0, 1, 0, 0], stack = [], tlm = [1, 0, 0, 1, 0, 0], ops = [], i = 0, n = src.length, moved = false, lastLen = 0, lastX = 0, lastW = 0, size = 10, wide = false;
+    var lines = [], cur = "", lastY = null, font = null, ctm = [1, 0, 0, 1, 0, 0], stack = [], tlm = [1, 0, 0, 1, 0, 0], moved = false, lineEm = 0, forms = 0, active = {}, prevY = 0, shifted = false, lead = 12, lastLen = 0, lastX = 0, lastW = 0, size = 10, wide = false;
     var flush = function () { if (cur.trim()) lines.push(cur.replace(/[ \n\r]+/g, " ").replace(/ ?\t[ \t]*/g, "\t").trim()); cur = ""; lastW = 0; };
     // 同じ行で、前の文字の終わりから大きく離れていれば、表の列の区切り (タブ) とみなす
-    var place = function () { var t = mul(tlm, ctm), y = t[5], x = t[4], em = size * Math.abs(tlm[3] || 1) * Math.abs(ctm[3] || 1); if (lastY !== null && Math.abs(y - lastY) > 2) flush(); else if (cur && lastW && x - (lastX + lastW) > Math.max(1.5 * em, 0.25 * lastW) && !/\t$/.test(cur)) cur += "\t"; lastY = y; lastX = x; lastW = 0; moved = true; };
-    var show = function (bytes) { var s = decodeWith(font, bytes, st); if (!s) return; if (moved && cur && lastLen > 1 && /[A-Za-z0-9,.;:)]$/.test(cur) && /^[A-Za-z0-9(]/.test(s)) cur += " "; moved = false; lastLen = s.length; cur += s; var em = size * Math.abs(tlm[3] || 1) * Math.abs(ctm[3] || 1), k, w = 0; for (k = 0; k < s.length; k++) w += s.charCodeAt(k) > 0x2e7f ? 1 : 0.55; lastW += w * em; };
+    var place = function () { var t = mul(tlm, ctm), y = t[5], x = t[4], em = size * Math.abs(tlm[3] || 1) * Math.abs(ctm[3] || 1); // 上付き・下付きの小さな上下 (文字の高さの半分より小さい) は、同じ行のまま
+      if (lastY === null || Math.abs(y - lastY) > Math.max(2, 0.45 * Math.max(em, lineEm))) { flush(); lastY = y; lineEm = em; shifted = false; } else { shifted = Math.abs(y - prevY) > 0.5; if (cur && lastW && x - (lastX + lastW) > Math.max(1.5 * em, 0.25 * lastW) && !/\t$/.test(cur)) cur += "\t"; if (em > lineEm) lineEm = em; } prevY = y; lastX = x; lastW = 0; moved = true; };
+    var show = function (bytes) { var s = decodeWith(font, bytes, st); if (!s) return; if (moved && !shifted && cur && lastLen > 1 && /[A-Za-z0-9,.;:)]$/.test(cur) && /^[A-Za-z0-9(]/.test(s)) cur += " "; moved = false; lastLen = s.length; cur += s; var em = size * Math.abs(tlm[3] || 1) * Math.abs(ctm[3] || 1), k, w = 0; for (k = 0; k < s.length; k++) w += s.charCodeAt(k) > 0x2e7f ? 1 : 0.55; lastW += w * em; };
     var num1 = function (k) { var v = ops[ops.length - k]; return typeof v === "number" ? v : 0; };
+    var ops = [], run = function (src, fonts, xobjs, depth) { var i = 0, n = src.length; ops = [];
     while (i < n) {
       var c = src.charAt(i);
       if (c === " " || c === "\n" || c === "\r" || c === "\t" || c === "\f" || c === "\0") { i++; continue; }
@@ -231,18 +304,29 @@
         case "Q": if (stack.length) ctm = stack.pop(); break;
         case "cm": ctm = mul([num1(6), num1(5), num1(4), num1(3), num1(2), num1(1)], ctm); break;
         case "BT": tlm = [1, 0, 0, 1, 0, 0]; break;
-        case "Tf": size = Math.abs(num1(1)) || 10; var nm = ops[ops.length - 2]; font = nm && nm.name !== undefined && fonts[nm.name] !== undefined ? self.font(fonts[nm.name]) : { kind: "none", width: 2, map: null }; break;
-        case "Td": case "TD": tlm = mul([1, 0, 0, 1, num1(2), num1(1)], tlm); place(); break;
+        case "Tf": size = Math.abs(num1(1)) || 10; var nm = ops[ops.length - 2]; font = nm && nm.name !== undefined && fonts[nm.name] !== undefined ? self.font(fonts[nm.name]) : NONE; break;
+        case "TL": lead = num1(1); break;
+        case "Td": case "TD": if (tok === "TD") lead = -num1(1); tlm = mul([1, 0, 0, 1, num1(2), num1(1)], tlm); place(); break;
         case "Tm": tlm = [num1(6), num1(5), num1(4), num1(3), num1(2), num1(1)]; place(); break;
-        case "T*": tlm = mul([1, 0, 0, 1, 0, -12], tlm); place(); break;
+        case "T*": tlm = mul([1, 0, 0, 1, 0, -(lead || 12)], tlm); place(); break;
         case "Tj": var a1 = ops[ops.length - 1]; if (a1 && a1.str) show(a1.str); break;
-        case "'": case "\"": tlm = mul([1, 0, 0, 1, 0, -12], tlm); place(); var a2 = ops[ops.length - 1]; if (a2 && a2.str) show(a2.str); break;
+        case "'": case "\"": tlm = mul([1, 0, 0, 1, 0, -(lead || 12)], tlm); place(); var a2 = ops[ops.length - 1]; if (a2 && a2.str) show(a2.str); break;
         case "TJ": var a3 = ops[ops.length - 1]; if (a3 && a3.arr) a3.arr.forEach(function (el) { if (el && el.str) show(el.str); else if (typeof el === "number" && el < -200 && cur && !/\s$/.test(cur) && font && font.width === 1) cur += " "; }); break;
         case "S": case "s": case "f": case "F": case "f*": case "B": case "B*": case "b": case "b*": st.shapes++; break;
+        // 部品 (Form XObject) の中の文字も読む: 論文に貼り込まれた図や、ページの下地など
+        case "Do": var xn = ops[ops.length - 1], xid = xn && xn.name !== undefined ? xobjs[xn.name] : undefined, xo = xid !== undefined ? self.objs[xid] : null;
+          if (xo && depth < 8 && forms < 4000 && !active[xid] && /\/Subtype\s*\/Form\b/.test(xo.dict)) {
+            forms++; var xs = ""; try { xs = latin(self.stream(xid)); } catch (e2) { st.skipped++; }
+            var mm = /\/Matrix\s*\[([^\]]*)\]/.exec(xo.dict), mv = mm ? mm[1].trim().split(/\s+/).map(Number) : null, xr = self.sub(xo.dict, "Resources"), keep = [ctm, font, size, tlm, stack];
+            if (mv && mv.length === 6 && mv.every(isFinite)) ctm = mul(mv, ctm);
+            stack = []; active[xid] = true; if (xs) run(xs, xr ? names(self.sub(xr, "Font")) : fonts, xr ? names(self.sub(xr, "XObject")) : xobjs, depth + 1);
+            active[xid] = false; ctm = keep[0]; font = keep[1]; size = keep[2]; tlm = keep[3]; stack = keep[4];
+          } break;
         case "BI": st.images++; var ei = src.indexOf("EI", i); i = ei < 0 ? n : ei + 2; break;
       }
       ops = [];
-    }
+    } };
+    run(src, fonts0, xobjs0, 0);
     flush();
     return lines;
   };

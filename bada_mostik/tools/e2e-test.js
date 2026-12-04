@@ -381,6 +381,18 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
       ok(one === 1 && await o.isHidden("#refs") && /すべて削除しました/.test(await lastLocal(o)), "参考文献を 1 件ずつ、またはすべて削除できる");
       await o.close();
     }
+    {
+      // 長い PDF (300 ページ・80 万文字あまり) と、実際の 37 ページの日本語の文書 (Type3 の書体)
+      const st = t => "<< /Length " + t.length + " >>\nstream\n" + t + "\nendstream", N = 300, objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [" + Array.from({ length: N }, (_, i) => (4 + 2 * i) + " 0 R").join(" ") + "] /Count " + N + " >>", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
+      for (let pg = 1; pg <= N; pg++) { let t = "BT /F1 10 Tf 72 780 Td 12 TL (" + (pg === 1 ? "A long study of speech. We propose to develop a speech recognition app for Android." : "Page " + pg + " continues the discussion.") + ") Tj "; for (let ln = 1; ln <= 38; ln++) t += "T* (Line " + ln + " of page " + pg + " holds ordinary words that fill the width of a page.) Tj "; objs.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents " + (5 + 2 * (pg - 1)) + " 0 R >>", st(t + "ET")); }
+      const long = path.join(tmp, "long-paper.pdf"); fs.writeFileSync(long, Buffer.from("%PDF-1.4\n" + objs.map((b, i) => (i + 1) + " 0 obj\n" + b + "\nendobj\n").join("") + "trailer\n<< /Root 1 0 R >>\n%%EOF\n", "latin1"));
+      const p5 = await viaFile(long);
+      ok(/\(PDF・8\d{5} 文字\) を、参考文献に保存しました/.test(p5.loaded) && !/開き直すと消えます/.test(p5.loaded) && p5.kind === "speech" && p5.ok && p5.kit && p5.refs === "references/01-long-paper.pdf.txt", "300 ページ (80 万文字あまり) の PDF を参考文献に加える → 最後まで読んで保存し、音声認識アプリが出来る", p5.loaded.slice(0, 120) + " " + p5.agenda);
+      const real = path.join(__dirname, "..", "..", "bada_claude", "sources", "contact_blueprint.pdf"), h = await open(); await h.setInputFiles("#reportfile", real); await h.waitForSelector("#reflist li", { timeout: 60000 });
+      const rl = await lastLocal(h), rt = await h.evaluate(() => JSON.parse(localStorage.getItem("badamostik:references"))[0].text);
+      ok(/\(PDF・16\d{4} 文字\) を、参考文献に保存しました/.test(rl) && /異次元への輸送機 3 次元設計図書/.test(rt) && /量子プログラミング言語 Bada/.test(rt), "実際の文書 (37 ページ・日本語・Type3 の書体の PDF) を参考文献に加える → 16 万文字あまりを読んで保存する", rl.slice(0, 100));
+      await h.close();
+    }
     const g = await open(); await g.setInputFiles("#reportfile", fixture("rl-enc.pdf")); await g.waitForFunction(() => /rl-enc\.pdf/.test(document.getElementById("log").textContent));
     ok(/暗号やパスワードで保護された PDF は、読み込めません/.test(await lastLocal(g)) && (await g.inputValue("#compose")) === "", "暗号で保護された PDF は、読み込めないと知らせる", await lastLocal(g));
     await g.close();
