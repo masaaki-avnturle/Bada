@@ -32,8 +32,8 @@
   var B = req("BadaEngine", "../../bada_claude/src/engine.js"), Lab = req("BadaLab", "../../bada_claude/src/lab.js");
   var K = req("BadaMostik", "../../bada_meeting/src/mostik.js");
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
-  var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js");
-  var VERSION = "2.6.0", BRAID = [1, 1, 1];
+  var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js");
+  var VERSION = "2.7.0", BRAID = [1, 1, 1];
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)
   var PLATFORM_STEP = "0.35", PHASES = [["要件定義", "0.15"], ["設計", "0.15"], ["実装", "1"], ["試験", "0.25"], ["公開準備", "0.05"]];
 
@@ -200,25 +200,94 @@
    * 言語モデルではない。文の意味は分からず、型の手がかりの言葉と、項目を並べた文を探すだけである */
   var REPORTS = {};
   function cleanReport(t) {
-    return String(t).replace(/\r/g, "").replace(/^\s*%.*$/gm, "").replace(/\\(?:title|section|subsection|subsubsection|paragraph|textbf|emph|textit|caption|author)\*?\{([^}]*)\}/g, "\n$1\n")
+    return String(t).replace(/\r/g, "").replace(/^\s*%.*$/gm, "").replace(/\\(?:documentclass|usepackage|bibliographystyle|bibliography|label|ref|cite|input|include|includegraphics)(?:\[[^\]]*\])?\{[^}]*\}/g, " ").replace(/\\(?:title|section|subsection|subsubsection|paragraph|textbf|emph|textit|caption|author)\*?\{([^}]*)\}/g, "\n$1\n")
       .replace(/\\(?:begin|end)\{[^}]*\}/g, "\n").replace(/\\[a-zA-Z]+\*?(?:\[[^\]]*\])?/g, " ").replace(/<[^>]+>/g, " ").replace(/^\s*#{1,6}\s*/gm, "").replace(/^\s*[-*+]\s+/gm, "").replace(/[{}$*`|>]/g, " ");
   }
-  function isReport(text) { var t = String(text); return t.charAt(0) !== "/" && (/^\s*(レポート|論文|報告書?|report|paper)\s*[:：]/i.test(t) || t.trim().length >= 200); }
+  var HEAD_RE = /^\s*(レポート|論文|報告書?|report|paper|プログラム|ソース|コード|program|source|code)\s*(?:[(（]([^)）\n]{0,60})[)）])?\s*[:：]/i;
+  function isReport(text) { var t = String(text); return t.charAt(0) !== "/" && (HEAD_RE.test(t) || t.trim().length >= 200); }
+  // 英語の手がかり (英語の論文と、プログラムの名前・コメント用)。語の先頭で照合する
+  var EN = { speech: ["speech", "voice", "recogni", "dictat", "microphone", "transcri"], riemann: ["riemann", "zeta", "critical line"], mostik: ["mostik", "telepath", "acoustic modem", "without text"],
+    booking: ["booking", "reserv", "appointment", "schedul", "calendar"], shop: ["shop", "cart", "checkout", "e-commerce", "ecommerce"], learn: ["quiz", "flashcard", "vocab", "lesson"],
+    health: ["weight", "health", "sleep", "bmi", "workout", "calorie"], ledger: ["expense", "budget", "ledger", "income", "bookkeep"], todo: ["todo", "to-do", "task", "kanban"], habit: ["habit", "streak"],
+    game: ["game", "puzzle"], board: ["chat", "messag", "forum", "bulletin"], calc: ["calculator", "fraction", "arithmetic"], notes: ["notebook", "memo", "diary", "journal"], table: ["inventory", "stock", "customer", "attendance"] };
+  var EN_RE = {}; Object.keys(EN).forEach(function (k) { EN_RE[k] = new RegExp("(^|[^a-z])(" + EN[k].join("|") + ")", "i"); });
+  var CODE_EXT = { py: "Python", js: "JavaScript", mjs: "JavaScript", ts: "TypeScript", jsx: "JavaScript", tsx: "TypeScript", java: "Java", kt: "Kotlin", c: "C", h: "C", cpp: "C++", cc: "C++", hpp: "C++", cs: "C#", go: "Go", rs: "Rust", rb: "Ruby", php: "PHP", swift: "Swift", m: "Objective-C", scala: "Scala",
+    sh: "シェル", bash: "シェル", ps1: "PowerShell", pl: "Perl", lua: "Lua", r: "R", sql: "SQL", dart: "Dart", bada: "Bada", hs: "Haskell", ml: "OCaml", ex: "Elixir", clj: "Clojure", lisp: "Lisp", f90: "Fortran", pas: "Pascal", vb: "Visual Basic", bas: "BASIC", asm: "アセンブリ", vue: "Vue", svelte: "Svelte", css: "CSS", xml: "XML", yaml: "YAML", yml: "YAML", toml: "TOML", ini: "INI", ipynb: "Jupyter" };
+  var TEXT_EXT = /^(txt|md|markdown|tex|htm|html|csv|tsv|json|rst|log|org|bib)$/;
+  // 読み込んだファイル (名前とバイト列) → 発言の欄に入れる文章と、記録に出す知らせ
+  function loadReportFile(name, bytes) {
+    var ext = (String(name).match(/\.([A-Za-z0-9]+)$/) || ["", ""])[1].toLowerCase(), nm = "「" + name + "」";
+    if (!(bytes instanceof Uint8Array)) bytes = new Uint8Array(bytes);
+    var isPdf = bytes.length > 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
+    if (ext === "pdf" || isPdf) {
+      var r = Pdf.text(bytes); if (!r.ok) return { ok: false, text: "", note: nm + "を読み込めませんでした: " + r.error };
+      return { ok: true, text: "レポート: 〔PDF: " + r.pages + " ページ・画像 " + r.images + " 枚・図形 " + r.shapes + " 個〕\n" + r.text.slice(0, 200000),
+        note: nm + "(PDF) から文字を取り出して、発言の欄に入れました (" + r.pages + " ページ・" + r.chars + " 文字・画像 " + r.images + " 枚・線や面の図形 " + r.shapes + " 個)。" + (r.lost ? "文字の対応表に無い文字が " + r.lost + " 個あり、取り出せませんでした。" : "") + "「発言する」を押すと、議題を読み取って会議を始めます。画像の中身 (何が描かれているか) は読み取れません。段組みや表は、読む順が入れ替わることがあります。" };
+    }
+    if (ext === "docx") {
+      var w = Pdf.docx(bytes); if (!w.ok) return { ok: false, text: "", note: nm + "を読み込めませんでした: " + w.error };
+      return { ok: true, text: "レポート: 〔Word: 画像 " + w.images + " 枚・数式 " + w.formulas + " 個〕\n" + w.text.slice(0, 200000), note: nm + "(Word) から文字を取り出して、発言の欄に入れました (" + w.chars + " 文字・画像 " + w.images + " 枚・数式 " + w.formulas + " 個)。「発言する」を押すと、議題を読み取って会議を始めます。" };
+    }
+    if (/^(doc|xls|xlsx|ppt|pptx|odt|rtf|zip|png|jpe?g|gif|webp|bmp|mp3|mp4|wav|exe|apk)$/.test(ext)) return { ok: false, text: "", note: nm + "は読み込めません。読み込めるのは、PDF・Word (.docx)・文字のファイル (.txt .md .tex .html など)・プログラムのソースファイルです。" + (/^(png|jpe?g|gif|webp|bmp)$/.test(ext) ? "画像の中身は読み取れません。" : "") };
+    var t; try { t = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch (e) { try { t = new TextDecoder("shift_jis").decode(bytes); } catch (e2) { t = new TextDecoder("utf-8").decode(bytes); } }
+    if (/\u0000/.test(t.slice(0, 4000))) return { ok: false, text: "", note: nm + "は、文字のファイルではないので読み込めません。" };
+    if (ext === "ipynb") { try { t = JSON.parse(t).cells.map(function (c) { return [].concat(c.source).join(""); }).join("\n"); } catch (e3) { } }
+    var lang = CODE_EXT[ext], code = !!lang && !TEXT_EXT.test(ext);
+    return { ok: true, text: (code ? "プログラム (" + lang + "・" + name + "): \n" : HEAD_RE.test(t) ? "" : "レポート: ") + t.slice(0, 200000), note: nm + (code ? "(" + lang + " のプログラム) " : "") + "を発言の欄に読み込みました (" + t.length + " 文字)。「発言する」を押すと、" + (code ? "名前・コメント・文字列にある言葉から" : "レポートから") + "議題を読み取って会議を始めます。" };
+  }
+  // 数式・図・グラフ・表を探す (もとの文章 src から)
+  function reportExtras(src) {
+    var x = { formulas: [], figures: [], tables: [], images: 0, shapes: 0, graph: false }, m, re, seen = {}, s2 = src;
+    var meta = /〔(?:PDF|Word): ([^〕]*)〕/.exec(src); if (meta) { x.images = +(/画像 (\d+)/.exec(meta[1]) || [0, 0])[1]; x.shapes = +(/図形 (\d+)/.exec(meta[1]) || [0, 0])[1]; x.wordMath = +(/数式 (\d+)/.exec(meta[1]) || [0, 0])[1]; }
+    var addF = function (f) { f = String(f).replace(/\s+/g, " ").trim(); if (f.length >= 3 && f.length <= 200 && !seen[f]) { seen[f] = 1; x.formulas.push(f); } };
+    [/\$\$([\s\S]{2,300}?)\$\$/g, /\\\[([\s\S]{2,300}?)\\\]/g, /\\begin\{(?:equation|align|eqnarray|gather|multline|displaymath|math)\*?\}([\s\S]{2,500}?)\\end\{(?:equation|align|eqnarray|gather|multline|displaymath|math)\*?\}/g].forEach(function (r) { s2 = s2.replace(r, function (a, f) { addF(f); return " "; }); });
+    [/\$([^$\n]{2,100})\$/g, /\\\(([^\n]{2,100}?)\\\)/g].forEach(function (r) { s2 = s2.replace(r, function (a, f) { if (/[=<>^_\\+\-*\/]/.test(f)) addF(f); return " "; }); });
+    cleanReport(s2).split("\n").forEach(function (l) { l = l.trim(); if (l.length <= 80 && /[=＝≒≈≤≥]/.test(l) && /[+\-×÷*\/^√∑∫∏]|\d\s*[=＝]|[=＝]\s*\d/.test(l) && !/[。、]$/.test(l) && !/^\s*(var|let|const|if|for|while|return|import|def|class)\b/.test(l) && !/[;{}]\s*$/.test(l)) addF(l); });
+    (s2.match(/[^\n。]{0,30}[∑∫∏√∞≠∂∇][^\n。]{0,30}/g) || []).slice(0, 20).forEach(addF);
+    re = /(図|Fig\.|Figure|Fig|グラフ|チャート)\s*([0-9０-９]+)\s*[.:：]?\s*([^\n。]{0,50})/gi; var fseen = {}, s3 = src.replace(/!\[[^\]]*\]\([^)]*\)|<img\b[^>]*>|\\includegraphics(?:\[[^\]]*\])?\{[^}]*\}/gi, " ");
+    while ((m = re.exec(s3))) { var key = m[1].toLowerCase().replace(/^fig.*/, "図") + m[2]; if (!fseen[key] || m[3].trim().length > fseen[key].length) fseen[key] = (m[1] + " " + m[2] + " " + m[3].trim()).trim(); }
+    x.figures = Object.keys(fseen).map(function (k) { return fseen[k]; });
+    re = /!\[([^\]]*)\]\([^)]*\)|<img\b[^>]*?(?:alt="([^"]*)")?[^>]*>|\\includegraphics(?:\[[^\]]*\])?\{([^}]*)\}|\\begin\{(?:tikzpicture|figure)\*?\}/gi; var nimg = 0;
+    while ((m = re.exec(src))) { nimg++; var cap = (m[1] || m[2] || "").trim(); if (cap && x.figures.length < 12) x.figures.push(cap); }
+    x.nfigures = Math.max(x.figures.length, nimg, x.images);
+    // 表: Markdown (| A | B | の次に |---|)、LaTeX (tabular の最初の行)、HTML (<th>)、Word (A | B |)
+    var okCols = function (c) { c = c.map(function (v) { return v.replace(/\\(?:textbf|hline|toprule|midrule)\b|[{}*`]/g, "").trim(); }).filter(Boolean); return c.length >= 2 && c.length <= 8 && c.every(function (v) { return v.length <= 12 && !/^[\d.,%\-]+$/.test(v); }) ? c : null; };
+    var lines = src.split("\n"), i, c;
+    for (i = 0; i + 1 < lines.length; i++) if (/\|/.test(lines[i]) && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(lines[i + 1]) && (c = okCols(lines[i].replace(/^\s*\||\|\s*$/g, "").split("|")))) x.tables.push(c);
+    re = /\\begin\{tabular[x*]?\}(?:\{[^}]*\})+\s*(?:\\(?:hline|toprule)\s*)*([^\\\n]*(?:\\textbf\{[^}]*\}[^\\\n]*)*)\\\\/g; while ((m = re.exec(src))) if ((c = okCols(m[1].split("&")))) x.tables.push(c);
+    re = /<tr[^>]*>((?:\s*<th[^>]*>[\s\S]*?<\/th>)+)\s*<\/tr>/gi; while ((m = re.exec(src))) if ((c = okCols(m[1].split(/<\/th>/i).map(function (v) { return v.replace(/<[^>]+>/g, ""); })))) x.tables.push(c);
+    if (!x.tables.length && meta) for (i = 0; i < lines.length; i++) if ((lines[i].match(/ \| /g) || []).length >= 1 && /\|\s*$/.test(lines[i]) && (c = okCols(lines[i].split("|")))) { x.tables.push(c); break; }
+    // PDF: 同じ行に離れて並んだ言葉 (タブで区切って取り出したもの) が、次の行と同じ数だけあれば、表の見出しとみなす
+    if (!x.tables.length && meta) for (i = 0; i + 1 < lines.length; i++) if (/\t/.test(lines[i]) && lines[i].split("\t").length === lines[i + 1].split("\t").length && (c = okCols(lines[i].split("\t")))) { x.tables.push(c); break; }
+    x.graph = /グラフ|チャート|推移|折れ線|棒グラフ|散布図|ヒストグラム|\b(plot|graph|chart|histogram)s?\b/i.test(x.figures.join(" ")) || /グラフ|折れ線|散布図|ヒストグラム/.test(src);
+    return x;
+  }
+  function extrasLine(x) {
+    var p = [];
+    if (x.formulas.length || x.wordMath) p.push("数式 " + Math.max(x.formulas.length, x.wordMath || 0) + " 個" + (x.formulas.length ? " (例: " + x.formulas.slice(0, 2).map(function (f) { return f.length > 40 ? f.slice(0, 40) + "…" : f; }).join(" / ") + ")" : ""));
+    if (x.nfigures) p.push("図・画像 " + x.nfigures + " 個" + (x.figures.length ? " (" + x.figures.slice(0, 2).map(function (f) { return "「" + (f.length > 30 ? f.slice(0, 30) + "…" : f) + "」"; }).join("") + ")" : ""));
+    if (x.shapes) p.push("線や面の図形 " + x.shapes + " 個");
+    if (x.tables.length) p.push("表 " + x.tables.length + " 個 (見出し: " + x.tables[0].join("、") + ")");
+    return p.join("・");
+  }
   var WANT_A = /アプリ|ソフト|ツール|システム|プログラム/, WANT_B = /作|開発|実装|提案|構築|設計|必要|欲し|ほし|求め|目指|目的|実現/;
   var FIELD_RE = /項目[:：は]|入力項目|記録するのは|を(記録|入力|登録|管理|保存|追加|メモ)/;
   function readReport(raw) {
-    var src = String(raw).replace(/^\s*(レポート|論文|報告書?|report|paper)\s*[:：]/i, ""), tm = src.match(/\\title\{([^}]*)\}/), text = cleanReport(src);
-    var lines = text.split("\n").map(function (l) { return l.trim(); }).filter(Boolean), title = (tm ? tm[1] : lines[0] || "").split(/[。．]/)[0].trim().slice(0, 60);
+    var hm = HEAD_RE.exec(String(raw)), code = !!hm && /プログラム|ソース|コード|program|source|code/i.test(hm[1]), src = String(raw).replace(HEAD_RE, ""), extras = reportExtras(src);
+    src = src.replace(/〔(?:PDF|Word): [^〕]*〕\n?/, "");
+    var tm = src.match(/\\title\{([^}]*)\}/), text = cleanReport(src.replace(/\\zeta\b/g, "ζ"));
+    if (code) text = text.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_.]/g, " ");
+    var lines = text.split("\n").map(function (l) { return l.trim(); }).filter(Boolean), title = code ? (hm[2] || "プログラム") : (tm ? tm[1] : lines[0] || "").split(/[。．]/)[0].trim().slice(0, 60);
     var sents = text.split(/[。．\n!?！？]+/).map(function (x) { return x.replace(/\s+/g, " ").trim(); }).filter(function (x) { return x.length >= 4; });
-    var wants = sents.filter(function (x) { return WANT_A.test(x) && WANT_B.test(x); });
-    var out = { ok: false, title: title, chars: src.trim().length, sentences: sents.length, wants: wants.length, hints: [], spec: null, agenda: "", kind: null, cannot: [], how: "", sha256: E.hex(E.sha256(src)), text: src.slice(0, 200000) };
+    var wants = code ? [] : sents.filter(function (x) { return WANT_A.test(x) && WANT_B.test(x) || /\b(app|application|software|tool|system|program)s?\b/i.test(x) && /\b(develop|build|propos|implement|creat|design|need|aim)/i.test(x); });
+    var out = { ok: false, title: title, chars: src.trim().length, sentences: sents.length, wants: wants.length, hints: [], spec: null, extras: extras, code: code, agenda: "", kind: null, cannot: [], how: "", sha256: E.hex(E.sha256(src)), text: src.slice(0, 200000) };
     var tally = function (list) {
       return Kinds.LIST.filter(function (k) { return k.keys.length; }).map(function (k) {
-        var hit = function (x) { return k.keys.some(function (w) { return x.indexOf(w) >= 0; }); }, q = list.filter(hit), first = list.findIndex(hit);
+        var hit = function (x) { return k.keys.some(function (w) { return x.indexOf(w) >= 0; }) || !!EN_RE[k.id] && EN_RE[k.id].test(x); }, q = list.filter(hit), first = list.findIndex(hit);
         return { id: k.id, name: k.name, word: k.keys[0], count: q.length + (hit(title) ? 3 : 0), first: first < 0 ? 1e9 : first, quotes: q.slice(0, 2).map(function (x) { return x.length > 70 ? x.slice(0, 70) + "…" : x; }) };
       }).filter(function (h) { return h.count > 0; });
     };
-    var pick = tally(wants), fromWants = pick.length > 0, top;
+    var pick = wants.length ? tally(wants) : [], fromWants = pick.length > 0, top;
     var whole = !fromWants;
     if (!fromWants) { pick = tally(sents); top = Math.max.apply(null, pick.map(function (h) { return h.count; }).concat(0)); pick = pick.filter(function (h) { return h.count >= Math.max(2, 0.4 * top); }); }
     else { top = Math.max.apply(null, pick.map(function (h) { return h.count; })); pick = pick.filter(function (h) { return h.count >= 0.34 * top; }); }
@@ -227,24 +296,32 @@
     var cands = sents.filter(function (x) { return FIELD_RE.test(x) && /[、,・]/.test(x); }).slice(0, 6), i, lead = (wants[0] || title || "記録アプリ").replace(/^(そこで|また|さらに|そのため|よって|したがって|本稿では|本報告では|本論文では|私たちは|我々は)[、,]?\s*/, "").slice(0, 40);
     for (i = 0; i < cands.length && !out.spec; i++) {
       var nx = sents[sents.indexOf(cands[i]) + 1] || "", ag = lead.split(/の?アプリ|ツール/)[0].split("を")[0].slice(0, 14) + "アプリ。" + cands[i] + (nx.length <= 60 && /合計|平均|グラフ|月ごと|月別|期限|ランキング|順位|最大|最小|タイマー|抽選/.test(nx) ? "。" + nx : ""), kc = chooseKind({ agenda: ag, domain: "" });
-      if (kc && kc.id === "custom") out.spec = { agenda: ag, sentence: cands[i], kind: kc };
+      if (kc && kc.id === "custom") out.spec = { agenda: ag + (extras.graph && !/グラフ/.test(ag) ? "。グラフも見たい" : ""), sentence: cands[i], kind: kc };
     }
-    if (whole && out.spec) pick = [];                    // 項目を並べた文があれば、全体に散らばった言葉よりも優先する
+    // 表の見出しがあれば、それを項目にする
+    if (!out.spec && extras.tables.length && !code) {
+      var tg = lead.split(/の?アプリ|ツール/)[0].split(/を|と|について|に関する|における|の関係/)[0].slice(0, 14) + "アプリ。項目: " + extras.tables[0].join("、") + (extras.graph ? "。グラフも見たい" : ""), kt = chooseKind({ agenda: tg, domain: "" });
+      if (kt && kt.id === "custom") out.spec = { agenda: tg, sentence: "表の見出し: " + extras.tables[0].join("、"), kind: kt, table: true };
+    }
+    if (whole && out.spec) pick = [];                    // 項目を並べた文や表があれば、全体に散らばった言葉よりも優先する
+    var byFormula = !pick.length && !out.spec && extras.formulas.length > 0;
+    if (byFormula) pick = [{ id: "calc", name: "電卓", word: "電卓", count: extras.formulas.length, first: 0, quotes: extras.formulas.slice(0, 2) }];
     if (pick.length) {
       var base = K.agendaText(K.agendaSpec(text.slice(0, 6000))), j = base.indexOf("のアプリを");
       out.hints = pick; out.agenda = pick.map(function (h) { return h.word; }).join("と") + (j >= 0 ? base.slice(j) : "のアプリを作る");
-      out.how = fromWants ? "アプリを作る・提案すると書かれた文 (" + wants.length + " 文) にある言葉から" : "レポート全体で繰り返し出てくる言葉から";
-    } else if (out.spec) { out.agenda = out.spec.agenda; out.how = "項目を並べた文から"; }
+      out.how = byFormula ? "数式から (ほかの手がかりが無いので、式を計算する電卓にする)" : fromWants ? "アプリを作る・提案すると書かれた文 (" + wants.length + " 文) にある言葉から" : code ? "プログラムの名前・コメント・文字列に繰り返し出てくる言葉から" : "レポート全体で繰り返し出てくる言葉から";
+    } else if (out.spec) { out.agenda = out.spec.agenda; out.how = out.spec.table ? "表の見出しから" : "項目を並べた文から"; }
     if (out.agenda) { out.kind = chooseKind({ agenda: out.agenda, domain: "" }); out.ok = !!out.kind && !out.kind.fallback; }
     try { var I = makerInterp(); out.cannot = JSON.parse(JSON.stringify(I.call(I.global.get("cannot_of"), [text.slice(0, 20000)]))); } catch (e) { out.cannot = []; }
     return out;
   }
   function reportNote(r) {
-    var L = ["レポートを読みました: 「" + r.title + "」 (" + r.chars + " 文字・" + r.sentences + " 文)"];
+    var L = [(r.code ? "プログラムを読みました: 「" : "レポートを読みました: 「") + r.title + "」 (" + r.chars + " 文字・" + r.sentences + (r.code ? " 行)" : " 文)")], ex = extrasLine(r.extras);
+    if (ex) L.push("数式・図・表: " + ex + (r.extras.graph && r.spec ? "。グラフがあるので、グラフの機能を付けます" : "") + "。図や画像の中身 (何が描かれているか) は読み取れません。");
     if (!r.ok) return L.concat(["⚠ このレポートから、作るアプリの手がかりを読み取れませんでした。会議は始めません。"], r.cannot.length ? ["  レポートに出てくるが、作れないもの: " + r.cannot.map(function (c) { return "「" + c.word + "」(" + c.why + ")"; }).join("、")] : [], [ "  読み取れるのは、型の手がかりの言葉 (/mostik 型 で一覧) と、項目を並べた文 (「A、B、C を記録する」「項目: A、B」) です。",
       "  レポートに「〜のアプリを作る」「〜を記録する」のような文を足すか、作りたいアプリを短い文で議題にしてください。"]).join("\n");
     if (r.hints.length) { L.push("手がかり (" + r.how + "):"); r.hints.forEach(function (h) { L.push("  ● " + h.name + " — " + h.count + " 点" + (h.quotes.length ? "。例: 「" + h.quotes.join("」「") + "」" : "")); }); }
-    else L.push("手がかり (" + r.how + "): 「" + r.spec.sentence + "」");
+    else L.push("手がかり (" + r.how + "): " + (r.spec.table ? r.spec.sentence : "「" + r.spec.sentence + "」"));
     if (r.hints.length && r.spec) L.push("  (項目を並べた文もありました: 「" + r.spec.sentence + "」。説明のとおりに組み立てたいときは、この文を議題にしてください)");
     L.push("読み取った議題: 「" + r.agenda + "」", "→ 作るアプリ: " + kindLabel(r.kind));
     if (r.cannot.length) L.push("レポートに出てくるが、作れないもの: " + r.cannot.map(function (c) { return "「" + c.word + "」(" + c.why + ")"; }).join("、"));
@@ -258,8 +335,8 @@
     return { ok: r.ok, agenda: r.agenda, note: reportNote(r), report: r };
   }
   function reportSection(r) {
-    var hints = r.hints.length ? r.hints.map(function (h) { return "- " + h.name + " (" + h.count + " 点)" + (h.quotes.length ? ": 「" + h.quotes.join("」「") + "」" : ""); }).join("\n") : "- 項目を並べた文: 「" + r.spec.sentence + "」";
-    return "\n## もとにしたレポート\n\nこの企画は、投稿されたレポート「" + r.title + "」(" + r.chars + " 文字、SHA-256 `" + r.sha256 + "`、本文は `report/report.txt`) から読み取った議題で、会議を開いて決めた。\n\n読み取った手がかり (" + r.how + "):\n\n" + hints +
+    var ex = extrasLine(r.extras), hints = r.hints.length ? r.hints.map(function (h) { return "- " + h.name + " (" + h.count + " 点)" + (h.quotes.length ? ": 「" + h.quotes.join("」「") + "」" : ""); }).join("\n") : "- " + (r.spec.table ? r.spec.sentence : "項目を並べた文: 「" + r.spec.sentence + "」");
+    return "\n## もとにしたレポート\n\nこの企画は、投稿されたレポート「" + r.title + "」(" + r.chars + " 文字、SHA-256 `" + r.sha256 + "`、本文は `report/report.txt`) から読み取った議題で、会議を開いて決めた。\n\n読み取った手がかり (" + r.how + "):\n\n" + hints + (ex ? "\n\nレポートにあった数式・図・表: " + ex + "。図や画像の中身は読み取っていない。" : "") +
       "\n\n読み取った議題: 「" + r.agenda + "」\n\n読み取りは、型の手がかりの言葉と、項目を並べた文を探すだけで、レポートの内容を理解したものではない。" + (r.cannot.length ? "レポートに出てくるが作れないもの: " + r.cannot.map(function (c) { return "「" + c.word + "」(" + c.why + ")"; }).join("、") + "。" : "") + "\n";
   }
   function chooseKind(plan) {
@@ -830,7 +907,7 @@
     ];
   }
 
-  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, isReport: isReport, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
+  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
     priorClaims: priorClaims, priorJudge: priorJudge, sealText: sealText, sealCert: sealCert, claudeCheckSeal: claudeCheckSeal, crossCheck: crossCheck, summary: summary, auditMd: auditMd, deliverables: deliverables, verifyKit: verifyKit, kitNote: kitNote,
     downloads: downloads, askGpt: askGpt, askClaude: askClaude, bootClaude: bootClaude, plugins: plugins };
   if (typeof module !== "undefined" && module.exports) module.exports = global.BadaMostikLink;

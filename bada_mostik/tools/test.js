@@ -269,6 +269,35 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
     const cmd = L.plugins().find(p => p.id === "mostik"), help = cmd.onCommand("レポート", {}), tryit = cmd.onCommand("レポート " + RP.speech, {});
     ok(/発言の欄にレポートや論文の本文を貼り付けて/.test(help) && /読み取った議題: 「音声認識のアプリを/.test(tryit) && /試し読みです。会議は始めません/.test(tryit), "/mostik レポート: 使い方と、試し読み");
   }
+  console.log("PDF・Word・プログラムのファイルを読み込む。数式・図・グラフ・表も手がかりにする");
+  {
+    const RP = require("./reports.js"), Pdf = require("../src/pdf.js"), zlib = require("zlib"), fx = n => new Uint8Array(fs.readFileSync(path.join(__dirname, "fixtures", n))), enc = t => new TextEncoder().encode(t);
+    const load = n => { const f = L.loadReportFile(n, fx(n)); return { f, r: f.ok ? L.reportOf(f.text) : null }; };
+    let seed = 3; const rnd = Array.from({ length: 70000 }, () => (seed = seed * 48271 % 2147483647) % 7 === 0 ? seed & 255 : 65 + seed % 5), same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+    const srcs = [Uint8Array.from(rnd), enc(RP.speech.repeat(40)), new Uint8Array(0), Uint8Array.from({ length: 3000 }, (_, i) => i * 7 & 255)];
+    ok(srcs.every(u => [0, 1, 6, 9].every(level => same(Pdf.inflate(new Uint8Array(zlib.deflateSync(Buffer.from(u), { level })), 2), u))) && same(Pdf.ascii85(enc("87cURD]i,\"Ebo80~>")), enc("Hello World!")), "圧縮を解く (Deflate: 無圧縮・固定・動的の 3 方式、ASCII85) が、zlib で圧縮したものを元に戻す");
+    const a = load("chromium-speech.pdf"), norm = t => t.replace(/[#\s]/g, "");
+    ok(a.f.ok && norm(a.f.text.split("〕")[1]) === norm(RP.speech) && /\(PDF\) から文字を取り出して/.test(a.f.note) && a.r.ok && a.r.agenda === "音声認識のアプリを、Android 向けに、13 週間で作る" && a.r.report.title === "高齢者の見守りにおける音声入力の活用に関する報告",
+      "PDF (Chromium で作ったもの): 取り出した文字が、もとの報告書と 1 文字も違わない。音声認識・Android・13 週間の議題になる", a.f.note);
+    const b = load("lo-custom.pdf"), c = load("rl-cid.pdf"), e = load("chromium-english.pdf"), x = load("rl-enc.pdf");
+    ok(b.r.ok && b.r.report.kind.id === "custom" && b.r.report.kind.spec.fields.map(f => f.name).join() === "題名,著者,読んだ日,評価,感想" && c.r.ok && c.r.agenda === "音声認識のアプリを、Android 向けに、13 週間で作る" && /Voice input reduces the burden \(see Table 1\)\./.test(c.f.text),
+      "PDF (LibreOffice で作ったもの・reportlab の日本語の CID 書体): 項目を並べた文や提案の文を読み取る", [b.r && b.r.agenda, c.r && c.r.agenda].join(" | "));
+    ok(e.r.ok && e.r.agenda === "音声認識のアプリを、Android 向けに作る" && /propose to develop a speech recognition app/.test(e.f.text), "英語の PDF: 「propose to develop a speech recognition app」から音声認識の議題になる", e.r && e.r.agenda);
+    ok(!x.f.ok && /暗号やパスワードで保護された PDF/.test(x.f.note) && !L.loadReportFile("a.pdf", enc("%PDF-1.4\n%%EOF")).ok && !Pdf.text(enc("hello")).ok && !Pdf.text(fx("chromium-speech.pdf").subarray(0, 9000)).ok && !L.loadReportFile("photo.png", enc("x")).ok && !L.loadReportFile("old.doc", enc("x")).ok,
+      "暗号で保護された PDF・中身の無い PDF・途中で切れた PDF・画像・古い Word (.doc) は、読み込めないと知らせる (落ちない)");
+    const t = load("chromium-table.pdf"), w = load("word-table.docx"), ex = t.r.report.extras, sp = t.r.report.kind.spec;
+    ok(t.r.ok && t.r.report.kind.id === "custom" && sp.fields.map(f => f.name + ":" + f.type).join() === "名前:text,日付:date,体重:number,歩数:number,メモ:memo" && sp.features.includes("chart") && ex.tables[0].join() === "日付,体重,歩数,メモ" && ex.graph && ex.formulas.join() === "BMI = w ÷ h^2" && ex.figures.length === 2 && ex.images === 1 && ex.shapes > 5 && /表の見出しから/.test(t.r.note) && /グラフがあるので、グラフの機能を付けます/.test(t.r.note) && /図や画像の中身 \(何が描かれているか\) は読み取れません/.test(t.r.note),
+      "表・グラフ・数式・画像のある PDF: 表の見出し (日付・体重・歩数・メモ) を項目にし、グラフがあるのでグラフの機能を付ける。数式 1 個・図 2 個・画像 1 枚・図形を数える", t.r.agenda + " " + JSON.stringify(ex).slice(0, 200));
+    ok(w.f.ok && /\(Word\) から文字を取り出して/.test(w.f.note) && w.r.ok && w.r.agenda === t.r.agenda && w.r.report.extras.images === 1, "Word (.docx) の同じ報告書からも、同じ議題になる", w.r && w.r.agenda);
+    const m = L.reportOf(L.loadReportFile("report.md", enc(RP.table)).text), f = L.reportOf(L.loadReportFile("paper.tex", enc(RP.formula)).text), fo = L.reportOf("レポート: 面積について\n円の面積は次の式で求める。\nS = 3.14 × r^2\nまた三角形は T = a × h ÷ 2 である。");
+    ok(m.ok && m.report.kind.id === "custom" && m.report.extras.tables[0].join() === "日付,体重,歩数,メモ" && m.report.extras.formulas.join() === "BMI = \\frac{w}{h^2}" && m.report.extras.figures.join("/") === "図 1 体重の推移のグラフ (8 週間)/歩数と体重の散布図" && f.ok && f.report.kind.id === "calc" && f.report.extras.formulas.length === 2 && f.report.title === "分数の和について" && fo.ok && fo.report.kind.id === "calc" && /数式から/.test(fo.note),
+      "Markdown の表・図・数式、LaTeX の数式を読み取る。数式しか手がかりが無ければ、式を計算する電卓にする", [m.agenda, f.agenda, fo.agenda, JSON.stringify(fo.report.extras.formulas)].join(" | "));
+    const py = L.loadReportFile("todo.py", enc(RP.code)), pr = L.reportOf(py.text), js = L.reportOf(L.loadReportFile("reserve.js", enc(RP.codeJa)).text), sj = L.loadReportFile("memo.txt", Uint8Array.from([0x97, 0x5c, 0x96, 0xf1, 0x83, 0x41, 0x83, 0x76, 0x83, 0x8a]));
+    ok(/\(Python のプログラム\)/.test(py.note) && pr.ok && pr.report.code && pr.report.kind.id === "todo" && /プログラムを読みました: 「Python・todo.py」/.test(pr.note) && /名前・コメント・文字列に繰り返し出てくる言葉から/.test(pr.note) && js.ok && js.report.kind.id === "booking" && sj.ok && /予約アプリ/.test(sj.text),
+      "プログラムのファイル: Python の名前 (TaskList・add_task) からタスク、JavaScript のコメント (予約) から予約の議題になる。Shift_JIS の文字のファイルも読める", [pr.agenda, js.agenda, sj.text].join(" | "));
+    const d = L.deliverables(hold(t.r.agenda), null, { checkScript }), pm = d.files["paper/paper.md"];
+    ok(d.audit.ok && d.audit.made.kind.id === "custom" && L.verifyKit(d.files).ok && /レポートにあった数式・図・表: 数式 1 個/.test(pm) && /表 1 個 \(見出し: 日付、体重、歩数、メモ\)/.test(pm) && /表の見出し: 日付、体重、歩数、メモ/.test(pm), "PDF から始めた会議の成果物: 表の項目のアプリが出来て、論文に、読み取った数式・図・表が載る");
+  }
   console.log("要望どおりに作る: いくつかのアプリをまとめる、作れないものを知らせる");
   {
     const pk = (a, dom) => L.chooseKind({ agenda: a, domain: dom || "一般" });

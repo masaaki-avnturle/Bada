@@ -31,4 +31,66 @@ module.exports = {
 紙のノートは、会の終わりに回収している。`,
   none: `本稿では、江戸時代の街道と宿場町の発展について述べる。東海道には 53 の宿場が置かれ、参勤交代によって人と物の往来が盛んになった。宿場町には本陣や旅籠が並び、茶屋では名物が売られた。街道の整備は、地域の経済と文化の交流に大きな役割を果たした。本稿では、当時の旅日記や絵図をもとに、宿場町のにぎわいを描き出す。街道沿いの松並木や一里塚は、旅人の目印として親しまれた。こうした遺構の一部は、今も各地に残っている。`,
   weather: `レポート: 農家向けの天気予報アプリの提案。地域の天気を地図に表示し、霜の注意を通知するアプリを作りたい。`,
+  table: `# 体重の変化と運動量の関係についての報告
+
+## 1. 方法
+被験者 20 名について、8 週間にわたって次の値を毎日測った。
+
+| 日付 | 体重 | 歩数 | メモ |
+|:--|--:|--:|:--|
+| 4/1 | 62.4 | 8200 | 晴れ |
+| 4/2 | 62.1 | 10400 | |
+
+体格の指標には BMI を用いた。
+
+$$ BMI = \\frac{w}{h^2} $$
+
+## 2. 結果
+図 1: 体重の推移のグラフ (8 週間)
+![歩数と体重の散布図](fig2.png)
+歩数が多い週ほど、体重の減りが大きかった。
+
+## 3. まとめ
+日々の値を自分で残して見返すことが、続けるための助けになる。`,
+  formula: `\\documentclass{article}
+\\begin{document}
+\\section{分数の和について}
+単位分数の和には、次の関係がある。
+\\begin{equation}
+\\frac{1}{2} + \\frac{1}{3} + \\frac{1}{6} = 1
+\\end{equation}
+また $\\frac{1}{n} - \\frac{1}{n+1} = \\frac{1}{n(n+1)}$ が成り立つ。この関係を使うと、多くの和を簡単に求められる。本稿では、こうした恒等式をいくつか整理し、それぞれの導き方を順に述べる。さらに、エジプト式の分数の表し方との関係にも触れる。
+\\end{document}`,
+  code: `# todo.py
+"""A small command line tool."""
+import json, sys
+
+class TaskList:
+    def __init__(self, path):
+        self.path = path
+        self.tasks = []
+
+    def add_task(self, title, due=None):
+        self.tasks.append({"title": title, "due": due, "done": False})
+
+    def complete_task(self, index):
+        self.tasks[index]["done"] = True
+
+    def pending_tasks(self):
+        return [t for t in self.tasks if not t["done"]]
+
+if __name__ == "__main__":
+    todo = TaskList("todo.json")
+    todo.add_task(sys.argv[1])
+`,
+  codeJa: `// 予約を受け付ける
+function addReservation(list, name, start, end) {
+  // 日時が重なる予約は受け付けない
+  for (const r of list) if (start < r.end && r.start < end) return false;
+  list.push({ name, start, end });
+  return true;
+}
+// その日の空き枠を返す
+function freeSlots(list, day) { return slots(day).filter(s => !list.some(r => overlaps(r, s))); }
+`,
 };

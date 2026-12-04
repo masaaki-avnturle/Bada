@@ -36,6 +36,7 @@ const linkLibs = [gpt("chat.js"), "window.BadaEngine = (function () {\n" + claud
   "var BADA_MOSTIK_SHELL = " + lit({ dex: fs.readFileSync(path.join(root, "shell", "android", "classes.dex")).toString("base64"), stub: fs.readFileSync(path.join(root, "shell", "windows", "stub.exe")).toString("base64"),
     signer: JSON.parse(fs.readFileSync(path.join(root, "shell", "android", "signer.json"), "utf8")) }) + ";",
   fs.readFileSync(path.join(root, "src", "packager.js"), "utf8"),
+  fs.readFileSync(path.join(root, "src", "pdf.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "link.js"), "utf8")];
 const libs = meetingLibs.concat(linkLibs).join("\n");
 if (/<\/script/i.test(libs)) throw new Error("libs must not contain </script");
@@ -46,9 +47,9 @@ const PATCHES = [
   ['var text = $("compose").value.replace(/\\s+$/, ""); if (!text.trim()) return;',
    'var text = $("compose").value.replace(/\\s+$/, ""); if (!text.trim()) return;\n    var rp = BadaMostikLink.reportOf(text); if (rp) { note("Mostik (橋)", "レポート", rp.note); if (!rp.ok) return; text = rp.agenda; kind = "agenda"; }', 1],
   ['<button class="ctl" id="agenda">新しい議題として送る <kbd>Ctrl+Shift+Enter</kbd></button>',
-   '<button class="ctl" id="agenda">新しい議題として送る <kbd>Ctrl+Shift+Enter</kbd></button>\n      <label class="ctl" id="reportpick" style="cursor:pointer">📄 レポート・論文を読み込む<input type="file" id="reportfile" accept=".txt,.md,.tex,.htm,.html,.csv,.json,.rst,text/*" style="display:none"></label>', 1],
+   '<button class="ctl" id="agenda">新しい議題として送る <kbd>Ctrl+Shift+Enter</kbd></button>\n      <label class="ctl" id="reportpick" style="cursor:pointer">📄 レポート・論文・プログラムを読み込む<input type="file" id="reportfile"  style="display:none"></label>', 1],
   ['$("agenda").onclick = function () { say("agenda"); };',
-   '$("agenda").onclick = function () { say("agenda"); };\n  $("reportfile").onchange = function () { var f = this.files && this.files[0]; this.value = ""; if (!f) return;\n    if (!/\\.(txt|md|tex|html?|csv|json|rst)$/i.test(f.name) && !/^text\\//.test(f.type)) return note("Mostik (橋)", "レポート", "「" + f.name + "」は読み込めません。読み込めるのは文字のファイル (.txt .md .tex .html) です。PDF や Word の文書は、本文を写して発言の欄に貼り付けてください。");\n    var fr = new FileReader(); fr.onload = function () { $("compose").value = "レポート: " + String(fr.result).slice(0, 200000); note("Mostik (橋)", "レポート", "「" + f.name + "」を発言の欄に読み込みました (" + String(fr.result).length + " 文字)。「発言する」を押すと、レポートから議題を読み取って会議を始めます。"); }; fr.readAsText(f); };', 1],
+   '$("agenda").onclick = function () { say("agenda"); };\n  $("reportfile").onchange = function () { var f = this.files && this.files[0]; this.value = ""; if (!f) return;\n    if (f.size > 30e6) return note("Mostik (橋)", "レポート", "「" + f.name + "」は大きすぎます (30 MB まで)。");\n    var fr = new FileReader(); fr.onload = function () { var r = BadaMostikLink.loadReportFile(f.name, new Uint8Array(fr.result)); if (r.ok) $("compose").value = r.text; note("Mostik (橋)", "レポート", r.note); }; fr.readAsArrayBuffer(f); };', 1],
   ["pack: BadaMostik.pack, unpack: function (obj) { return BadaMostik.unpack(obj, meeting); }", "pack: BadaMostikLink.wirePack, unpack: function (obj) { return BadaMostikLink.wireUnpack(obj, meeting); }", 1],
   ["var sp = BadaMostik.agendaSpec(draft.text); draft.text = BadaMostik.agendaText(sp);", "var sp = BadaMostik.agendaSpec(draft.text), th = BadaMostikLink.thoughtAgenda(draft.text, BadaMostik.agendaText(sp)); draft.text = th.text; sp = BadaMostik.agendaSpec(draft.text); if (th.kinds.length) note(\"Mostik (橋)\", \"思念波\", \"要望の文章は送らず、作るアプリの型を番号にして送ります: \" + th.kinds.map(function (n, i) { return n + \" (\" + th.names[i] + \")\"; }).join(\"・\"));", 1],
   ["<title>Bada 思念会議</title>", "<title>BadaMostik</title>", 1],
