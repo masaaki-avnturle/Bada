@@ -32,8 +32,8 @@
   var B = req("BadaEngine", "../../bada_claude/src/engine.js"), Lab = req("BadaLab", "../../bada_claude/src/lab.js");
   var K = req("BadaMostik", "../../bada_meeting/src/mostik.js");
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
-  var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js"), Council = req("BadaMostikCouncil", "./council.js");
-  var VERSION = "2.12.0", BRAID = [1, 1, 1];
+  var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js"), Council = req("BadaMostikCouncil", "./council.js"), Tech = req("BadaMostikTechniques", "./techniques.js");
+  var VERSION = "2.13.0", BRAID = [1, 1, 1];
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)
   var PLATFORM_STEP = "0.35", PHASES = [["要件定義", "0.15"], ["設計", "0.15"], ["実装", "1"], ["試験", "0.25"], ["公開準備", "0.05"]];
 
@@ -434,8 +434,15 @@
     });
     return out;
   }
+  // 会議に出す技法 (同梱の技法集から、要望の言葉に合うもの) → {matches, found, turns, block, md}
+  function techTalk(meeting) { return Tech.discuss(requestOf(meeting)); }
+  function techSection(t) {
+    return "\n## ソースコードの技法\n\n会議では、同梱の技法集 (" + Tech.LIST.length + " 個。短い JavaScript の見本つき) から、要望の言葉に合う技法を選んで出した" + (t.found ? " (合ったもの " + t.found + " 個と、基本の技法)" : " (要望の言葉に合うものは無く、基本の技法だけ)") +
+      "。見本は、会議のときにその場で実行して、付いている検算が成り立つことを確かめた。これは言葉の一致で選んだもので、言語モデルが要望を読んで考え出したものではない。全文は `council/techniques.md` にある。\n\n" +
+      t.matches.map(function (m) { return "- **" + m.name + "**: " + m.how + " (検算: " + (m.checked ? "合格" : "不合格") + ")"; }).join("\n") + "\n";
+  }
   function councilSection(c) {
-    return "\n## Claude との会議\n\n利用者の API キーで Claude (" + c.model + ") を呼び、会議の 3 つの役 (プランナー・企画・エンジニア) を順に務めさせた。要望を聞き取り (プランナー)、仕組みのアイデアを出し (企画)、具現化の方法を示し (エンジニア)、1 つの仕様にまとめた (プランナー)。" +
+    return "\n## Claude との会議\n\n利用者の API キーで Claude (" + c.model + ") を呼び、会議の 3 つの役 (プランナー・企画・エンジニア) を順に務めさせた。要望を聞き取り (プランナー)、仕組みのアイデアを出し (企画)、具現化の方法をソースコードの見本つきで示し (エンジニア)、その方法を検討して反論し (企画)、1 つの仕様にまとめた (プランナー)。" + (c.code && c.code.blocks ? "エンジニアの見本のコード " + c.code.blocks + " 個は、作る前に構文を検査した (構文エラー " + c.code.bad + " 個)。" : "") +
       (c.ok ? "アプリ本体は、この仕様から、エンジニア役の Claude が作った" + (c.reduced ? " (仕様のとおりのものは検査に通らなかったので、中心の働きだけの縮小版である)" : "") + "。検査 (完結した文書か・外部の資源や通信を使っていないか・機能の名前があるか・スクリプトの構文・隔離した枠での試運転) に通ったものである。" : "エンジニア役の Claude が作ったアプリ本体は使えなかったので (" + c.error + ")、アプリ本体は同梱のエンジン (BadaClaude) が作った。") +
       (c.claims && c.claims.length ? "会議の判定役 (予知プラグイン: " + c.claims.map(function (x) { return x.by || "未知事前エンジン"; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join("・") + ") は、発言の中の命題 " + c.claims.length + " 件を、作る前に判定した (証明 " + c.claims.filter(function (x) { return x.status === "proved"; }).length + "・反証 " + c.claims.filter(function (x) { return x.status === "disproved"; }).length + "・不明 " + c.claims.filter(function (x) { return x.status === "unknown"; }).length + ")。" : "") + "発言の全文は `council/discussion.md` にある。Claude は言語モデルであり、発言とアプリの中身の正しさは、検算の対象ではない (検算したのは、企画の数値と、ビルド一式である)。\n\n" +
       c.turns.map(function (t) { return "- **" + t.name + " — " + t.label + "**: " + t.text.replace(/\s+/g, " ").slice(0, 160) + (t.text.length > 160 ? "…" : ""); }).join("\n") + "\n";
@@ -870,6 +877,8 @@
     var refs = REFS.slice();
     if (refs.length) { files["paper/paper.md"] += referencesSection(refs); refs.forEach(function (r, i) { files[refFile(r, i)] = r.text; }); }
     var cn = opts && opts.council && opts.council.turns && opts.council.turns.length ? opts.council : null;
+    var tech = opts && opts.tech === false ? null : Tech.discuss(requestOf(meeting));          // ソースコードの技法 (同梱の技法集から)
+    if (tech) { files["council/techniques.md"] = tech.md; files["paper/paper.md"] += techSection(tech); }
     if (cn) { files["council/discussion.md"] = Council.minutes(cn, requestOf(meeting)); files["paper/paper.md"] += councilSection(cn); }
     var paperSeal = sealText(files["paper/paper.md"]), hashes = {};
     Object.keys(files).sort().forEach(function (n) { hashes[n] = E.hex(E.sha256(files[n])); });
@@ -879,7 +888,8 @@
         laws: rep.logic.laws.map(function (r) { return { id: r.id, claim: r.claim, status: r.status, ok: r.ok }; }), behaviors: rep.logic.behaviors } : null,
       references: refs.length ? refs.map(function (r, i) { return { name: r.name, kind: r.kind, chars: r.chars, sha256: r.sha256, hints: r.hints, file: refFile(r, i) }; }) : null,
       report: rp ? { title: rp.title, chars: rp.chars, sha256: rp.sha256, how: rp.how, hints: rp.hints.map(function (h) { return { id: h.id, name: h.name, count: h.count, quotes: h.quotes }; }), agenda: rp.agenda } : null,
-      council: cn ? { model: cn.model, app_made_by_council: cn.ok === true, turns: cn.turns.map(function (t) { return { role: t.role, label: t.label, chars: t.text.length }; }), log: cn.report, claims: (cn.claims || []).map(function (x) { return { claim: x.claim, status: x.status, by: x.by || "" }; }), reduced: cn.reduced === true, file: "council/discussion.md" } : null,
+      techniques: tech ? tech.matches.map(function (m) { return { id: m.id, name: m.name, matched: m.words, checked: m.checked }; }) : null,
+      council: cn ? { model: cn.model, app_made_by_council: cn.ok === true, turns: cn.turns.map(function (t) { return { role: t.role, label: t.label, chars: t.text.length }; }), log: cn.report, claims: (cn.claims || []).map(function (x) { return { claim: x.claim, status: x.status, by: x.by || "" }; }), reduced: cn.reduced === true, code_samples: cn.code || null, file: "council/discussion.md" } : null,
       verdict: rep.ok ? "consistent" : "inconsistent", checks: rep.checks.map(function (c) { return { id: c.id, title: c.title, ok: c.ok }; }),
       recomputed_in_bada: rep.claude.ok ? rep.claude.values : null, three_way_agreement: rep.agree,
       unknown_prior: rep.prior.claims.map(function (p) { return { id: p.id, claim: p.claim, status: p.status }; }),
@@ -1052,7 +1062,7 @@
     ];
   }
 
-  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, refAdd: refAdd, refList: refList, refRemove: refRemove, refClear: refClear, refsReport: refsReport, refsUI: refsUI, requestOf: requestOf, judgeClaims: judgeClaims, foresee: foresee, foresightAdd: foresightAdd, foresightRemove: foresightRemove, foresightList: foresightList, refTexts: refTexts, agendaFrom: agendaFrom, takeForced: takeForced, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
+  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, refAdd: refAdd, refList: refList, refRemove: refRemove, refClear: refClear, refsReport: refsReport, refsUI: refsUI, requestOf: requestOf, techTalk: techTalk, judgeClaims: judgeClaims, foresee: foresee, foresightAdd: foresightAdd, foresightRemove: foresightRemove, foresightList: foresightList, refTexts: refTexts, agendaFrom: agendaFrom, takeForced: takeForced, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
     priorClaims: priorClaims, priorJudge: priorJudge, sealText: sealText, sealCert: sealCert, claudeCheckSeal: claudeCheckSeal, crossCheck: crossCheck, summary: summary, auditMd: auditMd, deliverables: deliverables, verifyKit: verifyKit, kitNote: kitNote,
     downloads: downloads, askGpt: askGpt, askClaude: askClaude, bootClaude: bootClaude, plugins: plugins };
   if (typeof module !== "undefined" && module.exports) module.exports = global.BadaMostikLink;

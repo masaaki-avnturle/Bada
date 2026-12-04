@@ -9,6 +9,8 @@
  *   2. 企画       — 可能性のアイデア: 仕組みの案をいくつか出し、端末の中だけで出来る形にする
  *   3. エンジニア — 具現化するテクニック: 案ごとに、データの持ち方・計算の方法・画面の作り方
  *   4. プランナー — まとめ: 全員のアイデアから、作るものを 1 つの仕様にする (作れない部分も書く)
+ *   (3 のあと) 構文の検査 — エンジニアの見本のコード (```js) の構文を、作る前に検査する
+ *   (3 のあと) 企画 — 検討と反論: エンジニアの方法の弱い点、別の方法、検査で出た問題の直し方
  *   (3 のあと) 未知事前エンジン — 判定役: 発言の中の命題 (和の公式・整除・多項式の恒等式) を、作る前に 証明 / 反証 / 不明 に分ける
  *   5. エンジニア — 製作: 仕様からアプリ本体を作る。検査 (mostik.js の verifyApp と、隔離した枠での試運転) に通るまで 3 回まで直し、
  *      それでも通らなければ中心の働きだけの縮小版を作る。それも駄目なら、同梱のエンジンが作るアプリになる (アプリは必ず出来る)
@@ -80,10 +82,13 @@
       ask: "要望を満たす仕組みのアイデアを 3〜5 個、提案してください。アイデアごとに、(a) 何が出来るか、(b) どういう仕組みで動くか、(c) 端末の中だけで出来るか、を書いてください。参考文献があれば、その内容 (式・手順・データの項目) をどう使うかも書いてください。最後に、いちばん勧める組み合わせを 1 つ挙げてください。" },
     { id: "craft", role: "engineer", name: "エンジニア", label: "具現化するテクニック",
       system: "あなたはエンジニアです。企画のアイデアを、実際に動くものにする技術を示す役です。",
-      ask: "企画のアイデアを具現化する方法を書いてください。アイデアごとに、(a) データの持ち方、(b) 計算や処理の方法 (式や手順を具体的に)、(c) 画面と操作、(d) むずかしい点と、その避け方。ブラウザーの中だけで使える機能 (Canvas、Web Audio、localStorage、ファイルの読み込みなど) で作れる形にしてください。実現できないアイデアは、できないと言ってください。\n最後に、計算に使う式のうち、次のどれかの形で書けるものを、「命題: 」で始まる行として 1 行ずつ書いてください (会議の判定役の未知事前エンジンが、作る前に、証明か反証かを厳密に判定します。この形で書けない式は、書かなくて構いません)。\n  命題: sum(k=1..n, 2k-1) = n^2      (和の公式。一変数の多項式)\n  命題: 6 | n^3 - n                  (整数 n で常に割り切れる)\n  命題: (x+1)^2 = x^2 + 2x + 1       (一変数の多項式の恒等式)" },
+      ask: "企画のアイデアを具現化する方法を書いてください。アイデアごとに、(a) データの持ち方、(b) 計算や処理の方法 (式や手順を具体的に)、(c) 画面と操作、(d) むずかしい点と、その避け方。要になる処理には、ソースコードのテクニックとして、短い JavaScript の見本 (```js で囲む。1 つ 25 行以内。それだけで構文が通る形) を付けてください。見本は、作る前に構文を機械的に検査します。同梱の技法集からの候補があれば、使えるものは使い、足りないところを自分の方法で補ってください。ブラウザーの中だけで使える機能 (Canvas、Web Audio、localStorage、ファイルの読み込みなど) で作れる形にしてください。実現できないアイデアは、できないと言ってください。\n最後に、計算に使う式のうち、次のどれかの形で書けるものを、「命題: 」で始まる行として 1 行ずつ書いてください (会議の判定役の未知事前エンジンが、作る前に、証明か反証かを厳密に判定します。この形で書けない式は、書かなくて構いません)。\n  命題: sum(k=1..n, 2k-1) = n^2      (和の公式。一変数の多項式)\n  命題: 6 | n^3 - n                  (整数 n で常に割り切れる)\n  命題: (x+1)^2 = x^2 + 2x + 1       (一変数の多項式の恒等式)" },
+    { id: "review", role: "kikaku", name: "企画", label: "検討と反論",
+      system: "あなたは企画の担当です。エンジニアが示した方法を、利用者の要望の側から検討する役です。",
+      ask: "エンジニアの方法と見本のコードを検討してください。(a) 要望に対して足りない点・ずれている点、(b) もっと簡単に、または確実に出来る別の方法 (あれば、理由つきで)、(c) 判定や構文の検査で問題が出た箇所の直し方、(d) それでも採るべき案。賛成だけで終わらせず、弱い点を具体的に指摘してください。" },
     { id: "spec", role: "planner", name: "プランナー", label: "まとめ (作るもの)",
       system: "あなたはプランナーです。全員のアイデアを 1 つの仕様にまとめる役です。",
-      ask: "ここまでの全員の発言から、作るアプリの仕様を 1 つにまとめてください。未知事前エンジンが反証した式は使わず、正しい式に直してください。次の見出しで書いてください。\n■ アプリの名前\n■ 画面と操作 (箇条書き)\n■ 働き (計算や処理を、エンジニアの方法のとおりに)\n■ データ (保存するもの)\n■ 要望のうち、作らないもの・作れないもの (理由つき。無ければ「なし」)" }
+      ask: "ここまでの全員の発言から、作るアプリの仕様を 1 つにまとめてください。未知事前エンジンが反証した式は使わず、正しい式に直してください。企画の検討で出た指摘を取り入れ、採る技法 (ソースコードのテクニック) を名前で挙げてください。次の見出しで書いてください。\n■ アプリの名前\n■ 画面と操作 (箇条書き)\n■ 働き (計算や処理を、エンジニアの方法のとおりに)\n■ データ (保存するもの)\n■ 要望のうち、作らないもの・作れないもの (理由つき。無ければ「なし」)" }
   ];
   var BUILD_SYSTEM = "あなたはエンジニアです。会議でまとまった仕様から、自己完結の HTML アプリを 1 つ作ります。" +
     "条件: (1) <!doctype html> で始まり </html> で終わる 1 つの HTML 文書だけを返す。説明文やコードの囲み (```) は書かない。 (2) 外部の資源 (CDN・画像・フォント・スクリプト) を読み込まず、通信もしない。" +
@@ -100,6 +105,8 @@
     return "【会議で決まった企画 (同梱のエンジンの見積り)】\n- 対象: " + plan.target + "\n- 対応環境: " + plan.platforms.join("・") + "\n- 初版の機能 (この名前を画面に表示する): " + plan.features.map(function (f) { return f.name; }).join("、") +
       "\n- 次期に回す機能: " + (plan.later.map(function (f) { return f.name; }).join("、") || "なし") + "\n- 日程: " + plan.total_weeks + " 週間・" + plan.team + " 人";
   }
+  // 発言の中の JavaScript の見本 (```js … ```) を取り出す
+  function codeBlocks(text) { var out = [], m, re = /```(?:js|javascript)[^\n]*\n([\s\S]*?)```/gi; while ((m = re.exec(String(text || "")))) if (m[1].trim()) out.push(m[1]); return out.slice(0, 20); }
   function extractHtml(text) { var t = String(text || ""), a = t.search(/<!doctype html>/i), b = t.toLowerCase().lastIndexOf("</html>"); return a >= 0 && b > a ? t.slice(a, b + 7) + "\n" : ""; }
 
   /* 会議をして、アプリを作る。
@@ -107,15 +114,23 @@
    *   o.say(名前, 見出し, 本文) 発言を画面に出す  o.verify(html) → {ok, problems}  o.fetch
    * → {ok, app: {html, source} | null, turns: [{id, role, name, label, text}], report: [..], model, error} */
   async function run(o) {
-    var p = o.provider || {}, model = p.model || DEFAULT_MODEL, say = o.say || function () { }, out = { ok: false, app: null, turns: [], report: [], claims: [], reduced: false, model: model, error: "" };
+    var p = o.provider || {}, model = p.model || DEFAULT_MODEL, say = o.say || function () { }, out = { ok: false, app: null, turns: [], report: [], code: { blocks: 0, bad: 0 }, claims: [], reduced: false, model: model, error: "" };
     if (!p.key) { out.error = "Claude の API キーがありません"; return out; }
-    var base = "【利用者の要望】\n" + String(o.request || "").trim() + "\n\n" + planBlock(o.plan) + refBlock(o.refs);
+    var base = "【利用者の要望】\n" + String(o.request || "").trim() + "\n\n" + planBlock(o.plan) + refBlock(o.refs) + (o.tech ? "\n\n【同梱の技法集からの候補 (見本は実行して確かめてある。使うかどうかは、会議で決める)】\n" + o.tech : "");
     var talk = function () { return out.turns.length ? "\n\n【ここまでの発言】\n" + out.turns.map(function (t) { return "■ " + t.name + " (" + t.label + ")\n" + t.text; }).join("\n\n") : ""; };
     for (var i = 0; i < STEPS.length; i++) {
       var s = STEPS[i], a = await ask(p, COMMON + s.system, base + talk() + "\n\n【あなたへの依頼】\n" + s.ask, { fetch: o.fetch, wait: o.wait, maxTokens: 6000, effort: "medium" });
       if (!a.ok) { out.error = s.name + " (" + s.label + ") の発言を得られませんでした: " + a.error; out.report.push("× " + s.name + ": " + a.error); return out; }
       var turn = { id: s.id, role: s.role, name: s.name, label: s.label, text: a.text.trim() + (a.truncated ? "\n(発言が長く、途中で切れました)" : "") };
       out.turns.push(turn); out.report.push("○ " + s.name + " — " + s.label); say(s.name + " (Claude)", s.label, turn.text);
+      if (s.id === "craft" && o.checkCode) {                 // 見本のコードの構文を、作る前に検査する
+        var blocks = codeBlocks(turn.text), bad = blocks.map(function (b, k) { var e = o.checkCode(b); return e ? "見本 " + (k + 1) + ": " + e : ""; }).filter(Boolean);
+        out.code = { blocks: blocks.length, bad: bad.length };
+        if (blocks.length) {
+          var ct = "エンジニアの見本のコード " + blocks.length + " 個の構文を検査しました: " + (bad.length ? bad.length + " 個に構文エラーがあります。\n- " + bad.join("\n- ") + "\nこの見本は、直してから使ってください。" : "すべて構文が通りました。") + "\n(構文だけの検査です。見本が正しく働くかは、確かめていません。)";
+          out.turns.push({ id: "syntax", role: "check", name: "構文の検査", label: "見本のコード (作る前)", text: ct }); out.report.push((bad.length ? "× " : "○ ") + "構文の検査 — 見本のコード " + blocks.length + " 個" + (bad.length ? "のうち " + bad.length + " 個に構文エラー" : "") ); say("構文の検査", "見本のコード (作る前)", ct);
+        }
+      }
       if (s.id === "craft" && o.judge) {                     // 判定役: 企画とエンジニアが書いた命題を、作る前に判定する
         var js = o.judge(out.turns.map(function (t) { return t.text; }).join("\n")) || [], JA = { proved: "証明", disproved: "反証", unknown: "不明" };
         var jt = js.length ? js.map(function (c) { return "- " + (JA[c.status] || c.status) + ": " + c.claim + (c.by && c.by !== "未知事前エンジン" ? " [" + c.by + "]" : "") + (c.method ? " — " + c.method : "") + (c.corrected ? " (正しくは " + c.corrected + ")" : c.counter ? " (反例 " + c.counter + ")" : ""); }).join("\n") +
@@ -193,7 +208,7 @@
       "\n\n## 製作の経過\n\n" + c.report.map(function (r) { return "- " + r; }).join("\n") + "\n\n" + (c.ok ? "アプリ本体は、この会議のエンジニア役 (Claude) が作りました。" : "アプリ本体は、同梱のエンジン (BadaClaude) が作りました (" + c.error + ")。") + "\n";
   }
 
-  var api = { run: run, ask: ask, trialRun: trialRun, REPAIRS: REPAIRS, sseReader: sseReader, extractHtml: extractHtml, minutes: minutes, STEPS: STEPS, DEFAULT_MODEL: DEFAULT_MODEL, REF_MAX: REF_MAX };
+  var api = { run: run, ask: ask, trialRun: trialRun, codeBlocks: codeBlocks, REPAIRS: REPAIRS, sseReader: sseReader, extractHtml: extractHtml, minutes: minutes, STEPS: STEPS, DEFAULT_MODEL: DEFAULT_MODEL, REF_MAX: REF_MAX };
   global.BadaMostikCouncil = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
