@@ -33,7 +33,7 @@
   var K = req("BadaMostik", "../../bada_meeting/src/mostik.js");
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
   var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js");
-  var VERSION = "2.7.0", BRAID = [1, 1, 1];
+  var VERSION = "2.8.0", BRAID = [1, 1, 1];
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)
   var PLATFORM_STEP = "0.35", PHASES = [["要件定義", "0.15"], ["設計", "0.15"], ["実装", "1"], ["試験", "0.25"], ["公開準備", "0.05"]];
 
@@ -318,6 +318,7 @@
   function reportNote(r) {
     var L = [(r.code ? "プログラムを読みました: 「" : "レポートを読みました: 「") + r.title + "」 (" + r.chars + " 文字・" + r.sentences + (r.code ? " 行)" : " 文)")], ex = extrasLine(r.extras);
     if (ex) L.push("数式・図・表: " + ex + (r.extras.graph && r.spec ? "。グラフがあるので、グラフの機能を付けます" : "") + "。図や画像の中身 (何が描かれているか) は読み取れません。");
+    if (r.fromRefs) L.shift();
     if (!r.ok) return L.concat(["⚠ このレポートから、作るアプリの手がかりを読み取れませんでした。会議は始めません。"], r.cannot.length ? ["  レポートに出てくるが、作れないもの: " + r.cannot.map(function (c) { return "「" + c.word + "」(" + c.why + ")"; }).join("、")] : [], [ "  読み取れるのは、型の手がかりの言葉 (/mostik 型 で一覧) と、項目を並べた文 (「A、B、C を記録する」「項目: A、B」) です。",
       "  レポートに「〜のアプリを作る」「〜を記録する」のような文を足すか、作りたいアプリを短い文で議題にしてください。"]).join("\n");
     if (r.hints.length) { L.push("手がかり (" + r.how + "):"); r.hints.forEach(function (h) { L.push("  ● " + h.name + " — " + h.count + " 点" + (h.quotes.length ? "。例: 「" + h.quotes.join("」「") + "」" : "")); }); }
@@ -334,9 +335,80 @@
     var r = readReport(text); if (r.ok) REPORTS[r.agenda] = r;
     return { ok: r.ok, agenda: r.agenda, note: reportNote(r), report: r };
   }
+  /* 参考文献: 投稿されたファイル (PDF・Word・ソースコード・文書) は、発言の欄には入れずに、ここに保存する。
+   * 会議を始めるときに手がかりとして使い、成果物の論文に「参考文献」として載せ、本文を同梱する */
+  var REFS = [], REF_KEY = "badamostik:references", REF_MAX = 20, forced = null, refBox = null, refSay = null;
+  var okRef = function (r) { return r && typeof r.name === "string" && typeof r.text === "string" && typeof r.sha256 === "string"; };
+  function refsSave() { try { if (typeof localStorage === "undefined") return true; localStorage.setItem(REF_KEY, JSON.stringify(REFS)); return true; } catch (e) { return false; } }
+  function refsLoad() { try { if (typeof localStorage !== "undefined") { var a = JSON.parse(localStorage.getItem(REF_KEY) || "[]"); if (Array.isArray(a)) REFS = a.filter(okRef).slice(0, REF_MAX); } } catch (e) { } return REFS; }
+  function refList() { return REFS.map(function (r) { return { name: r.name, kind: r.kind, chars: r.chars, title: r.title, hints: r.hints.slice(), sha256: r.sha256 }; }); }
+  function refClear() { REFS = []; refsSave(); refsRender(); }
+  function refRemove(i) { REFS.splice(i, 1); refsSave(); refsRender(); }
+  // ファイル (名前とバイト列) を参考文献に加える → {ok, note}
+  function refAdd(name, bytes) {
+    var f = loadReportFile(name, bytes); if (!f.ok) return { ok: false, note: f.note };
+    var r = readReport(f.text), pm = /^プログラム \(([^・)]+)/.exec(f.text), kind = /^レポート: 〔PDF/.test(f.text) ? "PDF" : /^レポート: 〔Word/.test(f.text) ? "Word" : pm ? pm[1] + " のプログラム" : "文書";
+    var ref = { name: String(name), kind: kind, text: f.text, chars: r.chars, sha256: r.sha256, title: r.title, hints: r.ok ? (r.hints.length ? r.hints.map(function (h) { return h.name; }) : ["項目: " + r.kind.spec.fields.map(function (x) { return x.name; }).join("、")]) : [], extras: extrasLine(r.extras) };
+    REFS = REFS.filter(function (x) { return x.name !== ref.name; }); if (REFS.length >= REF_MAX) return { ok: false, note: "参考文献は " + REF_MAX + " 件までです。使わないものを削除してください。" };
+    REFS.push(ref); var saved = refsSave(); refsRender();
+    return { ok: true, ref: ref, note: "「" + name + "」(" + kind + "・" + r.chars + " 文字) を、参考文献に保存しました。発言の欄には入れません。" + (ref.extras ? "\n  数式・図・表: " + ref.extras : "") +
+      "\n  読み取った手がかり: " + (ref.hints.length ? ref.hints.join("、") : "なし (参考文献として論文に載せるだけになります)") +
+      "\n作りたいアプリを発言の欄に書いて「発言する」を押すと、参考文献を添えて会議を始めます。何も書かずに「参考文献から議題を作って会議を始める」を押すと、参考文献から議題を読み取ります。" + (saved ? "" : "\n(この端末の保存の場所に入りきらないため、画面を開き直すと消えます)") };
+  }
+  // 参考文献から議題を読み取る (手がかりのあるものを合わせる) → {ok, agenda, note, report}
+  function refsReport() {
+    var reps = REFS.map(function (x) { return readReport(x.text); }), good = reps.filter(function (r) { return r.ok; }), names = REFS.map(function (x) { return "「" + x.name + "」"; }).join("");
+    if (!REFS.length) return { ok: false, agenda: "", note: "参考文献がありません。「📎 参考文献を追加」でファイルを選んでください。", label: "参考文献" };
+    if (!good.length) return { ok: false, agenda: "", note: "参考文献 " + REFS.length + " 件 " + names + " から、作るアプリの手がかりを読み取れませんでした。会議は始めません。作りたいアプリを、発言の欄に短い文で書いてください (参考文献は、論文に載せます)。", label: "参考文献" };
+    var r = good[0], byKind = good.filter(function (g) { return g.hints.length; });
+    if (byKind.length >= 2) {
+      var seen = {}, hints = []; byKind.forEach(function (g) { g.hints.forEach(function (h) { if (!seen[h.id] && hints.length < 4) { seen[h.id] = 1; hints.push(h); } }); });
+      var base = byKind[0].agenda, j = base.indexOf("のアプリを"), ag = hints.map(function (h) { return h.word; }).join("と") + (j >= 0 ? base.slice(j) : "のアプリを作る"), kd = chooseKind({ agenda: ag, domain: "" });
+      if (kd && !kd.fallback) r = Object.assign({}, byKind[0], { hints: hints, agenda: ag, kind: kd, how: "参考文献 " + byKind.length + " 件の手がかりを合わせて", cannot: [].concat.apply([], byKind.map(function (g) { return g.cannot; })).filter(function (c, i, a) { return a.findIndex(function (d) { return d.word === c.word; }) === i; }) });
+    }
+    r = Object.assign({}, r, { fromRefs: true, title: REFS.length === 1 ? r.title : "参考文献 " + REFS.length + " 件" });
+    return { ok: true, agenda: r.agenda, report: r, label: "参考文献", note: "参考文献 " + REFS.length + " 件 " + names + " から、議題を読み取りました。\n" + reportNote(r) };
+  }
+  // 画面の「発言する」から: 貼り付けたレポート、または保存してある参考文献を、議題に生かす → null (そのまま) か {ok, agenda, note, label}
+  function agendaFrom(text, kind) {
+    var rp = reportOf(text); if (rp) { rp.label = "レポート"; return rp; }
+    if (kind !== "agenda" || !REFS.length) return null;
+    var names = REFS.map(function (x) { return "「" + x.name + "」"; }).join(""), k = chooseKind({ agenda: String(text), domain: "" });
+    if (k && !k.fallback) return { ok: true, agenda: text, label: "参考文献", note: "参考文献 " + REFS.length + " 件 " + names + " を添えて、会議を始めます (議題は、書かれた要望のままです。参考文献は、成果物の論文に載せて同梱します)。" };
+    var rr = refsReport();
+    if (rr.ok) { REPORTS[rr.agenda] = rr.report; return { ok: true, agenda: rr.agenda, label: "参考文献", note: "書かれた要望からは、作るアプリを読み取れなかったので、参考文献から議題を読み取りました。\n" + rr.note }; }
+    return { ok: true, agenda: text, label: "参考文献", note: "参考文献 " + REFS.length + " 件からは、作るアプリの手がかりを読み取れませんでした。書かれた要望のまま、会議を始めます。" };
+  }
+  function takeForced() { var f = forced; forced = null; return f; }
+  // 画面: 参考文献の一覧 (box の中に作る)。say は記録に 1 行足す関数
+  function refsUI(box, say) { refBox = box; refSay = say; refsLoad(); refsRender(); }
+  function refsRender() {
+    if (typeof document === "undefined" || !refBox) return;
+    var el = function (tag, text) { var e = document.createElement(tag); if (text != null) e.textContent = text; return e; };
+    while (refBox.firstChild) refBox.removeChild(refBox.firstChild);
+    refBox.hidden = !REFS.length; if (!REFS.length) return;
+    var h = el("h2", "参考文献 (" + REFS.length + " 件) — 発言の欄には入れずに保存し、会議と論文で使います"); h.id = "refshead"; refBox.appendChild(h);
+    var ul = el("ul"); ul.id = "reflist"; ul.setAttribute("style", "margin:4px 0;padding-left:18px");
+    REFS.forEach(function (r, i) {
+      var li = el("li"), t = el("span", "📎 " + r.name + " — " + r.kind + "・" + r.chars + " 文字" + (r.hints.length ? "・手がかり: " + r.hints.join("、") : "・手がかりなし")), b = el("button", "削除");
+      b.className = "ctl refdel"; b.setAttribute("style", "margin-left:8px"); b.onclick = function () { var nm = r.name; refRemove(i); if (refSay) refSay("「" + nm + "」を、参考文献から削除しました。"); };
+      li.appendChild(t); li.appendChild(b); ul.appendChild(li);
+    });
+    refBox.appendChild(ul);
+    var row = el("div"); row.className = "row";
+    var go = el("button", "参考文献から議題を作って会議を始める"); go.className = "act"; go.id = "refsgo";
+    go.onclick = function () { var rr = refsReport(); if (!rr.ok) { if (refSay) refSay(rr.note); return; } REPORTS[rr.agenda] = rr.report; forced = rr; var a = document.getElementById("agenda"); if (a) a.click(); };
+    var clr = el("button", "すべて削除"); clr.className = "ctl"; clr.id = "refsclear"; clr.onclick = function () { refClear(); if (refSay) refSay("参考文献を、すべて削除しました。"); };
+    row.appendChild(go); row.appendChild(clr); refBox.appendChild(row);
+  }
+  function referencesSection(refs) {
+    return "\n## 参考文献\n\n会議に添えられた文献 (本文は `references/` に同梱。読み取ったのは、手がかりの言葉・項目・数式や図や表の数で、内容を理解したものではない)。\n\n" +
+      refs.map(function (r, i) { return "[" + (i + 1) + "] " + r.name + " — " + r.kind + "、" + r.chars + " 文字" + (r.title && r.title !== r.name ? "、「" + r.title + "」" : "") + (r.hints.length ? "、手がかり: " + r.hints.join("・") : "") + (r.extras ? "、" + r.extras : "") + "、SHA-256 `" + r.sha256 + "`"; }).join("\n\n") + "\n";
+  }
+  var refFile = function (r, i) { return "references/" + (i + 1 < 10 ? "0" : "") + (i + 1) + "-" + r.name.replace(/[^A-Za-z0-9._-]/g, "_") + ".txt"; };
   function reportSection(r) {
     var ex = extrasLine(r.extras), hints = r.hints.length ? r.hints.map(function (h) { return "- " + h.name + " (" + h.count + " 点)" + (h.quotes.length ? ": 「" + h.quotes.join("」「") + "」" : ""); }).join("\n") : "- " + (r.spec.table ? r.spec.sentence : "項目を並べた文: 「" + r.spec.sentence + "」");
-    return "\n## もとにしたレポート\n\nこの企画は、投稿されたレポート「" + r.title + "」(" + r.chars + " 文字、SHA-256 `" + r.sha256 + "`、本文は `report/report.txt`) から読み取った議題で、会議を開いて決めた。\n\n読み取った手がかり (" + r.how + "):\n\n" + hints + (ex ? "\n\nレポートにあった数式・図・表: " + ex + "。図や画像の中身は読み取っていない。" : "") +
+    return "\n## もとにしたレポート\n\nこの企画は、投稿されたレポート「" + r.title + "」(" + (r.fromRefs ? "本文は `references/`" : r.chars + " 文字、SHA-256 `" + r.sha256 + "`、本文は `report/report.txt`") + ") から読み取った議題で、会議を開いて決めた。\n\n読み取った手がかり (" + r.how + "):\n\n" + hints + (ex ? "\n\nレポートにあった数式・図・表: " + ex + "。図や画像の中身は読み取っていない。" : "") +
       "\n\n読み取った議題: 「" + r.agenda + "」\n\n読み取りは、型の手がかりの言葉と、項目を並べた文を探すだけで、レポートの内容を理解したものではない。" + (r.cannot.length ? "レポートに出てくるが作れないもの: " + r.cannot.map(function (c) { return "「" + c.word + "」(" + c.why + ")"; }).join("、") + "。" : "") + "\n";
   }
   function chooseKind(plan) {
@@ -728,13 +800,16 @@
     files["audit/estimate.bada"] = rep.claude.src;
     if (rep.logic) files["audit/logic.bada"] = rep.logic.bada;
     var rp = REPORTS[meeting.msgs[0].text] || null;
-    if (rp) { files["paper/paper.md"] += reportSection(rp); files["report/report.txt"] = rp.text; }
+    if (rp) { files["paper/paper.md"] += reportSection(rp); if (!rp.fromRefs) files["report/report.txt"] = rp.text; }
+    var refs = REFS.slice();
+    if (refs.length) { files["paper/paper.md"] += referencesSection(refs); refs.forEach(function (r, i) { files[refFile(r, i)] = r.text; }); }
     var paperSeal = sealText(files["paper/paper.md"]), hashes = {};
     Object.keys(files).sort().forEach(function (n) { hashes[n] = E.hex(E.sha256(files[n])); });
     var cert = sealCert({ issuer: "BadaMostik " + VERSION + " (Mostik + BadaGPT + BadaClaude + 未知事前エンジン " + U.VERSION + ")", kit: d.name, agenda: rep.plan.agenda,
       app_made_by: d.source, app_kind: made && made.ok ? { id: made.kind.id, name: made.kind.name, chosen_by: kindReason(made.kind), scores: made.kind.scores, spec: made.kind.spec || null, parts: made.kind.suite || null, cannot: made.kind.cannot, fallback: made.kind.fallback } : null,
       app_logic: rep.logic ? { ok: rep.logic.ok, cases: rep.logic.cases.map(function (r) { return { id: r.id, claim: r.expr + " = " + r.exact, app: r.app, status: r.status, ok: r.ok }; }),
         laws: rep.logic.laws.map(function (r) { return { id: r.id, claim: r.claim, status: r.status, ok: r.ok }; }), behaviors: rep.logic.behaviors } : null,
+      references: refs.length ? refs.map(function (r, i) { return { name: r.name, kind: r.kind, chars: r.chars, sha256: r.sha256, hints: r.hints, file: refFile(r, i) }; }) : null,
       report: rp ? { title: rp.title, chars: rp.chars, sha256: rp.sha256, how: rp.how, hints: rp.hints.map(function (h) { return { id: h.id, name: h.name, count: h.count, quotes: h.quotes }; }), agenda: rp.agenda } : null,
       verdict: rep.ok ? "consistent" : "inconsistent", checks: rep.checks.map(function (c) { return { id: c.id, title: c.title, ok: c.ok }; }),
       recomputed_in_bada: rep.claude.ok ? rep.claude.values : null, three_way_agreement: rep.agree,
@@ -883,7 +958,7 @@
             "  読み取りを試すには /mostik 読む <説明>", "", "思念波 (文字を送らない) の会議では、議題の文章は送らず、型の番号 (4 つまで) と分野の番号を送ります。項目の説明 (組み立て) は伝わりません。"]).join("\n");
           var rr = String(args || "").trim().match(/^(?:レポート|論文|report|paper)\s*([\s\S]*)$/i);
           if (rr) return rr[1].trim() ? reportNote(readReport(rr[1])).replace("この議題で会議を始めます。", "(試し読みです。会議は始めません。発言の欄にレポートを貼って「発言する」を押すと、会議が始まります)") :
-            "レポートや論文から作る: 発言の欄にレポートや論文の本文を貼り付けて (または「📄 レポート・論文を読み込む」でファイルを選んで)「発言する」を押すと、作るアプリの手がかりを読み取って議題にし、会議から製作まで進めます。\n  200 文字以上の文章か、先頭に「レポート:」「論文:」と書いた文章を、レポートとして読みます。\n  試し読み: /mostik レポート <本文>";
+            "参考文献: 「📎 参考文献を追加」で PDF・Word・ソースコード・文書のファイルを選ぶと、参考文献として保存します (発言の欄には入れません)。作りたいアプリを発言の欄に書いて「発言する」を押すと、参考文献を添えて会議を始めます。「参考文献から議題を作って会議を始める」を押すと、参考文献から議題を読み取ります。\nレポートや論文から作る: 発言の欄にレポートや論文の本文を貼り付けて「発言する」を押しても、作るアプリの手がかりを読み取って議題にし、会議から製作まで進めます。\n  200 文字以上の文章か、先頭に「レポート:」「論文:」と書いた文章を、レポートとして読みます。\n  試し読み: /mostik レポート <本文>";
           var rd = String(args || "").trim().match(/^(?:読む|よむ|read)\s*([\s\S]*)$/i);
           if (rd) {
             if (!rd[1].trim()) return "/mostik 読む <アプリの説明> — 説明文から、どんな項目と機能を読み取るかを表示します (会議を始める前に試せます)。\n  例: /mostik 読む 読書記録アプリ。本の題名、著者、読んだ日、評価、感想を記録して、月ごとの冊数と平均を見たい";
@@ -907,7 +982,7 @@
     ];
   }
 
-  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
+  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, refAdd: refAdd, refList: refList, refRemove: refRemove, refClear: refClear, refsReport: refsReport, refsUI: refsUI, agendaFrom: agendaFrom, takeForced: takeForced, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
     priorClaims: priorClaims, priorJudge: priorJudge, sealText: sealText, sealCert: sealCert, claudeCheckSeal: claudeCheckSeal, crossCheck: crossCheck, summary: summary, auditMd: auditMd, deliverables: deliverables, verifyKit: verifyKit, kitNote: kitNote,
     downloads: downloads, askGpt: askGpt, askClaude: askClaude, bootClaude: bootClaude, plugins: plugins };
   if (typeof module !== "undefined" && module.exports) module.exports = global.BadaMostikLink;

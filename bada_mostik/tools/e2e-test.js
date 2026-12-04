@@ -351,23 +351,36 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
     await q.close();
 
     const f = await open(), file = path.join(tmp, "report.md"); fs.writeFileSync(file, RP.speech);
-    await f.setInputFiles("#reportfile", file); await f.waitForFunction(() => document.getElementById("compose").value.length > 100);
-    const loaded = await lastLocal(f); await f.click("#say"); await delivered(f);
+    await f.setInputFiles("#reportfile", file); await f.waitForSelector("#reflist li");
+    const loaded = await lastLocal(f), kept = await f.inputValue("#compose"); await f.click("#refsgo"); await delivered(f);
     const fr = await f.evaluate(() => { const d = BadaMostikApp.delivery(); return { kind: d.audit.made.kind.id, ok: d.audit.ok, agenda: BadaMostikApp.meeting().msgs[0].text }; });
-    ok(/「report.md」を発言の欄に読み込みました/.test(loaded) && fr.kind === "speech" && fr.ok && fr.agenda === "音声認識のアプリを、Android 向けに、13 週間で作る", "「📄 レポート・論文を読み込む」でファイルを選んで発言する → 報告書から音声認識アプリが出来る", loaded + " " + JSON.stringify(fr));
+    ok(/「report.md」\(文書・\d+ 文字\) を、参考文献に保存しました。発言の欄には入れません/.test(loaded) && kept === "" && fr.kind === "speech" && fr.ok && fr.agenda === "音声認識のアプリを、Android 向けに、13 週間で作る", "「📎 参考文献を追加」でファイルを選ぶ → 発言の欄は空のまま、参考文献に保存される。「参考文献から議題を作って会議を始める」→ 報告書から音声認識アプリが出来る", loaded + " " + JSON.stringify(fr));
     const pdf = path.join(tmp, "paper.pdf"); fs.writeFileSync(pdf, "%PDF-1.4"); await f.setInputFiles("#reportfile", pdf); await f.waitForFunction(() => /paper\.pdf/.test(document.getElementById("log").textContent));
     ok(/「paper.pdf」を読み込めませんでした/.test(await lastLocal(f)), "中身の無い PDF は、読み込めないと知らせる", await lastLocal(f));
     const fixture = n => path.join(__dirname, "fixtures", n);
-    const viaFile = async (file, shot) => { const q = await open(); await q.setInputFiles("#reportfile", file); await q.waitForFunction(() => document.getElementById("compose").value.length > 50); const loaded = await lastLocal(q); await q.click("#say"); await delivered(q);
-      const r = await q.evaluate(() => { const d = BadaMostikApp.delivery(), k = d.audit.made.kind; return { kind: k.id, fields: k.spec ? k.spec.fields.map(x => x.name).join() : "", feats: k.spec ? k.spec.features.join() : "", ok: d.audit.ok, kit: BadaMostikLink.verifyKit(d.files).ok, agenda: BadaMostikApp.meeting().msgs[0].text, paper: d.files["paper/paper.md"], notes: Array.from(document.querySelectorAll("#log .msg"), e => e.textContent).filter(t => /を読みました/.test(t)).join("") }; });
+    const viaFile = async (file, shot) => { const q = await open(); await q.setInputFiles("#reportfile", file); await q.waitForSelector("#reflist li"); const loaded = await lastLocal(q) + (await q.inputValue("#compose") === "" ? "" : " [発言の欄に入った]"); await q.click("#refsgo"); await delivered(q);
+      const r = await q.evaluate(() => { const d = BadaMostikApp.delivery(), k = d.audit.made.kind; return { kind: k.id, fields: k.spec ? k.spec.fields.map(x => x.name).join() : "", feats: k.spec ? k.spec.features.join() : "", ok: d.audit.ok, kit: BadaMostikLink.verifyKit(d.files).ok, agenda: BadaMostikApp.meeting().msgs[0].text, paper: d.files["paper/paper.md"], notes: Array.from(document.querySelectorAll("#log .msg"), e => e.textContent).filter(t => /から、議題を読み取りました/.test(t)).join(""), refs: Object.keys(d.files).filter(n => /^references\//.test(n)).join() }; });
       r.loaded = loaded; r.made = await q.textContent("#madetitle"); if (shot && shots) await q.screenshot({ path: path.join(shots, shot), fullPage: true }); await q.close(); return r; };
     const p1 = await viaFile(fixture("chromium-speech.pdf"));
-    ok(/\(PDF\) から文字を取り出して/.test(p1.loaded) && p1.kind === "speech" && p1.ok && p1.kit && p1.agenda === "音声認識のアプリを、Android 向けに、13 週間で作る" && /✅ アプリが出来ました: 音声認識アプリ/.test(p1.made), "PDF の論文を選んで発言する → 文字を取り出し、議題を読み取って会議をし、音声認識アプリが出来る", p1.loaded + " " + p1.agenda);
+    ok(/\(PDF・347 文字\) を、参考文献に保存しました。発言の欄には入れません/.test(p1.loaded) && !/発言の欄に入った/.test(p1.loaded) && p1.refs === "references/01-chromium-speech.pdf.txt" && /## 参考文献/.test(p1.paper) && p1.kind === "speech" && p1.ok && p1.kit && p1.agenda === "音声認識のアプリを、Android 向けに、13 週間で作る" && /✅ アプリが出来ました: 音声認識アプリ/.test(p1.made), "PDF の論文を参考文献に加える → 発言の欄には入らない。参考文献から議題を読み取って会議をし、音声認識アプリが出来る。論文に参考文献が載り、本文が同梱される", p1.loaded + " " + p1.agenda);
     const p2 = await viaFile(fixture("chromium-table.pdf"), "mostik-8-pdf.png");
     ok(p2.kind === "custom" && p2.fields === "名前,日付,体重,歩数,メモ" && /chart/.test(p2.feats) && p2.ok && p2.kit && /数式・図・表: 数式 1 個/.test(p2.notes) && /表 1 個 \(見出し: 日付、体重、歩数、メモ\)/.test(p2.notes) && /グラフがあるので、グラフの機能を付けます/.test(p2.notes) && /レポートにあった数式・図・表/.test(p2.paper), "表・グラフ・数式・画像のある PDF → 表の見出しを項目にした、グラフ付きのアプリが出来る。記録と論文に、数式・図・表が載る", p2.agenda + " " + p2.fields + " " + p2.feats);
     const p3 = await viaFile(fixture("word-table.docx")), py = path.join(tmp, "todo.py"); fs.writeFileSync(py, RP.code); const p4 = await viaFile(py);
-    ok(/\(Word\) から文字を取り出して/.test(p3.loaded) && p3.kind === "custom" && p3.fields === "名前,日付,体重,歩数,メモ" && p3.ok, "Word (.docx) の報告書を選んで発言する → 同じアプリが出来る", p3.loaded);
-    ok(/\(Python のプログラム\)/.test(p4.loaded) && p4.kind === "todo" && p4.ok && /プログラムを読みました: 「Python・todo.py」/.test(p4.notes), "プログラムのファイル (todo.py) を選んで発言する → 名前からタスクのアプリが出来る", p4.loaded + " " + p4.agenda);
+    ok(/\(Word・\d+ 文字\) を、参考文献に保存しました/.test(p3.loaded) && p3.kind === "custom" && p3.fields === "名前,日付,体重,歩数,メモ" && p3.ok, "Word (.docx) の報告書を選んで発言する → 同じアプリが出来る", p3.loaded);
+    ok(/\(Python のプログラム・\d+ 文字\) を、参考文献に保存しました/.test(p4.loaded) && p4.kind === "todo" && p4.ok && /プログラムの名前・コメント・文字列に繰り返し出てくる言葉から/.test(p4.notes), "プログラムのファイル (todo.py) を選んで発言する → 名前からタスクのアプリが出来る", p4.loaded + " " + p4.agenda);
+    {
+      const o = await open(); await o.setInputFiles("#reportfile", [fixture("chromium-speech.pdf"), py]); await o.waitForFunction(() => document.querySelectorAll("#reflist li").length === 2);
+      const head = await o.textContent("#refshead"), items = await o.locator("#reflist li span").allTextContents(), empty = await o.inputValue("#compose");
+      ok(/参考文献 \(2 件\)/.test(head) && items.some(t => /📎 chromium-speech.pdf — PDF・347 文字・手がかり: 音声認識/.test(t)) && items.some(t => /📎 todo.py — Python のプログラム/.test(t)) && empty === "", "ファイルを 2 つ選ぶと、参考文献の一覧に並ぶ (発言の欄は空のまま)", head + " " + items.join(" / "));
+      await o.reload(); await o.waitForSelector("#reflist li"); const again = await o.locator("#reflist li").count();
+      await send(o, "家計簿アプリを 2か月で作りたい"); await delivered(o);
+      const r = await o.evaluate(() => { const d = BadaMostikApp.delivery(), c = JSON.parse(d.files["audit/certificate.json"]); return { kind: d.audit.made.kind.id, agenda: BadaMostikApp.meeting().msgs[0].text, refs: c.references.map(x => x.name).join(), files: Object.keys(d.files).filter(n => /^references\//.test(n)).length, paper: /## 参考文献/.test(d.files["paper/paper.md"]), kit: BadaMostikLink.verifyKit(d.files).ok, notes: Array.from(document.querySelectorAll("#log .msg"), e => e.textContent).filter(t => /を添えて、会議を始めます/.test(t)).length }; });
+      ok(again === 2 && r.kind === "ledger" && r.agenda === "家計簿アプリを 2か月で作りたい" && r.refs === "chromium-speech.pdf,todo.py" && r.files === 2 && r.paper && r.kit && r.notes === 1, "参考文献は開き直しても残る。要望を書いて発言すると、議題は書いたまま (家計簿) で、参考文献が論文と成果物に付く", JSON.stringify(r));
+      if (shots) await o.screenshot({ path: path.join(shots, "mostik-9-references.png") });
+      await o.locator("#reflist li button.refdel").first().click(); const one = await o.locator("#reflist li").count(); await o.click("#refsclear");
+      ok(one === 1 && await o.isHidden("#refs") && /すべて削除しました/.test(await lastLocal(o)), "参考文献を 1 件ずつ、またはすべて削除できる");
+      await o.close();
+    }
     const g = await open(); await g.setInputFiles("#reportfile", fixture("rl-enc.pdf")); await g.waitForFunction(() => /rl-enc\.pdf/.test(document.getElementById("log").textContent));
     ok(/暗号やパスワードで保護された PDF は、読み込めません/.test(await lastLocal(g)) && (await g.inputValue("#compose")) === "", "暗号で保護された PDF は、読み込めないと知らせる", await lastLocal(g));
     await g.close();

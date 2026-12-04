@@ -298,6 +298,29 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
     const d = L.deliverables(hold(t.r.agenda), null, { checkScript }), pm = d.files["paper/paper.md"];
     ok(d.audit.ok && d.audit.made.kind.id === "custom" && L.verifyKit(d.files).ok && /レポートにあった数式・図・表: 数式 1 個/.test(pm) && /表 1 個 \(見出し: 日付、体重、歩数、メモ\)/.test(pm) && /表の見出し: 日付、体重、歩数、メモ/.test(pm), "PDF から始めた会議の成果物: 表の項目のアプリが出来て、論文に、読み取った数式・図・表が載る");
   }
+  console.log("参考文献: 投稿したファイルは発言の欄に入れずに保存し、会議と論文で使う");
+  {
+    const RP = require("./reports.js"), fx = n => new Uint8Array(fs.readFileSync(path.join(__dirname, "fixtures", n))), enc = t => new TextEncoder().encode(t);
+    L.refClear();
+    const a1 = L.refAdd("chromium-speech.pdf", fx("chromium-speech.pdf")), l1 = L.refList();
+    ok(a1.ok && /を、参考文献に保存しました。発言の欄には入れません/.test(a1.note) && /読み取った手がかり: 音声認識/.test(a1.note) && l1.length === 1 && l1[0].kind === "PDF" && l1[0].hints.join() === "音声認識" && l1[0].sha256.length === 64 && L.agendaFrom("こんにちは", "comment") === null,
+      "PDF を参考文献に加える: 種類・文字数・手がかりを覚える (会議の途中の発言には関わらない)", a1.note);
+    const g1 = L.refsReport(), own = L.agendaFrom("タスク管理アプリを作りたい", "agenda"), vague = L.agendaFrom("便利な道具", "agenda");
+    ok(g1.ok && g1.agenda === "音声認識のアプリを、Android 向けに、13 週間で作る" && g1.report.fromRefs && own.ok && own.agenda === "タスク管理アプリを作りたい" && /参考文献 1 件 「chromium-speech.pdf」 を添えて/.test(own.note) && vague.ok && vague.agenda === g1.agenda && /書かれた要望からは、作るアプリを読み取れなかったので、参考文献から議題を読み取りました/.test(vague.note),
+      "要望を書けば、議題は書いたまま (参考文献は添えるだけ)。要望から読み取れないときと、何も書かないときは、参考文献から議題を読み取る", [g1.agenda, own.agenda, vague.agenda].join(" | "));
+    const d1 = L.deliverables(hold(own.agenda), null, { checkScript }), c1 = JSON.parse(d1.files["audit/certificate.json"]), pm = d1.files["paper/paper.md"], rf = "references/01-chromium-speech.pdf.txt";
+    ok(d1.audit.ok && d1.audit.made.kind.id === "todo" && L.verifyKit(d1.files).ok && /## 参考文献/.test(pm) && /\[1\] chromium-speech.pdf — PDF、347 文字/.test(pm) && pm.includes(l1[0].sha256) && /高齢者にとって/.test(d1.files[rf]) && c1.references.length === 1 && c1.references[0].file === rf && c1.report === null && !d1.files["report/report.txt"] && !L.verifyKit(Object.assign({}, d1.files, { [rf]: "x" })).ok,
+      "成果物: 要望どおりのアプリ (タスク) が出来て、論文に「参考文献」の節が加わり、本文が references/ に同梱される (封印の対象)", Object.keys(d1.files).filter(n => /^ref|^report/.test(n)).join());
+    const a2 = L.refAdd("todo.py", enc(RP.code)), a3 = L.refAdd("街道.txt", enc(RP.none)), g2 = L.refsReport(), via = L.agendaFrom("便利な道具", "agenda"), d2 = L.deliverables(hold(via.agenda), null, { checkScript }), p2 = d2.files["paper/paper.md"];
+    ok(a2.ok && /Python のプログラム/.test(a2.note) && a3.ok && /読み取った手がかり: なし/.test(a3.note) && L.refList().length === 3 && g2.ok && g2.report.hints.map(h => h.id).join() === "speech,todo" && g2.report.kind.id === "suite" && /参考文献 2 件の手がかりを合わせて/.test(g2.note) && d2.audit.ok && d2.audit.made.kind.id === "suite" && /## もとにしたレポート/.test(p2) && /本文は `references\/`/.test(p2) && /\[2\] todo.py — Python のプログラム/.test(p2) && /\[3\] 街道.txt — 文書/.test(p2) && !d2.files["report/report.txt"] && Object.keys(d2.files).filter(n => /^references\//.test(n)).length === 3 && L.verifyKit(d2.files).ok,
+      "PDF とソースコードの 2 つの参考文献の手がかりを合わせて、1 つのアプリ (音声認識・タスク) にする。手がかりの無い文献も、参考文献として載る", g2.agenda);
+    L.refAdd("todo.py", enc(RP.code)); L.refRemove(0);
+    const bad = L.refAdd("rl-enc.pdf", fx("rl-enc.pdf")), left = L.refList().map(r => r.name).join();
+    L.refClear(); L.refAdd("街道.txt", enc(RP.none)); const g3 = L.refsReport(), keep = L.agendaFrom("便利な道具", "agenda"); L.refClear();
+    const g4 = L.refsReport(), d0 = L.deliverables(hold("タスク管理アプリを作りたい"), null, { checkScript });
+    ok(!bad.ok && /暗号やパスワード/.test(bad.note) && left === "街道.txt,todo.py" && !g3.ok && /手がかりを読み取れませんでした。会議は始めません/.test(g3.note) && keep.agenda === "便利な道具" && /書かれた要望のまま/.test(keep.note) && !g4.ok && L.refList().length === 0 && L.agendaFrom("便利な道具", "agenda") === null && JSON.parse(d0.files["audit/certificate.json"]).references === null && !/## 参考文献/.test(d0.files["paper/paper.md"]),
+      "同じ名前は置き換え、削除できる。読めないファイルは加えない。手がかりが無ければ会議を始めない。参考文献が無ければ、これまでと同じ", left);
+  }
   console.log("要望どおりに作る: いくつかのアプリをまとめる、作れないものを知らせる");
   {
     const pk = (a, dom) => L.chooseKind({ agenda: a, domain: dom || "一般" });
