@@ -1,0 +1,514 @@
+# std/zone.bada — ウルトラネットワークの zone:// プロトコル（Bada 言語で記述）。
+#
+# bada_gui_ide/browser/zone-lib.bada（zone:// の参照実装）を「bada-chat」亜種へ
+# 移植したもの。鍵・暗号文・タグは参照実装と 1 ビットも違わない（テストで照合）。
+#
+#   L1 naming : zone://host/path の解析、文字列ハッシュ、リング上の番地 zone_id
+#   L2 P2P    : ピア自身のハッシュだけで作るリング DHT（近傍 ±1 と +2 を辿る経路）
+#   L3 guard  : 結び目 → Kauffman ブラケット / Jones 多項式 → 鍵、
+#               Bell 対 QKD のセッションソルト、鍵ストリーム暗号 + 認証タグ（AEAD）
+#
+# 参照実装は 1 つのプログラムの中の仮想ピアだったが、ここではピアは実際に
+# 動いているチャット（bada chat）で、封緘したレコードが HTTP の上を流れる。
+
+let zone_ring <- 4096
+let zone_keys <- {}        # 結び目の名前 -> Jones 鍵（計算結果の控え）
+let zone_store <- {}       # url -> 封緘レコード（このノードが預かっている分）
+let zone_seen <- {}        # 受理済み push のタグ（再送攻撃の拒否）
+let zone_sessions <- 0     # QKD セッションの通し番号
+
+library Zone
+  # ───────── L1: naming ─────────
+  def str_hash(s)
+    let h = 7
+    loop c in codes(s)
+      h = mod(h * 31 + c, 999983)
+    end
+    return h
+  end
+
+  def zone_id(s)
+    return mod(str_hash(s), zone_ring)
+  end
+
+  # zone://host/path -> [host, path]   （zone URL でなければ nil）
+  def parse(url)
+    let m = Re.match(url, "^zone://([^/?#\\s]+)(/[^\\s]*)?$")
+    if m == nil
+      return nil
+    end
+    if m[2] == nil
+      return [m[1], "/"]
+    end
+    return [m[1], m[2]]
+  end
+
+  # ───────── L3: 鍵は結び目から生まれる ─────────
+  def ipow(base, e)
+    let r = 1.0
+    let k = 0
+    if e < 0
+      while k < 0 - e
+        r = r * base
+        k = k + 1
+      end
+      return 1.0 / r
+    end
+    while k < e
+      r = r * base
+      k = k + 1
+    end
+    return r
+  end
+
+  def uf_find(parent, x)
+    let r = x
+    while parent[r] >= 0
+      r = parent[r]
+    end
+    return r
+  end
+
+  def uf_join(parent, x, y)
+    let ra = uf_find(parent, x)
+    let rb = uf_find(parent, y)
+    if ra != rb
+      set_at(parent, ra, rb)
+    end
+  end
+
+  # Kauffman ブラケット <D>(A) = Σ_states A^(a-b) · d^(loops-1),  d = -A² - 1/A²
+  def kauffman(cross, a)
+    let n = len(cross)
+    if n == 0
+      return 1.0
+    end
+    let maxlbl = 0
+    loop x in cross
+      loop k in [1..4]
+        if x[k] > maxlbl
+          maxlbl = x[k]
+        end
+      end
+    end
+    let u = maxlbl + 1
+    let d = (0 - (a * a)) - (1.0 / (a * a))
+    let sum = 0.0
+    let bits = fill(n, 0)
+    loop st in range(pow(2, n))
+      let parent = fill(u, 0 - 1)
+      let a_cnt = 0
+      let b_cnt = 0
+      loop i in range(n)
+        let x = cross[i]
+        if bits[i] == 0
+          uf_join(parent, x[1], x[2])
+          uf_join(parent, x[3], x[4])
+          a_cnt = a_cnt + 1
+        else
+          uf_join(parent, x[2], x[3])
+          uf_join(parent, x[4], x[1])
+          b_cnt = b_cnt + 1
+        end
+      end
+      let seen = fill(u, 0)
+      let loops = 0
+      loop lbl in range(u)
+        let r = uf_find(parent, lbl)
+        if seen[r] == 0
+          set_at(seen, r, 1)
+          loops = loops + 1
+        end
+      end
+      sum = sum + ipow(a, a_cnt - b_cnt) * ipow(d, loops - 1)
+      # 次の状態へ（2 進の繰り上がり）
+      let c = 0
+      let carry = 1
+      while c < n and carry == 1
+        if bits[c] == 0
+          set_at(bits, c, 1)
+          carry = 0
+        else
+          set_at(bits, c, 0)
+        end
+        c = c + 1
+      end
+    end
+    return sum
+  end
+
+  # 結び目図（交点ごとに [番号, 辺, 辺, 辺, 辺, 符号]）
+  def diagram(knot)
+    if knot == "figure8"
+      return [[0, 1, 2, 3, 4, 1], [1, 3, 4, 5, 6, 1], [2, 5, 6, 7, 8, 1], [3, 7, 8, 1, 2, 1]]
+    end
+    return [[0, 1, 2, 3, 4, 1], [1, 3, 4, 5, 6, 1], [2, 5, 6, 1, 2, 1]]
+  end
+
+  def jones_key(knot)
+    if has_key(zone_keys, knot)
+      return zone_keys[knot]
+    end
+    let acc = "jones|"
+    loop a in [0.8, 1.0, 1.2, 1.5, 2.0]
+      acc = acc + f5(kauffman(diagram(knot), a)) + "|"
+    end
+    put(zone_keys, knot, str_hash(acc))
+    return zone_keys[knot]
+  end
+
+  # ───────── L3: 鍵ストリーム AEAD ─────────
+  def lcg(state)
+    return mod(state * 48271, 2147483647)
+  end
+
+  def key_seed(key, salt)
+    let state = mod(key + salt * 2654435761, 2147483647)
+    if state <= 0
+      state = state + 2147483646
+    end
+    return state
+  end
+
+  def encrypt(plain, key, salt)
+    let state = key_seed(key, salt)
+    arr out <- []
+    loop c in codes(plain)
+      state = lcg(state)
+      push(out, mod(c + mod(state, 65536), 65536))
+    end
+    return out
+  end
+
+  def decrypt(ct, key, salt)
+    let state = key_seed(key, salt)
+    arr out <- []
+    loop c in ct
+      state = lcg(state)
+      push(out, mod(c - mod(state, 65536) + 65536, 65536))
+    end
+    return from_codes(out)
+  end
+
+  def tag(ct, key, salt)
+    let h = mod(key, 999983) + salt + 1
+    loop c in ct
+      h = mod(h * 31 + c + 7, 2147483647)
+    end
+    return h
+  end
+
+  # -> [暗号文, ソルト, タグ]
+  def seal(plain, key, salt)
+    let ct = encrypt(plain, key, salt)
+    return [ct, salt, tag(ct, key, salt)]
+  end
+
+  # タグが合わなければ nil（改ざん・偽造・違う結び目）
+  def open(sealed, key)
+    if tag(sealed[0], key, sealed[1]) != sealed[2]
+      return nil
+    end
+    return decrypt(sealed[0], key, sealed[1])
+  end
+
+  # Bell 対 (H + CNOT + 測定)。禁制状態 |01>,|10> の振幅が厳密に 0 のままで、
+  # 測定結果が 00 か 11 なら盗聴なし。-> [ok, ソルト]
+  def qkd()
+    let s = 1.0 / sqrt(2.0)
+    arr amp <- [1.0, 0.0, 0.0, 0.0]
+    # H を量子ビット 0 に:  |00> -> (|00> + |10>)/√2      （添字 = q0*2 + q1）
+    amp = [s * (amp[0] + amp[2]), s * (amp[1] + amp[3]), s * (amp[0] - amp[2]), s * (amp[1] - amp[3])]
+    # CNOT(制御 0, 標的 1): |10> <-> |11>
+    amp = [amp[0], amp[1], amp[3], amp[2]]
+    let roll = rand()
+    let outcome = 3
+    let acc = 0.0
+    loop i in [0..3]
+      acc = acc + amp[i] * amp[i]
+      if outcome == 3 and roll < acc
+        outcome = i
+      end
+    end
+    let ok = amp[1] == 0.0 and amp[2] == 0.0 and (outcome == 0 or outcome == 3)
+    zone_sessions = zone_sessions + 1
+    return [ok, mod((Ledger.size() + zone_sessions) * 131 + 17, 4096)]
+  end
+
+  # ───────── L2: P2P リング ─────────
+  def ring_dist(a, b)
+    let d = abs(a - b)
+    if zone_ring - d < d
+      return zone_ring - d
+    end
+    return d
+  end
+
+  # このノードと、設定されたピアから作るリング。各要素 [名前, リング番地, 順位]
+  def net()
+    arr names <- [Sys.config("zone")]
+    loop name in keys(Sys.config("peers"))
+      if name != Sys.config("zone")
+        push(names, name)
+      end
+    end
+    arr sorted <- []
+    loop name in names
+      let p = [name, zone_id("peer:" + name), 0]
+      arr next_sorted <- []
+      let placed = false
+      loop q in sorted
+        if not placed and p[1] < q[1]
+          push(next_sorted, p)
+          placed = true
+        end
+        push(next_sorted, q)
+      end
+      if not placed
+        push(next_sorted, p)
+      end
+      sorted = next_sorted
+    end
+    let i = 0
+    loop p in sorted
+      set_at(p, 2, i)
+      i = i + 1
+    end
+    return sorted
+  end
+
+  def node(ring, name)
+    loop p in ring
+      if p[0] == name
+        return p
+      end
+    end
+    return nil
+  end
+
+  def nearest(ring, key)
+    let best = ring[0]
+    loop p in ring
+      if ring_dist(p[1], key) < ring_dist(best[1], key)
+        best = p
+      end
+    end
+    return best
+  end
+
+  # 近傍（+1, -1, +2）だけを見て鍵へ近づくグリーディ経路。出発点はこのノード。
+  def route(ring, key)
+    let n = len(ring)
+    let cur = node(ring, Sys.config("zone"))
+    arr hops <- [cur[0]]
+    let moved = true
+    let hop = 0
+    while moved and hop < 16
+      moved = false
+      let best = cur
+      loop step in [1, n - 1, 2]
+        let nb = ring[mod(cur[2] + step, n)]
+        if ring_dist(nb[1], key) < ring_dist(best[1], key)
+          best = nb
+        end
+      end
+      if best[1] != cur[1]
+        cur = best
+        push(hops, cur[0])
+        moved = true
+      end
+      hop = hop + 1
+    end
+    return hops
+  end
+
+  # ───────── ノード間の受け渡し（封緘レコード） ─────────
+  def knot_of(host)
+    if host == Sys.config("zone")
+      return Sys.config("knot")
+    end
+    let peer = get(Sys.config("peers"), host, nil)
+    if peer == nil
+      return nil
+    end
+    return peer[1]
+  end
+
+  # 自分のゾーンのページを封緘する（＝発行）。QKD が破れていれば nil。
+  def publish(url, content)
+    let sess = qkd()
+    if not sess[0]
+      return nil
+    end
+    let sealed = seal(content, jones_key(Sys.config("knot")), sess[1])
+    return {url: url, ct: sealed[0], salt: sealed[1], tag: sealed[2], node: Sys.config("zone"), at: Sys.now()}
+  end
+
+  # ピアから封緘レコードを受け取る。壊れた応答は nil。
+  def ask(peer, url, direct)
+    let q = "/zone/wire?url=" + Html.url(url)
+    if direct
+      q = q + "&direct=1"
+    end
+    let res = Net.get(peer, q)
+    if res == nil or res[0] != 200
+      return nil
+    end
+    let rec = Json.parse(res[1])
+    if rec == nil or get(rec, "url", "") != url or get(rec, "ct", nil) == nil
+      return nil
+    end
+    return rec
+  end
+
+  # 預かり（リング上の保持ノードの役目）: 発行元から取り寄せて保管し、中身は読まずに渡す。
+  # 発行元が落ちていても、保管済みの封緘レコードは渡せる。
+  def relay(url, host)
+    let rec = ask(host, url, true)
+    if rec != nil
+      put(zone_store, url, rec)
+      return rec
+    end
+    let kept = get(zone_store, url, nil)
+    if kept == nil
+      return nil
+    end
+    return {url: url, ct: kept["ct"], salt: kept["salt"], tag: kept["tag"], node: kept["node"],
+            at: kept["at"], cached: Sys.config("zone")}
+  end
+
+  # zone:// の取得。pagefn(path) は自分のゾーンのページ本文（無ければ nil）を返す関数。
+  # 戻り値: {status, body, host, path, key, route, holder, qkd, jones, tag, cipher, size, salt, source, at}
+  def fetch(url, pagefn, tamper)
+    let p = parse(url)
+    if p == nil
+      return {status: 400, body: "# 400 bad-zone\nzone:// の URL ではありません"}
+    end
+    let host = p[0]
+    let ring = net()
+    let key = zone_id(url)
+    let holder = nearest(ring, key)[0]
+    has out <- {status: 200, url: url, host: host, path: p[1], key: key, route: route(ring, key), holder: holder}
+    let knot = knot_of(host)
+    if knot == nil
+      put(out, "status", 404)
+      put(out, "body", "# 404 zone-not-found\nリング上のどのピアも " + url + " を持っていません")
+      return out
+    end
+    let sess = qkd()
+    if not sess[0]
+      put(out, "qkd", "compromised")
+      put(out, "status", 495)
+      put(out, "body", "# 495 quantum-channel-compromised\nBell 対の相関が失われました — 回線上に誰かがいます")
+      return out
+    end
+    put(out, "qkd", "ok")
+
+    let rec = nil
+    let me = Sys.config("zone")
+    if host == me
+      let content = pagefn(p[1])
+      if content != nil
+        rec = publish(url, content)
+        put(out, "source", me + "（このノードが発行）")
+      end
+    else
+      if holder != me and holder != host
+        rec = ask(holder, url, false)
+        if rec != nil
+          put(out, "source", holder + "（リング上の保持ノード）")
+        end
+      end
+      if rec == nil
+        rec = ask(host, url, true)
+        if rec != nil
+          put(out, "source", host + "（発行元）")
+        end
+      end
+      if rec != nil
+        put(zone_store, url, rec)
+      else
+        rec = get(zone_store, url, nil)
+        if rec != nil
+          put(out, "source", me + "（このノードの保管分 — 発行元に届きません）")
+        end
+      end
+    end
+    if rec == nil
+      put(out, "status", 404)
+      put(out, "body", "# 404 zone-not-found\nリング上のどのピアも " + url + " を持っていません")
+      return out
+    end
+    if get(rec, "cached", nil) != nil
+      put(out, "source", out["source"] + " ※発行元は停止中、" + rec["cached"] + " の保管分")
+    end
+
+    let ct = rec["ct"]
+    if tamper and len(ct) > 0
+      ct = ct[[0..len(ct) - 1]]
+      set_at(ct, 0, mod(ct[0] + 1, 65536))
+    end
+    let jk = jones_key(knot)
+    let plain = open([ct, rec["salt"], rec["tag"]], jk)
+    put(out, "jones", jk)
+    put(out, "knot", knot)
+    put(out, "tag", rec["tag"])
+    put(out, "salt", rec["salt"])
+    put(out, "size", len(ct))
+    put(out, "cipher", ct[[0..5]])
+    put(out, "at", get(rec, "at", ""))
+    if plain == nil
+      put(out, "status", 409)
+      put(out, "body", "# 409 zone-guard-reject\nAEAD タグの照合に失敗: 改ざん・偽造された内容か、結び目（鍵）が違います")
+      return out
+    end
+    put(out, "body", plain)
+    return out
+  end
+
+  # 他のゾーンへコメントを push（相手の結び目の鍵で封緘して送る）。-> HTTP 状態 / 0 = 届かない
+  def push_to(host, author, body)
+    let knot = knot_of(host)
+    if knot == nil or host == Sys.config("zone")
+      return 404
+    end
+    let sess = qkd()
+    if not sess[0]
+      return 495
+    end
+    let plain = Json.dump({from: Sys.config("zone"), author: author, body: body, at: Sys.now()})
+    let sealed = seal(plain, jones_key(knot), sess[1])
+    let res = Net.post(host, "/zone/wire", Json.dump({url: "zone://" + host + "/push", ct: sealed[0],
+                                                       salt: sealed[1], tag: sealed[2]}))
+    if res == nil
+      return 0
+    end
+    return res[0]
+  end
+
+  # 受け取った push を開封。-> {status: 201, from, author, body} / {status: 拒否した状態コード}
+  def receive(text)
+    let rec = Json.parse(text)
+    if rec == nil or get(rec, "ct", nil) == nil
+      return {status: 400}
+    end
+    if get(rec, "url", "") != "zone://" + Sys.config("zone") + "/push"
+      return {status: 404}
+    end
+    let stamp = str(rec["salt"]) + ":" + str(rec["tag"])
+    if has_key(zone_seen, stamp)
+      return {status: 409}
+    end
+    let plain = open([rec["ct"], rec["salt"], rec["tag"]], jones_key(Sys.config("knot")))
+    if plain == nil
+      return {status: 409}
+    end
+    let msg = Json.parse(plain)
+    if msg == nil or get(msg, "body", nil) == nil
+      return {status: 400}
+    end
+    put(zone_seen, stamp, true)
+    put(msg, "status", 201)
+    return msg
+  end
+end

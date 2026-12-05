@@ -6,6 +6,7 @@ require "digest"
 require "fileutils"
 require "open3"
 require "uri"
+require "net/http"
 require_relative "tuple"
 require_relative "dialect"
 require_relative "reviser"
@@ -235,6 +236,18 @@ module Bada
           end
         end
 
+        # Run a block of outbound I/O without holding the interpreter lock, so
+        # two nodes fetching from each other at the same moment cannot deadlock.
+        def unlocked
+          return yield unless @lock.owned?
+          @lock.unlock
+          begin
+            yield
+          ensure
+            @lock.lock
+          end
+        end
+
         def stop
           @running = false
           @server.close
@@ -336,12 +349,18 @@ module Bada
           end
         end
 
+        # Tolerant form decoding: a field that is not cleanly percent-encoded
+        # (raw UTF-8 from a hand-written client) is taken as it is.
         def parse_urlencoded(s)
-          URI.decode_www_form(s.to_s.dup.force_encoding("UTF-8")).each_with_object({}) do |(k, v), h|
+          s.to_s.b.split("&").each_with_object({}) do |pair, h|
+            next if pair.empty?
+            k, v = pair.split("=", 2).map do |part|
+              URI.decode_www_form_component(part.to_s)
+            rescue ArgumentError
+              part.to_s.tr("+", " ")
+            end
             h[utf8(k)] = utf8(v)
           end
-        rescue ArgumentError
-          {}
         end
 
         def parse_multipart(req, boundary)
@@ -440,11 +459,16 @@ module Bada
       #   dir   data directory (ledger.jsonl + blobs/). nil = in-memory only.
       #   port / host   defaults for Http.serve
       #   on_listen     ->(server) called once the port is bound (tests / CLI)
-      def dialect(dir: nil, port: 4567, host: "127.0.0.1", on_listen: nil, parent: Dialect.base, name: "bada-chat")
+      #   zone / knot   this node's zone:// name and the knot its key comes from
+      #   peers         { "zone-name" => ["host:port", "knot"] } — the other nodes
+      def dialect(dir: nil, port: 4567, host: "127.0.0.1", on_listen: nil, parent: Dialect.base, name: "bada-chat",
+                  zone: "chat.or.jp", knot: "trefoil", peers: {})
         FileUtils.mkdir_p(dir) if dir
         ledger = Ledger.new(dir && File.join(dir, "ledger.jsonl"))
         blobs = BlobStore.new(dir && File.join(dir, "blobs"))
-        config = { "port" => port.to_i, "host" => host.to_s, "dir" => dir.to_s }
+        config = { "port" => port.to_i, "host" => host.to_s, "dir" => dir.to_s,
+                   "zone" => zone.to_s, "knot" => knot.to_s, "peers" => peers }
+        server = nil
         cw = self
 
         Reviser.fork(name: name, parent: parent) do
@@ -467,9 +491,47 @@ module Bada
             h
           end
           builtin("reverse") { |arr| arr.reverse }
+          # zone:// works on UTF-16 code units (as the ultra-network runtime does)
+          builtin("codes") { |s| s.to_s.encode("UTF-16LE").unpack("v*") }
+          builtin("from_codes") { |a| a.map(&:to_i).pack("v*").force_encoding("UTF-16LE").encode("UTF-8", invalid: :replace, undef: :replace) }
+          builtin("f5") { |x| format("%.5f", x) }
+          builtin("rand") { ::Kernel.rand }
 
           extension("ChatWeb") do |interp|
-            interp.register_module("Html", "esc" => ->(s) { cw.html_escape(s) })
+            interp.register_module("Html",
+              "esc" => ->(s) { cw.html_escape(s) },
+              "url" => ->(s) { URI.encode_www_form_component(s.to_s) })
+
+            interp.register_module("Json",
+              "dump" => ->(v) { JSON.generate(v) },
+              "parse" => lambda { |s|
+                begin
+                  JSON.parse(s.to_s)
+                rescue JSON::ParserError
+                  nil
+                end
+              })
+
+            # Net — HTTP to the *configured* peers only (addressed by zone name,
+            # never by a caller-supplied URL). Returns [status, body] or nil.
+            call_peer = lambda do |zone_name, path, body|
+              addr = config["peers"][zone_name.to_s]&.first
+              next nil unless addr && path.to_s.start_with?("/")
+              h, prt = addr.split(":", 2)
+              io = lambda do
+                http = Net::HTTP.new(h, prt.to_i)
+                http.open_timeout = 2
+                http.read_timeout = 8
+                res = body.nil? ? http.get(path.to_s) : http.post(path.to_s, body.to_s, "Content-Type" => "application/json")
+                [res.code.to_i, res.body.to_s.force_encoding("UTF-8").scrub("?")]
+              rescue SystemCallError, IOError, Timeout::Error, Net::ProtocolError, SocketError
+                nil
+              end
+              server ? server.unlocked(&io) : io.call
+            end
+            interp.register_module("Net",
+              "get" => ->(zone_name, path) { call_peer.call(zone_name, path, nil) },
+              "post" => ->(zone_name, path, body) { call_peer.call(zone_name, path, body) })
 
             interp.register_module("Sys",
               "now" => -> { Time.now.strftime("%Y-%m-%d %H:%M:%S") },
@@ -566,8 +628,10 @@ module Bada
       end
 
       # Run the Bada chat application (bada/app/chat.bada) on a port.
-      def run(port: 4567, host: "127.0.0.1", dir: "bada_chat_data", out: $stdout, on_listen: nil)
-        d = dialect(dir: dir, port: port, host: host, on_listen: on_listen, name: "bada-chat@#{dir}")
+      def run(port: 4567, host: "127.0.0.1", dir: "bada_chat_data", out: $stdout, on_listen: nil,
+              zone: "chat.or.jp", knot: "trefoil", peers: {})
+        d = dialect(dir: dir, port: port, host: host, on_listen: on_listen, name: "bada-chat@#{dir}",
+                    zone: zone, knot: knot, peers: peers)
         Bada::Lang.run_file(File.join(Bada::Lang.library_root, "app", "chat.bada"), out: out, dialect: d)
       end
     end

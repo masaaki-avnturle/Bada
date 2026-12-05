@@ -286,21 +286,34 @@ when "chat"
   # The chat system migrated to Bada: bada/app/chat.bada run in the "bada-chat"
   # variant (forked with the Reviser). Binds a port; open it in a web browser.
   #   bada chat [port] [--dir DIR] [--host HOST]     (default 4567, ./bada_chat_data, 127.0.0.1)
+  #             [--zone NAME] [--knot trefoil|figure8] [--peer ZONE=HOST:PORT[/KNOT]]...   zone:// ultra network
   port = 4567
   dir = "bada_chat_data"
   host = "127.0.0.1"
+  zone = "chat.or.jp"
+  knot = "trefoil"
+  peers = {}
   until ARGV.empty?
     case (a = ARGV.shift)
     when "--dir" then dir = ARGV.shift or abort("--dir DIR")
     when "--host" then host = ARGV.shift or abort("--host HOST")
     when "--port" then port = ARGV.shift.to_i
+    when "--zone" then zone = ARGV.shift or abort("--zone NAME")
+    when "--knot"
+      knot = ARGV.shift
+      abort("--knot trefoil|figure8") unless %w[trefoil figure8].include?(knot)
+    when "--peer"
+      # --peer bada.or.jp=127.0.0.1:4568/figure8   (knot defaults to trefoil)
+      m = ARGV.shift.to_s.match(%r{\A([^=\s]+)=([^:/\s]+:\d+)(?:/(trefoil|figure8))?\z}) or
+        abort("--peer ZONE=HOST:PORT[/trefoil|figure8]")
+      peers[m[1]] = [m[2], m[3] || "trefoil"]
     when /\A\d+\z/ then port = a.to_i
-    else abort("usage: bada chat [port] [--dir DIR] [--host HOST]")
+    else abort("usage: bada chat [port] [--dir DIR] [--host HOST] [--zone NAME] [--knot trefoil|figure8] [--peer ZONE=HOST:PORT[/KNOT]]...")
     end
   end
   $stdout.sync = true
   begin
-    Bada::Lang::ChatWeb.run(port: port, host: host, dir: dir)
+    Bada::Lang::ChatWeb.run(port: port, host: host, dir: dir, zone: zone, knot: knot, peers: peers)
   rescue Interrupt
     puts "\nBada chat を停止しました。履歴は #{dir}/ledger.jsonl に残っています。"
   rescue Errno::EADDRINUSE

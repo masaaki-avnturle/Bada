@@ -18,8 +18,15 @@
 #   DELETE /file/ID
 #   GET    /history             履歴一覧（書き換え不可の tuple 全件 + ハッシュ連鎖の検証）
 #   GET    /search?q=正規表現    コメントと資料の本文を検索
+#
+# ウルトラネットワーク zone://（std/zone.bada）— このチャットは 1 つのゾーン:
+#   GET    /zone?url=zone://…   zone:// ブラウザ（リング経路・QKD・Jones 鍵・AEAD を表示）
+#   GET    /zone/wire?url=…     封緘レコードの受け渡し（ノード間）
+#   POST   /zone/wire           他のゾーンから封緘されて届く push
+#   POST   /zone/push           他のゾーンへコメントを push
 
 import "std/chat.bada"
+import "std/zone.bada"
 
 # ───────────────────────── 応答の部品 ─────────────────────────
 
@@ -48,6 +55,11 @@ th{background:#ece6d8}code,pre{font-family:ui-monospace,Menlo,Consolas,monospace
 pre{background:#fff;border:1px solid #ddd6c6;border-radius:8px;padding:10px;overflow:auto}
 pre i{color:#a39c8c;font-style:normal;user-select:none}
 .old{background:#fbeaea}.new{background:#eaf6ea}.note{background:#fff8dc;border:1px solid #e6d58a;border-radius:8px;padding:8px 14px;margin:10px 0}
+.zone{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.zone aside{font-size:12.5px}.zone aside td,.zone aside th{padding:3px 6px}.zone aside td{overflow-wrap:anywhere}.zone aside th{white-space:nowrap}
+.zpage{background:#fff;border:1px solid #ddd6c6;border-radius:8px;padding:6px 18px 14px}
+.zpage pre{background:#f8f6f0}.st{font-weight:700;padding:1px 10px;border-radius:10px;background:#d8eed8;color:#1d5a1d}
+.st.err{background:#f3d6d6;color:#7a1414}@media(max-width:760px){.zone{grid-template-columns:1fr}}
 .ok{color:#1d5a1d}.bad{color:#a01818}h2{margin:18px 0 6px}small{color:#6b665c}"
 end
 
@@ -64,7 +76,7 @@ def layout(here, title, inner)
     "<meta name='viewport' content='width=device-width,initial-scale=1'>" +
     "<title>" + Html.esc(title) + " — Bada chat</title><style>" + css() + "</style></head><body>" +
     "<nav><b>Bada chat</b>" + nav_link(here, "/", "チャット") + nav_link(here, "/history", "履歴一覧") +
-    nav_link(here, "/files", "資料") +
+    nav_link(here, "/files", "資料") + nav_link(here, "/zone", "zone://") +
     "<form class='row' style='margin:0 0 0 auto' action='/search'><input type='text' name='q' placeholder='正規表現で検索'>" +
     "<button>検索</button></form></nav><main>" + inner + "</main></body></html>"
 end
@@ -89,7 +101,8 @@ end
 
 # 本文を安全な HTML にし、 #12 のような参照を履歴番号へのリンクにする。
 def rich(text)
-  return Re.gsub(Html.esc(text), "(^|[^&\\w])#(\\d+)", "\\1<a href='/ref/\\2'>#\\2</a>")
+  let linked = Re.gsub(Html.esc(text), "(^|[^&\\w])#(\\d+)", "\\1<a href='/ref/\\2'>#\\2</a>")
+  return Re.gsub(linked, "zone://[A-Za-z0-9._~/-]+", "<a href='/zone?url=\\0'>\\0</a>")
 end
 
 def kb(n)
@@ -447,6 +460,255 @@ def do_restore(req, id)
   return redirect(path_of(it))
 end
 
+# ───────────────────────── zone://（ウルトラネットワーク） ─────────────────────────
+
+def zurl(path)
+  return "zone://" + Sys.config("zone") + path
+end
+
+def one(s)
+  return trim(Re.gsub(s, "\\s+", " "))
+end
+
+# 本文の各行を「| 」で始まる行にする（ゾーンページの中で記法として解釈されない）
+def zone_lines(text, max)
+  let out = ""
+  let n = 0
+  loop line in split(text, "\n")
+    n = n + 1
+    if n <= max
+      out = out + "| " + line + "\n"
+    end
+  end
+  if n > max
+    out = out + "| …（以降 " + (n - max) + " 行）\n"
+  end
+  return out
+end
+
+def plain_summary(ev)
+  let kind = ev[0]
+  if kind == "post" or kind == "push"
+    return one(ev[1]) + ": " + substr(one(ev[2]), 0, 80)
+  elsif kind == "revise"
+    return one(ev[6]) + " が #" + ev[1] + " を s/" + ev[2] + "/" + ev[3] + "/" + ev[4] + " で書き換え → " + substr(one(ev[5]), 0, 80)
+  elsif kind == "delete"
+    return one(ev[2]) + " が #" + ev[1] + " を削除"
+  elsif kind == "restore"
+    return one(ev[2]) + " が #" + ev[1] + " を復元"
+  elsif kind == "file"
+    return one(ev[1]) + " が資料を保存: " + one(ev[2]) + " " + kb(ev[5])
+  end
+  return str(ev)
+end
+
+# このゾーンのページ本文（ゾーン記法: # 見出し / ## 小見出し / -> zone://… | ラベル / | 整形済み行）。
+# 無いページは nil。zone:// で読まれるたびに、今の状態から作って封緘する。
+def zone_page(path)
+  let out = nil
+  if path == "/"
+    out = "# Bada chat — " + zurl("/") + "\n"
+    loop c in ChatStore.list("comment", false)
+      out = out + "#" + c["id"] + " " + one(c["author"]) + "（" + c["kind"] + " · " + c["time"] + "）\n" + zone_lines(c["body"], 40)
+      if len(c["revs"]) > 0
+        out = out + "-> " + zurl("/comment/" + c["id"]) + " | #" + c["id"] + " は書き換え " + len(c["revs"]) + " 回 — 全版を見る\n"
+      end
+    end
+    out = out + "## 資料\n"
+    loop f in ChatStore.list("file", false)
+      out = out + "-> " + zurl("/file/" + f["id"]) + " | #" + f["id"] + " " + one(f["filename"]) + "（" + f["lang"] + " · " + kb(f["size"]) + "）\n"
+    end
+    out = out + "## このゾーン\n-> " + zurl("/history") + " | 履歴一覧（書き換え不可の tuple " + Ledger.size() + " 件）\n"
+  elsif path == "/history"
+    out = "# 履歴一覧 — 書き換え不可の tuple " + Ledger.size() + " 件\n"
+    loop row in reverse(Ledger.all())
+      let ev = row[2]
+      out = out + "| #" + row[0] + " " + ev[len(ev) - 1] + " [" + ev[0] + "] " + plain_summary(ev) + "\n"
+    end
+    out = out + "-> " + zurl("/") + " | ← チャットへ\n"
+  else
+    let m = Re.match(path, "^/(comment|file)/(\\d+)$")
+    if m == nil
+      return nil
+    end
+    let it = ChatStore.item(num(m[2]))
+    if it == nil or it["what"] != m[1]
+      return nil
+    end
+    if m[1] == "comment"
+      out = "# コメント #" + it["id"] + " の全版\n原文 — " + one(it["author"]) + "（" + it["kind"] + " · " + it["time"] + "）\n" + zone_lines(it["first"], 80)
+      let v = 0
+      loop row in it["revs"]
+        let ev = row[2]
+        v = v + 1
+        out = out + "第 " + v + " 版 — " + one(ev[6]) + " が s/" + ev[2] + "/" + ev[3] + "/" + ev[4] + " で書き換え（" + ev[7] + "）\n" + zone_lines(ev[5], 80)
+      end
+      if it["deleted"]
+        out = out + "このコメントは削除されています（履歴には残っています）。\n"
+      end
+    else
+      out = "# #" + it["id"] + " " + one(it["filename"]) + "\n" + it["lang"] + " · " + kb(it["size"]) + " · " + one(it["author"]) + " · " + it["time"] + "\nsha256 " + it["sha"] + "\n"
+      let text = Blob.text(it["sha"])
+      if it["deleted"]
+        out = out + "この資料は削除されています。\n"
+      elsif text == nil
+        out = out + "本文を表示できない資料です（バイナリ、または PDF の抽出不可）。\n"
+      else
+        out = out + zone_lines(text, 200)
+      end
+    end
+    out = out + "-> " + zurl("/") + " | ← チャットへ\n"
+  end
+  return substr(out, 0, 20000)
+end
+
+# ゾーン記法 -> HTML
+def zone_html(body)
+  let out = ""
+  let pre = ""
+  loop line in split(body, "\n")
+    if starts_with(line, "| ") or line == "|"
+      pre = pre + Html.esc(substr(line, 2)) + "\n"
+    else
+      if pre != ""
+        out = out + "<pre>" + pre + "</pre>"
+        pre = ""
+      end
+      let m = Re.match(line, "^-> (zone://\\S+)(?: \\| (.*))?$")
+      if starts_with(line, "## ")
+        out = out + "<h3>" + Html.esc(substr(line, 3)) + "</h3>"
+      elsif starts_with(line, "# ")
+        out = out + "<h2>" + Html.esc(substr(line, 2)) + "</h2>"
+      elsif m != nil
+        let label = m[2]
+        if label == nil
+          label = m[1]
+        end
+        out = out + "<p>→ <a href='/zone?url=" + Html.url(m[1]) + "'>" + Html.esc(label) + "</a> <small>" + Html.esc(m[1]) + "</small></p>"
+      elsif trim(line) != ""
+        out = out + "<p>" + Html.esc(line) + "</p>"
+      end
+    end
+  end
+  if pre != ""
+    out = out + "<pre>" + pre + "</pre>"
+  end
+  return out
+end
+
+def panel_row(label, value)
+  return "<tr><th>" + label + "</th><td>" + Html.esc(str(value)) + "</td></tr>"
+end
+
+def view_zone(url, tamper, notice)
+  if trim(url) == ""
+    url = zurl("/")
+  end
+  let r = Zone.fetch(trim(url), zone_page, tamper)
+  let me = Sys.config("zone")
+  let cls = "st"
+  if r["status"] != 200
+    cls = "st err"
+  end
+  let out = "<form class='row' action='/zone'><input type='text' name='url' size='60' value='" + Html.esc(url) + "'><button>開く</button>" +
+    "<span class='" + cls + "'>" + r["status"] + "</span></form>"
+  if notice != ""
+    out = out + "<div class='note'>" + Html.esc(notice) + "</div>"
+  end
+  if tamper
+    out = out + "<div class='note'>改ざんの実験: 届いた暗号文の先頭 1 単位を書き換えてから開封しています。</div>"
+  end
+  out = out + "<div class='zone'><div><div class='zpage'>" + zone_html(r["body"]) + "</div>"
+  let host = get(r, "host", "")
+  if r["status"] == 200 and host != me
+    out = out + "<h3>" + Html.esc(host) + " へ push</h3><form method='post' action='/zone/push'>" +
+      "<input type='hidden' name='host' value='" + Html.esc(host) + "'>" +
+      "<div class='row'><input type='text' name='author' placeholder='名前'></div>" +
+      "<textarea name='body' placeholder='相手のゾーンの結び目の鍵で封緘して送ります' required></textarea>" +
+      "<div class='row'><button>封緘して push</button></div></form>"
+  end
+  out = out + "</div><aside><table>" + panel_row("status", r["status"])
+  if has_key(r, "key")
+    out = out + panel_row("host", host) + panel_row("path", r["path"]) + panel_row("DHT 鍵", r["key"]) +
+      panel_row("経路", join(r["route"], " → ")) + panel_row("保持ノード", r["holder"]) +
+      panel_row("QKD", get(r, "qkd", "—"))
+  end
+  if has_key(r, "jones")
+    out = out + panel_row("受け取り元", get(r, "source", "—")) + panel_row("結び目", r["knot"]) + panel_row("Jones 鍵", r["jones"]) +
+      panel_row("ソルト", r["salt"]) + panel_row("AEAD タグ", r["tag"]) +
+      panel_row("暗号文", join(r["cipher"], " ") + " …（" + r["size"] + " 単位）") + panel_row("発行時刻", r["at"])
+  end
+  out = out + "</table>"
+  if has_key(r, "jones") and not tamper
+    out = out + "<p><a href='/zone?url=" + Html.url(url) + "&amp;tamper=1'>改ざんを試す（409 になるはず）</a></p>"
+  end
+  out = out + "<h3>リング（P2P）</h3><table><tr><th>ピア</th><th>番地</th><th>接続先</th></tr>"
+  loop p in Zone.net()
+    let addr = Sys.config("host") + ":" + Sys.config("port") + "（このノード）"
+    if p[0] != me
+      addr = Sys.config("peers")[p[0]][0]
+    end
+    out = out + "<tr><td><a href='/zone?url=" + Html.url("zone://" + p[0] + "/") + "'>" + Html.esc(p[0]) + "</a></td><td>" + p[1] + "</td><td>" + Html.esc(addr) + "</td></tr>"
+  end
+  return page("/zone", "zone://", out + "</table></aside></div>")
+end
+
+def json(status, body)
+  return {status: status, type: "application/json; charset=utf-8", body: body}
+end
+
+# ノード間: 封緘レコードを渡す。自分のゾーンなら発行、他のゾーンなら預かり分を中継。
+def wire_get(req)
+  let url = get(req["query"], "url", "")
+  let p = Zone.parse(url)
+  if p == nil
+    return json(400, "{}")
+  end
+  let rec = nil
+  if p[0] == Sys.config("zone")
+    let content = zone_page(p[1])
+    if content != nil
+      rec = Zone.publish(url, content)
+    end
+  elsif get(req["query"], "direct", "") == "" and Zone.knot_of(p[0]) != nil
+    rec = Zone.relay(url, p[0])
+  end
+  if rec == nil
+    return json(404, "{}")
+  end
+  return json(200, Json.dump(rec))
+end
+
+# ノード間: 他のゾーンから封緘されて届いた push を開封して履歴へ。
+def wire_post(req)
+  let msg = Zone.receive(req["text"])
+  if msg["status"] != 201
+    return plain(msg["status"], "zone-guard-reject\n")
+  end
+  let id = ChatStore.say("push", one(get(msg, "author", "")) + "@" + one(get(msg, "from", "?")), msg["body"])
+  if id == 0
+    return plain(400, "empty body\n")
+  end
+  return plain(201, "pushed #" + id + "\n")
+end
+
+def do_zone_push(req)
+  let form = req["form"]
+  let host = get(form, "host", "")
+  if trim(get(form, "body", "")) == ""
+    return oops(400, "本文が空です。")
+  end
+  let st = Zone.push_to(host, ChatStore.who(get(form, "author", "")), get(form, "body", ""))
+  if st == 201
+    return view_zone("zone://" + host + "/", false, host + " へ封緘して push しました。")
+  elsif st == 0
+    return oops(502, host + " に届きません（相手のノードが停止しています）。")
+  elsif st == 409
+    return oops(409, host + " が受け取りを拒否しました（AEAD タグの不一致 — 結び目の設定が違います）。")
+  end
+  return oops(400, host + " へは push できません（状態 " + st + "）。")
+end
+
 # ───────────────────────── ルーティング ─────────────────────────
 
 # 履歴番号 → それが指すコメント / 資料（書き換え・削除の tuple なら、その対象）
@@ -477,6 +739,10 @@ def route(req)
       return view_files()
     elsif path == "/search"
       return view_search(get(req["query"], "q", ""))
+    elsif path == "/zone"
+      return view_zone(get(req["query"], "url", ""), get(req["query"], "tamper", "") != "", "")
+    elsif path == "/zone/wire"
+      return wire_get(req)
     end
     let m = Re.match(path, "^/(comment|file|raw|ref)/(\\d+)$")
     if m == nil
@@ -507,6 +773,10 @@ def route(req)
     return do_push(req)
   elsif method == "POST" and path == "/upload"
     return do_upload(req)
+  elsif method == "POST" and path == "/zone/wire"
+    return wire_post(req)
+  elsif method == "POST" and path == "/zone/push"
+    return do_zone_push(req)
   end
   let m = Re.match(path, "^/(comment|file)/(\\d+)(/revise|/restore)?$")
   if m == nil
@@ -528,5 +798,7 @@ end
 let learned <- ChatStore.relearn()
 print "Bada chat — tuple " + Ledger.size() + " 件を読み込み（資料 " + learned + " 件を参考知識に）"
 print "  保存先 : " + Sys.config("dir")
+print "  ゾーン : " + zurl("/") + "  結び目 " + Sys.config("knot") + " → Jones 鍵 " + Zone.jones_key(Sys.config("knot")) +
+  "  ピア " + str(keys(Sys.config("peers")))
 print "  起動   : http://" + Sys.config("host") + ":" + Sys.config("port") + "/   (停止: Ctrl-C)"
 Http.serve(Sys.config("port"), route)

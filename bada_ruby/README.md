@@ -69,10 +69,44 @@ bin/bada chat 8080 --dir ~/chat_data --host 0.0.0.0   # ポート番号・保存
 - 「Ω に質問する」にチェックして post すると、保存した資料を参考知識にした OmegaChat 分派の
   返答が push されます。
 
+### zone:// — ウルトラネットワークでチャット同士をつなぐ
+
+`bada_gui_ide` の **zone:// プロトコル**（`browser/zone-lib.bada`）を `bada-chat` 亜種へ移植し
+（`bada/std/zone.bada`）、チャットを 1 つの**ゾーン**にしました。参照実装では 1 プログラム内の
+仮想ピアでしたが、ここではピアは実際に動いているチャットで、封緘レコードがノード間を流れます。
+
+```bash
+# 3 つのチャット = 3 つのゾーン（結び目が違えば鍵も違う）
+P="--peer chat.or.jp=127.0.0.1:4601 --peer bada.or.jp=127.0.0.1:4602/figure8 --peer url.or.jp=127.0.0.1:4603"
+bin/bada chat 4601 --dir a --zone chat.or.jp $P &
+bin/bada chat 4602 --dir b --zone bada.or.jp --knot figure8 $P &
+bin/bada chat 4603 --dir c --zone url.or.jp $P &
+# → http://127.0.0.1:4602/zone を開き、アドレスバーに zone://chat.or.jp/
+```
+
+- **zone:// ブラウザ**（ナビの `zone://` / `GET /zone?url=…`）— `zone://ゾーン/`・`/history`・
+  `/comment/ID`（書き換えの全版）・`/file/ID` を、他ノードのものも含めて閲覧。右のパネルに
+  DHT 鍵・リング経路・保持ノード・QKD・結び目・Jones 鍵・ソルト・AEAD タグ・暗号文を表示。
+  コメント中の `zone://…` は自動でリンクになります。
+- **L1 naming / L2 P2P リング** — ピア名のハッシュだけでリングを作り、URL の番地に最も近い
+  ピアが**保持ノード**。保持ノードは発行元から封緘レコードを取り寄せて保管し、**中身を読まずに**
+  中継します。読んだノードも封緘レコードを保管するので、**発行元が停止しても保管分から読めます**。
+- **L3 Jones 量子暗号ガード** — ゾーンの鍵は結び目（`trefoil` / `figure8`）の Kauffman ブラケット
+  から導出、Bell 対 QKD がセッションソルトを決め、本文は鍵ストリームで暗号化して認証タグで封緘。
+  改ざん・偽造・違う結び目は `409 zone-guard-reject`（画面の「改ざんを試す」で確認できます）。
+- **ゾーンをまたぐ push** — 他のゾーンのページ下のフォームから、相手の結び目の鍵で封緘した
+  コメントを送れます。相手の履歴には `("push", "名前@送信元ゾーン", 本文, 時刻)` として残り、
+  同じレコードの再送は拒否されます。
+
+鍵・暗号文・タグは参照実装と 1 ビットも違いません（`test/test_zone.rb` で照合: Jones 鍵
+trefoil = 919492 / figure8 = 400638）。ただしこの暗号は参照実装と同じ**実証用の方式**
+（31 ビットの鍵ストリーム、結び目は 2 種類）で、実運用の秘匿には使えません。信頼できない
+ネットワークでは公開しないでください。保持ノードの保管はメモリ上で、再起動すると消えます。
+
 Bada から見える追加機能（`bada-chat` 亜種）: `tuple` / `Http.serve(port, handler)` /
-`Re.sub|gsub|match|test|lines` / `Ledger.append|all|verify` / `Blob.put|text` / `Ref.learn|ask`。
+`Re.sub|gsub|match|test|lines` / `Ledger.append|all|verify` / `Blob.put|text` / `Ref.learn|ask` / `Net.get|post`（設定済みピアのみ）/ `Json` / `codes`。
 既定では `127.0.0.1` のみで待ち受け、認証はありません。`--host 0.0.0.0` で公開する場合は
-信頼できるネットワーク内に限ってください。テスト: `ruby -Ilib test/test_chatweb.rb`。
+信頼できるネットワーク内に限ってください。テスト: `ruby -Ilib test/test_chatweb.rb` / `ruby -Ilib test/test_zone.rb`。
 
 ## インストール / 実行
 
