@@ -32,6 +32,48 @@ OmegaChat は質問ごとに次を実行します。
    （`Bada::Generator`）。検索だけでなく、不変量近傍で**新情報を生成**する。
 5. **記録** — 対話を `Ω::DATABASE`（`Bada::TupleSpace`）に書き込む。
 
+## Bada チャットシステム — `bin/bada chat`（Ruby の chat システムを Bada へ移行）
+
+Web ブラウザで使うチャットを **Bada 言語で**書き直したものです。ルーティング・画面・
+書き換え規則は `bada/app/chat.bada` と `bada/std/chat.bada`、ホスト（Ruby 標準ライブラリのみ）は
+ソケット・正規表現・ファイル保存だけを担い、**Reviser で分岐した亜種 `bada-chat`** として
+言語に組み込まれます（`lib/bada/lang/chatweb.rb`）。
+
+```bash
+bin/bada chat                # http://127.0.0.1:4567/ をブラウザで開く
+bin/bada chat 8080 --dir ~/chat_data --host 0.0.0.0   # ポート番号・保存先・公開範囲
+```
+
+| 操作 | HTTP | 履歴に追記される tuple |
+|:--|:--|:--|
+| コメントを post（フォーム） | `POST /post` | `("post", 投稿者, 本文, 時刻)` |
+| コメントを push（API / curl） | `POST /push?author=…`（本文そのまま） | `("push", …)` |
+| 正規表現で書き換え `s/正規表現/置換/gi` | `POST /comment/ID/revise` | `("revise", 対象, 正規表現, 置換, フラグ, 新本文, 誰, 時刻)` |
+| 削除 / 復元 | `DELETE /comment/ID`（フォームは `_method=DELETE`） / `POST …/restore` | `("delete", 対象, …)` / `("restore", …)` |
+| PDF・ソースコードを保存 | `POST /upload`（multipart） | `("file", 投稿者, 名前, MIME, sha256, サイズ, 親, メモ, 時刻)` |
+| ソースを正規表現で書き換え | `POST /file/ID/revise` | 親を指す新しい `("file", …)`（新しい版） |
+
+**書き換え不可を逆手に取る設計。** `tuple(...)` は作った後は一切変更できません
+（`set_at` / `push` は `tuple は書き換え不可` で拒否）。記憶は tuple の**追記専用履歴**
+（`Ledger`）ただ一つで、更新 API も削除 API もありません。だから「書き換え」も「削除」も
+元の tuple に触れず、新しい tuple を末尾へ push するだけ — 画面の「現在の状態」は履歴を
+畳み込んで毎回導出します。結果として:
+
+- 書き換え前の本文も、書き換え後の本文も、削除したコメントも **`/history`（履歴一覧）に全部残る**。
+  `/comment/ID` で 1 件のコメントの全版を一覧できます。
+- 履歴は `DIR/ledger.jsonl` に 1 行 1 tuple で保存され、SHA-256 で前の行に連鎖。
+  ファイルを外から書き換えると起動時に検出します（履歴一覧にも検証結果を表示）。
+- PDF・ソースコードは内容の sha256 を番地にして `DIR/blobs/` に**一度だけ書き込み**。
+  ソースは行番号つきで閲覧、PDF は本文を抽出（`pdftotext` があれば）、`/search?q=正規表現` で
+  コメントと資料を横断検索、コメントに `#12` と書けば履歴番号 12 へリンク。
+- 「Ω に質問する」にチェックして post すると、保存した資料を参考知識にした OmegaChat 分派の
+  返答が push されます。
+
+Bada から見える追加機能（`bada-chat` 亜種）: `tuple` / `Http.serve(port, handler)` /
+`Re.sub|gsub|match|test|lines` / `Ledger.append|all|verify` / `Blob.put|text` / `Ref.learn|ask`。
+既定では `127.0.0.1` のみで待ち受け、認証はありません。`--host 0.0.0.0` で公開する場合は
+信頼できるネットワーク内に限ってください。テスト: `ruby -Ilib test/test_chatweb.rb`。
+
 ## インストール / 実行
 
 ```bash

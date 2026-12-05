@@ -19,6 +19,7 @@
 #   bin/bada llm versions              バージョン台帳を表示
 #   bin/bada llm --downgrade [N] "..."  前のバージョンへN段ダウングレードして質問
 #   bin/bada serve [port]              Bada XP アプリ(PWA)を配信（スマホで「ホーム画面に追加」）
+#   bin/bada chat [port] [--dir DIR] [--host HOST]   Bada チャット (POST/DELETE・正規表現書き換え・tuple 履歴・PDF/ソース保存)
 #   bin/bada apk                       Bada XP を Android APK にパッケージ
 #   bin/bada dialects                   language branching system: fork variants (亜種)
 #   bin/bada learn file1 file2 ...      ingest then start REPL
@@ -281,6 +282,30 @@ when "serve"
       sock.close
     end
   end
+when "chat"
+  # The chat system migrated to Bada: bada/app/chat.bada run in the "bada-chat"
+  # variant (forked with the Reviser). Binds a port; open it in a web browser.
+  #   bada chat [port] [--dir DIR] [--host HOST]     (default 4567, ./bada_chat_data, 127.0.0.1)
+  port = 4567
+  dir = "bada_chat_data"
+  host = "127.0.0.1"
+  until ARGV.empty?
+    case (a = ARGV.shift)
+    when "--dir" then dir = ARGV.shift or abort("--dir DIR")
+    when "--host" then host = ARGV.shift or abort("--host HOST")
+    when "--port" then port = ARGV.shift.to_i
+    when /\A\d+\z/ then port = a.to_i
+    else abort("usage: bada chat [port] [--dir DIR] [--host HOST]")
+    end
+  end
+  $stdout.sync = true
+  begin
+    Bada::Lang::ChatWeb.run(port: port, host: host, dir: dir)
+  rescue Interrupt
+    puts "\nBada chat を停止しました。履歴は #{dir}/ledger.jsonl に残っています。"
+  rescue Errno::EADDRINUSE
+    abort("ポート #{port} は使用中です。別のポート番号を指定してください: bada chat #{port + 1}")
+  end
 when "apk"
   # Package the mobile app into an Android APK (needs JDK + Gradle + Android SDK).
   script = File.expand_path("../mobile/build_apk.sh", __dir__)
@@ -289,6 +314,6 @@ when "version", "-v", "--version"
   puts "bada #{Bada::VERSION} — codename #{Bada::Lang::LLM.codename}"
 else
   warn "unknown command: #{cmd}"
-  warn "commands: repl | ask | info | prove | basal | penrose | palette | run | lang | directive | syntax | consciousness | genai | evolve | gpt | llm | serve | apk | foreign | dialects | learn | xi | neural | train | version"
+  warn "commands: repl | ask | info | prove | basal | penrose | palette | run | lang | directive | syntax | consciousness | genai | evolve | gpt | llm | serve | chat | apk | foreign | dialects | learn | xi | neural | train | version"
   exit 1
 end

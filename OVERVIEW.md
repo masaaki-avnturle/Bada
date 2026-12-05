@@ -22,6 +22,7 @@
 | 未知事前エンジン | 命題を想像し**健全に証明/反証/未解決判定** | `Bada::Prover`（`bada prove`） |
 | 大脳基底核 | 体内熱ネットワークの行動選択（Go/NoGo→視床脱抑制） | `Bada::Basal`（`bada basal`） |
 | Bada 言語 | 字句/構文解析・インタプリタ・ライブラリ・import | `Bada::Lang`（`bada lang`） |
+| **Bada チャット** | Web チャット（POST/DELETE・正規表現書き換え・**書き換え不可 tuple の追記専用履歴**・PDF/ソース保存）を Bada で記述、Reviser の亜種 `bada-chat` | `bada/app/chat.bada`（`bada chat [port]`） |
 | 純 Bada 標準ライブラリ | コアアルゴリズムを Bada 言語自身で記述 | `bada/std/*.bada` |
 
 テスト: `ruby -Ilib -e 'Dir["test/test_*.rb"].each{|f| require File.expand_path(f)}'` → **125 件パス**。

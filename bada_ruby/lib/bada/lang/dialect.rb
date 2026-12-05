@@ -12,7 +12,7 @@ module Bada
     # of its spec, used as its branch identity ("trigger").
     class Dialect
       attr_reader :name, :parent, :keyword_map, :builtins, :prelude_parts,
-                  :foreign, :children, :revisions
+                  :foreign, :children, :revisions, :extensions
 
       def initialize(name:, parent: nil)
         @name = name
@@ -21,6 +21,7 @@ module Bada
         @builtins = parent ? parent.builtins.dup : {}        # name -> proc overlay
         @prelude_parts = parent ? parent.prelude_parts.dup : []
         @foreign = parent ? parent.foreign.dup : []          # [scheme, target, alias]
+        @extensions = parent ? parent.extensions.dup : {}    # name -> ->(interp)
         @revisions = parent ? parent.revisions.dup : []
         @children = []
         parent.children << self if parent
@@ -54,6 +55,15 @@ module Bada
         self
       end
 
+      # Bake a native extension into the dialect: `installer` receives the
+      # interpreter of every program run in this variant and may register
+      # modules that need it (e.g. Http.serve, which calls back into Bada).
+      def add_extension(name, installer)
+        @extensions[name.to_s] = installer
+        @revisions << "extension #{name}"
+        self
+      end
+
       def add_prelude(src)
         @prelude_parts << src
         @revisions << "prelude(+#{src.lines.count} lines)"
@@ -81,7 +91,8 @@ module Bada
       def signature
         kws = @keyword_map.sort.map { |s, r| "#{s}:#{r}" }.join(",")
         frn = @foreign.map { |sc, t, a| "#{sc}:#{t}>#{a}" }.sort.join(",")
-        "#{@name}|#{kws}|#{@builtins.keys.sort.join(',')}|#{frn}"
+        ext = @extensions.empty? ? "" : "|#{@extensions.keys.sort.join(',')}"
+        "#{@name}|#{kws}|#{@builtins.keys.sort.join(',')}|#{frn}#{ext}"
       end
 
       # Manifold entropy invariant of the spec = the branch's identity trigger.

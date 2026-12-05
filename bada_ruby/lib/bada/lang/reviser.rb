@@ -51,6 +51,12 @@ module Bada
         @d.add_builtin(name, blk)
       end
 
+      # bake a native extension (modules that need the interpreter) into the
+      # variant:  extension("Http") { |interp| interp.register_module(...) }
+      def extension(name, &blk)
+        @d.add_extension(name, blk)
+      end
+
       # prelude source (in THIS dialect's syntax) run before every program
       def prelude(src)
         @d.add_prelude(src)

@@ -1,0 +1,198 @@
+# std/chat.bada — チャットの記憶（Bada 言語で記述）。
+#
+# 「bada-chat」亜種（Reviser で分岐）で動く。記憶はただ一つ、tuple の追記専用
+# 履歴 Ledger だけ。tuple は書き換え不可なので、コメントの「書き換え」も「削除」も
+# 元の tuple には触れず、新しい tuple を履歴の末尾へ push する:
+#
+#   tuple("post" | "push", 投稿者, 本文, 時刻)                       コメント
+#   tuple("revise", 対象id, 正規表現, 置換, フラグ, 新本文, 誰, 時刻)   正規表現の書き換え
+#   tuple("delete", 対象id, 誰, 時刻)                                 削除（墓標）
+#   tuple("restore", 対象id, 誰, 時刻)                                復元
+#   tuple("file", 投稿者, ファイル名, MIME, sha256, バイト数, 親id, メモ, 時刻)
+#
+# いまの画面（現在の状態）は、履歴を先頭から畳み込んで毎回導出する。だから
+# 書き換え前の本文も、削除されたコメントも、履歴一覧には必ず残る。
+
+let chat_cache_n <- -1
+let chat_cache <- nil
+
+library ChatStore
+  def who(a)
+    let s = trim(a)
+    if s == ""
+      return "名無し"
+    end
+    return substr(s, 0, 40)
+  end
+
+  # 拡張子 -> 言語名（ソースコードの参考表示用）
+  def lang_of(filename)
+    has table <- {rb: "Ruby", bada: "Bada", py: "Python", c: "C", h: "C", cpp: "C++", cc: "C++",
+                  hpp: "C++", java: "Java", js: "JavaScript", ts: "TypeScript", go: "Go",
+                  rs: "Rust", sh: "Shell", html: "HTML", css: "CSS", json: "JSON", md: "Markdown",
+                  tex: "LaTeX", txt: "Text", om: "Omega", omega: "Omega", sql: "SQL", kt: "Kotlin",
+                  swift: "Swift", php: "PHP", pl: "Perl", lua: "Lua", hs: "Haskell", scala: "Scala",
+                  yml: "YAML", yaml: "YAML", xml: "XML", v: "Verilog", pdf: "PDF"}
+    let m = Re.match(downcase(filename), "\\.([a-z0-9_+]+)$")
+    if m == nil
+      return "Text"
+    end
+    return get(table, m[1], "Text")
+  end
+
+  # ---- 追記（これ以外に履歴へ書く方法は無い） ----
+
+  # kind: "post"（ブラウザのフォーム） / "push"（API・CLI・Ω の返答）
+  def say(kind, author, body)
+    let text = trim(body)
+    if text == ""
+      return 0
+    end
+    return Ledger.append(tuple(kind, who(author), text, Sys.now()))
+  end
+
+  def upload(author, file, memo)
+    let sha = Blob.put(file["data"])
+    let id = Ledger.append(tuple("file", who(author), file["filename"], file["type"], sha,
+                                 file["size"], 0, trim(memo), Sys.now()))
+    learn(sha, file["filename"])
+    return id
+  end
+
+  def learn(sha, filename)
+    let text = Blob.text(sha)
+    if text == nil
+      return false
+    end
+    return Ref.learn(text, filename)
+  end
+
+  # 正規表現の書き換え。元の tuple は残り、書き換え後が新しい tuple になる。
+  #   戻り値: 新しい履歴番号 / 0 = 一致なし（変化なし） / -1 = 対象なし / -2 = テキストでない
+  def revise(id, pattern, repl, flags, author)
+    let it = item(id)
+    if it == nil or it["deleted"]
+      return -1
+    end
+    if it["what"] == "file"
+      return revise_file(it, pattern, repl, flags, author)
+    end
+    let fresh = rewrite(it["body"], pattern, repl, flags)
+    if fresh == it["body"] or trim(fresh) == ""
+      return 0
+    end
+    return Ledger.append(tuple("revise", id, pattern, repl, flags, fresh, who(author), Sys.now()))
+  end
+
+  def rewrite(text, pattern, repl, flags)
+    if contains(flags, "g")
+      return Re.gsub(text, pattern, repl, flags)
+    end
+    return Re.sub(text, pattern, repl, flags)
+  end
+
+  # ファイル（ソースコード）の書き換えは、新しい blob を持つ新しい版になる。
+  def revise_file(it, pattern, repl, flags, author)
+    let text = Blob.text(it["sha"])
+    if text == nil or Blob.is_pdf(it["sha"])
+      return -2
+    end
+    let fresh = rewrite(text, pattern, repl, flags)
+    if fresh == text
+      return 0
+    end
+    let sha = Blob.put(fresh)
+    let id = Ledger.append(tuple("file", who(author), it["filename"], it["mime"], sha, Blob.size(sha),
+                                 it["id"], "s/" + pattern + "/" + repl + "/" + flags, Sys.now()))
+    learn(sha, it["filename"])
+    return id
+  end
+
+  def remove(id, author)
+    let it = item(id)
+    if it == nil or it["deleted"]
+      return 0
+    end
+    return Ledger.append(tuple("delete", id, who(author), Sys.now()))
+  end
+
+  def restore(id, author)
+    let it = item(id)
+    if it == nil or not it["deleted"]
+      return 0
+    end
+    return Ledger.append(tuple("restore", id, who(author), Sys.now()))
+  end
+
+  # ---- 導出（履歴 -> 現在の状態） ----
+
+  def state()
+    if chat_cache_n == Ledger.size()
+      return chat_cache
+    end
+    has items <- {}
+    arr order <- []
+    loop row in Ledger.all()
+      let id = row[0]
+      let ev = row[2]
+      let kind = ev[0]
+      if kind == "post" or kind == "push"
+        put(items, id, {id: id, what: "comment", kind: kind, author: ev[1], body: ev[2],
+                        first: ev[2], time: ev[3], revs: [], deleted: false})
+        push(order, id)
+      elsif kind == "file"
+        put(items, id, {id: id, what: "file", kind: kind, author: ev[1], filename: ev[2],
+                        mime: ev[3], sha: ev[4], size: ev[5], parent: ev[6], memo: ev[7],
+                        time: ev[8], lang: lang_of(ev[2]), revs: [], deleted: false})
+        push(order, id)
+        let parent = get(items, ev[6], nil)
+        if parent != nil
+          push(parent["revs"], row)
+        end
+      else
+        let target = get(items, ev[1], nil)
+        if target != nil
+          if kind == "revise"
+            push(target["revs"], row)
+            put(target, "body", ev[5])
+          elsif kind == "delete"
+            put(target, "deleted", true)
+          elsif kind == "restore"
+            put(target, "deleted", false)
+          end
+        end
+      end
+    end
+    chat_cache = {items: items, order: order}
+    chat_cache_n = Ledger.size()
+    return chat_cache
+  end
+
+  def item(id)
+    return get(state()["items"], id, nil)
+  end
+
+  # what: "comment" / "file"。削除済みを含めるかは with_deleted。
+  def list(what, with_deleted)
+    let st = state()
+    arr out <- []
+    loop id in st["order"]
+      let it = st["items"][id]
+      if it["what"] == what and (with_deleted or not it["deleted"])
+        push(out, it)
+      end
+    end
+    return out
+  end
+
+  # 起動時: 保存済みの PDF / ソースコードを参考知識として読み直す。
+  def relearn()
+    let n = 0
+    loop f in list("file", false)
+      if learn(f["sha"], f["filename"])
+        n = n + 1
+      end
+    end
+    return n
+  end
+end

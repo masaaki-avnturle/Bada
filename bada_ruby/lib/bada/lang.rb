@@ -16,6 +16,7 @@ require_relative "lang/llm"
 require_relative "lang/foreign"
 require_relative "lang/dialect"
 require_relative "lang/reviser"
+require_relative "lang/chatweb"
 
 module Bada
   module Lang
@@ -48,6 +49,7 @@ module Bada
     def run(source, base_dir: nil, out: $stdout, dialect: Dialect.base)
       interp = interpreter(base_dir: base_dir, out: out)
       dialect.builtins.each { |name, callable| interp.register_native(name, &callable) }
+      dialect.extensions.each_value { |ext| ext.call(interp) }
       dialect.foreign.each { |scheme, target, al| Foreign.import_into(interp, scheme, target, al) }
       km = dialect.keyword_map
       pre = dialect.full_prelude

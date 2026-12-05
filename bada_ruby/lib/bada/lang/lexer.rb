@@ -17,6 +17,9 @@ module Bada
         KEYWORDS.each_with_object({}) { |k, h| h[k] = k.to_sym }
       end
 
+      # tokens after which a newline cannot end a statement (line continuation)
+      CONTINUES = %i[plus minus star slash eq neq lt le gt ge and or assign larrow integ rarrow].freeze
+
       def initialize(source, keyword_map: nil)
         @s = source
         @i = 0
@@ -32,7 +35,9 @@ module Bada
           when c == "#"
             skip_to_eol
           when c == "\n"
-            push(:newline, "\n"); @line += 1; advance
+            # a line ending in a binary operator continues on the next line
+            push(:newline, "\n") unless CONTINUES.include?(@tokens.last&.type)
+            @line += 1; advance
           when c == " " || c == "\t" || c == "\r"
             advance
           when c == '"'
@@ -74,6 +79,7 @@ module Bada
             advance
             buf << escape(cur)
           else
+            @line += 1 if cur == "\n"
             buf << cur
           end
           advance

@@ -1,0 +1,532 @@
+# app/chat.bada — Bada チャットシステム（Ruby の chat システムを Bada へ移行したもの）。
+#
+#   bin/bada chat [port]          → http://127.0.0.1:4567/ をブラウザで開く
+#
+# 「bada-chat」亜種で動く Bada プログラム。ルーティングも画面も書き換え規則も
+# すべて Bada で書いてあり、ホスト（Ruby）はソケット・正規表現・ファイル保存だけを担う。
+#
+#   GET    /                    チャット（現在の状態）
+#   POST   /post                コメントを post（ブラウザのフォーム）
+#   POST   /push                コメントを push（API: 本文をそのまま送る / curl）
+#   POST   /upload              PDF・ソースコードを保存（multipart）
+#   POST   /comment/ID/revise   正規表現でコメントを書き換え（元も残る）
+#   DELETE /comment/ID          削除（履歴には残る） ※フォームは _method=DELETE
+#   POST   /comment/ID/restore  復元
+#   GET    /comment/ID          そのコメントの全版
+#   GET    /files  /file/ID  /raw/ID      保存した資料の一覧・閲覧・原本
+#   POST   /file/ID/revise      ソースコードを正規表現で書き換え（新しい版になる）
+#   DELETE /file/ID
+#   GET    /history             履歴一覧（書き換え不可の tuple 全件 + ハッシュ連鎖の検証）
+#   GET    /search?q=正規表現    コメントと資料の本文を検索
+
+import "std/chat.bada"
+
+# ───────────────────────── 応答の部品 ─────────────────────────
+
+def css()
+  return "body{font:15px/1.6 system-ui,sans-serif;margin:0;background:#f4f1ea;color:#1c1b19}
+nav{background:#1c1b19;padding:10px 20px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+nav a{color:#e9dfc7;text-decoration:none}nav a.on{color:#fff;border-bottom:2px solid #c8a44a}
+nav b{color:#c8a44a;margin-right:8px}main{max-width:920px;margin:0 auto;padding:20px}
+.msg,.card{background:#fff;border:1px solid #ddd6c6;border-radius:8px;padding:12px 16px;margin:10px 0}
+.msg.gone{background:#f1ecec;border-style:dashed;color:#7a6f6f}
+.meta{font-size:12.5px;color:#6b665c;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.meta b{color:#1c1b19;font-size:14px}.body{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+.tag{white-space:nowrap;font-size:11px;border-radius:10px;padding:1px 8px;background:#e9dfc7;color:#5b4a14}
+.tag.push{background:#d9e6f5;color:#1d4070}.tag.revise{background:#f5e3c9;color:#7a4a05}
+.tag.delete{background:#f3d6d6;color:#7a1414}.tag.restore{background:#d8eed8;color:#1d5a1d}
+.tag.file{background:#e3dcf3;color:#43307a}
+input[type=text],textarea{font:inherit;padding:6px 8px;border:1px solid #c9c2b2;border-radius:6px;box-sizing:border-box}
+textarea{width:100%;min-height:70px}button{font:inherit;padding:5px 14px;border:1px solid #1c1b19;border-radius:6px;background:#1c1b19;color:#fff;cursor:pointer}
+button.quiet{background:#fff;color:#7a1414;border-color:#c9a3a3;padding:2px 10px;font-size:12.5px}
+form.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+details{margin-top:6px;font-size:13.5px}summary{cursor:pointer;color:#6b665c}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:13.5px}
+td,th{border:1px solid #ddd6c6;padding:5px 8px;text-align:left;vertical-align:top}
+td.w{overflow-wrap:anywhere}td.nw{white-space:nowrap}
+th{background:#ece6d8}code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+pre{background:#fff;border:1px solid #ddd6c6;border-radius:8px;padding:10px;overflow:auto}
+pre i{color:#a39c8c;font-style:normal;user-select:none}
+.old{background:#fbeaea}.new{background:#eaf6ea}.note{background:#fff8dc;border:1px solid #e6d58a;border-radius:8px;padding:8px 14px;margin:10px 0}
+.ok{color:#1d5a1d}.bad{color:#a01818}h2{margin:18px 0 6px}small{color:#6b665c}"
+end
+
+def nav_link(here, href, label)
+  let cls = ""
+  if here == href
+    cls = " class='on'"
+  end
+  return "<a" + cls + " href='" + href + "'>" + label + "</a>"
+end
+
+def layout(here, title, inner)
+  return "<!doctype html><html lang='ja'><head><meta charset='utf-8'>" +
+    "<meta name='viewport' content='width=device-width,initial-scale=1'>" +
+    "<title>" + Html.esc(title) + " — Bada chat</title><style>" + css() + "</style></head><body>" +
+    "<nav><b>Bada chat</b>" + nav_link(here, "/", "チャット") + nav_link(here, "/history", "履歴一覧") +
+    nav_link(here, "/files", "資料") +
+    "<form class='row' style='margin:0 0 0 auto' action='/search'><input type='text' name='q' placeholder='正規表現で検索'>" +
+    "<button>検索</button></form></nav><main>" + inner + "</main></body></html>"
+end
+
+def page(here, title, inner)
+  return {status: 200, type: "text/html; charset=utf-8", body: layout(here, title, inner)}
+end
+
+def oops(status, message)
+  return {status: status, type: "text/html; charset=utf-8",
+          body: layout("", "エラー", "<div class='note'><b class='bad'>" + Html.esc(message) +
+                "</b></div><p><a href='/'>← チャットへ戻る</a></p>")}
+end
+
+def redirect(to)
+  return {status: 303, location: to, type: "text/plain; charset=utf-8", body: ""}
+end
+
+def plain(status, text)
+  return {status: status, type: "text/plain; charset=utf-8", body: text}
+end
+
+# 本文を安全な HTML にし、 #12 のような参照を履歴番号へのリンクにする。
+def rich(text)
+  return Re.gsub(Html.esc(text), "(^|[^&\\w])#(\\d+)", "\\1<a href='/ref/\\2'>#\\2</a>")
+end
+
+def kb(n)
+  if n < 1024
+    return str(n) + " B"
+  end
+  return str(round(n / 1024.0, 1)) + " KB"
+end
+
+def path_of(it)
+  return "/" + it["what"] + "/" + it["id"]
+end
+
+# ───────────────────────── 画面 ─────────────────────────
+
+def revise_form(it, label)
+  return "<details><summary>" + label + "</summary>" +
+    "<form class='row' method='post' action='" + path_of(it) + "/revise'>" +
+    "<code>s/</code><input type='text' name='pattern' placeholder='正規表現' required>" +
+    "<code>/</code><input type='text' name='repl' placeholder='置換（\\1 で後方参照）'><code>/</code>" +
+    "<label><input type='checkbox' name='g' value='g' checked>g 全部</label>" +
+    "<label><input type='checkbox' name='i' value='i'>i 大小無視</label>" +
+    "<input type='text' name='author' placeholder='書き換えた人' size='10'>" +
+    "<button>書き換え</button></form>" +
+    "<small>元の内容は消えません。書き換え前も書き換え後も履歴に残ります。</small></details>"
+end
+
+def delete_form(it)
+  return "<form method='post' action='" + path_of(it) + "' style='margin-left:auto'>" +
+    "<input type='hidden' name='_method' value='DELETE'><button class='quiet'>削除</button></form>"
+end
+
+def restore_form(it)
+  return "<form method='post' action='" + path_of(it) + "/restore' style='margin-left:auto'>" +
+    "<button class='quiet'>復元</button></form>"
+end
+
+def comment_card(it)
+  let n = len(it["revs"])
+  let edited = ""
+  if n > 0
+    edited = "<a href='/comment/" + it["id"] + "'>書き換え " + n + " 回（全版を見る）</a>"
+  end
+  return "<article class='msg' id='c" + it["id"] + "'><div class='meta'><b>" + Html.esc(it["author"]) +
+    "</b><span class='tag " + it["kind"] + "'>" + it["kind"] + "</span><a href='/comment/" + it["id"] + "'>#" +
+    it["id"] + "</a><span>" + it["time"] + "</span>" + edited + delete_form(it) + "</div>" +
+    "<div class='body'>" + rich(it["body"]) + "</div>" + revise_form(it, "正規表現で書き換え") + "</article>"
+end
+
+def file_line(f)
+  return "<span class='tag file'>" + f["lang"] + "</span> <a href='/file/" + f["id"] + "'>#" + f["id"] + " " +
+    Html.esc(f["filename"]) + "</a> <small>" + kb(f["size"]) + " · " + Html.esc(f["author"]) + " · " + f["time"] + "</small>"
+end
+
+def view_chat(notice)
+  let out = ""
+  if notice != ""
+    out = "<div class='note'>" + Html.esc(notice) + "</div>"
+  end
+  # コメントと資料を投稿順（履歴番号順）に並べる
+  let st = ChatStore.state()
+  let shown = 0
+  loop id in st["order"]
+    let it = st["items"][id]
+    if not it["deleted"]
+      shown = shown + 1
+      if it["what"] == "comment"
+        out = out + comment_card(it)
+      else
+        out = out + "<div class='card'>" + file_line(it) + "</div>"
+      end
+    end
+  end
+  if shown == 0
+    out = out + "<p><small>まだ何もありません。下から最初のコメントを post してください。</small></p>"
+  end
+  out = out + "<h2>コメントを post</h2><form method='post' action='/post'>" +
+    "<div class='row'><input type='text' name='author' placeholder='名前'>" +
+    "<label><input type='checkbox' name='ask' value='1'>Ω に質問する（保存した資料を参考に回答）</label></div>" +
+    "<textarea name='body' placeholder='コメント。#12 と書くと履歴番号 12 のコメント・資料へリンクします' required></textarea>" +
+    "<div class='row'><button>post</button></div></form>" +
+    "<h2>PDF・ソースコードを保存</h2><form method='post' action='/upload' enctype='multipart/form-data'>" +
+    "<div class='row'><input type='text' name='author' placeholder='名前'>" +
+    "<input type='file' name='file' multiple required>" +
+    "<input type='text' name='memo' placeholder='メモ（任意）' size='30'><button>保存</button></div></form>" +
+    "<p><small>API から push: <code>curl -X POST --data-binary 'こんにちは' 'http://" + Sys.config("host") + ":" +
+    Sys.config("port") + "/push?author=cli'</code></small></p>"
+  return page("/", "チャット", out)
+end
+
+# 1 件のコメントの全版（書き換え前 → 書き換え後、すべて残っている）
+def view_comment(it)
+  let status = ""
+  if it["deleted"]
+    status = "<div class='note'>このコメントは削除されています（履歴には残っています）。" + restore_form(it) + "</div>"
+  end
+  let out = "<h2>コメント #" + it["id"] + " の全版</h2>" + status +
+    "<table><tr><th>版</th><th>履歴番号</th><th>誰が・いつ</th><th>書き換え規則</th><th>本文</th></tr>" +
+    "<tr><td>原文</td><td>#" + it["id"] + "</td><td>" + Html.esc(it["author"]) + "<br>" + it["time"] +
+    "</td><td><span class='tag " + it["kind"] + "'>" + it["kind"] + "</span></td><td class='body w'>" + rich(it["first"]) + "</td></tr>"
+  let v = 0
+  loop row in it["revs"]
+    let ev = row[2]
+    v = v + 1
+    out = out + "<tr><td>第 " + v + " 版</td><td>#" + row[0] + "</td><td>" + Html.esc(ev[6]) + "<br>" + ev[7] +
+      "</td><td><code>s/" + Html.esc(ev[2]) + "/" + Html.esc(ev[3]) + "/" + Html.esc(ev[4]) +
+      "</code></td><td class='body new w'>" + rich(ev[5]) + "</td></tr>"
+  end
+  out = out + "</table>"
+  if not it["deleted"]
+    out = out + "<div class='card'>" + revise_form(it, "さらに正規表現で書き換え") + "</div>"
+  end
+  return page("", "コメント #" + it["id"], out + "<p><a href='/#c" + it["id"] + "'>← チャットへ戻る</a></p>")
+end
+
+def view_files()
+  let out = "<h2>保存した資料（PDF・ソースコード）</h2>"
+  let files = ChatStore.list("file", true)
+  if len(files) == 0
+    out = out + "<p><small>まだありません。チャット画面の下から保存できます。</small></p>"
+  end
+  loop f in reverse(files)
+    let extra = ""
+    if f["parent"] != 0
+      extra = " <small>← <a href='/file/" + f["parent"] + "'>#" + f["parent"] + "</a> を書き換えた版 <code>" + Html.esc(f["memo"]) + "</code></small>"
+    elsif f["memo"] != ""
+      extra = " <small>" + Html.esc(f["memo"]) + "</small>"
+    end
+    if f["deleted"]
+      out = out + "<div class='msg gone'>" + file_line(f) + extra + " <span class='tag delete'>削除済み</span></div>"
+    else
+      out = out + "<div class='card'>" + file_line(f) + extra + "</div>"
+    end
+  end
+  return page("/files", "資料", out)
+end
+
+def numbered(text)
+  let lines = split(text, "\n")
+  let total = len(lines)
+  let cap = 3000
+  let out = ""
+  let n = 0
+  loop line in lines
+    n = n + 1
+    if n <= cap
+      out = out + "<i>" + n + "\t</i>" + Html.esc(line) + "\n"
+    end
+  end
+  if total > cap
+    out = out + "<i>… 以降 " + (total - cap) + " 行は原本をダウンロードしてください</i>\n"
+  end
+  return "<pre>" + out + "</pre>"
+end
+
+def view_file(f)
+  let text = Blob.text(f["sha"])
+  let is_pdf = Blob.is_pdf(f["sha"])
+  let out = "<h2>#" + f["id"] + " " + Html.esc(f["filename"]) + "</h2>"
+  if f["deleted"]
+    out = out + "<div class='note'>この資料は削除されています（原本も履歴も残っています）。" + restore_form(f) + "</div>"
+  end
+  out = out + "<div class='card'><div class='meta'><span class='tag file'>" + f["lang"] + "</span><span>" + kb(f["size"]) +
+    "</span><span>" + Html.esc(f["author"]) + "</span><span>" + f["time"] + "</span><a href='/raw/" + f["id"] + "'>原本を開く / ダウンロード</a>"
+  if not f["deleted"]
+    out = out + delete_form(f)
+  end
+  out = out + "</div><small>sha256 <code>" + f["sha"] + "</code>（内容で番地が決まる保存: 同じ番地の中身は二度と変わりません）</small>"
+  if f["parent"] != 0
+    out = out + "<br><small>← <a href='/file/" + f["parent"] + "'>#" + f["parent"] + "</a> を <code>" + Html.esc(f["memo"]) + "</code> で書き換えた版</small>"
+  elsif f["memo"] != ""
+    out = out + "<br><small>メモ: " + Html.esc(f["memo"]) + "</small>"
+  end
+  loop row in f["revs"]
+    out = out + "<br><small>→ 書き換え後の版 <a href='/file/" + row[0] + "'>#" + row[0] + "</a> <code>" + Html.esc(row[2][7]) + "</code></small>"
+  end
+  if text != nil and not is_pdf and not f["deleted"]
+    out = out + revise_form(f, "正規表現でソースを書き換え（新しい版として保存）")
+  end
+  out = out + "</div><p><small>コメントで <code>#" + f["id"] + "</code> と書くとこの資料を参照できます。</small></p>"
+  if text == nil and is_pdf
+    out = out + "<div class='note'>PDF の本文抽出には pdftotext（poppler-utils）が必要です。原本は保存済みで、上のリンクから開けます。</div>"
+  elsif text == nil
+    out = out + "<div class='note'>バイナリファイルのため本文は表示できません。原本は保存済みです。</div>"
+  else
+    if is_pdf
+      out = out + "<h2>PDF から抽出した本文</h2>"
+    end
+    out = out + numbered(text)
+  end
+  return page("", f["filename"], out)
+end
+
+# 履歴 1 行の要約（どの種類の tuple も、そのまま読める形に）
+def summarize(ev)
+  let kind = ev[0]
+  if kind == "post" or kind == "push"
+    return "<b>" + Html.esc(ev[1]) + "</b>: <span class='body'>" + rich(ev[2]) + "</span>"
+  elsif kind == "revise"
+    return "<b>" + Html.esc(ev[6]) + "</b> が <a href='/comment/" + ev[1] + "'>#" + ev[1] + "</a> を <code>s/" + Html.esc(ev[2]) + "/" +
+      Html.esc(ev[3]) + "/" + Html.esc(ev[4]) + "</code> で書き換え → <span class='body new'>" + rich(ev[5]) + "</span>"
+  elsif kind == "delete"
+    return "<b>" + Html.esc(ev[2]) + "</b> が <a href='/ref/" + ev[1] + "'>#" + ev[1] + "</a> を削除（元の内容はこの履歴に残っています）"
+  elsif kind == "restore"
+    return "<b>" + Html.esc(ev[2]) + "</b> が <a href='/ref/" + ev[1] + "'>#" + ev[1] + "</a> を復元"
+  elsif kind == "file"
+    let from = ""
+    if ev[6] != 0
+      from = "（<a href='/file/" + ev[6] + "'>#" + ev[6] + "</a> を <code>" + Html.esc(ev[7]) + "</code> で書き換えた版）"
+    end
+    return "<b>" + Html.esc(ev[1]) + "</b> が資料を保存: " + Html.esc(ev[2]) + " " + kb(ev[5]) + from
+  end
+  return Html.esc(str(ev))
+end
+
+def view_history()
+  let rows = Ledger.all()
+  let verdict = "<b class='bad'>✗ ハッシュ連鎖が壊れています</b>"
+  if Ledger.verify()
+    verdict = "<b class='ok'>✓ ハッシュ連鎖は正常（改ざんなし）</b>"
+  end
+  let out = "<h2>履歴一覧 — 書き換え不可の tuple " + len(rows) + " 件</h2>" +
+    "<div class='note'>post・push・書き換え・削除・復元・資料の保存は、すべて 1 件の tuple としてここに追記されます。" +
+    "tuple は書き換えも消去もできないので、書き換え前の本文も削除したコメントも残ります。 " + verdict + "</div>" +
+    "<table><tr><th>#</th><th>時刻</th><th>種類</th><th>内容</th><th>hash</th></tr>"
+  loop row in reverse(rows)
+    let ev = row[2]
+    out = out + "<tr id='h" + row[0] + "'><td><a href='/ref/" + row[0] + "'>" + row[0] + "</a></td><td class='nw'>" + ev[len(ev) - 1] +
+      "</td><td><span class='tag " + ev[0] + "'>" + ev[0] + "</span></td><td class='w'>" + summarize(ev) +
+      "</td><td class='nw'><code title='" + row[1] + "'>" + substr(row[1], 0, 10) + "…</code></td></tr>"
+  end
+  return page("/history", "履歴一覧", out + "</table>")
+end
+
+def view_search(q)
+  let out = "<h2>検索</h2><form class='row' action='/search'><input type='text' name='q' size='40' value='" + Html.esc(q) +
+    "' placeholder='正規表現'><button>検索</button></form>"
+  if trim(q) == ""
+    return page("", "検索", out)
+  end
+  if not Re.valid(q)
+    return page("", "検索", out + "<div class='note'><b class='bad'>正規表現として読めません。</b></div>")
+  end
+  let hits = 0
+  loop c in ChatStore.list("comment", false)
+    if Re.test(c["body"], q, "i")
+      hits = hits + 1
+      out = out + comment_card(c)
+    end
+  end
+  loop f in ChatStore.list("file", false)
+    let text = Blob.text(f["sha"])
+    if text != nil
+      let found = Re.lines(text, q, "i", 30)
+      if len(found) > 0
+        hits = hits + 1
+        let block = ""
+        loop hit in found
+          block = block + "<i>" + hit[0] + "\t</i>" + Html.esc(hit[1]) + "\n"
+        end
+        out = out + "<div class='card'>" + file_line(f) + "<pre>" + block + "</pre></div>"
+      end
+    end
+  end
+  if hits == 0
+    out = out + "<p><small>一致するコメント・資料はありません。</small></p>"
+  end
+  return page("", "検索: " + q, out)
+end
+
+# ───────────────────────── 操作（POST / DELETE） ─────────────────────────
+
+def do_post(req)
+  let form = req["form"]
+  let id = ChatStore.say("post", get(form, "author", ""), get(form, "body", ""))
+  if id == 0
+    return oops(400, "本文が空です。")
+  end
+  if get(form, "ask", "") != ""
+    # Ω（OmegaChat 分派）が、保存済みの資料を参考にして返答を push する
+    ChatStore.say("push", "Ω", "#" + id + " への返答\n" + Ref.ask(get(form, "body", "")))
+  end
+  return redirect("/#c" + id)
+end
+
+# push: フォームでも、本文そのもの（text/plain など）でも受け付ける
+def do_push(req)
+  let body = get(req["form"], "body", nil)
+  if body == nil
+    body = req["text"]
+  end
+  let author = get(req["form"], "author", get(req["query"], "author", "push"))
+  let id = ChatStore.say("push", author, body)
+  if id == 0
+    return plain(400, "empty body\n")
+  end
+  return plain(201, "pushed #" + id + "\n")
+end
+
+def do_upload(req)
+  let files = req["files"]
+  if len(files) == 0
+    return oops(400, "ファイルが選ばれていません。")
+  end
+  let last = 0
+  loop f in files
+    last = ChatStore.upload(get(req["form"], "author", ""), f, get(req["form"], "memo", ""))
+  end
+  if len(files) == 1
+    return redirect("/file/" + last)
+  end
+  return redirect("/files")
+end
+
+def do_revise(req, id)
+  let form = req["form"]
+  let pattern = get(form, "pattern", "")
+  if pattern == ""
+    return oops(400, "正規表現が空です。")
+  end
+  let flags = get(form, "g", "") + get(form, "i", "") + get(form, "m", "")
+  let fresh = ChatStore.revise(id, pattern, get(form, "repl", ""), flags, get(form, "author", ""))
+  if fresh == -1
+    return oops(404, "#" + id + " は見つからないか、削除されています。")
+  elsif fresh == -2
+    return oops(400, "テキストでない資料（PDF・バイナリ）は書き換えできません。")
+  elsif fresh == 0
+    return oops(400, "正規表現 /" + pattern + "/ は #" + id + " のどこにも一致しませんでした（何も変わっていません）。")
+  end
+  let it = ChatStore.item(id)
+  if it["what"] == "file"
+    return redirect("/file/" + fresh)
+  end
+  return redirect("/comment/" + id)
+end
+
+def do_delete(req, id)
+  let it = ChatStore.item(id)
+  if it == nil
+    return oops(404, "#" + id + " は見つかりません。")
+  end
+  ChatStore.remove(id, get(req["form"], "author", ""))
+  if it["what"] == "file"
+    return redirect("/files")
+  end
+  return redirect("/")
+end
+
+def do_restore(req, id)
+  let it = ChatStore.item(id)
+  if it == nil
+    return oops(404, "#" + id + " は見つかりません。")
+  end
+  ChatStore.restore(id, get(req["form"], "author", ""))
+  return redirect(path_of(it))
+end
+
+# ───────────────────────── ルーティング ─────────────────────────
+
+# 履歴番号 → それが指すコメント / 資料（書き換え・削除の tuple なら、その対象）
+def resolve(id)
+  let it = ChatStore.item(id)
+  if it != nil
+    return it
+  end
+  if id < 1
+    return nil
+  end
+  let row = Ledger.at(id)
+  if row == nil
+    return nil
+  end
+  return ChatStore.item(row[2][1])
+end
+
+def route(req)
+  let method = req["method"]
+  let path = req["path"]
+  if method == "GET" or method == "HEAD"
+    if path == "/"
+      return view_chat("")
+    elsif path == "/history"
+      return view_history()
+    elsif path == "/files"
+      return view_files()
+    elsif path == "/search"
+      return view_search(get(req["query"], "q", ""))
+    end
+    let m = Re.match(path, "^/(comment|file|raw|ref)/(\\d+)$")
+    if m == nil
+      return oops(404, path + " というページはありません。")
+    end
+    let it = resolve(num(m[2]))
+    if it == nil
+      return oops(404, "#" + m[2] + " は見つかりません。")
+    end
+    if m[1] == "ref"
+      return redirect(path_of(it))
+    elsif it["what"] == "comment" and m[1] == "comment"
+      return view_comment(it)
+    elsif it["what"] == "file" and m[1] == "file"
+      return view_file(it)
+    elsif it["what"] == "file" and m[1] == "raw"
+      if Blob.is_pdf(it["sha"])
+        return {status: 200, type: "application/pdf", blob: it["sha"], download: it["filename"], inline: true}
+      end
+      return {status: 200, type: "text/plain; charset=utf-8", blob: it["sha"], download: it["filename"], inline: true}
+    end
+    return redirect(path_of(it))
+  end
+
+  if method == "POST" and path == "/post"
+    return do_post(req)
+  elsif method == "POST" and path == "/push"
+    return do_push(req)
+  elsif method == "POST" and path == "/upload"
+    return do_upload(req)
+  end
+  let m = Re.match(path, "^/(comment|file)/(\\d+)(/revise|/restore)?$")
+  if m == nil
+    return oops(404, method + " " + path + " は受け付けていません。")
+  end
+  let id = num(m[2])
+  if method == "DELETE" and m[3] == nil
+    return do_delete(req, id)
+  elsif method == "POST" and m[3] == "/revise"
+    return do_revise(req, id)
+  elsif method == "POST" and m[3] == "/restore"
+    return do_restore(req, id)
+  end
+  return oops(405, method + " " + path + " は受け付けていません。")
+end
+
+# ───────────────────────── 起動（ポートに bind） ─────────────────────────
+
+let learned <- ChatStore.relearn()
+print "Bada chat — tuple " + Ledger.size() + " 件を読み込み（資料 " + learned + " 件を参考知識に）"
+print "  保存先 : " + Sys.config("dir")
+print "  起動   : http://" + Sys.config("host") + ":" + Sys.config("port") + "/   (停止: Ctrl-C)"
+Http.serve(Sys.config("port"), route)

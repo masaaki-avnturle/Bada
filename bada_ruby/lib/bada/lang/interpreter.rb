@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "nodes"
+require_relative "tuple"
 require_relative "../special"
 require_relative "../manifold"
 
@@ -100,6 +101,13 @@ module Bada
         @output << line
         @out.puts(line)
         v
+      end
+
+      # Call a Bada callable (user function / lambda / native) from the host —
+      # used by native bridges that take Bada functions as handlers (Http.serve).
+      def invoke(fn, args = [])
+        raise "Bada: not callable" unless callable?(fn)
+        call_function(fn, args)
       end
 
       private
@@ -400,6 +408,7 @@ module Bada
       def display(v)
         case v
         when Float then format_float(v)
+        when Tuple then "(#{v.map { |x| display(x) }.join(', ')})"
         when Array then "[#{v.map { |x| display(x) }.join(', ')}]"
         when Hash then "{#{v.map { |k, val| "#{display(k)}: #{display(val)}" }.join(', ')}}"
         when Directive then "<| #{v.lanes.map { |x| display(x) }.join(', ')} |>"
