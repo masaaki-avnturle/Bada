@@ -324,6 +324,31 @@ class Shell:
                 f"  Lambda cooling   : maxT {r['cooling_maxT']:.1f}, "
                 f"meltdown {'YES' if r['meltdown'] else 'no'}\n")
 
+    def _files(self, args, stdin):
+        # Bada Files: every-OS identification + Reviser conversion (in Bada).
+        from files import bridge
+        sub = args[0] if args else "boot"
+        if sub == "os":
+            return "".join(
+                f"{o['id']}: {o['label']}  sep={o['sep']} eol={o['eol']} "
+                f"forbidden={o['forbidden']}\n" for o in bridge.os_catalog())
+        if sub == "name" and len(args) >= 3:
+            return bridge.revise_name(args[1], args[2]) + "\n"
+        if sub == "path" and len(args) >= 4:
+            return bridge.revise_path(args[1], args[2], args[3]) + "\n"
+        if sub != "boot":
+            return "files: usage: files [boot|os|name NAME OS|path PATH FROM TO]\n"
+        from files import FilesApp
+        r = FilesApp().boot()
+        tw = r["to_windows"]
+        return (f"Bada Files: {r['identified']}/{r['files']} files identified, "
+                f"{r['tolerated']} anomalies tolerated\n"
+                f"Reviser macOS->Windows: {tw['renamed']} renamed, "
+                f"{tw['eol']} eol, {tw['shortcut']} shortcuts, "
+                f"{tw['script']} scripts, {tw['skipped']} skipped\n"
+                f"cut & paste: {'ok' if r['cut_paste_ok'] else 'FAIL'}\n"
+                "serve the app: python3 cli.py files serve --demo\n")
+
     def _winport(self, args, stdin):
         # WinPort: Rails-in-Bada, Win10/11 reviser port to quantum, VM bridge.
         sub = args[0] if args else "boot"
@@ -775,7 +800,9 @@ class Shell:
                 "  freeform WM:    freeform [list|html PATH]\n"
                 "  quantum cache:  qcache [list|html PATH]\n"
                 "  q self-evolve:  qevolve [list|source|html PATH]\n"
-                "  q crypto·Jones: jcrypto [list|html PATH]\n")
+                "  q crypto·Jones: jcrypto [list|html PATH]\n"
+                "  every-OS files: files [boot|os|name NAME OS|"
+                "path PATH FROM TO]\n")
 
     BUILTINS = {
         "pwd": _pwd, "cd": _cd, "ls": _ls, "echo": _echo, "cat": _cat,
@@ -792,5 +819,6 @@ class Shell:
         "holomirror": _holomirror, "holovision": _holovision,
         "hologlass": _hologlass, "freeform": _freeform,
         "qcache": _qcache, "qevolve": _qevolve, "jcrypto": _jcrypto,
+        "files": _files,
         "help": _help,
     }
