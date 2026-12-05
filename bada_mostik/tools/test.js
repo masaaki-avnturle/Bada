@@ -411,6 +411,28 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
     L.refClear(); const mk2 = hold("家計の支出を記録してグラフで推移を見たい"), dk = L.deliverables(mk2, null, { checkScript }), ck = JSON.parse(dk.files["audit/certificate.json"]), dn = L.deliverables(mk2, null, { checkScript, tech: false });
     ok(/^# ソースコードの技法/.test(dk.files["council/techniques.md"]) && /## ソースコードの技法\n\n会議では、同梱の技法集 \(24 個/.test(dk.files["paper/paper.md"]) && ck.techniques.map(t => t.id + ":" + t.checked).join() === "chart:true,money:true,store:true,escape:true" && dk.audit.ok && L.verifyKit(dk.files).ok && !dn.files["council/techniques.md"] && dn.files["index.html"] === dk.files["index.html"] && L.techTalk(mk2).found === 3,
       "成果物 (API キーが無くても): 選んだ技法と見本のコード (council/techniques.md)、論文の節、証明書の記録が加わる。封印が合う。アプリ本体は変わらない", Object.keys(dk.files).filter(n => /council/.test(n)).join());
+    // GPT 関係のアプリの結合: BadaGPT道場・ζ-Entropy BadaGPT・Omega-Gamma Agent
+    const F = require("../src/family.js"); L.refClear();
+    const cmd = (id, a) => L.plugins().filter(x => x.id === id)[0].onCommand(a), dj = cmd("dojo", "ベル状態を作って"), dfo = cmd("dojo", "錬成 Book title:string author:string を管理するアプリを作って"), dp = cmd("dojo", "予測 qubit q0 q1 H"), dq = cmd("dojo", "量子 qubit q0 q1; H q0; CNOT q0 q1; state");
+    ok(/1\. ① トークン化[\s\S]*2\. ② 意図解析\n   intent = bell[\s\S]*5\. ⑤ 検証[\s\S]*\|00⟩ 0\.707\n  \|11⟩ 0\.707/.test(dj) && /アプリ錬成: scaffold \(Book\)\n① 要件抽出[\s\S]*⑤ 検証[\s\S]*model Book \{\n  field title : string\n  field author : string/.test(dfo) && /  q0  \d+\.\d%/.test(dp) && /自己注意の行の合計: 1\.000 1\.000 1\.000 1\.000/.test(dp) && /\|00⟩ 0\.707\n  \|11⟩ 0\.707/.test(dq) &&
+      typeof F.dojo().gptTokenize === "function" && F.dojo().gptTokenize("CNOT q0 q1 measure").length === 4 && F.dojo() === F.dojo() && typeof document === "undefined",
+      "BadaGPT道場を結合: /dojo で、応答の 6 段階の開示・アプリ錬成・次トークン予測 (自己注意の行の合計は 1)・量子 Bada が動く (元のスクリプトを書き換えず、画面なしで)", dp);
+    const z0 = cmd("zeta", "散布図とは何か"); L.refAdd("stat.txt", new TextEncoder().encode("散布図は、二つの量の関係を点で表す図である。相関係数は −1 から 1 の値を取る。回帰直線は最小二乗法で求める。\ny = a x + b\n家計簿の話はここには無い。"));
+    const z1 = cmd("zeta", "散布図とは何か"), z2 = cmd("zeta", "数式"), z3 = cmd("zeta", ""), Z = F.zeta(), mz = hold("散布図のことを調べる道具がほしい"), hits = L.refHits(mz);
+    ok(/資料が投稿されていないため/.test(z0) && /\*\*読み込んだ資料:\*\* `stat\.txt`/.test(z1) && /- 散布図は、二つの量の関係を点で表す図である。 — \*\(stat\.txt\)\*/.test(z1) && !/家計簿/.test(z1.split("## ζ-Entropy")[0]) && /ζ\(s\) = [\d.]+, H\(s\) = [\d.]+ nat/.test(z1) && /`y = a x \+ b` \*\(stat\.txt\)\*/.test(z2) && /参考文献 1 件を読みます \(stat\.txt\)/.test(z3) && /未来の予知ではありません/.test(z1) &&
+      Math.abs(Z.zeta(2) - Math.PI * Math.PI / 6) < 0.02 && Math.abs(Z.gamma(5) - 24) < 1e-9 && hits === "- 散布図は、二つの量の関係を点で表す図である。 (stat.txt)" && L.refHits(hold("タスク管理アプリを作りたい")) === "",
+      "ζ-Entropy BadaGPT を結合: /zeta で、保存した参考文献から関連する文を抜き出して答える (数式の行も)。Claude との会議に渡す「要望に関連する箇所」も、この検索で選ぶ", z1.slice(0, 200) + " | " + hits);
+    const fh = fake([appHtml()]), rh = await C.run({ provider: { key: "k" }, plan, request: "星", refs: L.refTexts(), verify, hits, fetch: fh }); L.refClear();
+    const g1 = cmd("gamma", "家計のグラフを作りたい"), g2 = cmd("gamma", "これはAGIなの？"), g3 = cmd("gamma", "ほげほげ"), gr = F.gammaRank("gamma manifold", [{ keys: ["gamma", "manifold"], text: "a" }, { keys: ["bada"], text: "b" }, { keys: ["gamma"], text: "c" }]);
+    // Python の元の式: s0 = 0.5 + 重なり、3 回 log s を足す、温度 2 の softmax
+    const lw = n => Math.log(0.5 + n) + Math.log(1.5 + n) + Math.log(2.5 + n), ex = [2, 0, 1].map(n => Math.exp(lw(n) / 2)), zs = ex[0] + ex[1] + ex[2];
+    ok(/【参考文献のうち、要望の言葉に関連する箇所[^\n]*\n- 散布図は、二つの量の関係を点で表す図である。 \(stat\.txt\)/.test(fh.calls[0].body.messages[0].content) && rh.ok && gr.map(x => x.item.text).join("") === "acb" && gr.every((x, i) => Math.abs(x.p - [ex[0], ex[2], ex[1]][i] / zs) < 1e-12) && Math.abs(gr.reduce((a, x) => a + x.p, 0) - 1) < 1e-12 &&
+      /\(重なり 1\) 技法「グラフの目盛り」/.test(g1) && /\(重なり 1\) 技法「お金の計算」/.test(g1) && /答え: 技法「グラフの目盛り」/.test(g1) && /答え: これは AGI でも ChatGPT でもありません/.test(g2) && /重みは一様です/.test(g3) && /これは AGI ではありません/.test(g1) && F.overlap("これはAGIなの", ["agi"]) === 1 && F.overlap("magic", ["agi"]) === 0,
+      "Omega-Gamma Agent を結合 (Python から移した): ガンマ漸化 Γ(s+1) = s·Γ(s) の注意の重みが、元の式のとおりになる。/gamma で、技法集と知識片に順位を付けて答える。AGI ではないと答える", g1.slice(0, 260));
+    const fam = cmd("family", ""), dfm = L.deliverables(hold("タスク管理アプリを作りたい"), null, { checkScript }), cfm = JSON.parse(dfm.files["audit/certificate.json"]);
+    ok(/結合してあるもの \(9 個\)/.test(fam) && ["BadaGPT", "BadaClaude", "未知事前エンジン", "BadaGPT道場", "ζ-Entropy BadaGPT", "Omega-Gamma Agent", "技法集", "Claude との会議"].every(n => fam.includes("● " + n + " — ")) && /言語モデルは「Claude との会議」\(利用者の API キー\) だけです/.test(fam) && /「Bada AGI」という名前のアプリは、リポジトリに見つかりませんでした/.test(fam) &&
+      cfm.engines.map(e => e.id).join() === "mostik,gpt,claude,prior,dojo,zeta,gamma,tech,council" && dfm.audit.ok && L.verifyKit(dfm.files).ok && L.family.length === 9,
+      "/family で、結合してあるエンジンの一覧が出る (言語モデルは Claude との会議だけ、と書く)。証明書にも一覧が入り、封印が合う");
     const bad = async (status, msg) => ({ ok: false, status, json: async () => ({ error: { message: msg } }) }), r4 = await C.run({ provider: { key: "bad" }, plan, request: "星", verify, fetch: () => bad(401, "invalid x-api-key") }), r5 = await C.run({ provider: {}, plan, request: "星", verify });
     const r6 = await C.run({ provider: { key: "k" }, plan, request: "星", verify, fetch: async () => ({ ok: true, status: 200, json: async () => ({ stop_reason: "refusal", content: [] }) }) }), r7 = await C.run({ provider: { key: "k" }, plan, request: "星", verify, fetch: async () => { throw new Error("offline"); } });
     const rd = C.sseReader(); rd.feed("event: x\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_del"); rd.feed("ta\",\"text\":\"あ\"}}\n\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"x\"}}\ndata: {\"type\":\"error\",\"error\":{\"message\":\"overloaded\"}}"); const rr = rd.done();
@@ -579,7 +601,7 @@ ok(!da.audit.ok && failedIds(da.audit) === "G8" && JSON.parse(da.files["audit/ce
 
 console.log("相談の窓口 (プラグイン)");
 const P = L.plugins(), byId = id => P.filter(p => p.id === id)[0], ctx = { msgs: meetings[0].msgs }, early = { msgs: meetings[0].msgs.slice(0, 3) };
-ok(P.map(p => p.id).join() === "gpt,claude,prior,mostik" && P.every(p => p.name && p.description && p.onCommand), "4 つのプラグイン: /gpt /claude /prior /mostik");
+ok(P.map(p => p.id).join() === "gpt,claude,prior,mostik,dojo,zeta,gamma,family" && P.every(p => p.name && p.description && p.onCommand), "8 つのプラグイン: /gpt /claude /prior /mostik と、結合した /dojo /zeta /gamma /family");
 ok(/BadaGPT につながっています/.test(byId("gpt").onCommand("", ctx)) && /BadaClaude につながっています/.test(byId("claude").onCommand("")), "引数なしで使い方");
 ok(/まだ決定していません/.test(byId("gpt").onCommand("検算", early)) && /7 \/ 7 項目が一致[\s\S]*○ G1 実装工数[\s\S]*weeks := \[/.test(byId("gpt").onCommand("検算", ctx)), "/gpt 検算: 決定の前後");
 ok(/1\.64493406685/.test(byId("gpt").onCommand("ζ(2)", ctx)), "/gpt ζ(2)");

@@ -116,7 +116,7 @@
   async function run(o) {
     var p = o.provider || {}, model = p.model || DEFAULT_MODEL, say = o.say || function () { }, out = { ok: false, app: null, turns: [], report: [], code: { blocks: 0, bad: 0 }, claims: [], reduced: false, model: model, error: "" };
     if (!p.key) { out.error = "Claude の API キーがありません"; return out; }
-    var base = "【利用者の要望】\n" + String(o.request || "").trim() + "\n\n" + planBlock(o.plan) + refBlock(o.refs) + (o.tech ? "\n\n【同梱の技法集からの候補 (見本は実行して確かめてある。使うかどうかは、会議で決める)】\n" + o.tech : "");
+    var base = "【利用者の要望】\n" + String(o.request || "").trim() + "\n\n" + planBlock(o.plan) + refBlock(o.refs) + (o.hits ? "\n\n【参考文献のうち、要望の言葉に関連する箇所 (同梱の検索で抜き出したもの)】\n" + o.hits : "") + (o.tech ? "\n\n【同梱の技法集からの候補 (見本は実行して確かめてある。使うかどうかは、会議で決める)】\n" + o.tech : "");
     var talk = function () { return out.turns.length ? "\n\n【ここまでの発言】\n" + out.turns.map(function (t) { return "■ " + t.name + " (" + t.label + ")\n" + t.text; }).join("\n\n") : ""; };
     for (var i = 0; i < STEPS.length; i++) {
       var s = STEPS[i], a = await ask(p, COMMON + s.system, base + talk() + "\n\n【あなたへの依頼】\n" + s.ask, { fetch: o.fetch, wait: o.wait, maxTokens: 6000, effort: "medium" });

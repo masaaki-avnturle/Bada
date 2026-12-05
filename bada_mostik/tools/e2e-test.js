@@ -81,7 +81,7 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
   if (shots) await p.screenshot({ path: path.join(shots, "mostik-3-ai.png") });
   await p.keyboard.press("F10");
   const plugs = await p.evaluate(() => BadaMostikApp.plugins.plugins.map(x => x.id));
-  ok(["gpt", "claude", "prior", "mostik"].every(id => plugs.includes(id)), "プラグインの一覧に 4 つある", plugs.join());
+  ok(["gpt", "claude", "prior", "mostik", "dojo", "zeta", "gamma", "family"].every(id => plugs.includes(id)), "プラグインの一覧に 8 つある (結合した道場・ζ-Entropy・Omega-Gamma・一家を含む)", plugs.join());
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mostik-")), appFile = path.join(tmp, "app.html"); fs.writeFileSync(appFile, kit.app);
   const app = await open({ width: 420, height: 800 }); await app.goto("file://" + appFile);
   await app.fill("#title", "田中様"); await app.click("button.primary");
@@ -459,7 +459,7 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
     const p4 = await open(), c4 = await mock(p4, "ok"); await send(p4, "タスク管理アプリを作りたい"); await delivered(p4); const r4 = await info(p4);
     ok(r2.logs.some(t => /Claude と会議できませんでした: .*Claude API 401: invalid x-api-key.*同梱のエンジンで続けます/.test(t)) && r2.kind === "records" && r2.ok && r2.kit && !r2.council && c2.length >= 1 && c3.length === 1 && !r3.council && r3.who.length === 0 && c4.length === 0 && r4.kind === "todo" && !r4.council,
       "キーが違うときは、理由を知らせて、同梱のエンジンで続ける。「Claude と会議する」を外すと会議はしない。キーが無ければ、どこにも送らず、これまでと同じ", [r2.kind, c2.length, c3.length, c4.length, r4.kind].join(" "));
-    await p2.close(); await p3.close(); await p4.close();
+    await p2.close(); await p3.close();
     ok(r.logs.some(t => /未知事前エンジン式の判定 \(作る前\)[\s\S]*証明: \(x\+15\)\^2 = x\^2 \+ 30x \+ 225[\s\S]*反証: sum\(k=1\.\.n, k\) = n\^2[\s\S]*正しくは 1\/2 n\^2 \+ 1\/2 n/.test(t)) && /■ 未知事前エンジン \(式の判定 \(作る前\)\)/.test(calls[4].body.messages[0].content) && /## 未知事前エンジン — 式の判定/.test(r.disc),
       "未知事前エンジンが判定役として会議に入る: エンジニア役が書いた式を、作る前に証明・反証し (正しい式つき)、その結果がまとめに渡り、記録に残る");
     ok(r.logs.some(t => /企画 \(技法集\)可能性のアイデア[\s\S]*回転と奥行き — [\s\S]*要望の言葉: 星[\s\S]*言語モデルの発言ではありません/.test(t)) && r.logs.some(t => /エンジニア \(技法集\)ソースコードのテクニック[\s\S]*function rotate\(p, deg\)[\s\S]*いま実行して、検算に合格/.test(t)) && /【同梱の技法集からの候補[\s\S]*function rotate\(p, deg\)/.test(calls[0].body.messages[0].content) &&
@@ -467,13 +467,18 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
       "ソースコードのテクニック: 技法集から要望に合う技法 (見本を実行して確かめたもの) が会議に出て、Claude にも候補として渡る。Claude のエンジニア役の見本は構文を検査し、企画が検討と反論をする");
     ok(/## 月のカレンダー|## 保存と読み込み/.test(r4.tech) && r4.logs.some(t => /エンジニア \(技法集\)ソースコードのテクニック[\s\S]*function loadItems\(store, key\)/.test(t)) && c4.length === 0 && r4.kit && r4.ok,
       "API キーが無くても、会議に技法のアイデアと見本のコードが出て、成果物に council/techniques.md が入る (どこにも送らない)", r4.tech.slice(0, 80));
+    // 結合した GPT 関係のアプリ: 会議のコマンドとして、実ブラウザーで動く
+    const fam = async (pg, text) => { await send(pg, text); await pg.waitForTimeout(400); return lastLocal(pg); };
+    const fj = await fam(p4, "/dojo ベル状態を作って"), fq = await fam(p4, "/dojo 予測 qubit q0 q1 H"), fg = await fam(p4, "/gamma 家計のグラフを作りたい"), fz = await fam(p4, "/zeta 散布図とは何か"), ff = await fam(p4, "/family");
+    ok(/② 意図解析[\s\S]*intent = bell[\s\S]*\|00⟩ 0\.707[\s\S]*\|11⟩ 0\.707/.test(fj) && /自己注意の行の合計: 1\.000 1\.000 1\.000 1\.000/.test(fq) && /\(重なり 1\) 技法「グラフの目盛り」[\s\S]*これは AGI ではありません/.test(fg) && /資料が投稿されていないため/.test(fz) && /結合してあるもの \(9 個\)[\s\S]*● BadaGPT道場[\s\S]*● ζ-Entropy BadaGPT[\s\S]*● Omega-Gamma Agent/.test(ff),
+      "結合した GPT 関係のアプリが、会議のコマンドで動く: /dojo (6 段階の開示・次トークン予測)、/gamma (ガンマ漸化の注意)、/zeta (参考文献の質問応答)、/family (一覧)", [fj, fq, fg, fz, ff].map(t => t.slice(0, 40)).join(" | "));
     const p5 = await open(), c5 = await mock(p5, "runtime"); await p5.evaluate(() => { document.getElementById("ai0key").value = "sk-ant-e2e"; }); await send(p5, "星の動きを眺めるプラネタリウムがほしい"); await delivered(p5); const r5 = await info(p5);
     ok(c5.length === 7 && /試運転で実行時エラー: .*starMap is not defined/.test(c5[6].body.messages[0].content) && !/starMap/.test(r5.html) && r5.council && r5.council.ok && r5.ok && r5.kit && r5.logs.some(t => /手直し 1[\s\S]*試運転で実行時エラー/.test(t)) && !(await p5.$("#trialframe")) && calls.length === 6,
       "試運転: 作ったアプリを隔離した枠で実際に開き、実行時エラー (構文の検査では見つからない) を拾って、エンジニア役に直させる。localStorage を使うアプリは、試運転で落ちない", (c5[6] ? c5[6].body.messages[0].content.match(/試運転[^\n]*/) || [""] : ["呼び出し " + c5.length])[0]);
     // 試運転の枠の中で起こした (拾うはずの) エラーは、ページのエラーには数えない。それ以外は数える
     const trialErrs = errors.filter(e => /starMap is not defined/.test(e)).length; for (let i = errors.length - 1; i >= 0; i--) if (/starMap is not defined/.test(errors[i])) errors.splice(i, 1);
     ok(trialErrs === 1, "試運転の枠の中のエラーは 1 回だけ (直したあとのアプリでは出ない)", String(trialErrs));
-    await p5.close();
+    await p5.close(); await p4.close();
   }
   console.log("思念波 (文字を送らない) でも同じ成果物");
   const w = await open();

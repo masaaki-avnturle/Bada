@@ -37,7 +37,11 @@ const linkLibs = [gpt("chat.js"), "window.BadaEngine = (function () {\n" + claud
     signer: JSON.parse(fs.readFileSync(path.join(root, "shell", "android", "signer.json"), "utf8")) }) + ";",
   fs.readFileSync(path.join(root, "src", "packager.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "pdf.js"), "utf8"),
+  // GPT 関係のアプリの結合: 元のソースを、文字列のまま持つ (family.js が、使うときに関数の中で組み立てる)
+  "var BADA_FAMILY_SRC = " + lit({ dojo: (fs.readFileSync(path.join(root, "..", "bada_gpt_dojo", "index.html"), "utf8").match(/<script>([\s\S]*)<\/script>/) || ["", ""])[1],
+    zeta: fs.readFileSync(path.join(root, "vendor", "zeta_engine.js"), "utf8"), responder: fs.readFileSync(path.join(root, "vendor", "zeta_responder.js"), "utf8") }) + ";",
   fs.readFileSync(path.join(root, "src", "techniques.js"), "utf8"),
+  fs.readFileSync(path.join(root, "src", "family.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "council.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "link.js"), "utf8")];
 const libs = meetingLibs.concat(linkLibs).join("\n");
@@ -69,7 +73,7 @@ const PATCHES = [
    "      if (cl && $(\"council\").checked) {\n" +
    "        $(\"status\").textContent = \"Claude と会議しています (要望を聞く → アイデア → 具現化 → 検討 → まとめ → 製作)…\";\n" +
    "        note(\"Mostik (橋)\", \"Claude との会議\", \"Claude (\" + (cl.model || BadaMostikCouncil.DEFAULT_MODEL) + \") が、プランナー・企画・エンジニアの役を順に務めて、要望を分析し、アイデアを出し合います。未知事前エンジンが、発言の中の式を作る前に判定します。最後にエンジニア役がアプリ本体を作り、検査と試運転に通るまで直します。要望・企画・参考文献の抜粋を api.anthropic.com に送ります。数分かかることがあります。\");\n" +
-   "        council = await BadaMostikCouncil.run({ provider: cl, plan: plan, request: BadaMostikLink.requestOf(meeting), refs: BadaMostikLink.refTexts(), say: function (who, label, text) { note(who, label, text); }, judge: BadaMostikLink.foresee, tech: tech.block, checkCode: checkScript, verify: async function (html) { var v = BadaMostik.verifyApp(html, plan, checkScript); if (!v.ok) return v; var t = await BadaMostikCouncil.trialRun(html); return t.ok ? v : { ok: false, problems: t.problems }; } });\n" +
+   "        council = await BadaMostikCouncil.run({ provider: cl, plan: plan, request: BadaMostikLink.requestOf(meeting), refs: BadaMostikLink.refTexts(), say: function (who, label, text) { note(who, label, text); }, judge: BadaMostikLink.foresee, tech: tech.block, hits: BadaMostikLink.refHits(meeting), checkCode: checkScript, verify: async function (html) { var v = BadaMostik.verifyApp(html, plan, checkScript); if (!v.ok) return v; var t = await BadaMostikCouncil.trialRun(html); return t.ok ? v : { ok: false, problems: t.problems }; } });\n" +
    "        app = council.app; $(\"aireport\").textContent = council.report.join(\"\\n\") + (app ? \"\" : \"\\n→ \" + council.error);\n" +
    "        if (!council.turns.length) note(\"Mostik (橋)\", \"Claude との会議\", \"Claude と会議できませんでした: \" + council.error + \" 同梱のエンジンで続けます。\");\n" +
    "      }\n      if (!app && list.length && !(council && council.turns.length)) {", 1],
