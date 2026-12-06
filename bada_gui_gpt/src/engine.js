@@ -8,7 +8,7 @@
  *                   (bada_gui_ide/examples/zone.bada の JS 移植)
  *   2. Chat         zone:// の上を流れる Bada chat
  *   3. FileMaker    OS 間ファイル形式の相互変換 (Bada filemaker)
- *   4. Mostik       16 種類の BadaGPT 関係システムのハブ (BadaMostik)
+ *   4. Mostik       20 種類の BadaGPT 関係システムのハブ (BadaMostik)
  *   5. Metaphor     これまでのアプリの隠喩関係
  *   6. Voice        音声認識の合い言葉照合 (レーベンシュタイン)
  *   7. Telepathy    Ω-Telepathy 思考入力 (ドウェル代理入力のシミュレータ)
@@ -1123,7 +1123,7 @@ var fm = (function () {
 B.fm = fm;
 
 /* ====================================================================
- * 4. BadaMostik — 16 種類の BadaGPT 関係システム
+ * 4. BadaMostik — 20 種類の BadaGPT 関係システム (1〜16: 既存アプリ由来 / 17〜20: Bifröst で追加)
  * ==================================================================== */
 function gptTokenize(text) {
   return String(text).match(/[A-Za-z_][A-Za-z0-9_]*|\d+(?:\.\d+)?|[一-鿿々]+|[ぁ-ゖー]+|[ァ-ヺー]+|[^\s]/g) || [];
@@ -1301,7 +1301,9 @@ var prover = (function () {
 })();
 B.prover = prover;
 
-/* ---- 16 システムの定義 ---- */
+/* ---- システムの定義 (1〜16) ---- */
+var APPS = /*APPS*/[];                              /* apps.json (tools/build.js が埋め込む) */
+B.apps = APPS;
 var NOTE = ["F", "G", "A♭", "B♭", "C", "D♭", "E♭"];
 function num(text, re, dflt) { var m = re.exec(text); return m ? parseFloat(m[1]) : dflt; }
 var STATIONS = [
@@ -1318,12 +1320,12 @@ var WIDGETS = [[/ラベル|label/i, "label", "Label"], [/入力|テキスト欄|
 
 var SYSTEMS = [
   { id: "kernel", icon: "🫀", name: "BadaGPT カーネル", dir: "bada_vm_pro", kw: ["update", "upgrade", "更新", "ステータス", "カーネル", "ヘルプ", "help", "使い方"],
-    metaphor: { vehicle: ["心臓", "鼓動"], tenor: "OS カーネル", ground: "止まれば全体が止まり、全身 (16 システム) に更新を送り出す" },
+    metaphor: { vehicle: ["心臓", "鼓動"], tenor: "OS カーネル", ground: "止まれば全体が止まり、全身 (全システム) に更新を送り出す" },
     example: "システムを update して",
     run: function (text, ctx) {
       var up = /update|upgrade|更新/i.test(text);
       if (up) { ctx.versions = (ctx.versions || 0) + 1; ctx.net.fact(["kernel-update", "rev" + ctx.versions]); }
-      return { text: up ? "16 システムを rev" + ctx.versions + " へ更新し、台帳に kernel-update を刻みました。" : "Bada GUI GPT「" + B.CODENAME + "」稼働中。BadaMostik に 16 システムが接続されています。話しかける・🎙 音声・🧠 思考入力のどれでも呼び出せます。",
+      return { text: up ? SYSTEMS.length + " システムを rev" + ctx.versions + " へ更新し、台帳に kernel-update を刻みました。" : "Bada GUI GPT「" + B.CODENAME + "」稼働中。BadaMostik に " + SYSTEMS.length + " システムが接続されています。話しかける・🎙 音声・🧠 思考入力のどれでも呼び出せます。",
         gui: { type: "table", header: ["", "システム", "由来", "呼び出し例"], rows: SYSTEMS.map(function (s) { return [s.icon, s.name, s.dir, s.example]; }) } };
     } },
   { id: "dojo", icon: "⛩", name: "BadaGPT 道場", dir: "bada_gpt_dojo", kw: ["道場", "パイプライン", "開示", "トークン", "tokenize", "技"],
@@ -1353,7 +1355,7 @@ var SYSTEMS = [
       sc.forEach(function (s) { s.w = s.score + 1; z += s.w; });
       var r = (ctx.rng || B.rng)(), acc = 0, pick = sc[sc.length - 1];
       for (var i = 0; i < sc.length; i++) { acc += sc[i].w / z; if (r < acc) { pick = sc[i]; break; } }
-      return { text: "16 プロセスを振幅 √p の重ね合わせに置き、観測しました → " + pick.sys.icon + " " + pick.sys.name + " が実行権を得ます。",
+      return { text: SYSTEMS.length + " プロセスを振幅 √p の重ね合わせに置き、観測しました → " + pick.sys.icon + " " + pick.sys.name + " が実行権を得ます。",
         gui: { type: "bars", unit: "", max: 1, items: sc.slice(0, 6).map(function (s) { return { label: s.sys.icon + " " + s.sys.name, value: r4(s.w / z) }; }) }, picked: pick.sys.id };
     } },
   { id: "quantum", icon: "⚛", name: "量子 Bada 実行系", dir: "bada_gui_ide", kw: ["qubit", "量子ビット", "ベル", "bell", "ghz", "cnot", "もつれ", "測定", "measure"],
@@ -1496,6 +1498,56 @@ var SYSTEMS = [
       return { text: "命題「" + claim.trim() + "」 — " + msg, proof: r };
     } }
 ];
+/* 17〜20: この Bifröst で加わった 4 システム (実体は omega.js / FileMaker / apps.json) */
+SYSTEMS.push(
+  { id: "telepathy", icon: "🧠", name: "Ω-Telepathy", dir: "bada_gui_gpt", kw: ["思考入力", "テレパシー", "telepathy", "赤外線", "熱流体", "体温"],
+    metaphor: { vehicle: ["ぬくもり", "熱"], tenor: "熱流体シミュレーションによる間接推定", ground: "触れずに、表に出たぬくもりの形から内側を推し量る" },
+    example: "「けいろ」を思考入力して",
+    run: function (text, ctx) {
+      var word = (/「([^」]+)」/.exec(text) || [])[1] || "うみ", t = B.omega.transmit(word, { noise: 0.05, rng: ctx.rng });
+      var hit = t.symbols.filter(function (s) { return s.intent === s.decoded; }).length;
+      return { text: "模擬被験者の意図「" + word + "」を熱流体で符号化し、模擬赤外線カメラ (NETD 0.05 K) の観測から「" + t.decoded + "」と復号しました (" + hit + "/" + t.symbols.length + " 文字一致)。シミュレーションであり、実際の思考は読みません。",
+        gui: { type: "table", header: ["意図", "復号", "事後確率", "Jones 多項式 (観測)", "位相検証"], rows: t.symbols.filter(function (s) { return !s.skipped; }).map(function (s) { return [s.intent, s.decoded, s.post[0].p, s.jones.text, s.verified ? "✓" : "未検証"]; }) }, decoded: t.decoded };
+    } },
+  { id: "topo", icon: "🪢", name: "位相量子回路", dir: "bada_gui_gpt", kw: ["組みひも", "結び目の回路", "jones", "ジョーンズ", "三葉", "8の字", "8 の字", "yang", "braid"],
+    metaphor: { vehicle: ["編み物", "三つ編み"], tenor: "組みひもを量子ゲートとして実行", ground: "糸の上下の順だけが意味を持ち、ほどけない模様が計算になる" },
+    example: "三葉結び目を量子回路にして",
+    run: function (text) {
+      var nums = (text.match(/-?\d+/g) || []).map(Number).filter(function (g) { return g !== 0 && Math.abs(g) <= 4; });
+      var k = /8\s*の字|figure/i.test(text) ? B.topo.knots[3] : /ホップ|hopf/i.test(text) ? B.topo.knots[1] : /ボロミアン|borrom/i.test(text) ? B.topo.knots[4] : B.topo.knots[2];
+      var word = nums.length >= 2 ? nums.slice(0, 14) : k.word, n = nums.length >= 2 ? 0 : k.n, j = B.math.jones(word, n), c = B.topo.braidCircuit(word, n);
+      return { text: (nums.length >= 2 ? "組みひも" : k.name) + " [" + j.word.join(" ") + "] の Jones 多項式は V(t) = " + j.text + "。同じ組みひもを Yang–Baxter ゲート R の回路 (" + c.n + " 量子ビット) として実行しました。",
+        gui: { type: "bars", unit: "", max: 1, items: c.probs.filter(function (p) { return p.p > 0; }).map(function (p) { return { label: "|" + p.ket + "⟩", value: p.p }; }) }, jones: j.text };
+    } },
+  { id: "filemaker", icon: "📁", name: "Bada FileMaker", dir: "bada_gui_gpt", kw: ["変換", "convert", "ファイル形式", "パスを", "csv", "yaml", "plist", "toml"],
+    metaphor: { vehicle: ["通訳", "翻訳"], tenor: "OS 間ファイル形式の相互変換", ground: "同じ中身を、相手の国の言葉に移し替える" },
+    example: "C:\\Users\\bada\\memo.txt を変換して",
+    run: function (text) {
+      var m = /([A-Za-z]:\\[^\s「」]+|\\\\[^\s「」]+|file:\/\/[^\s「」]+|\/(?:mnt|home|usr|etc|opt)\/[^\s「」]+)/.exec(text), td = new TextDecoder();
+      if (m) {
+        var from = /^file:/i.test(m[1]) ? "path-url" : m[1][0] === "/" ? "path-posix" : "path-win";
+        return { text: "パス「" + m[1] + "」を 3 つの OS 表記に変換しました。",
+          gui: { type: "kv", pairs: [["Windows", td.decode(fm.convert(m[1], from, "path-win")).trim()], ["Linux / macOS / WSL", td.decode(fm.convert(m[1], from, "path-posix")).trim()], ["file:// URL", td.decode(fm.convert(m[1], from, "path-url")).trim()]] } };
+      }
+      var to = (/(yaml|toml|plist|json|ini|csv|tsv)\s*(?:に|へ|形式)/i.exec(text) || [])[1], body = text.indexOf(":") >= 0 || text.indexOf("：") >= 0 ? text.split(/[:：]/).slice(1).join(":").trim() : "";
+      if (to && body) {
+        to = to.toLowerCase();
+        var src = fm.detect("", body);
+        try { return { text: fm.byId[src].name + " → " + fm.byId[to].name + " に変換しました。", gui: { type: "code", text: fm.decode(fm.convert(body, src, to)) } }; }
+        catch (e) { return { text: "変換できませんでした: " + e.message }; }
+      }
+      return { text: fm.formats.length + " 形式を相互変換できます。ファイルそのものは 📁 FileMaker の画面にドロップしてください。chat では「C:\\… を変換して」や「yaml に: a,b⏎1,2」のように使えます。",
+        gui: { type: "table", header: ["形式", "主な OS"], rows: fm.formats.map(function (f) { return [f.name, f.os]; }) } };
+    } },
+  { id: "asgard", icon: "🏛", name: "Asgard ランチャー", dir: "badaos-iso", kw: ["アプリ一覧", "ランチャー", "launch", "asgard"],
+    metaphor: { vehicle: ["門", "広間"], tenor: "全 Bada アプリの起動", ground: "橋を渡った先の広間に、すべての館の扉が並ぶ" },
+    example: "Mimir を開いて",
+    run: function (text) {
+      var low = text.toLowerCase(), hits = APPS.filter(function (a) { return low.indexOf(a.name.toLowerCase().replace(/「.*$/, "")) >= 0 || low.indexOf(a.id.replace(/_/g, " ")) >= 0 || low.indexOf(a.id) >= 0; });
+      if (!hits.length) return { text: "Asgard には " + APPS.length + " 本の Bada アプリが並んでいます。「Mimir を開いて」のように名前で呼べます。", gui: { type: "table", header: ["", "アプリ", "分類"], rows: APPS.map(function (a) { return [a.icon, a.name, a.group]; }) } };
+      return { text: hits.map(function (a) { return a.icon + " " + a.name; }).join("、") + " の扉です。", gui: { type: "apps", ids: hits.slice(0, 4).map(function (a) { return a.id; }) }, apps: hits };
+    } }
+);
 var SYS_BY_ID = {};
 SYSTEMS.forEach(function (s) { SYS_BY_ID[s.id] = s; });
 
@@ -1506,6 +1558,7 @@ function routeScores(text) {
     if (low.indexOf("@" + s.id) >= 0 || low.indexOf(s.name.toLowerCase()) >= 0) score += 20;
     s.kw.forEach(function (k) { if (low.indexOf(k.toLowerCase()) >= 0) score += 5; });
     s.metaphor.vehicle.forEach(function (v) { if (low.indexOf(v) >= 0) score += 2; });      /* 隠喩は弱い手がかり */
+    if (s.id === "asgard" && /を\s*(?:開いて|開く|開け|起動)|launch/i.test(low)) score += 30;              /* 「〜を開いて」はアプリ名より優先 */
     return { sys: s, score: score, i: i };
   }).sort(function (a, b) { return b.score - a.score || a.i - b.i; });
 }
@@ -1550,7 +1603,7 @@ function metaphorCompose(a, b) {
            from: A.metaphor.vehicle[0], to: C.metaphor.vehicle[0] };
 }
 B.metaphor = { interpret: metaphorInterpret, compose: metaphorCompose,
-  self: { vehicle: "虹の橋", tenor: "Bada GUI GPT (全システムの結合)", ground: "離れた世界 (チャット・ファイル・16 システム・声・思考) を一本の橋で結ぶ" } };
+  self: { vehicle: "虹の橋", tenor: "Bada GUI GPT (全システムの結合)", ground: "離れた世界 (チャット・ファイル・20 システム・声・思考) を一本の橋で結ぶ" } };
 
 /* ====================================================================
  * 6. 音声認識 — 合い言葉の照合 (認識そのものはブラウザーの Web Speech API)
@@ -1602,7 +1655,7 @@ function kanaMod(prefix, mod) {
   if (mod === "゛" && out === ch) { for (i = 0; i < HANDAKU.length; i += 2) if (HANDAKU[i + 1] === ch) out = DAKU[DAKU.indexOf(HANDAKU[i]) + 1]; }
   return prefix.slice(0, -1) + out;
 }
-var VOCAB = [["べる", "ベル状態を作って"], ["けいろ", "経路を計画して"], ["ふうかん", "「虹の橋で会おう」を封緘して"], ["すきゃん", "セキュリティスキャン"],
+var VOCAB = [["みーみる", "Mimir を開いて"], ["くみひも", "三葉結び目を量子回路にして"], ["べる", "ベル状態を作って"], ["けいろ", "経路を計画して"], ["ふうかん", "「虹の橋で会おう」を封緘して"], ["すきゃん", "セキュリティスキャン"],
   ["あそび", "遊び θ=0.5π"], ["ちゅうい", "自己注意を見せて: 海は量子の波である"], ["れーる", "ブログのアプリを scaffold して"], ["どうじょう", "パイプラインを開示して"],
   ["ひかり", "光路差を計算して 0.6c"], ["らじお", "東京のラジオ局一覧"], ["えいが", "この文章を映像にして: 海が鳴る。虹が架かる。橋を渡る。"],
   ["れくいえむ", "レクイエムを奏でて"], ["ほろぐらむ", "ホログラムに BADA を映して"], ["ふぉーむ", "ボタンと入力欄のあるフォームを作って"],

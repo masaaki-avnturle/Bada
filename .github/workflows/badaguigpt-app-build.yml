@@ -1,7 +1,7 @@
 name: Bada GUI GPT (Bifrost) app build (Android APK + Windows EXE + Ubuntu)
 
 # bada_gui_gpt/ の「Bada GUI GPT」(コードネーム Bifröst) — ウルトラネットワークの
-# zone:// プロトコルで Bada chat・Bada FileMaker・BadaMostik (16 種類の BadaGPT
+# zone:// プロトコルで Bada chat・Bada FileMaker・BadaMostik (20 種類の BadaGPT
 # 関係システム)・音声認識・Ω-Telepathy (熱流体シミュレーション)・位相量子回路・
 # 隠喩関係を結合したアプリを
 #   - Android 向け APK
@@ -48,6 +48,8 @@ jobs:
           echo "Bada GUI GPT self-check OK"
       - name: Engine tests (zone / filemaker / mostik / metaphor / math / telepathy / topology)
         run: node bada_gui_gpt/tools/engine-test.js
+      - name: App catalogue bundles (apps.json → every entry exists)
+        run: python3 bada_gui_gpt/tools/bundle_apps.py "$RUNNER_TEMP/bundle" --desktop "$RUNNER_TEMP/desktop"
       - name: Yggdrasil bridge self-test
         run: python3 badaos-iso/config/bifrost-bridge.py --self-test
 
@@ -85,6 +87,7 @@ jobs:
         run: |
           mkdir -p bada_gui_gpt/app/www
           cp bada_gui_gpt/index.html bada_gui_gpt/app/www/index.html
+          python3 bada_gui_gpt/tools/bundle_apps.py bada_gui_gpt/app/www/apps
       - name: Build debug APK (Cordova, pinned versions)
         run: |
           set -e
@@ -128,6 +131,7 @@ jobs:
         run: |
           mkdir -p bada_gui_gpt/app/www
           cp bada_gui_gpt/index.html bada_gui_gpt/app/www/index.html
+          python bada_gui_gpt/tools/bundle_apps.py bada_gui_gpt/app/www/apps
       - name: Build Windows EXE (Electron)
         working-directory: bada_gui_gpt/app/electron
         run: |
@@ -157,6 +161,7 @@ jobs:
         run: |
           mkdir -p bada_gui_gpt/app/www
           cp bada_gui_gpt/index.html bada_gui_gpt/app/www/index.html
+          python3 bada_gui_gpt/tools/bundle_apps.py bada_gui_gpt/app/www/apps
       - name: Build Ubuntu AppImage + deb (Electron)
         working-directory: bada_gui_gpt/app/electron
         run: |

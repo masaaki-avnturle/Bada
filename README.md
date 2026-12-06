@@ -31,7 +31,7 @@
 
 ## 🌈 ダウンロード — Bada GUI GPT(コードネーム Bifröst / 虹の橋)
 
-**ウルトラネットワークの zone:// プロトコルで、これまでの Bada アプリを一本に結合した GUI アプリ。** メッセージを 1 通ずつ `zone://chat.or.jp/…` に封緘して送り、読むたびに DHT 解決 → Bell 対 QKD → Jones 鍵 AEAD 検証を通す **Bada chat**、Windows / macOS / Linux / Android の代表的な 32 形式を相互変換する **Bada FileMaker**(テキストの改行・文字コード、CSV / JSON / YAML / TOML / INI / plist / `.reg`、`.url` / `.webloc` / `.desktop`、パス、ZIP / tar、画像)、**BadaMostik**(BadaGPT カーネル・道場・遊・QuantOS・量子 Bada・Rails・トランスフォーマー・ZoneShield・Laevateinn・Mimir・クリアキャスト・SoundFilm・Requiem・Hologram・GUI IDE・未知事前エンジンの 16 システム)を結合。chat の文は BadaGPT パイプラインが振り分け、結果を**操作できる GUI 部品**で返します。入力はキーボード・**音声(合い言葉)**・**Ω-Telepathy**(熱エネルギー流体の順モデルを模擬赤外線カメラで観測し、Jones 多項式で位相検証する思考入力の**シミュレーション**)。組みひもを Yang–Baxter ゲートで実行する**位相量子回路**、各アプリの**隠喩**の対応表つき。依存ゼロ・単一 HTML・オフライン動作。
+**ウルトラネットワークの zone:// プロトコルで、これまでの Bada アプリを一本に結合した GUI アプリ。全アプリを結合した OS のコードネームは Asgard。** メッセージを 1 通ずつ `zone://chat.or.jp/…` に封緘して送り、読むたびに DHT 解決 → Bell 対 QKD → Jones 鍵 AEAD 検証を通す **Bada chat**、Windows / macOS / Linux / Android の代表的な 32 形式を相互変換する **Bada FileMaker**(テキストの改行・文字コード、CSV / JSON / YAML / TOML / INI / plist / `.reg`、`.url` / `.webloc` / `.desktop`、パス、ZIP / tar、画像)、**BadaMostik**(BadaGPT カーネル・道場・遊・QuantOS・量子 Bada・Rails・トランスフォーマー・ZoneShield・Laevateinn・Mimir・クリアキャスト・SoundFilm・Requiem・Hologram・GUI IDE・未知事前エンジンに、Ω-Telepathy・位相量子回路・FileMaker・Asgard ランチャーを加えた **20 システム**、すべてに隠喩つき)を結合。**🏛 Asgard OS** 画面からは、これまでの Bada アプリ **42 本**を画面内のタスクとして並べて開けます。chat の文は BadaGPT パイプラインが振り分け、結果を**操作できる GUI 部品**で返します。入力はキーボード・**音声(合い言葉)**・**Ω-Telepathy**(熱エネルギー流体の順モデルを模擬赤外線カメラで観測し、Jones 多項式で位相検証する思考入力の**シミュレーション**)。組みひもを Yang–Baxter ゲートで実行する**位相量子回路**、各アプリの**隠喩**の対応表つき。依存ゼロ・単一 HTML・オフライン動作。
 
 ### 👉 [**bada_gui_gpt/index.html をダウンロード**](bada_gui_gpt/index.html)
 
@@ -47,7 +47,7 @@
 | **Windows 10 / 11** | `BadaGUIGPT-*-x64.exe` (NSIS インストーラ / ポータブル) |
 | **Ubuntu** | `BadaGUIGPT-*-x86_64.AppImage` / `BadaGUIGPT-*-amd64.deb` |
 
-ビルドは [`badaguigpt-app-build.yml`](.github/workflows/badaguigpt-app-build.yml) が実行します(`badaguigpt-v*` タグで Release へ添付 / `workflow_dispatch` で Actions アーティファクト)。**Bada w9wm OS に接続した構成「Yggdrasil」**では、ログイン時に自動起動し、インストール済みの Ubuntu アプリを一覧・起動できます([`badaos-iso/`](badaos-iso/))。Ω-Telepathy と暗号は教育用のシミュレーションで、読心・医療・実運用の機密保護には使えません。対応形式・測定値・正直な範囲は [`bada_gui_gpt/`](bada_gui_gpt/) を参照。
+ビルドは [`badaguigpt-app-build.yml`](.github/workflows/badaguigpt-app-build.yml) が実行します(`badaguigpt-v*` タグで Release へ添付 / `workflow_dispatch` で Actions アーティファクト)。**Bada w9wm OS に全アプリを結合した「Asgard」**では、42 本を同梱してログイン時に自動起動し、ローカルブリッジ「Yggdrasil」経由でインストール済みの Ubuntu アプリも一覧・起動できます([`badaos-iso/`](badaos-iso/))。Ω-Telepathy と暗号は教育用のシミュレーションで、読心・医療・実運用の機密保護には使えません。対応形式・測定値・正直な範囲は [`bada_gui_gpt/`](bada_gui_gpt/) を参照。
 
 ---
 
@@ -287,7 +287,7 @@ APK / EXE / AppImage 版にもそのまま同梱されます(同じ `www/index.h
 | **`omega/`** | omega_llm エンジン · π-softmax · ℏ_eff注意 · gamma-deprivation · Omega::DATABASE | [→ 開く](https://masaaki-avnturle.github.io/Bada/omega/) |
 | **`bada_gui_ide/`** | **Bada GUI IDE** — .badaをドラッグ&ドロップで自動コンパイル(Bada→C→ネイティブリンク)+インタープリタ実行 · @reviser文法拡張 · 量子サブ言語(qubit/H/CNOT/Measure) · **zone:// ウルトラネットワークWWW** (P2P DHT + Jones多項式量子暗号 AEAD, `examples/zone.bada`) | [→ 開く](bada_gui_ide/) |
 | **`cpp_builder/`** | **Bada C++Builder** — Inprise/Borland C++Builder 風 RAD IDE のブラウザ再現(オマージュ) · フォームデザイナ + Object Inspector + コンポーネントパレット · Unit1.cpp/h/dfm 自動生成 · C++サブセット実行系 (F9) · 単一HTML/依存ゼロ | [→ 開く](cpp_builder/) |
-| **`bada_gui_gpt/`** | 🌈 **Bada GUI GPT(Bifröst)** — zone:// の Bada chat · Bada FileMaker(OS 間 32 形式の相互変換) · BadaMostik 16 システム · 音声の合い言葉 · Ω-Telepathy(熱流体シミュレーション + Jones 位相検証) · 位相量子回路 · 隠喩 · Yggdrasil OS ブリッジ · APK/EXE/AppImage 配布 | [→ 開く](bada_gui_gpt/) |
+| **`bada_gui_gpt/`** | 🌈 **Bada GUI GPT(Bifröst)** — zone:// の Bada chat · Bada FileMaker(OS 間 32 形式の相互変換) · BadaMostik 20 システム · 全 Bada アプリ 42 本を開く Asgard シェル · 音声の合い言葉 · Ω-Telepathy(熱流体シミュレーション + Jones 位相検証) · 位相量子回路 · 隠喩 · Yggdrasil OS ブリッジ · APK/EXE/AppImage 配布 | [→ 開く](bada_gui_gpt/) |
 | **`bada_vm_pro/`** | ★ **Bada VM Pro(集大成)** — ブラウザーデザインのシェル · BadaGPT カーネル(OS update/upgrade 担当) · Bada on Rails · 量子 Bada 実行系 · 合い言葉コマンド(silent talk/音声) · self-attention トランスフォーマー · GUI/CUI プログラミング · APK/EXE/AppImage 配布 | [→ 開く](bada_vm_pro/) |
 | **`laevateinn/`** | **Laevateinn** — 自動走行アシスタントAI「アル」 · トランスフォーマー知覚(16レイ attention) · 衛星不使用のWeb地図測位(AEAD検証タイル+推測航法+ランドマーク補正)/人工衛星測位(最小二乗) · A* 経路計画 · APK/EXE/AppImage 配布 | [→ 開く](laevateinn/) |
 | **`mimir/`** | 🕶 **Mimir** — ARグラス・コンシェルジュ(集大成) · 特殊相対論の光路差反射システム(γ · 相対論的ドップラー · 光行差 · Δ=2nd·cosθt · 干渉輝度補正) · 単眼ミラー/両眼 SBS 投影 · 画像・文章の HUD 投影 · 意図エンジン「ミーミル」 · APK/EXE/AppImage 配布 | [→ 開く](mimir/) |

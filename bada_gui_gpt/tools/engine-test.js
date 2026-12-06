@@ -6,11 +6,12 @@
  * index.html のインライン <script> を抜き出し、DOM 無しの vm で実行して検証します:
  *   1. zone://      鍵・封緘・DHT・改ざん拒否 (409)・chat の往復とレプリカ受理
  *   2. FileMaker    木構造 / 表 / ショートカット / パス / アーカイブ / inflate / 文字コード
- *   3. BadaMostik   16 システムのルーティングと各実行系 (量子・A*・証明器 など)
+ *   3. BadaMostik   20 システムのルーティングと各実行系 (量子・A*・証明器 など)
  *   4. 隠喩 / 音声の合い言葉 / かな予測
  *   5. 数学核       Γ・ζ・Mellin 推定・Jones 多項式 (既知の結び目)
  *   6. Ω-Telepathy  熱流体シミュレーションでの復号と位相検証
  *   7. 位相量子回路 Yang–Baxter 方程式・ユニタリ性・組みひも回路
+ *   8. Asgard       全 Bada アプリの一覧 (apps.json) の整合
  */
 "use strict";
 const fs = require("fs");
@@ -108,10 +109,11 @@ section("2. Bada FileMaker");
   ok(fm.formats.length >= 30, "形式数 " + fm.formats.length);
 }
 
-section("3. BadaMostik — 16 システム");
+section("3. BadaMostik — 20 システム");
 {
   const net = new B.zone.Net(B.mostik.peers), ctx = { net, rng: B.makeRng(1) };
-  ok(B.mostik.systems.length === 16, "システムは 16 種類");
+  ok(B.mostik.systems.length === 20, "システムは 20 種類");
+  ok(B.mostik.systems.every((s) => s.metaphor.vehicle.length && s.metaphor.tenor && s.metaphor.ground), "20 システムすべてに隠喩がある");
   for (const s of B.mostik.systems) {
     const o = B.mostik.ask(s.example, ctx);
     ok(o.sys === s.id && o.text.length > 0 && o.trace.length === 6, "ルーティング: " + s.id + " ← 「" + s.example + "」 (→ " + o.sys + ")");
@@ -130,6 +132,13 @@ section("3. BadaMostik — 16 システム");
   ok(ref.verdict === "refuted" && ref.n === 2, "証明器: 偽の命題は反例 n=2");
   eq(B.prover.check("n^2 % 4 = (n % 2)").verdict, "open", "証明器: 多項式の外は未解決と答える");
   ok(B.mostik.ask("遊び θ=0.99π", ctx).clamped === true, "遊びの角度は 0.85π に制限");
+  ok(B.mostik.ask("「うみ」を思考入力して", ctx).decoded === "うみ", "chat から Ω-Telepathy");
+  ok(B.mostik.ask("三葉結び目を量子回路にして", ctx).jones === "t + t^3 − t^4" && B.mostik.ask("組みひも 1 -2 1 -2 の Jones", ctx).jones === "t^-2 − t^-1 + 1 − t + t^2", "chat から位相量子回路");
+  ok(B.mostik.ask("C:\\Users\\bada\\memo.txt を変換して", ctx).gui.pairs[1][1] === "/mnt/c/Users/bada/memo.txt", "chat から FileMaker (パス)");
+  ok(/^- a: 1/.test(B.mostik.ask("yaml に: a,b\n1,2", ctx).gui.text), "chat から FileMaker (CSV → YAML)");
+  const door = B.mostik.ask("Mimir を開いて", ctx);
+  ok(door.sys === "asgard" && door.gui.ids[0] === "mimir", "「〜を開いて」は Asgard ランチャーへ");
+  ok(B.mostik.ask("泉を覗いて", ctx).sys === "mimir", "開く以外の Mimir への依頼は Mimir へ");
   const envText = B.mostik.ask("「秘密」を封緘して", ctx).gui.text;
   ok(/開封しました: 「秘密」/.test(B.mostik.ask("開封 " + envText, ctx).text), "chat からの封緘 → 開封");
 }
@@ -201,6 +210,16 @@ section("7. 位相量子回路");
   ok(Math.abs(bell.probs[0].p - 0.5) < 1e-9 && Math.abs(bell.probs[3].p - 0.5) < 1e-9, "σ₁|00⟩ は Bell 状態");
   const th = T.think("うみ");
   ok(th.circuit.n === 3 && typeof th.jones.text === "string", "思考 → 組みひも → 回路");
+}
+
+section("8. Asgard — アプリ一覧");
+{
+  const listed = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "apps.json"), "utf8"));
+  ok(B.apps.length === listed.length && B.apps.length >= 40, "apps.json が埋め込まれている (" + B.apps.length + " 本)");
+  ok(new Set(B.apps.map((a) => a.id)).size === B.apps.length, "アプリ ID は一意");
+  const root = path.join(__dirname, "..", "..");
+  ok(B.apps.every((a) => fs.existsSync(path.join(root, a.path))), "全アプリの入口 HTML がリポジトリに存在");
+  ok(B.apps.every((a) => !a.path.includes("..") && !a.path.startsWith("/") && a.name && a.group && a.icon), "パスは相対・項目が揃っている");
 }
 
 console.log("\n" + (fail ? "FAILED" : "ALL PASS") + " — " + pass + " passed, " + fail + " failed");

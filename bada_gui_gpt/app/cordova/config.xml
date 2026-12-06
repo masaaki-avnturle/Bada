@@ -6,7 +6,7 @@
         xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0"
         xmlns:android="http://schemas.android.com/apk/res/android">
   <name>BadaGUIGPT</name>
-  <description>Bada GUI GPT (コードネーム Bifröst) — ウルトラネットワークの zone:// プロトコルで Bada chat・Bada FileMaker (OS 間ファイル形式の相互変換)・BadaMostik (16 種類の BadaGPT 関係システム)・音声認識・Ω-Telepathy (熱流体シミュレーションによる思考入力)・位相量子回路・隠喩関係を結合した単一 HTML アプリ</description>
+  <description>Bada GUI GPT (コードネーム Bifröst) — ウルトラネットワークの zone:// プロトコルで Bada chat・Bada FileMaker (OS 間ファイル形式の相互変換)・BadaMostik (20 種類の BadaGPT 関係システム)・音声認識・Ω-Telepathy (熱流体シミュレーションによる思考入力)・位相量子回路・隠喩関係を結合した単一 HTML アプリ</description>
   <author email="masaaki.tabu4@gmail.com" href="https://github.com/masaaki-avnturle/Bada">Masaaki Yamaguchi</author>
   <content src="index.html" />
   <allow-intent href="http://*/*" />

@@ -2,7 +2,7 @@
 <!--
   Bada GUI GPT — codename "Bifröst" (ビフレスト / 虹の橋)
   ウルトラネットワークの zone:// プロトコルで、Bada chat・Bada FileMaker・
-  BadaMostik (16 種類の BadaGPT 関係システム)・音声認識・Ω-Telepathy (熱流体
+  BadaMostik (20 種類の BadaGPT 関係システム)・音声認識・Ω-Telepathy (熱流体
   シミュレーションによる思考入力)・位相量子回路・隠喩関係を一本に結合した単一 HTML。
   依存ゼロ・オフライン動作。このファイルは src/ から tools/build.js が生成します。
 -->
@@ -91,6 +91,9 @@ pre.code{margin:0;background:var(--bg);border:1px solid var(--line);border-radiu
 .notes i{width:16px;background:var(--accent);border-radius:3px 3px 0 0;display:block}
 .holo{height:92px;position:relative;perspective:400px;overflow:hidden;background:var(--bg);border:1px solid var(--line);border-radius:8px}
 .holo span{position:absolute;left:24px;top:22px;font:700 34px/1 var(--font);letter-spacing:.12em;color:#4bc0f0;text-shadow:0 0 12px #4bc0f0}
+#os-frames iframe{width:100%;height:calc(100vh - 210px);min-height:420px;border:1px solid var(--line);border-radius:8px;background:#fff;display:none}
+#os-frames iframe.on{display:block}
+#os-tasks button[aria-selected="true"]{border-color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:6px}
 .card .t{font-weight:600}
@@ -135,11 +138,11 @@ svg text{fill:var(--text);font:11px var(--mono)}
   <nav role="tablist" aria-label="機能" id="nav">
     <button role="tab" data-v="chat">💬 Bada chat</button>
     <button role="tab" data-v="fm">📁 FileMaker</button>
-    <button role="tab" data-v="mostik">🧩 BadaMostik 16</button>
+    <button role="tab" data-v="mostik">🧩 BadaMostik 20</button>
     <button role="tab" data-v="omega">🧠 Ω-Telepathy</button>
     <button role="tab" data-v="topo">🪢 位相量子回路</button>
     <button role="tab" data-v="metaphor">🪞 隠喩</button>
-    <button role="tab" data-v="os">🌳 Yggdrasil OS</button>
+    <button role="tab" data-v="os">🏛 Asgard OS</button>
     <button role="tab" data-v="ledger">📜 台帳</button>
   </nav>
   <main>
@@ -190,7 +193,7 @@ svg text{fill:var(--text);font:11px var(--mono)}
 
     <!-- ───────── BadaMostik ───────── -->
     <section class="view" id="v-mostik" role="tabpanel">
-      <h2>🧩 BadaMostik — 16 種類の BadaGPT 関係システム</h2>
+      <h2>🧩 BadaMostik — 20 種類の BadaGPT 関係システム</h2>
       <p class="lead">これまでに作った Bada アプリの中核を、ひとつのハブに接続しました。chat で話しかけると、BadaGPT パイプライン (トークン化 → 意図解析 → 計画 → 生成 → 検証 → 応答) が最も合うシステムを選び、結果を GUI 部品として返します。</p>
       <div class="cards" id="cards"></div>
     </section>
@@ -255,12 +258,18 @@ svg text{fill:var(--text);font:11px var(--mono)}
       <div class="panel"><div class="tbl" id="mt-table"></div></div>
     </section>
 
-    <!-- ───────── Yggdrasil OS ───────── -->
+    <!-- ───────── Asgard OS ───────── -->
     <section class="view" id="v-os" role="tabpanel">
-      <h2>🌳 Yggdrasil OS — Bada w9wm 上のウルトラネットワーク OS</h2>
-      <p class="lead">Bifröst を Bada VM Pro OS (Ubuntu 22.04 + w9wm) に接続した構成のコードネームです。OS 側のローカルブリッジ (127.0.0.1 のみ) を通じて、インストール済みの Ubuntu アプリをここから一覧・起動し、FileMaker で変換したファイルをそのまま渡せます。zone:// の URL は OS のスキームハンドラからこのアプリに届きます。</p>
-      <div class="panel"><div class="row"><span id="os-state" class="chip"></span><button id="os-retry">再接続</button></div>
-        <div id="os-apps" style="margin-top:12px"></div></div>
+      <h2>🏛 Asgard OS — 全 Bada アプリを結合したウルトラネットワーク OS</h2>
+      <p class="lead">Bada w9wm OS (Ubuntu 22.04 + w9wm) の上で、この Bifröst がシェルになり、これまでの Bada アプリすべてをひとつの場所から開けます。アプリはこの画面の中のタスクとして並べて切り替えられ、OS 上では独立したウィンドウにもできます。OS 側のローカルブリッジ「Yggdrasil」(127.0.0.1 のみ) があれば、インストール済みの Ubuntu アプリの一覧・起動と、システムの状態表示が加わります。</p>
+      <div class="panel" id="os-stage" hidden>
+        <div class="row" id="os-tasks" role="tablist" aria-label="実行中のアプリ"></div>
+        <div id="os-frames"></div>
+      </div>
+      <div class="panel"><div class="row"><span id="os-state" class="chip"></span><button id="os-retry">再接続</button><input id="os-find" placeholder="アプリを絞り込む" aria-label="アプリを絞り込む" style="margin-left:auto"></div>
+        <div class="kv" id="os-status" style="margin-top:10px"></div></div>
+      <div id="os-bada"></div>
+      <div class="panel"><h3>Ubuntu アプリ</h3><div id="os-apps" style="margin-top:8px"></div></div>
       <div class="panel"><h3>形式とアプリの対応</h3><div class="tbl" id="os-map" style="margin-top:8px"></div></div>
     </section>
 

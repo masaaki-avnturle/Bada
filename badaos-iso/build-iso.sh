@@ -75,6 +75,10 @@ for d in bada_gui_gpt bada_vm_pro laevateinn; do
     cp "$REPO_ROOT/$d/index.html" "$CHROOT/opt/bada/$d/index.html"
   fi
 done
+# Asgard: apps.json の全 Bada アプリをリポジトリ相対パスのまま /opt/bada へ集め、
+# それぞれの .desktop (分類 X-Bada) を生成する。Bifröst の「Asgard OS」画面から開ける。
+python3 "$REPO_ROOT/bada_gui_gpt/tools/bundle_apps.py" "$CHROOT/opt/bada" \
+  --desktop "$CHROOT/usr/share/applications"
 [ -f "$REPO_ROOT/bada_gui_ide/dist/zone-browser.html" ] && \
   cp "$REPO_ROOT/bada_gui_ide/dist/zone-browser.html" "$CHROOT/opt/bada/zone-browser.html" || true
 

@@ -6,6 +6,18 @@
 #   第 2 引数に zone:// の URL を渡すと、その URL をアプリに届ける (スキームハンドラ用)。
 APP="${1:-bada_gui_gpt}"
 
+# bada-launcher --html <リポジトリ相対パス> : /opt/bada 以下の任意の Bada アプリ (HTML) を開く
+if [ "$APP" = "--html" ]; then
+  case "$2" in ""|/*|*..*) echo "bada-launcher: bad path" >&2; exit 2 ;; esac
+  HTML="/opt/bada/$2"
+  [ -f "$HTML" ] || { echo "bada-launcher: not found: $HTML" >&2; exit 1; }
+  for C in chromium-browser chromium google-chrome; do
+    command -v "$C" >/dev/null 2>&1 && exec "$C" --no-sandbox --app="file://$HTML"
+  done
+  command -v falkon >/dev/null 2>&1 && exec falkon "file://$HTML"
+  exec xdg-open "file://$HTML"
+fi
+
 if [ "$APP" = "bada_gui_gpt" ]; then
   HTML="/opt/bada/bada_gui_gpt/index.html"
   TOKEN="$(cat "${XDG_CACHE_HOME:-$HOME/.cache}/bifrost/token" 2>/dev/null)"

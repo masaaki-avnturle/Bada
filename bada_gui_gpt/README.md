@@ -1,8 +1,8 @@
 # 🌈 Bada GUI GPT — コードネーム「Bifröst」(ビフレスト / 虹の橋)
 
-**ウルトラネットワークの zone:// プロトコルの上に、Bada chat・Bada FileMaker・BadaMostik(16 種類の BadaGPT 関係システム)・音声認識・Ω-Telepathy・位相量子回路・隠喩関係を一本に結合した GUI アプリ。**
+**ウルトラネットワークの zone:// プロトコルの上に、Bada chat・Bada FileMaker・BadaMostik(20 種類の BadaGPT 関係システム)・音声認識・Ω-Telepathy・位相量子回路・隠喩関係を一本に結合し、これまでの Bada アプリ 42 本すべてを開けるシェルにした GUI アプリ。**
 
-これまでの Bada アプリは北欧神話の名(Laevateinn、Mimir)を持っています。離れた世界を一本で結ぶ今回のアプリには、神々の国へ架かる虹の橋 **Bifröst** の名を付けました。OS に接続した構成は世界樹 **Yggdrasil** です。
+これまでの Bada アプリは北欧神話の名(Laevateinn、Mimir)を持っています。離れた世界を一本で結ぶ今回のアプリには、神々の国へ架かる虹の橋 **Bifröst** の名を付けました。橋を渡った先、すべての館が並ぶ神々の国の名を取って、全アプリを結合した OS は **Asgard**(アースガルズ)、OS と橋をつなぐローカルブリッジは世界樹 **Yggdrasil** です。
 
 依存ゼロ・単一 HTML・オフライン動作。
 
@@ -28,16 +28,16 @@
 |:--|:--|
 | 💬 **Bada chat** | メッセージを 1 通ずつ `zone://chat.or.jp/<部屋>/m/<id>` に封緘して publish。読むたびに **DHT 解決 → Bell 対 QKD → Jones 鍵 AEAD 検証**。右の配線パネルに経路・鍵・タグを表示し、「改ざんテスト」で **409 拒否**を実演。同じ端末の別タブ同士は封緘レコードのまま交換します |
 | 📁 **FileMaker** | OS 間ファイル形式の相互変換(下表)。変換結果はダウンロード、または zone で chat へ送信 |
-| 🧩 **BadaMostik 16** | 16 種類の BadaGPT 関係システムのハブ。chat の文を BadaGPT パイプライン(トークン化 → 意図解析 → 計画 → 生成 → 検証 → 応答)が振り分け、結果を **GUI 部品**(表・棒・行列・経路図・操作できるフォームなど)で返します |
+| 🧩 **BadaMostik 20** | 20 種類の BadaGPT 関係システムのハブ。chat の文を BadaGPT パイプライン(トークン化 → 意図解析 → 計画 → 生成 → 検証 → 応答)が振り分け、結果を **GUI 部品**(表・棒・行列・経路図・操作できるフォームなど)で返します |
 | 🧠 **Ω-Telepathy** | 熱エネルギー流体シミュレーションによる思考入力(後述) |
 | 🪢 **位相量子回路** | 組みひも → Yang–Baxter ゲートの量子回路、Jones 多項式の厳密計算 |
 | 🪞 **隠喩** | 各アプリの「A は B である」。喩えの言葉でも対応するシステムに届く |
-| 🌳 **Yggdrasil OS** | Bada w9wm OS 上で Ubuntu アプリの一覧・起動・ファイル受け渡し |
+| 🏛 **Asgard OS** | これまでの Bada アプリ 42 本を、画面内のタスクとして並べて開く。Bada w9wm OS 上では Ubuntu アプリの一覧・起動・ファイル受け渡しとシステム状態も |
 | 📜 **台帳** | publish / fetch / 検証拒否 / 更新を刻む追記専用の台帳 |
 
 入力は 3 通り: キーボード、🎙 **音声**(Web Speech API + 合い言葉のレーベンシュタイン照合:「ひらけバダ」「ファイルメーカー」「送信」など)、🧠 **Ω-Telepathy**。
 
-## 🧩 BadaMostik — 16 システム
+## 🧩 BadaMostik — 20 システム
 
 | # | システム | 由来 | 喩え | 実際に行うこと |
 |:--|:--|:--|:--|:--|
@@ -57,8 +57,12 @@
 | 14 | 🪞 Hologram Display | `bada_webos/hologram` | 鏡 | 視差 Δx = d·tanθ の 3 層表示 |
 | 15 | 🔨 Bada GUI IDE / C++Builder | `cpp_builder` | 鍛冶 | 文から操作できるフォームと `.dfm` を生成 |
 | 16 | 🔮 未知事前エンジン | `bada_ruby` | 天秤 | 多項式恒等式を有理数の厳密計算で **証明 / 反証 / 未解決** と判定 |
+| 17 | 🧠 Ω-Telepathy | `bada_gui_gpt` | ぬくもり | 「…」を熱流体で符号化 → 模擬カメラ観測から復号(シミュレーション) |
+| 18 | 🪢 位相量子回路 | `bada_gui_gpt` | 三つ編み | 結び目・組みひも語 → Jones 多項式と Yang–Baxter 回路 |
+| 19 | 📁 Bada FileMaker | `bada_gui_gpt` | 通訳 | chat の中でパスや小さなデータを変換 |
+| 20 | 🏛 Asgard ランチャー | `badaos-iso` | 門 | 「Mimir を開いて」でアプリの扉を出す |
 
-各システムはここでは中核の計算だけを持ちます。フル機能は由来のフォルダの各アプリをお使いください。
+1〜16 は既存アプリの中核の計算だけを持ちます(フル機能は 🏛 Asgard OS から各アプリを開いてください)。17〜20 はこのアプリで加わったシステムです。20 システムすべてに喩え(隠喩)があり、喩えの言葉でも届きます。
 
 ## 📁 FileMaker — 対応形式(32 形式)
 
@@ -115,15 +119,23 @@
 
 「人間の思考中枢の量子回路」は数理モデル上の比喩であり、神経科学的な主張ではありません。
 
-## 🌳 Yggdrasil OS — Bada w9wm への接続
+## 🏛 Asgard OS — 全 Bada アプリを結合した OS
 
-[`badaos-iso/`](../badaos-iso/) の起動 ISO(Ubuntu 22.04 + w9wm)に組み込まれます:
+**Bifröst がシェル**になり、[`apps.json`](apps.json) に載せた **Bada アプリ 42 本**(集大成 4・ネットワークと暗号 5・AI アシスタント 4・開発 3・ホログラムと方程式映像 13・Ω シリーズ 13)を 1 か所から開きます。
 
-- ログインすると **Bifröst が自動起動**
-- **`bifrost-bridge`**([`bifrost-bridge.py`](../badaos-iso/config/bifrost-bridge.py))— 127.0.0.1 専用・トークン必須の小さなブリッジ。インストール済みの **Ubuntu アプリ(`.desktop`)を全て一覧**し、クリックで起動。FileMaker の変換結果を `~/Bifrost/` に保存して既定アプリで開く
+- **開く** — アプリを画面内のタスクとして起動。上のタスクバーで切り替え、複数を同時に開いたままにできる
+- **別ウィンドウ** — OS 上ではブリッジ経由で独立ウィンドウ、それ以外では新しいタブ
+- chat から「Mimir を開いて」でも開ける(20 番目のシステム)
+
+[`badaos-iso/`](../badaos-iso/) の起動 ISO(Ubuntu 22.04 + w9wm)では:
+
+- 42 本すべてを `/opt/bada` に同梱し、各アプリの `.desktop` も生成。ログインすると **Bifröst が自動起動**
+- **Yggdrasil ブリッジ**([`bifrost-bridge.py`](../badaos-iso/config/bifrost-bridge.py))— 127.0.0.1 専用・トークン必須。インストール済みの **Ubuntu アプリ(`.desktop`)を全て一覧**してクリックで起動、FileMaker の変換結果を `~/Bifrost/` に保存して既定アプリで開く、ホスト名・カーネル・メモリ・ディスク・IP の表示
 - **`zone://` スキームハンドラ** — OS 上で `zone://chat.or.jp/<部屋>` を開くと Bifröst のその部屋が開く
 
-Windows・Android・通常のブラウザーではブリッジが無いため、この画面は案内だけを表示します。
+APK・EXE・AppImage には 42 本を `apps/` として同梱します。`index.html` を 1 枚だけダウンロードした場合は、他のアプリが手元に無いので「リポジトリ」のリンクから取得してください。カメラを使うアプリ(Spatial Hologram・透過ホログラフィーなど)は、画面内ではカメラが許可されないことがあるので「別ウィンドウ」で開いてください。Ω-Apriori Injector Studio はプラグインを fetch で読むため、`file://` で開いたときはプラグイン読み込みが働きません(APK では動く構成です。未確認)。
+
+ここで言う OS は、Ubuntu のカーネルと w9wm の上に載る**シェルと同梱アプリ一式**です。カーネルやウィンドウマネージャを新しく書いたものではありません。
 
 ## 🔒 暗号についての注意
 
@@ -132,10 +144,11 @@ zone:// の鍵導出(結び目図 → Kauffman ブラケット → ハッシュ)
 ## 🛠 開発
 
 ```sh
-node bada_gui_gpt/tools/build.js          # src/ → index.html
+node bada_gui_gpt/tools/build.js          # src/ + apps.json → index.html
 node bada_gui_gpt/tools/build.js --check  # index.html が src/ と一致するか
-node bada_gui_gpt/tools/engine-test.js    # エンジンのテスト (111 件)
+node bada_gui_gpt/tools/engine-test.js    # エンジンのテスト (126 件)
 python3 badaos-iso/config/bifrost-bridge.py --self-test
+python3 bada_gui_gpt/tools/bundle_apps.py <出力先>   # 42 本を 1 か所に集める
 ```
 
 | ファイル | 内容 |
@@ -143,4 +156,5 @@ python3 badaos-iso/config/bifrost-bridge.py --self-test
 | `src/engine.js` | zone:// / chat / FileMaker / BadaMostik / 隠喩 / 音声 / かな予測 |
 | `src/omega.js` | 数学核(Γ・ζ・Jones)/ Ω-Telepathy / 位相量子回路 |
 | `src/ui.js` `src/shell.html` | 画面 |
+| `apps.json` | Asgard に並べる Bada アプリの一覧(ISO と各ラッパーの同梱もこれに従う) |
 | `app/electron` `app/cordova` | デスクトップ / Android ラッパー |

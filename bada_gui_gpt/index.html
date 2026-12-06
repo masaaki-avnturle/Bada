@@ -2,7 +2,7 @@
 <!--
   Bada GUI GPT — codename "Bifröst" (ビフレスト / 虹の橋)
   ウルトラネットワークの zone:// プロトコルで、Bada chat・Bada FileMaker・
-  BadaMostik (16 種類の BadaGPT 関係システム)・音声認識・Ω-Telepathy (熱流体
+  BadaMostik (20 種類の BadaGPT 関係システム)・音声認識・Ω-Telepathy (熱流体
   シミュレーションによる思考入力)・位相量子回路・隠喩関係を一本に結合した単一 HTML。
   依存ゼロ・オフライン動作。このファイルは src/ から tools/build.js が生成します。
 -->
@@ -91,6 +91,9 @@ pre.code{margin:0;background:var(--bg);border:1px solid var(--line);border-radiu
 .notes i{width:16px;background:var(--accent);border-radius:3px 3px 0 0;display:block}
 .holo{height:92px;position:relative;perspective:400px;overflow:hidden;background:var(--bg);border:1px solid var(--line);border-radius:8px}
 .holo span{position:absolute;left:24px;top:22px;font:700 34px/1 var(--font);letter-spacing:.12em;color:#4bc0f0;text-shadow:0 0 12px #4bc0f0}
+#os-frames iframe{width:100%;height:calc(100vh - 210px);min-height:420px;border:1px solid var(--line);border-radius:8px;background:#fff;display:none}
+#os-frames iframe.on{display:block}
+#os-tasks button[aria-selected="true"]{border-color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:6px}
 .card .t{font-weight:600}
@@ -135,11 +138,11 @@ svg text{fill:var(--text);font:11px var(--mono)}
   <nav role="tablist" aria-label="機能" id="nav">
     <button role="tab" data-v="chat">💬 Bada chat</button>
     <button role="tab" data-v="fm">📁 FileMaker</button>
-    <button role="tab" data-v="mostik">🧩 BadaMostik 16</button>
+    <button role="tab" data-v="mostik">🧩 BadaMostik 20</button>
     <button role="tab" data-v="omega">🧠 Ω-Telepathy</button>
     <button role="tab" data-v="topo">🪢 位相量子回路</button>
     <button role="tab" data-v="metaphor">🪞 隠喩</button>
-    <button role="tab" data-v="os">🌳 Yggdrasil OS</button>
+    <button role="tab" data-v="os">🏛 Asgard OS</button>
     <button role="tab" data-v="ledger">📜 台帳</button>
   </nav>
   <main>
@@ -190,7 +193,7 @@ svg text{fill:var(--text);font:11px var(--mono)}
 
     <!-- ───────── BadaMostik ───────── -->
     <section class="view" id="v-mostik" role="tabpanel">
-      <h2>🧩 BadaMostik — 16 種類の BadaGPT 関係システム</h2>
+      <h2>🧩 BadaMostik — 20 種類の BadaGPT 関係システム</h2>
       <p class="lead">これまでに作った Bada アプリの中核を、ひとつのハブに接続しました。chat で話しかけると、BadaGPT パイプライン (トークン化 → 意図解析 → 計画 → 生成 → 検証 → 応答) が最も合うシステムを選び、結果を GUI 部品として返します。</p>
       <div class="cards" id="cards"></div>
     </section>
@@ -255,12 +258,18 @@ svg text{fill:var(--text);font:11px var(--mono)}
       <div class="panel"><div class="tbl" id="mt-table"></div></div>
     </section>
 
-    <!-- ───────── Yggdrasil OS ───────── -->
+    <!-- ───────── Asgard OS ───────── -->
     <section class="view" id="v-os" role="tabpanel">
-      <h2>🌳 Yggdrasil OS — Bada w9wm 上のウルトラネットワーク OS</h2>
-      <p class="lead">Bifröst を Bada VM Pro OS (Ubuntu 22.04 + w9wm) に接続した構成のコードネームです。OS 側のローカルブリッジ (127.0.0.1 のみ) を通じて、インストール済みの Ubuntu アプリをここから一覧・起動し、FileMaker で変換したファイルをそのまま渡せます。zone:// の URL は OS のスキームハンドラからこのアプリに届きます。</p>
-      <div class="panel"><div class="row"><span id="os-state" class="chip"></span><button id="os-retry">再接続</button></div>
-        <div id="os-apps" style="margin-top:12px"></div></div>
+      <h2>🏛 Asgard OS — 全 Bada アプリを結合したウルトラネットワーク OS</h2>
+      <p class="lead">Bada w9wm OS (Ubuntu 22.04 + w9wm) の上で、この Bifröst がシェルになり、これまでの Bada アプリすべてをひとつの場所から開けます。アプリはこの画面の中のタスクとして並べて切り替えられ、OS 上では独立したウィンドウにもできます。OS 側のローカルブリッジ「Yggdrasil」(127.0.0.1 のみ) があれば、インストール済みの Ubuntu アプリの一覧・起動と、システムの状態表示が加わります。</p>
+      <div class="panel" id="os-stage" hidden>
+        <div class="row" id="os-tasks" role="tablist" aria-label="実行中のアプリ"></div>
+        <div id="os-frames"></div>
+      </div>
+      <div class="panel"><div class="row"><span id="os-state" class="chip"></span><button id="os-retry">再接続</button><input id="os-find" placeholder="アプリを絞り込む" aria-label="アプリを絞り込む" style="margin-left:auto"></div>
+        <div class="kv" id="os-status" style="margin-top:10px"></div></div>
+      <div id="os-bada"></div>
+      <div class="panel"><h3>Ubuntu アプリ</h3><div id="os-apps" style="margin-top:8px"></div></div>
       <div class="panel"><h3>形式とアプリの対応</h3><div class="tbl" id="os-map" style="margin-top:8px"></div></div>
     </section>
 
@@ -285,7 +294,7 @@ svg text{fill:var(--text);font:11px var(--mono)}
  *                   (bada_gui_ide/examples/zone.bada の JS 移植)
  *   2. Chat         zone:// の上を流れる Bada chat
  *   3. FileMaker    OS 間ファイル形式の相互変換 (Bada filemaker)
- *   4. Mostik       16 種類の BadaGPT 関係システムのハブ (BadaMostik)
+ *   4. Mostik       20 種類の BadaGPT 関係システムのハブ (BadaMostik)
  *   5. Metaphor     これまでのアプリの隠喩関係
  *   6. Voice        音声認識の合い言葉照合 (レーベンシュタイン)
  *   7. Telepathy    Ω-Telepathy 思考入力 (ドウェル代理入力のシミュレータ)
@@ -1400,7 +1409,7 @@ var fm = (function () {
 B.fm = fm;
 
 /* ====================================================================
- * 4. BadaMostik — 16 種類の BadaGPT 関係システム
+ * 4. BadaMostik — 20 種類の BadaGPT 関係システム (1〜16: 既存アプリ由来 / 17〜20: Bifröst で追加)
  * ==================================================================== */
 function gptTokenize(text) {
   return String(text).match(/[A-Za-z_][A-Za-z0-9_]*|\d+(?:\.\d+)?|[一-鿿々]+|[ぁ-ゖー]+|[ァ-ヺー]+|[^\s]/g) || [];
@@ -1578,7 +1587,9 @@ var prover = (function () {
 })();
 B.prover = prover;
 
-/* ---- 16 システムの定義 ---- */
+/* ---- システムの定義 (1〜16) ---- */
+var APPS = [{"id":"bada_vm_pro","path":"bada_vm_pro/index.html","icon":"🜁","name":"Bada VM Pro","group":"集大成","desc":"ブラウザー型シェル・BadaGPT カーネル・Bada on Rails・合い言葉"},{"id":"bada_quantos","path":"bada_quantos/index.html","icon":"⚛","name":"Bada QuantOS","group":"集大成","desc":"擬似量子オペレーティングシステム"},{"id":"bada_asobi","path":"bada_asobi/index.html","icon":"🜂","name":"Bada 遊","group":"集大成","desc":"量子「遊び」処理系と違反思考変異アルゴリズム"},{"id":"bada_gpt_dojo","path":"bada_gpt_dojo/index.html","icon":"⛩","name":"BadaGPT 道場","group":"集大成","desc":"ChatGPT の技を伝授する稽古アプリ"},{"id":"zone_browser","path":"bada_gui_ide/dist/zone-browser.html","icon":"🌐","name":"ZoneBrowser","group":"ネットワークと暗号","desc":"zone:// 専用ブラウザ + ZoneShield"},{"id":"bada_zone","path":"bada_gui_ide/dist/bada-zone.html","icon":"🔗","name":"zone.bada ランナー","group":"ネットワークと暗号","desc":"zone:// スキームの Bada ソースを実行"},{"id":"jcrypto","path":"bada_webos/examples/jcrypto.html","icon":"🔐","name":"Quantum Crypto · Jones","group":"ネットワークと暗号","desc":"Jones 多項式で解く量子暗号"},{"id":"qcache","path":"bada_webos/examples/qcache.html","icon":"💽","name":"Quantum Cache Disk","group":"ネットワークと暗号","desc":"ハードディスクを量子キャッシュとして再解釈"},{"id":"clearcast_tokyo","path":"clearcast_tokyo/index.html","icon":"🔑","name":"クリアキャスト東京","group":"ネットワークと暗号","desc":"東京のテレビ・ラジオ"},{"id":"laevateinn","path":"laevateinn/index.html","icon":"⚔","name":"Laevateinn「アル」","group":"AI アシスタント","desc":"自動走行アシスタント AI"},{"id":"mimir","path":"mimir/index.html","icon":"🕶","name":"Mimir","group":"AI アシスタント","desc":"AR グラス・コンシェルジュ"},{"id":"soundfilm","path":"mp3_to_video/index.html","icon":"🎬","name":"Bada SoundFilm","group":"AI アシスタント","desc":"MP3 → 動画 変換スタジオ"},{"id":"bada_xp","path":"bada_ruby/mobile/www/index.html","icon":"💬","name":"Bada XP","group":"AI アシスタント","desc":"Bada の ChatGPT 分派"},{"id":"cpp_builder","path":"cpp_builder/index.html","icon":"🏗","name":"Bada C++Builder","group":"開発","desc":"RAD IDE (フォームデザイナ + 実行系)"},{"id":"bada_gui_ide","path":"bada_gui_ide/www/index.html","icon":"🖱","name":"Bada GUI IDE","group":"開発","desc":"コンパイラ & インタープリタ"},{"id":"qevolve","path":"bada_webos/examples/qevolve.html","icon":"🧬","name":"Self-Evolving Quantum Algorithm","group":"開発","desc":"自己進化する量子アルゴリズムの原型"},{"id":"freeform","path":"bada_webos/examples/freeform.html","icon":"🪟","name":"Bada Freeform","group":"ホログラムと方程式映像","desc":"マルチウィンドウ デスクトップ"},{"id":"hologram","path":"bada_webos/examples/hologram.html","icon":"📽","name":"Hologram Display","group":"ホログラムと方程式映像","desc":"方程式群の映像をホログラム表示"},{"id":"hologram_floatup","path":"bada_webos/examples/hologram_floatup.html","icon":"🫧","name":"Hologram float-up","group":"ホログラムと方程式映像","desc":"Jones レリーフの浮上表示"},{"id":"hologram_pyramid","path":"bada_webos/examples/hologram_pyramid.html","icon":"🔺","name":"Hologram pyramid","group":"ホログラムと方程式映像","desc":"ピラミッド型ホログラム"},{"id":"hologlass","path":"bada_webos/examples/hologlass.html","icon":"🪟","name":"透過ホログラフィー","group":"ホログラムと方程式映像","desc":"透過ディスプレイ + 日本語 HHKB"},{"id":"holokbd","path":"bada_webos/examples/holokbd.html","icon":"⌨","name":"Holographic HHKB","group":"ホログラムと方程式映像","desc":"ホログラフィック キーボード"},{"id":"holomirror","path":"bada_webos/examples/holomirror.html","icon":"🪞","name":"Mirror App","group":"ホログラムと方程式映像","desc":"タブレットとスマホの間の空中像"},{"id":"holovision","path":"bada_webos/examples/holovision.html","icon":"🥽","name":"Spatial Hologram","group":"ホログラムと方程式映像","desc":"空間パススルー表示"},{"id":"eqvideo","path":"bada_webos/examples/eqvideo.html","icon":"🎞","name":"方程式群 3D アニメーション辞典","group":"ホログラムと方程式映像","desc":"方程式群の 3D アニメーション"},{"id":"kaleido","path":"bada_webos/examples/kaleido.html","icon":"❄","name":"方程式群 万華鏡","group":"ホログラムと方程式映像","desc":"万華鏡ギャラリー"},{"id":"slideshow","path":"bada_webos/examples/slideshow.html","icon":"🖼","name":"方程式群 スライドショー","group":"ホログラムと方程式映像","desc":"フラッシュ遷移のスライドショー"},{"id":"topdown","path":"bada_webos/examples/topdown.html","icon":"🗺","name":"方程式群 2D トップダウン","group":"ホログラムと方程式映像","desc":"領域の 2D 映像"},{"id":"transport","path":"bada_webos/examples/transport.html","icon":"🚄","name":"方程式群 トランスポート","group":"ホログラムと方程式映像","desc":"3D アニメーション辞典 (輸送)"},{"id":"omega_telepathy","path":"bio_medicine/omega_telepathy/www/index.html","icon":"🧠","name":"Ω-Telepathy (初代)","group":"Ω シリーズ (シミュレーション)","desc":"概念 BCI「思考タイピング」シミュレータ"},{"id":"omega_thermal_trace","path":"bio_medicine/omega_thermal_trace/www/index.html","icon":"🌡","name":"Ω-Thermal Trace","group":"Ω シリーズ (シミュレーション)","desc":"熱の軌跡のシミュレータ"},{"id":"omega_tomograph","path":"bio_medicine/omega_tomograph/index.html","icon":"🩻","name":"Ω-Tomograph","group":"Ω シリーズ (シミュレーション)","desc":"Γ 大域的部分積分多様体トモグラフ"},{"id":"omega_biofeedback","path":"bio_medicine/omega_biofeedback/www/index.html","icon":"💓","name":"Ω-Biofeedback Oracle","group":"Ω シリーズ (シミュレーション)","desc":"バイオフィードバックの演出"},{"id":"omega_apriori_cpu","path":"bio_medicine/omega_apriori_cpu/index.html","icon":"🧮","name":"Ω-Apriori Core","group":"Ω シリーズ (シミュレーション)","desc":"未知事前エンジン CPU"},{"id":"omega_apriori_injector","path":"bio_medicine/omega_apriori_injector/index.html","icon":"💉","name":"Ω-Apriori Injector Studio","group":"Ω シリーズ (シミュレーション)","desc":"付加 AI のインジェクタ"},{"id":"omega_attach_station","path":"bio_medicine/omega_attach_station/index.html","icon":"🛰","name":"Ω-Attach Station","group":"Ω シリーズ (シミュレーション)","desc":"アタッチ ステーション"},{"id":"omega_codegen","path":"bio_medicine/omega_codegen/index.html","icon":"🧾","name":"Ω-Apriori CodeGen Studio","group":"Ω シリーズ (シミュレーション)","desc":"コード生成スタジオ"},{"id":"omega_function_foundry","path":"bio_medicine/omega_function_foundry/index.html","icon":"⚒","name":"Ω-Function Foundry","group":"Ω シリーズ (シミュレーション)","desc":"関数の鋳造所"},{"id":"omega_host_app","path":"bio_medicine/omega_host_app/index.html","icon":"📝","name":"Ω-Host App","group":"Ω シリーズ (シミュレーション)","desc":"メモ帳 + 付加 AI"},{"id":"omega_patternforge","path":"bio_medicine/omega_patternforge/index.html","icon":"🧩","name":"Ω-PatternForge","group":"Ω シリーズ (シミュレーション)","desc":"デザインパターンの鍛造"},{"id":"omega_self_evolve","path":"bio_medicine/omega_self_evolve/index.html","icon":"♾","name":"Ω-SelfEvolve","group":"Ω シリーズ (シミュレーション)","desc":"自己進化ソース + 一意 ID"},{"id":"omega_telomere_forge","path":"bio_medicine/omega_telomere_forge/index.html","icon":"🧫","name":"Ω-Telomere Forge","group":"Ω シリーズ (シミュレーション)","desc":"テロメアのシミュレーション"}];                              /* apps.json (tools/build.js が埋め込む) */
+B.apps = APPS;
 var NOTE = ["F", "G", "A♭", "B♭", "C", "D♭", "E♭"];
 function num(text, re, dflt) { var m = re.exec(text); return m ? parseFloat(m[1]) : dflt; }
 var STATIONS = [
@@ -1595,12 +1606,12 @@ var WIDGETS = [[/ラベル|label/i, "label", "Label"], [/入力|テキスト欄|
 
 var SYSTEMS = [
   { id: "kernel", icon: "🫀", name: "BadaGPT カーネル", dir: "bada_vm_pro", kw: ["update", "upgrade", "更新", "ステータス", "カーネル", "ヘルプ", "help", "使い方"],
-    metaphor: { vehicle: ["心臓", "鼓動"], tenor: "OS カーネル", ground: "止まれば全体が止まり、全身 (16 システム) に更新を送り出す" },
+    metaphor: { vehicle: ["心臓", "鼓動"], tenor: "OS カーネル", ground: "止まれば全体が止まり、全身 (全システム) に更新を送り出す" },
     example: "システムを update して",
     run: function (text, ctx) {
       var up = /update|upgrade|更新/i.test(text);
       if (up) { ctx.versions = (ctx.versions || 0) + 1; ctx.net.fact(["kernel-update", "rev" + ctx.versions]); }
-      return { text: up ? "16 システムを rev" + ctx.versions + " へ更新し、台帳に kernel-update を刻みました。" : "Bada GUI GPT「" + B.CODENAME + "」稼働中。BadaMostik に 16 システムが接続されています。話しかける・🎙 音声・🧠 思考入力のどれでも呼び出せます。",
+      return { text: up ? SYSTEMS.length + " システムを rev" + ctx.versions + " へ更新し、台帳に kernel-update を刻みました。" : "Bada GUI GPT「" + B.CODENAME + "」稼働中。BadaMostik に " + SYSTEMS.length + " システムが接続されています。話しかける・🎙 音声・🧠 思考入力のどれでも呼び出せます。",
         gui: { type: "table", header: ["", "システム", "由来", "呼び出し例"], rows: SYSTEMS.map(function (s) { return [s.icon, s.name, s.dir, s.example]; }) } };
     } },
   { id: "dojo", icon: "⛩", name: "BadaGPT 道場", dir: "bada_gpt_dojo", kw: ["道場", "パイプライン", "開示", "トークン", "tokenize", "技"],
@@ -1630,7 +1641,7 @@ var SYSTEMS = [
       sc.forEach(function (s) { s.w = s.score + 1; z += s.w; });
       var r = (ctx.rng || B.rng)(), acc = 0, pick = sc[sc.length - 1];
       for (var i = 0; i < sc.length; i++) { acc += sc[i].w / z; if (r < acc) { pick = sc[i]; break; } }
-      return { text: "16 プロセスを振幅 √p の重ね合わせに置き、観測しました → " + pick.sys.icon + " " + pick.sys.name + " が実行権を得ます。",
+      return { text: SYSTEMS.length + " プロセスを振幅 √p の重ね合わせに置き、観測しました → " + pick.sys.icon + " " + pick.sys.name + " が実行権を得ます。",
         gui: { type: "bars", unit: "", max: 1, items: sc.slice(0, 6).map(function (s) { return { label: s.sys.icon + " " + s.sys.name, value: r4(s.w / z) }; }) }, picked: pick.sys.id };
     } },
   { id: "quantum", icon: "⚛", name: "量子 Bada 実行系", dir: "bada_gui_ide", kw: ["qubit", "量子ビット", "ベル", "bell", "ghz", "cnot", "もつれ", "測定", "measure"],
@@ -1773,6 +1784,56 @@ var SYSTEMS = [
       return { text: "命題「" + claim.trim() + "」 — " + msg, proof: r };
     } }
 ];
+/* 17〜20: この Bifröst で加わった 4 システム (実体は omega.js / FileMaker / apps.json) */
+SYSTEMS.push(
+  { id: "telepathy", icon: "🧠", name: "Ω-Telepathy", dir: "bada_gui_gpt", kw: ["思考入力", "テレパシー", "telepathy", "赤外線", "熱流体", "体温"],
+    metaphor: { vehicle: ["ぬくもり", "熱"], tenor: "熱流体シミュレーションによる間接推定", ground: "触れずに、表に出たぬくもりの形から内側を推し量る" },
+    example: "「けいろ」を思考入力して",
+    run: function (text, ctx) {
+      var word = (/「([^」]+)」/.exec(text) || [])[1] || "うみ", t = B.omega.transmit(word, { noise: 0.05, rng: ctx.rng });
+      var hit = t.symbols.filter(function (s) { return s.intent === s.decoded; }).length;
+      return { text: "模擬被験者の意図「" + word + "」を熱流体で符号化し、模擬赤外線カメラ (NETD 0.05 K) の観測から「" + t.decoded + "」と復号しました (" + hit + "/" + t.symbols.length + " 文字一致)。シミュレーションであり、実際の思考は読みません。",
+        gui: { type: "table", header: ["意図", "復号", "事後確率", "Jones 多項式 (観測)", "位相検証"], rows: t.symbols.filter(function (s) { return !s.skipped; }).map(function (s) { return [s.intent, s.decoded, s.post[0].p, s.jones.text, s.verified ? "✓" : "未検証"]; }) }, decoded: t.decoded };
+    } },
+  { id: "topo", icon: "🪢", name: "位相量子回路", dir: "bada_gui_gpt", kw: ["組みひも", "結び目の回路", "jones", "ジョーンズ", "三葉", "8の字", "8 の字", "yang", "braid"],
+    metaphor: { vehicle: ["編み物", "三つ編み"], tenor: "組みひもを量子ゲートとして実行", ground: "糸の上下の順だけが意味を持ち、ほどけない模様が計算になる" },
+    example: "三葉結び目を量子回路にして",
+    run: function (text) {
+      var nums = (text.match(/-?\d+/g) || []).map(Number).filter(function (g) { return g !== 0 && Math.abs(g) <= 4; });
+      var k = /8\s*の字|figure/i.test(text) ? B.topo.knots[3] : /ホップ|hopf/i.test(text) ? B.topo.knots[1] : /ボロミアン|borrom/i.test(text) ? B.topo.knots[4] : B.topo.knots[2];
+      var word = nums.length >= 2 ? nums.slice(0, 14) : k.word, n = nums.length >= 2 ? 0 : k.n, j = B.math.jones(word, n), c = B.topo.braidCircuit(word, n);
+      return { text: (nums.length >= 2 ? "組みひも" : k.name) + " [" + j.word.join(" ") + "] の Jones 多項式は V(t) = " + j.text + "。同じ組みひもを Yang–Baxter ゲート R の回路 (" + c.n + " 量子ビット) として実行しました。",
+        gui: { type: "bars", unit: "", max: 1, items: c.probs.filter(function (p) { return p.p > 0; }).map(function (p) { return { label: "|" + p.ket + "⟩", value: p.p }; }) }, jones: j.text };
+    } },
+  { id: "filemaker", icon: "📁", name: "Bada FileMaker", dir: "bada_gui_gpt", kw: ["変換", "convert", "ファイル形式", "パスを", "csv", "yaml", "plist", "toml"],
+    metaphor: { vehicle: ["通訳", "翻訳"], tenor: "OS 間ファイル形式の相互変換", ground: "同じ中身を、相手の国の言葉に移し替える" },
+    example: "C:\\Users\\bada\\memo.txt を変換して",
+    run: function (text) {
+      var m = /([A-Za-z]:\\[^\s「」]+|\\\\[^\s「」]+|file:\/\/[^\s「」]+|\/(?:mnt|home|usr|etc|opt)\/[^\s「」]+)/.exec(text), td = new TextDecoder();
+      if (m) {
+        var from = /^file:/i.test(m[1]) ? "path-url" : m[1][0] === "/" ? "path-posix" : "path-win";
+        return { text: "パス「" + m[1] + "」を 3 つの OS 表記に変換しました。",
+          gui: { type: "kv", pairs: [["Windows", td.decode(fm.convert(m[1], from, "path-win")).trim()], ["Linux / macOS / WSL", td.decode(fm.convert(m[1], from, "path-posix")).trim()], ["file:// URL", td.decode(fm.convert(m[1], from, "path-url")).trim()]] } };
+      }
+      var to = (/(yaml|toml|plist|json|ini|csv|tsv)\s*(?:に|へ|形式)/i.exec(text) || [])[1], body = text.indexOf(":") >= 0 || text.indexOf("：") >= 0 ? text.split(/[:：]/).slice(1).join(":").trim() : "";
+      if (to && body) {
+        to = to.toLowerCase();
+        var src = fm.detect("", body);
+        try { return { text: fm.byId[src].name + " → " + fm.byId[to].name + " に変換しました。", gui: { type: "code", text: fm.decode(fm.convert(body, src, to)) } }; }
+        catch (e) { return { text: "変換できませんでした: " + e.message }; }
+      }
+      return { text: fm.formats.length + " 形式を相互変換できます。ファイルそのものは 📁 FileMaker の画面にドロップしてください。chat では「C:\\… を変換して」や「yaml に: a,b⏎1,2」のように使えます。",
+        gui: { type: "table", header: ["形式", "主な OS"], rows: fm.formats.map(function (f) { return [f.name, f.os]; }) } };
+    } },
+  { id: "asgard", icon: "🏛", name: "Asgard ランチャー", dir: "badaos-iso", kw: ["アプリ一覧", "ランチャー", "launch", "asgard"],
+    metaphor: { vehicle: ["門", "広間"], tenor: "全 Bada アプリの起動", ground: "橋を渡った先の広間に、すべての館の扉が並ぶ" },
+    example: "Mimir を開いて",
+    run: function (text) {
+      var low = text.toLowerCase(), hits = APPS.filter(function (a) { return low.indexOf(a.name.toLowerCase().replace(/「.*$/, "")) >= 0 || low.indexOf(a.id.replace(/_/g, " ")) >= 0 || low.indexOf(a.id) >= 0; });
+      if (!hits.length) return { text: "Asgard には " + APPS.length + " 本の Bada アプリが並んでいます。「Mimir を開いて」のように名前で呼べます。", gui: { type: "table", header: ["", "アプリ", "分類"], rows: APPS.map(function (a) { return [a.icon, a.name, a.group]; }) } };
+      return { text: hits.map(function (a) { return a.icon + " " + a.name; }).join("、") + " の扉です。", gui: { type: "apps", ids: hits.slice(0, 4).map(function (a) { return a.id; }) }, apps: hits };
+    } }
+);
 var SYS_BY_ID = {};
 SYSTEMS.forEach(function (s) { SYS_BY_ID[s.id] = s; });
 
@@ -1783,6 +1844,7 @@ function routeScores(text) {
     if (low.indexOf("@" + s.id) >= 0 || low.indexOf(s.name.toLowerCase()) >= 0) score += 20;
     s.kw.forEach(function (k) { if (low.indexOf(k.toLowerCase()) >= 0) score += 5; });
     s.metaphor.vehicle.forEach(function (v) { if (low.indexOf(v) >= 0) score += 2; });      /* 隠喩は弱い手がかり */
+    if (s.id === "asgard" && /を\s*(?:開いて|開く|開け|起動)|launch/i.test(low)) score += 30;              /* 「〜を開いて」はアプリ名より優先 */
     return { sys: s, score: score, i: i };
   }).sort(function (a, b) { return b.score - a.score || a.i - b.i; });
 }
@@ -1827,7 +1889,7 @@ function metaphorCompose(a, b) {
            from: A.metaphor.vehicle[0], to: C.metaphor.vehicle[0] };
 }
 B.metaphor = { interpret: metaphorInterpret, compose: metaphorCompose,
-  self: { vehicle: "虹の橋", tenor: "Bada GUI GPT (全システムの結合)", ground: "離れた世界 (チャット・ファイル・16 システム・声・思考) を一本の橋で結ぶ" } };
+  self: { vehicle: "虹の橋", tenor: "Bada GUI GPT (全システムの結合)", ground: "離れた世界 (チャット・ファイル・20 システム・声・思考) を一本の橋で結ぶ" } };
 
 /* ====================================================================
  * 6. 音声認識 — 合い言葉の照合 (認識そのものはブラウザーの Web Speech API)
@@ -1879,7 +1941,7 @@ function kanaMod(prefix, mod) {
   if (mod === "゛" && out === ch) { for (i = 0; i < HANDAKU.length; i += 2) if (HANDAKU[i + 1] === ch) out = DAKU[DAKU.indexOf(HANDAKU[i]) + 1]; }
   return prefix.slice(0, -1) + out;
 }
-var VOCAB = [["べる", "ベル状態を作って"], ["けいろ", "経路を計画して"], ["ふうかん", "「虹の橋で会おう」を封緘して"], ["すきゃん", "セキュリティスキャン"],
+var VOCAB = [["みーみる", "Mimir を開いて"], ["くみひも", "三葉結び目を量子回路にして"], ["べる", "ベル状態を作って"], ["けいろ", "経路を計画して"], ["ふうかん", "「虹の橋で会おう」を封緘して"], ["すきゃん", "セキュリティスキャン"],
   ["あそび", "遊び θ=0.5π"], ["ちゅうい", "自己注意を見せて: 海は量子の波である"], ["れーる", "ブログのアプリを scaffold して"], ["どうじょう", "パイプラインを開示して"],
   ["ひかり", "光路差を計算して 0.6c"], ["らじお", "東京のラジオ局一覧"], ["えいが", "この文章を映像にして: 海が鳴る。虹が架かる。橋を渡る。"],
   ["れくいえむ", "レクイエムを奏でて"], ["ほろぐらむ", "ホログラムに BADA を映して"], ["ふぉーむ", "ボタンと入力欄のあるフォームを作って"],
@@ -2454,6 +2516,8 @@ function renderGui(g) {
     var ho = h("div", { class: "holo", role: "img", "aria-label": g.word + " の空中像" });
     g.layers.slice().reverse().forEach(function (l) { ho.appendChild(h("span", { text: g.word, style: "opacity:" + l.alpha + ";transform:translate(" + l.dx * 2 + "px," + l.depth * 0.6 + "px) rotateX(18deg)" })); });
     box.appendChild(ho);
+  } else if (g.type === "apps") {
+    g.ids.forEach(function (id) { var a = B.apps.filter(function (x) { return x.id === id; })[0]; if (a) box.appendChild(h("div", { class: "row", style: "margin-bottom:6px" }, [h("span", { text: a.icon + " " + a.name + " — " + a.desc }), h("button", { class: "primary", text: "開く", on: { click: function () { openApp(a.id); } } })])); });
   } else if (g.type === "file") {
     box.appendChild(h("div", { class: "row" }, [h("span", { text: "📎 " + g.name + " (" + g.size + " バイト)" }), h("button", { text: "保存", on: { click: function () { download(g.name, fm.b64dec(g.b64)); } } })]));
   }
@@ -2832,34 +2896,95 @@ function topoRun(word, n, label) {
   });
 })();
 
-/* ---------- Yggdrasil OS ブリッジ ---------- */
+/* ---------- Asgard OS: 全 Bada アプリのシェル + Yggdrasil ブリッジ ---------- */
 var BRIDGE = "http://127.0.0.1:7341", token = (/[#&]bridge=([A-Za-z0-9_-]+)/.exec(location.hash) || [])[1] || "", osApps = null;
+/* リポジトリ / OS (/opt/bada) では隣のフォルダ、APK・EXE・AppImage では同梱の apps/ を参照する */
+var APPBASE = /\/bada_gui_gpt\/index\.html$/.test(location.pathname) ? "../" : "apps/";
+var REPO = "https://github.com/masaaki-avnturle/Bada/blob/main/";
 var APPMAP = [["テキスト / 設定ファイル (txt, ini, yaml, json, toml)", "gvim・Emacs・Mousepad・Geany"], ["表 (csv, tsv)", "LibreOffice Calc"], ["Markdown / HTML", "Firefox・Chromium・Geany"],
   ["画像 (png, jpeg, webp, bmp, ico)", "GIMP・Inkscape"], ["アーカイブ (zip, tar)", "PCManFM・file-roller"], ["ショートカット (.desktop)", "デスクトップ / PCManFM"], ["音声・動画", "VLC・Audacity (変換は未対応、起動のみ)"]];
+var tasks = [], taskOn = null;
 function bridge(path, body) {
   return fetch(BRIDGE + path, { method: body ? "POST" : "GET", headers: { "X-Bifrost-Token": token, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined })
     .then(function (r) { if (!r.ok) throw new Error("bridge " + r.status); return r.json(); });
 }
+function appById(id) { return B.apps.filter(function (a) { return a.id === id; })[0]; }
+function renderTasks() {
+  $("os-stage").hidden = !tasks.length;
+  var bar = clear($("os-tasks"));
+  tasks.forEach(function (t) {
+    bar.appendChild(h("button", { role: "tab", "aria-selected": t.id === taskOn ? "true" : "false", text: t.app.icon + " " + t.app.name, on: { click: function () { taskOn = t.id; renderTasks(); } } }));
+    t.frame.classList.toggle("on", t.id === taskOn);
+  });
+  if (tasks.length) bar.appendChild(h("button", { text: "✕ 閉じる", style: "margin-left:auto", on: { click: function () {
+    var i = tasks.map(function (t) { return t.id; }).indexOf(taskOn);
+    if (i < 0) return;
+    tasks[i].frame.remove(); tasks.splice(i, 1); taskOn = tasks.length ? tasks[Math.max(0, i - 1)].id : null; renderTasks();
+  } } }));
+}
+function openApp(id) {                            /* 画面内のタスクとして開く */
+  var app = appById(id);
+  if (!app) return;
+  if (!tasks.some(function (t) { return t.id === id; })) {
+    var frame = h("iframe", { src: APPBASE + app.path, title: app.name, allow: "camera; microphone; fullscreen; autoplay; clipboard-write" });
+    $("os-frames").appendChild(frame);
+    tasks.push({ id: id, app: app, frame: frame });
+  }
+  taskOn = id; show("os"); renderTasks();
+  $("os-stage").scrollIntoView({ block: "start" });
+}
+function openWindow(id) {                         /* 独立ウィンドウ: OS ではブリッジ経由、それ以外は新しいタブ */
+  var app = appById(id);
+  if (osApps) bridge("/launch", { id: "bada-" + id }).then(function () { toast(app.name + " を別ウィンドウで起動しました"); }, function () { window.open(APPBASE + app.path, "_blank"); });
+  else window.open(APPBASE + app.path, "_blank");
+}
+function appButtons(app) {
+  return h("div", { class: "row" }, [h("button", { class: "primary", text: "開く", on: { click: function () { openApp(app.id); } } }),
+    h("button", { text: "別ウィンドウ", on: { click: function () { openWindow(app.id); } } }),
+    h("a", { href: REPO + app.path, target: "_blank", rel: "noopener", class: "muted", text: "リポジトリ" })]);
+}
+function renderBada() {
+  var q = $("os-find").value.trim().toLowerCase(), el = clear($("os-bada")), groups = [];
+  B.apps.forEach(function (a) {
+    if (q && (a.name + " " + a.desc + " " + a.id + " " + a.group).toLowerCase().indexOf(q) < 0) return;
+    var g = groups.filter(function (x) { return x.name === a.group; })[0];
+    if (!g) groups.push(g = { name: a.group, apps: [] });
+    g.apps.push(a);
+  });
+  if (!groups.length) el.appendChild(h("p", { class: "muted", text: "一致する Bada アプリはありません。" }));
+  groups.forEach(function (g) {
+    el.appendChild(h("div", { class: "panel" }, [h("h3", { text: g.name + " — " + g.apps.length + " 本" }),
+      h("div", { class: "cards", style: "margin-top:10px" }, g.apps.map(function (a) {
+        return h("div", { class: "card" }, [h("div", { class: "t", text: a.icon + " " + a.name }), h("div", { class: "ex", text: a.desc }), appButtons(a)]);
+      }))]));
+  });
+}
 function osConnect() {
-  var st = $("os-state"), el = clear($("os-apps"));
+  var st = $("os-state"), el = clear($("os-apps")), kv = clear($("os-status"));
   st.textContent = "接続を確認中…";
   bridge("/apps").then(function (d) {
-    osApps = d.apps; st.textContent = "Yggdrasil ブリッジに接続 — Ubuntu アプリ " + d.apps.length + " 個"; $("fm-os").hidden = false;
+    var ubuntu = d.apps.filter(function (a) { return a.category !== "Bada"; });
+    osApps = d.apps; st.textContent = "Yggdrasil ブリッジに接続 — Bada アプリ " + B.apps.length + " 本 / Ubuntu アプリ " + ubuntu.length + " 個"; $("fm-os").hidden = false;
     var groups = {};
-    d.apps.forEach(function (a) { var c = a.category || "その他"; (groups[c] = groups[c] || []).push(a); });
+    ubuntu.forEach(function (a) { var c = a.category || "その他"; (groups[c] = groups[c] || []).push(a); });
     Object.keys(groups).sort().forEach(function (c) {
       el.appendChild(h("h3", { text: c, style: "margin:12px 0 6px" }));
       el.appendChild(h("div", { class: "row" }, groups[c].map(function (a) {
         return h("button", { text: a.name, title: a.id, on: { click: function () { bridge("/launch", { id: a.id }).then(function () { toast(a.name + " を起動しました"); }, function () { toast("起動できませんでした"); }); } } });
       })));
     });
+    return bridge("/status").then(function (s) {
+      [["ホスト", s.hostname], ["カーネル", s.kernel], ["稼働時間", s.uptime], ["メモリ (空き / 全体)", s.mem], ["ディスク / (空き / 全体)", s.disk], ["IP アドレス", s.ip || "未接続"]].forEach(function (p) { kv.appendChild(h("span", { text: p[0] })); kv.appendChild(h("b", { text: String(p[1]) })); });
+    });
   }).catch(function () {
-    osApps = null; st.textContent = "ブリッジ未接続 (通常のブラウザーで実行中)";
-    el.appendChild(h("p", { class: "muted", style: "max-width:80ch", text: "Yggdrasil OS (badaos-iso の起動 ISO) の上では、ここにインストール済みの Ubuntu アプリがすべて並び、クリックで起動できます。Windows / Android / 通常のブラウザーではブリッジが無いため、chat・FileMaker・16 システムなどアプリ本体の機能だけが動きます。" }));
+    osApps = null; st.textContent = "ブリッジ未接続 — Bada アプリ " + B.apps.length + " 本 (この画面の中で開けます)";
+    el.appendChild(h("p", { class: "muted", style: "max-width:80ch;margin:0", text: "Asgard OS (badaos-iso の起動 ISO) の上では、ここにインストール済みの Ubuntu アプリがすべて並び、クリックで起動できます。Windows / Android / 通常のブラウザーではブリッジが無いため、Bada アプリだけが並びます。" }));
   });
 }
 $("os-retry").addEventListener("click", osConnect);
+$("os-find").addEventListener("input", renderBada);
 $("os-map").appendChild(table(["FileMaker の形式", "渡す先の Ubuntu アプリ"], APPMAP));
+renderBada();
 $("fm-os").addEventListener("click", function () {
   if (!fmOut) return;
   bridge("/open", { name: fmOut.name, b64: fm.b64enc(fmOut.bytes) }).then(function (d) { toast("~/Bifrost/" + d.name + " に保存して既定のアプリで開きました"); }, function () { toast("Ubuntu アプリに渡せませんでした (ブリッジ未接続)"); });

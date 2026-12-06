@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""bifrost-bridge — Yggdrasil OS のローカルブリッジ
+"""bifrost-bridge — Asgard OS のローカルブリッジ「Yggdrasil」
 
 Bada GUI GPT "Bifröst" (単一 HTML) と Ubuntu のデスクトップアプリをつなぐ、
 ループバック専用の小さな HTTP サーバ。標準ライブラリのみ。
 
   GET  /apps                 インストール済みの .desktop アプリ一覧
+  GET  /status               ホスト名・カーネル・メモリ・ディスク・IP (読み取りのみ)
   POST /launch {"id": ...}   一覧にあるアプリを起動 (gtk-launch)
   POST /open   {"name","b64"} ファイルを ~/Bifrost/ に保存して既定アプリで開く
 
@@ -34,6 +35,7 @@ PORT = 7341
 MAX_BODY = 12 * 1024 * 1024
 MAX_FILE = 8 * 1024 * 1024
 CATEGORIES = [
+    ("X-Bada", "Bada"),
     ("Office", "オフィス"), ("Graphics", "グラフィックス"), ("AudioVideo", "音声・動画"), ("Audio", "音声・動画"),
     ("Video", "音声・動画"), ("Network", "インターネット"), ("Development", "開発"), ("TextEditor", "エディタ"),
     ("Education", "教育・科学"), ("Science", "教育・科学"), ("Game", "ゲーム"), ("Settings", "設定"),
@@ -92,6 +94,43 @@ def scan_apps():
                 "mime": [m for m in e.get("MimeType", "").split(";") if m][:40],
             }
     return apps
+
+
+def human(n):
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
+        if n < 1024 or unit == "TiB":
+            return ("%d %s" % (n, unit)) if unit == "B" else ("%.1f %s" % (n, unit))
+        n /= 1024.0
+
+
+def status():
+    import socket
+    mem = {}
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                k, v = line.split(":", 1)
+                mem[k] = int(v.split()[0]) * 1024
+    except (OSError, ValueError):
+        pass
+    try:
+        with open("/proc/uptime") as f:
+            up = int(float(f.read().split()[0]))
+        uptime = "%d 時間 %d 分" % (up // 3600, up % 3600 // 60)
+    except (OSError, ValueError):
+        uptime = "—"
+    ip = ""
+    try:                                       # 経路表を引くだけで、パケットは送らない
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("192.0.2.1", 9))
+        ip = s.getsockname()[0]
+        s.close()
+    except OSError:
+        pass
+    du = shutil.disk_usage("/")
+    return {"os": "Asgard", "hostname": socket.gethostname(), "kernel": os.uname().release, "uptime": uptime,
+            "mem": "%s / %s" % (human(mem.get("MemAvailable", 0)), human(mem.get("MemTotal", 0))),
+            "disk": "%s / %s" % (human(du.free), human(du.total)), "ip": ip}
 
 
 def launch(app):
@@ -166,7 +205,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/apps":
             apps = sorted(scan_apps().values(), key=lambda a: (a["category"], a["name"].lower()))
-            self.reply(200, {"os": "Yggdrasil", "apps": [{k: a[k] for k in ("id", "name", "category", "mime")} for a in apps]})
+            self.reply(200, {"os": "Asgard", "apps": [{k: a[k] for k in ("id", "name", "category", "mime")} for a in apps]})
+        elif self.path == "/status":
+            self.reply(200, status())
         else:
             self.reply(404, {"error": "not found"})
 
@@ -249,6 +290,13 @@ def self_test():
     checks = []
     st, d = call("/apps")
     checks.append(("一覧 (NoDisplay は除外・日本語名・分類)", st == 200 and [(a["id"], a["name"], a["category"]) for a in d["apps"]] == [("calc", "表計算", "オフィス")]))
+    with open(os.path.join(apps, "bada-mimir.desktop"), "w", encoding="utf-8") as f:
+        f.write("[Desktop Entry]\nType=Application\nName=Mimir\nExec=/usr/local/bin/bada-launcher --html mimir/index.html\nCategories=X-Bada;Utility;\n")
+    st, d = call("/apps")
+    checks.append(("Bada アプリは Bada 分類で一覧に出る", [a["category"] for a in d["apps"] if a["id"] == "bada-mimir"] == ["Bada"]))
+    st, d = call("/status")
+    checks.append(("状態 (ホスト名・カーネル・メモリ・ディスク)", st == 200 and d["hostname"] and d["kernel"] and "/" in d["mem"] and "/" in d["disk"]))
+    checks.append(("状態もトークン必須", call("/status", tok="x")[0] == 401))
     checks.append(("トークン無しは 401", call("/apps", tok="wrong")[0] == 401))
     checks.append(("Host 偽装は 403", call("/apps", host="evil.example:%d" % port)[0] == 403))
     checks.append(("一覧にあるアプリの起動", call("/launch", {"id": "calc"})[0] == 200))

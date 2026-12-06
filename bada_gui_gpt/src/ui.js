@@ -126,6 +126,8 @@ function renderGui(g) {
     var ho = h("div", { class: "holo", role: "img", "aria-label": g.word + " の空中像" });
     g.layers.slice().reverse().forEach(function (l) { ho.appendChild(h("span", { text: g.word, style: "opacity:" + l.alpha + ";transform:translate(" + l.dx * 2 + "px," + l.depth * 0.6 + "px) rotateX(18deg)" })); });
     box.appendChild(ho);
+  } else if (g.type === "apps") {
+    g.ids.forEach(function (id) { var a = B.apps.filter(function (x) { return x.id === id; })[0]; if (a) box.appendChild(h("div", { class: "row", style: "margin-bottom:6px" }, [h("span", { text: a.icon + " " + a.name + " — " + a.desc }), h("button", { class: "primary", text: "開く", on: { click: function () { openApp(a.id); } } })])); });
   } else if (g.type === "file") {
     box.appendChild(h("div", { class: "row" }, [h("span", { text: "📎 " + g.name + " (" + g.size + " バイト)" }), h("button", { text: "保存", on: { click: function () { download(g.name, fm.b64dec(g.b64)); } } })]));
   }
@@ -504,34 +506,95 @@ function topoRun(word, n, label) {
   });
 })();
 
-/* ---------- Yggdrasil OS ブリッジ ---------- */
+/* ---------- Asgard OS: 全 Bada アプリのシェル + Yggdrasil ブリッジ ---------- */
 var BRIDGE = "http://127.0.0.1:7341", token = (/[#&]bridge=([A-Za-z0-9_-]+)/.exec(location.hash) || [])[1] || "", osApps = null;
+/* リポジトリ / OS (/opt/bada) では隣のフォルダ、APK・EXE・AppImage では同梱の apps/ を参照する */
+var APPBASE = /\/bada_gui_gpt\/index\.html$/.test(location.pathname) ? "../" : "apps/";
+var REPO = "https://github.com/masaaki-avnturle/Bada/blob/main/";
 var APPMAP = [["テキスト / 設定ファイル (txt, ini, yaml, json, toml)", "gvim・Emacs・Mousepad・Geany"], ["表 (csv, tsv)", "LibreOffice Calc"], ["Markdown / HTML", "Firefox・Chromium・Geany"],
   ["画像 (png, jpeg, webp, bmp, ico)", "GIMP・Inkscape"], ["アーカイブ (zip, tar)", "PCManFM・file-roller"], ["ショートカット (.desktop)", "デスクトップ / PCManFM"], ["音声・動画", "VLC・Audacity (変換は未対応、起動のみ)"]];
+var tasks = [], taskOn = null;
 function bridge(path, body) {
   return fetch(BRIDGE + path, { method: body ? "POST" : "GET", headers: { "X-Bifrost-Token": token, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined })
     .then(function (r) { if (!r.ok) throw new Error("bridge " + r.status); return r.json(); });
 }
+function appById(id) { return B.apps.filter(function (a) { return a.id === id; })[0]; }
+function renderTasks() {
+  $("os-stage").hidden = !tasks.length;
+  var bar = clear($("os-tasks"));
+  tasks.forEach(function (t) {
+    bar.appendChild(h("button", { role: "tab", "aria-selected": t.id === taskOn ? "true" : "false", text: t.app.icon + " " + t.app.name, on: { click: function () { taskOn = t.id; renderTasks(); } } }));
+    t.frame.classList.toggle("on", t.id === taskOn);
+  });
+  if (tasks.length) bar.appendChild(h("button", { text: "✕ 閉じる", style: "margin-left:auto", on: { click: function () {
+    var i = tasks.map(function (t) { return t.id; }).indexOf(taskOn);
+    if (i < 0) return;
+    tasks[i].frame.remove(); tasks.splice(i, 1); taskOn = tasks.length ? tasks[Math.max(0, i - 1)].id : null; renderTasks();
+  } } }));
+}
+function openApp(id) {                            /* 画面内のタスクとして開く */
+  var app = appById(id);
+  if (!app) return;
+  if (!tasks.some(function (t) { return t.id === id; })) {
+    var frame = h("iframe", { src: APPBASE + app.path, title: app.name, allow: "camera; microphone; fullscreen; autoplay; clipboard-write" });
+    $("os-frames").appendChild(frame);
+    tasks.push({ id: id, app: app, frame: frame });
+  }
+  taskOn = id; show("os"); renderTasks();
+  $("os-stage").scrollIntoView({ block: "start" });
+}
+function openWindow(id) {                         /* 独立ウィンドウ: OS ではブリッジ経由、それ以外は新しいタブ */
+  var app = appById(id);
+  if (osApps) bridge("/launch", { id: "bada-" + id }).then(function () { toast(app.name + " を別ウィンドウで起動しました"); }, function () { window.open(APPBASE + app.path, "_blank"); });
+  else window.open(APPBASE + app.path, "_blank");
+}
+function appButtons(app) {
+  return h("div", { class: "row" }, [h("button", { class: "primary", text: "開く", on: { click: function () { openApp(app.id); } } }),
+    h("button", { text: "別ウィンドウ", on: { click: function () { openWindow(app.id); } } }),
+    h("a", { href: REPO + app.path, target: "_blank", rel: "noopener", class: "muted", text: "リポジトリ" })]);
+}
+function renderBada() {
+  var q = $("os-find").value.trim().toLowerCase(), el = clear($("os-bada")), groups = [];
+  B.apps.forEach(function (a) {
+    if (q && (a.name + " " + a.desc + " " + a.id + " " + a.group).toLowerCase().indexOf(q) < 0) return;
+    var g = groups.filter(function (x) { return x.name === a.group; })[0];
+    if (!g) groups.push(g = { name: a.group, apps: [] });
+    g.apps.push(a);
+  });
+  if (!groups.length) el.appendChild(h("p", { class: "muted", text: "一致する Bada アプリはありません。" }));
+  groups.forEach(function (g) {
+    el.appendChild(h("div", { class: "panel" }, [h("h3", { text: g.name + " — " + g.apps.length + " 本" }),
+      h("div", { class: "cards", style: "margin-top:10px" }, g.apps.map(function (a) {
+        return h("div", { class: "card" }, [h("div", { class: "t", text: a.icon + " " + a.name }), h("div", { class: "ex", text: a.desc }), appButtons(a)]);
+      }))]));
+  });
+}
 function osConnect() {
-  var st = $("os-state"), el = clear($("os-apps"));
+  var st = $("os-state"), el = clear($("os-apps")), kv = clear($("os-status"));
   st.textContent = "接続を確認中…";
   bridge("/apps").then(function (d) {
-    osApps = d.apps; st.textContent = "Yggdrasil ブリッジに接続 — Ubuntu アプリ " + d.apps.length + " 個"; $("fm-os").hidden = false;
+    var ubuntu = d.apps.filter(function (a) { return a.category !== "Bada"; });
+    osApps = d.apps; st.textContent = "Yggdrasil ブリッジに接続 — Bada アプリ " + B.apps.length + " 本 / Ubuntu アプリ " + ubuntu.length + " 個"; $("fm-os").hidden = false;
     var groups = {};
-    d.apps.forEach(function (a) { var c = a.category || "その他"; (groups[c] = groups[c] || []).push(a); });
+    ubuntu.forEach(function (a) { var c = a.category || "その他"; (groups[c] = groups[c] || []).push(a); });
     Object.keys(groups).sort().forEach(function (c) {
       el.appendChild(h("h3", { text: c, style: "margin:12px 0 6px" }));
       el.appendChild(h("div", { class: "row" }, groups[c].map(function (a) {
         return h("button", { text: a.name, title: a.id, on: { click: function () { bridge("/launch", { id: a.id }).then(function () { toast(a.name + " を起動しました"); }, function () { toast("起動できませんでした"); }); } } });
       })));
     });
+    return bridge("/status").then(function (s) {
+      [["ホスト", s.hostname], ["カーネル", s.kernel], ["稼働時間", s.uptime], ["メモリ (空き / 全体)", s.mem], ["ディスク / (空き / 全体)", s.disk], ["IP アドレス", s.ip || "未接続"]].forEach(function (p) { kv.appendChild(h("span", { text: p[0] })); kv.appendChild(h("b", { text: String(p[1]) })); });
+    });
   }).catch(function () {
-    osApps = null; st.textContent = "ブリッジ未接続 (通常のブラウザーで実行中)";
-    el.appendChild(h("p", { class: "muted", style: "max-width:80ch", text: "Yggdrasil OS (badaos-iso の起動 ISO) の上では、ここにインストール済みの Ubuntu アプリがすべて並び、クリックで起動できます。Windows / Android / 通常のブラウザーではブリッジが無いため、chat・FileMaker・16 システムなどアプリ本体の機能だけが動きます。" }));
+    osApps = null; st.textContent = "ブリッジ未接続 — Bada アプリ " + B.apps.length + " 本 (この画面の中で開けます)";
+    el.appendChild(h("p", { class: "muted", style: "max-width:80ch;margin:0", text: "Asgard OS (badaos-iso の起動 ISO) の上では、ここにインストール済みの Ubuntu アプリがすべて並び、クリックで起動できます。Windows / Android / 通常のブラウザーではブリッジが無いため、Bada アプリだけが並びます。" }));
   });
 }
 $("os-retry").addEventListener("click", osConnect);
+$("os-find").addEventListener("input", renderBada);
 $("os-map").appendChild(table(["FileMaker の形式", "渡す先の Ubuntu アプリ"], APPMAP));
+renderBada();
 $("fm-os").addEventListener("click", function () {
   if (!fmOut) return;
   bridge("/open", { name: fmOut.name, b64: fm.b64enc(fmOut.bytes) }).then(function (d) { toast("~/Bifrost/" + d.name + " に保存して既定のアプリで開きました"); }, function () { toast("Ubuntu アプリに渡せませんでした (ブリッジ未接続)"); });

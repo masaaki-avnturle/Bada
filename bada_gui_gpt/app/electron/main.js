@@ -3,7 +3,7 @@
  *          (Windows 10/11 EXE / Ubuntu AppImage・deb)
  *
  * アプリ本体は www/index.html に完全自己完結しています
- * (zone:// chat + FileMaker + BadaMostik 16 システム + 音声 + Ω-Telepathy
+ * (zone:// chat + FileMaker + BadaMostik 20 システム + 全 Bada アプリのシェル + 音声 + Ω-Telepathy
  *  + 位相量子回路 + 隠喩)。ここではデスクトップウィンドウとして読み込むだけで、
  * 外部リンクは OS の既定ブラウザへ渡します。chat の履歴と台帳は localStorage
  * (Electron の userData 配下) に永続化されます。
@@ -43,7 +43,7 @@ function createWindow() {
     if (!url.startsWith("file://")) e.preventDefault();
   });
 
-  /* Yggdrasil OS: ローカルブリッジのトークン (~/.cache/bifrost/token) があれば渡す。
+  /* Asgard OS: ローカルブリッジ Yggdrasilのトークン (~/.cache/bifrost/token) があれば渡す。
      コマンドライン引数の zone:// URL (スキームハンドラ) もアプリへ届ける。 */
   const hash = [];
   try {

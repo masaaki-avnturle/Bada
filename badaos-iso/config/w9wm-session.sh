@@ -1,5 +1,5 @@
 #!/bin/sh
-# w9wm-session — Bada VM Pro OS "Yggdrasil" の X セッション本体
+# w9wm-session — Bada VM Pro OS "Asgard" の X セッション本体
 # lightdm がこのスクリプトを (w9wm.desktop 経由で) 起動する。
 
 # 日本語環境 + 入力メソッド (fcitx-mozc) を読み込む
@@ -18,7 +18,8 @@ if command -v fcitx-autostart >/dev/null 2>&1; then fcitx-autostart >/dev/null 2
 elif command -v fcitx >/dev/null 2>&1; then fcitx -d >/dev/null 2>&1 & fi
 
 # 端末を1枚開いておく (mlterm 優先、無ければ xterm)。ここから各コマンドを実行。
-HINT='echo; echo "=== Bada VM Pro OS ライブ環境 (日本語) ==="; \
+HINT='echo; echo "=== Bada VM Pro OS \"Asgard\" ライブ環境 (日本語) ==="; \
+echo "全 Bada アプリは Bifröst の「Asgard OS」画面から開けます"; \
 echo "実ディスクへインストール (Calamares/日本語): install-badaos"; \
 echo "パーティションマネージャ (GParted):          badaos-partition"; \
 echo "かんたんインストール (ウィザード):           install-badaos-simple"; \
