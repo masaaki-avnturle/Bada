@@ -6,7 +6,8 @@
 - **ベース**: Ubuntu 22.04 (jammy) を `debootstrap` で最小構築
 - **ウィンドウマネージャ**: **w9wm**(lightdm 自動ログイン)+ **日本語端末 mlterm**
 - **日本語環境**: ロケール ja_JP.UTF-8 / Noto CJK フォント / 入力メソッド **fcitx-mozc**(Ctrl+Space で ON/OFF)+ **fcitx-configtool**
-- **プリインストール**: Bada VM Pro / Laevateinn + 単一 HTML アプリ(`/opt/bada`)。**エディタ vim(gvim)/emacs/neovim**、git/tmux/htop、ファイルマネージャ等の定番も同梱
+- **Yggdrasil(世界樹)構成**: ログインすると **Bada GUI GPT「Bifröst」** が自動起動。ローカルブリッジ `bifrost-bridge`(127.0.0.1 専用・トークン必須)経由で、**インストール済みの Ubuntu アプリを全て一覧・起動**し、FileMaker の変換結果を `~/Bifrost/` に保存して既定アプリで開けます。`zone://` の URL は OS のスキームハンドラから Bifröst に届きます
+- **プリインストール**: Bada GUI GPT / Bada VM Pro / Laevateinn + 単一 HTML アプリ(`/opt/bada`)。**エディタ vim(gvim)/emacs/neovim**、git/tmux/htop、ファイルマネージャ等の定番も同梱
 - **Ubuntu アプリを簡単導入**: `badaos-apps`（GUI チェックリスト）で LibreOffice/GIMP/VLC/Firefox 系/ブラウザ等を apt でワンクリック導入
 - **実ディスクへインストール**: **Calamares(日本語 GUI)** + **パーティションマネージャ GParted**(使いたい HDD を初期化・作成)。うまく動かない時の代替として自作 zenity ウィザードも同梱
 - **ネットワーク**: NetworkManager(**NAT / DHCP がそのまま通る**)→ `apt` が使える
@@ -37,7 +38,7 @@
 ## 🖥 起動後
 
 1. GRUB メニューで **Bada VM Pro OS** を選択 → w9wm デスクトップに自動ログイン(ユーザー `bada`)
-2. **Bada VM Pro** が自動起動します
+2. **Bada GUI GPT「Bifröst」** が自動起動します(Bada VM Pro は `bada-launcher bada_vm_pro`)
 3. **実ディスクへインストール**（端末 mlterm が自動で1枚開きます / 日本語入力は Ctrl+Space）:
    - `badaos-partition` … **GParted** で使いたい HDD を初期化・パーティション作成
    - `install-badaos` … **Calamares（日本語）** で実ディスクへインストール

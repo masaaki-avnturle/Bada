@@ -258,6 +258,14 @@ Terminal=false
 Icon=utilities-terminal
 Categories=System;
 EOF
+cat > /etc/skel/Desktop/bada-gui-gpt.desktop <<EOF
+[Desktop Entry]
+Type=Application
+Name=Bada GUI GPT (Bifröst)
+Exec=/usr/local/bin/bada-launcher bada_gui_gpt
+Terminal=false
+Categories=Network;
+EOF
 cat > /etc/skel/Desktop/bada-vm-pro.desktop <<EOF
 [Desktop Entry]
 Type=Application
@@ -267,6 +275,17 @@ Terminal=false
 Categories=System;
 EOF
 chmod +x /etc/skel/Desktop/*.desktop 2>/dev/null || true
+
+# ---- Yggdrasil: Bifröst ブリッジの依存と zone:// スキームハンドラ ----
+#   python3 (ブリッジ本体) / libgtk-3-bin (gtk-launch) / xdg-utils (xdg-open, xdg-mime)
+#   falkon: Electron 版 (.deb) が同梱されなかったビルドでも Bifröst を表示できる軽量ブラウザ
+apt_try python3 libgtk-3-bin xdg-utils desktop-file-utils falkon
+update-desktop-database /usr/share/applications 2>/dev/null || true
+mkdir -p /etc/xdg
+if ! grep -qs "x-scheme-handler/zone" /etc/xdg/mimeapps.list; then
+  grep -qs "^\[Default Applications\]" /etc/xdg/mimeapps.list || echo "[Default Applications]" >> /etc/xdg/mimeapps.list
+  echo "x-scheme-handler/zone=bifrost-zone.desktop" >> /etc/xdg/mimeapps.list
+fi
 
 # ---- casper 用: 自動ログインユーザ名を bada に固定 ----
 echo "export USER=bada" >> /etc/skel/.profile
