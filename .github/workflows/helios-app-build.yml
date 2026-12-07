@@ -1,0 +1,180 @@
+name: Helios Climate app build (Android APK + Windows EXE + Linux)
+
+# helios_climate/ の「Helios Climate (ヘリオス永遠気候予測)」—
+#   地球の気流ベクトル・地磁気ベクトル・各国の最高/最低気温・降水量・風雪注意報の目安、
+#   太陽フレア・黒点の動きの分析、太陽→地球の結合 (ガンマ核 / Jones 多項式の理論レイヤー) の
+#   グラフィック表示、好きな日付の気候予測 (イギリスのクリスマスを含む) を行うアプリを
+#   - Android 向け APK
+#   - Windows 10/11 向け EXE (NSIS インストーラ + ポータブル)
+#   - Linux 向け AppImage / deb / tar.gz
+# としてビルドします。アプリ本体は helios_climate/index.html の自己完結 HTML です。
+#
+# ダウンロード方法: Actions → この workflow の実行結果 → 画面下部の Artifacts
+#   (helios-android / helios-windows / helios-linux)。
+# helios-v* タグを push するか、手動実行で release_tag を指定すると GitHub Release にも添付します。
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'GitHub Release に添付するタグ名 (例: helios-v1.0.0)。空欄なら Actions アーティファクトのみ。'
+        required: false
+        default: ''
+  push:
+    tags:
+      - 'helios-v*'
+    branches:
+      - '**'
+    paths:
+      - 'helios_climate/**'
+      - '.github/workflows/helios-app-build.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: helios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: index.html is up to date with src/
+        run: node helios_climate/tools/build.js --check
+      - name: Inline JS syntax check
+        run: |
+          set -e
+          node --check helios_climate/src/engine.js
+          node --check helios_climate/src/app.js
+      - name: Engine tests (gamma kernel / Jones polynomial / geomagnetism / climatology / forecast)
+        run: node helios_climate/tools/engine-test.js
+      - name: Live API check (Open-Meteo / NOAA SWPC — informational)
+        continue-on-error: true
+        run: node helios_climate/tools/live-api-check.js
+
+  android-apk:
+    runs-on: ubuntu-latest
+    needs: test-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # setup-android の既定インストール対象 'tools' は廃止済みなので packages を空にする。
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+      - name: Install Android SDK packages (+ accept licenses)
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+      # ランナー標準の Gradle 9 は cordova-android 12 と非互換のため 7.6.4 を明示。
+      - name: Pin Gradle 7.6.4 (cordova-android 12 requires Gradle 7.x)
+        run: |
+          curl -sSL https://services.gradle.org/distributions/gradle-7.6.4-bin.zip -o "$HOME/gradle.zip"
+          unzip -q "$HOME/gradle.zip" -d "$HOME/gradle-dist"
+          echo "$HOME/gradle-dist/gradle-7.6.4/bin" >> "$GITHUB_PATH"
+          echo "CORDOVA_ANDROID_GRADLE_DISTRIBUTION_URL=https://services.gradle.org/distributions/gradle-7.6.4-bin.zip" >> "$GITHUB_ENV"
+      - name: Build debug APK (Cordova, pinned versions)
+        run: |
+          set -e
+          npm install -g cordova@12.0.0
+          cordova create cordova-build io.github.masaaki_avnturle.helios HeliosClimate
+          rm -rf cordova-build/www
+          mkdir -p cordova-build/www
+          cp helios_climate/index.html cordova-build/www/index.html
+          cp helios_climate/app/cordova/config.xml cordova-build/config.xml
+          cd cordova-build
+          cordova platform add android@12.0.1
+          cordova build android --verbose
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp cordova-build/platforms/android/app/build/outputs/apk/debug/*.apk out/helios-climate-debug.apk
+          ls -la out
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: helios-android
+          path: out/*.apk
+      - name: Attach APK to Release
+        if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          files: out/*.apk
+
+  windows-exe:
+    runs-on: windows-latest
+    needs: test-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Prepare www (self-contained app)
+        shell: bash
+        run: |
+          mkdir -p helios_climate/app/www
+          cp helios_climate/index.html helios_climate/app/www/index.html
+      - name: Build Windows EXE (Electron)
+        working-directory: helios_climate/app/electron
+        run: |
+          npm install
+          npm run dist
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: helios-windows
+          path: helios_climate/app/electron/dist/*.exe
+      - name: Attach EXE to Release
+        if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          files: helios_climate/app/electron/dist/*.exe
+
+  linux-app:
+    runs-on: ubuntu-latest
+    needs: test-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Prepare www (self-contained app)
+        run: |
+          mkdir -p helios_climate/app/www
+          cp helios_climate/index.html helios_climate/app/www/index.html
+      - name: Build Linux AppImage + deb + tar.gz (Electron)
+        working-directory: helios_climate/app/electron
+        run: |
+          npm install
+          npm run dist:linux
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: helios-linux
+          path: |
+            helios_climate/app/electron/dist/*.AppImage
+            helios_climate/app/electron/dist/*.deb
+            helios_climate/app/electron/dist/*.tar.gz
+      - name: Attach Linux builds to Release
+        if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          files: |
+            helios_climate/app/electron/dist/*.AppImage
+            helios_climate/app/electron/dist/*.deb
+            helios_climate/app/electron/dist/*.tar.gz

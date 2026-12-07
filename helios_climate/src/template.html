@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: gap:; connect-src https://api.open-meteo.com https://archive-api.open-meteo.com https://geocoding-api.open-meteo.com https://services.swpc.noaa.gov; img-src 'self' data:">
+<title>Helios Climate — ヘリオス永遠気候予測</title>
+<style>
+:root{--page:#0b0b0b;--surface:#191919;--surface2:#222;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--accent:#338ced;--orange:#e76624;--crit:#dc3c3d}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--page);color:var(--ink);font:14px/1.6 "Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo","Noto Sans JP",system-ui,sans-serif}
+header{position:sticky;top:0;z-index:20;background:rgba(11,11,11,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--grid);padding:8px 14px 0}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.02em}
+h1 small{font-weight:400;color:var(--ink2);font-size:12px;margin-left:6px}
+#status{flex:1;min-width:200px;color:var(--ink2);font-size:12px}
+.tabs{display:flex;gap:2px;overflow-x:auto;margin-top:6px;scrollbar-width:none}
+.tab{background:none;border:0;border-bottom:2px solid transparent;color:var(--ink2);padding:8px 12px;font:inherit;cursor:pointer;white-space:nowrap}
+.tab.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:700}
+main{max-width:1240px;margin:0 auto;padding:14px}
+.page{display:none}.page.on{display:block}
+.card{background:var(--surface);border:1px solid var(--grid);border-radius:10px;padding:14px;margin-bottom:14px}
+h2{font-size:16px;margin:0 0 8px}h3{font-size:15px;margin:0 0 8px}h4{font-size:13px;margin:16px 0 4px;color:var(--ink)}
+h3 small,h2 small{color:var(--ink2);font-weight:400;font-size:12px;margin-left:4px}
+p{margin:6px 0}.muted{color:var(--ink2);font-size:12px}.err{color:#f18a59}
+.btn{background:var(--surface2);color:var(--ink);border:1px solid var(--axis);border-radius:7px;padding:7px 12px;font:inherit;cursor:pointer}
+.btn:hover{border-color:var(--accent)}.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.btn.sm{padding:3px 8px;font-size:12px}.btn:disabled{opacity:.5;cursor:default}
+select,input[type=text],input[type=date],input[type=search]{background:var(--surface2);color:var(--ink);border:1px solid var(--axis);border-radius:7px;padding:6px 8px;font:inherit;color-scheme:dark}
+.row{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap}
+.row label{display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
+input[type=range]{accent-color:var(--accent)}
+.mapwrap{position:relative;width:100%;border-radius:8px;overflow:hidden;background:#0e1622;margin-top:10px}
+.mapwrap canvas{position:absolute;inset:0;width:100%;height:100%}
+canvas.chart{display:block;width:100%;height:200px}
+canvas#disk{display:block;width:100%;max-width:420px;margin:0 auto}
+canvas#linkcv{display:block;width:100%}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0}
+.tile{background:var(--surface2);border-radius:8px;padding:8px 10px;min-width:0}
+.tile .k{color:var(--ink2);font-size:11.5px}.tile .v{font-size:19px;font-weight:700;line-height:1.35}.tile .s{color:var(--ink2);font-size:11.5px}
+.legend{display:flex;gap:4px 14px;flex-wrap:wrap;color:var(--ink2);font-size:12px;margin:2px 0 4px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.sw.dash{background:none;border-top:2px dashed;border-radius:0;height:0;width:14px;vertical-align:3px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.chip{display:inline-flex;align-items:center;border:1px solid var(--axis);border-radius:20px;padding:0 8px;font-size:12px;white-space:nowrap;line-height:1.7}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--grid);text-align:left;vertical-align:middle}
+th{color:var(--ink2);font-weight:400;font-size:12px;white-space:nowrap;position:sticky;top:0;background:var(--surface)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#regtable tbody tr{cursor:pointer}#regtable tbody tr:hover,tr.sel{background:var(--surface2)}
+.two{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:14px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:820px){.two,.grid2{grid-template-columns:minmax(0,1fr)}main{padding:8px}}
+#tip{position:fixed;display:none;z-index:50;pointer-events:none;background:#262626;border:1px solid var(--axis);border-radius:8px;padding:7px 10px;font-size:12.5px;line-height:1.55;max-width:300px;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+.fccard{background:var(--surface2);border-radius:10px;padding:12px 14px;margin:10px 0}
+.fccard .tile{background:var(--surface)}
+.fcmain{display:flex;gap:14px;align-items:center}.fcicon{font-size:46px;line-height:1}
+.fcsky{font-size:17px;font-weight:700}.fct{font-size:22px;font-weight:700}.fct small{font-size:12px;color:var(--ink2);font-weight:400}
+.hi{color:#f08a55}.lo{color:#6aabf1}
+.meter{display:block;height:6px;border-radius:3px;background:var(--grid);overflow:hidden;margin-top:5px}.meter i{display:block;height:100%;border-radius:3px}
+.formula{background:var(--surface2);border-radius:8px;padding:10px 12px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;overflow-x:auto;white-space:pre;line-height:1.7}
+.note{border-left:3px solid var(--axis);padding:2px 0 2px 10px;color:var(--ink2);font-size:12.5px;margin:8px 0}
+ul{margin:6px 0;padding-left:20px}a{color:#6aabf1}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>☀ Helios Climate<small>ヘリオス永遠気候予測</small></h1>
+    <div id="status">起動中…</div>
+    <button class="btn" id="refresh">↻ 更新</button>
+  </div>
+  <nav class="tabs">
+    <button class="tab" data-tab="earth">🌍 地球（気流・地磁気）</button>
+    <button class="tab" data-tab="regions">🏙 各国・地域の予報</button>
+    <button class="tab" data-tab="sun">☀ 太陽フレア・黒点</button>
+    <button class="tab" data-tab="link">🔗 太陽→地球の結合</button>
+    <button class="tab" data-tab="eternal">🎄 永遠予測</button>
+    <button class="tab" data-tab="about">ℹ このアプリについて</button>
+  </nav>
+</header>
+<main>
+
+<section class="page" id="p_earth">
+  <div class="card">
+    <div class="row">
+      <label>日付 <input type="range" class="dayslider" min="0" max="15" value="0" step="1" style="width:180px"></label>
+      <b id="daylabel"></b>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <label><input type="checkbox" class="layer" data-layer="wind">気流ベクトル</label>
+      <label><input type="checkbox" class="layer" data-layer="mag">地磁気ベクトル・オーロラ帯</label>
+      <label><input type="checkbox" class="layer" data-layer="temp">気温</label>
+      <label><input type="checkbox" class="layer" data-layer="rain">降水量</label>
+      <label><input type="checkbox" class="layer" data-layer="adv">注意報の目安</label>
+      <label><input type="checkbox" class="layer" data-layer="night">昼夜</label>
+    </div>
+    <div class="mapwrap"><canvas id="map"></canvas><canvas id="mapfx"></canvas></div>
+    <div class="legend" style="margin-top:8px">
+      <span><i class="sw" style="background:#338ced"></i>寒い（−20°C）</span><span><i class="sw" style="background:#5a5a5a"></i>10°C</span><span><i class="sw" style="background:#eb6263"></i>暑い（40°C）</span>
+      <span><i class="dot" style="background:rgba(51,140,237,.4);border:1px solid #338ced"></i>降水量（円の大きさ）</span>
+      <span>▲ <i class="sw" style="background:#fbb315"></i>注意報級 <i class="sw" style="background:#dc3c3d"></i>警報級</span>
+      <span><i class="sw" style="background:#9887ef"></i>地磁気の水平成分の向き</span><span><i class="sw" style="background:#00a888"></i>オーロラ帯</span>
+    </div>
+    <p class="muted">白い矢印と流線＝その日の卓越風向と最大風速（地上 10 m、緯度 15°×経度 20° 格子を補間）。地図にカーソルを置くと各地点の気流・地磁気、都市の点で予報が見られます。</p>
+  </div>
+  <div class="card" id="citydetail"></div>
+</section>
+
+<section class="page" id="p_regions">
+  <div class="card">
+    <div class="row">
+      <label>日付 <input type="range" class="dayslider" min="0" max="15" value="0" step="1" style="width:160px"></label><b id="regday"></b>
+      <select id="areasel"></select>
+      <input type="search" id="citysearch" placeholder="都市・国名で絞り込み">
+      <label><input type="checkbox" id="advonly">注意報の目安が出ている地点のみ</label>
+    </div>
+    <div class="tablewrap" style="margin-top:10px">
+      <table id="regtable"><thead><tr><th>都市</th><th>天気</th><th class="n">最高 °C</th><th class="n">最低 °C</th><th class="n">降水量 mm</th><th class="n">降雪 cm</th><th class="n">最大風速 m/s</th><th class="n">瞬間 m/s</th><th>風雪・強風などの注意報（目安）</th></tr></thead><tbody></tbody></table>
+    </div>
+    <p class="note">「注意報（目安）」は予報値を次の基準で機械判定したものです：風雪＝降雪 1 cm 以上かつ風速 10 m/s（瞬間 15 m/s）以上／強風＝瞬間 15 m/s 以上／暴風＝瞬間 25 m/s 以上／大雪＝日降雪 5 cm 以上（20 cm で警報級）／大雨＝日降水 50 mm 以上（100 mm で警報級）。各国の気象機関が発表する公式の注意報・警報ではありません。</p>
+  </div>
+</section>
+
+<section class="page" id="p_sun">
+  <div class="card"><h2>現在の太陽と地球周辺 <small>NOAA SWPC 観測値</small></h2><div class="tiles" id="suntiles"></div></div>
+  <div class="two">
+    <div class="card"><h2>太陽面と黒点の動き</h2>
+      <canvas id="disk"></canvas>
+      <div class="legend"><span><i class="sw" style="background:#1c1108"></i>活動領域（大きさ＝面積）</span><span>実線＝これまでの軌跡</span><span>破線＝差動回転による今後 3 日の移動</span></div>
+    </div>
+    <div class="card"><h2>活動領域の分析</h2>
+      <div class="tablewrap"><table id="regtab"><thead><tr><th>領域</th><th>位置</th><th class="n">面積</th><th class="n">黒点数</th><th>磁場型</th><th class="n">フレア C/M/X</th><th class="n">移動 実測/理論 °/日</th><th>中央子午線通過</th><th class="n">Jones 重み w</th><th class="n">Θ 寄与</th></tr></thead><tbody></tbody></table></div>
+      <p class="muted">移動の理論値は差動回転則 ω(φ)=14.713−2.396 sin²φ−1.787 sin⁴φ（°/日、恒星系）から地球公転分 0.9856 を引いた会合角速度。中央子午線付近の領域ほど、噴出物が地球に向かいやすくなります。</p>
+    </div>
+  </div>
+  <div class="card"><h2>太陽フレア（X 線フラックス, GOES 0.1–0.8 nm, 3 日間）</h2><canvas id="c_xray" class="chart"></canvas><p class="muted">縦軸はフレア等級（A・B・C・M・X、1 段ごとに 10 倍）。破線は直近の M クラス以上のフレア。</p></div>
+  <div class="grid2">
+    <div class="card"><h2>地磁気活動（Kp 指数）</h2><div class="legend"><span><i class="sw" style="background:#0aac23"></i>静穏</span><span><i class="sw" style="background:#fbb315"></i>やや活発 (4)</span><span><i class="sw" style="background:#f18a59"></i>磁気嵐 (5–6)</span><span><i class="sw" style="background:#dc3c3d"></i>強い磁気嵐 (7+)</span></div><canvas id="c_kp" class="chart"></canvas></div>
+    <div class="card"><h2>太陽風速度 [km/s]</h2><canvas id="c_sw" class="chart"></canvas></div>
+    <div class="card"><h2>惑星間磁場 Bz [nT]</h2><canvas id="c_bz" class="chart"></canvas><p class="muted">Bz が南向き（負）に大きいほど、太陽風のエネルギーが地球磁気圏に入りやすくなります。</p></div>
+    <div class="card"><h2>黒点相対数（太陽活動周期, 過去約 33 年）</h2><div class="legend"><span><i class="sw" style="background:#338ced"></i>月平均黒点相対数</span><span><i class="sw" style="background:#e76624"></i>13 か月平滑値</span></div><canvas id="c_cycle" class="chart"></canvas></div>
+  </div>
+</section>
+
+<section class="page" id="p_link">
+  <div class="card"><h2>太陽黒点エネルギーの地球への写像 <small>理論レイヤー</small></h2>
+    <canvas id="linkcv"></canvas>
+    <div class="legend"><span><i class="sw" style="background:#f7a64e"></i>日射経路（活動領域 → 太陽直下点 → 昼半球）</span><span><i class="sw" style="background:#00a888"></i>磁気圏経路（→ オーロラ帯より極側）</span><span><i class="sw" style="background:#2a1c12;border:1px solid #474747"></i>受熱 小</span><span><i class="sw" style="background:#f7a64e"></i>受熱 大</span></div>
+    <div class="tiles" id="linktiles"></div>
+    <p class="muted">被覆率は、地球の 198 格子セルのうち「日平均日射 Q&gt;0」または「オーロラ帯より極側」のいずれかで太陽の影響が届くセルの割合です。極夜のセルも磁気圏経路で覆われるとき 100%（＝写像が全射）になります。</p>
+  </div>
+  <div class="grid2">
+    <div class="card"><h2>太陽熱指数 Θ と 2 週間遅れの応答 R</h2>
+      <div class="legend"><span><i class="sw" style="background:#e76624"></i>Θ 観測</span><span><i class="sw dash" style="border-color:#e76624"></i>Θ 見通し</span><span><i class="sw" style="background:#338ced"></i>遅延応答 R</span></div>
+      <canvas id="c_theta" class="chart"></canvas>
+      <p class="muted">見通しは、現在の活動領域を差動回転で先送りし（裏側に回ると寄与 0）、約 27 日＝太陽自転 1 周ぶんまで計算します。新しい黒点の出現・消滅は予測できません。</p>
+    </div>
+    <div class="card"><h2>ガンマ関数による遅延核 g(τ)</h2><canvas id="c_kernel" class="chart"></canvas>
+      <div class="formula">g(τ) = τ^(k−1)·e^(−τ/θ) / (Γ(k)·θ^k)    k=8, θ=2 日 → 最頻値 14 日
+R(d)  = Σ_τ Θ(d−τ)·g(τ)
+Θ    = Σ_r (面積_r/100)·|V_T(2,q_r)(t_r)|·μ_r
+V_T(2,q)(t) = t^((q−1)/2)·(1 − t³ − t^(q+1) + t^(q+2)) / (1 − t²)
+t_r = exp(−1/(1+E_r)),  E_r = C + 10·M + 100·X,  q_r = 2·min(黒点数,12)+1</div>
+    </div>
+  </div>
+  <div class="card"><h2>検証：この結合は観測データに現れているか</h2>
+    <div class="row">
+      <label>地点 <select class="placesel"></select></label>
+      <button class="btn pri" id="verifybtn">検証を実行</button>
+      <label>補正係数 κ <select id="kmode"><option value="auto">自動（検証結果に従う）</option><option value="manual">手動（理論を試す）</option></select></label>
+      <input type="range" id="kman" min="-1" max="1" step="0.05" value="0" style="width:140px">
+      <b id="kval"></b>
+    </div>
+    <div id="verifyout"><p class="muted">「検証を実行」を押すと、<span class="placename"></span> の過去 30 年の気温と黒点相対数のラグ相関、および Θ と日々の気温のラグ相関（0〜21 日）を計算します。</p></div>
+    <p class="note">κ は「太陽応答 R が 1 標準偏差だけ平年より大きいとき、気温を何 °C 補正するか」です。自動モードでは、相関が統計的に有意（|t|≥2）な地点だけ補正を行い、そうでなければ 0 にします。手動モードでは理論の効果を自分で設定して予測に反映できます（±1 °C/σ まで）。</p>
+  </div>
+</section>
+
+<section class="page" id="p_eternal">
+  <div class="card"><h2>永遠予測 <small>好きな地点・好きな日付の天気を予測</small></h2>
+    <div class="row">
+      <label>地点 <select class="placesel"></select></label>
+      <input type="text" id="geoq" placeholder="地名を検索（例: York, 札幌）" style="width:200px"><button class="btn" id="geobtn">検索</button>
+    </div>
+    <div id="geores" class="muted" style="margin:6px 0"></div>
+    <div class="row">
+      <label>日付 <input type="date" id="tdate" min="1900-01-01" max="2300-12-31"></label>
+      <button class="btn pri" id="gobtn">予測する</button>
+      <button class="btn" id="savebtn">予測して記録する</button>
+      <button class="btn sm" data-plus="14">2 週間後</button><button class="btn sm" data-plus="1y">1 年後</button><button class="btn sm" data-plus="10y">10 年後</button><button class="btn sm" data-plus="100y">100 年後</button>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="btn pri" id="xmasbtn">🎄 イギリスのクリスマスを予測</button><span class="muted">ロンドン・エディンバラ・カーディフ・ベルファスト・マンチェスターを一括で予測し、記録します。</span></div>
+    <div id="eternalout" style="margin-top:8px"><p class="muted">現在の地点：<b class="placename"></b>。16 日先までは数値予報、それより先は過去 30 年の同じ時期の観測統計（平年値）と長期の気温トレンド、太陽フレア補正（約 27 日先まで）を合成します。</p></div>
+  </div>
+  <div class="card"><h2>予測の記録と答え合わせ</h2>
+    <p id="logsum" class="muted"></p>
+    <div class="row"><button class="btn" id="verlog">答え合わせを実行</button><button class="btn" id="clearlog">記録を消去</button><span class="muted">的中の基準：最高気温が ±2 °C 以内、かつ降水の有無（1 mm 以上）が一致。</span></div>
+    <div class="tablewrap" style="margin-top:8px"><table id="logtable"><thead><tr><th>地点</th><th>対象日</th><th>発表日</th><th>予測</th><th>実況</th><th>判定</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<section class="page" id="p_about">
+  <div class="card"><h2>このアプリについて</h2>
+    <p>Helios Climate は、地球の気流・地磁気・各国の天気予報と、太陽フレア・黒点の観測を 1 つの画面にまとめ、太陽活動が約 2 週間遅れで地球の気候に作用するという仮説（Bada リポジトリの論文集にある、ガンマ関数・大域的部分積分多様体・Jones 多項式の熱エネルギーの考え方）を、実データの上で計算・表示・検証するアプリです。</p>
+    <h4>データの出どころ（すべて実測・公的データ）</h4>
+    <ul>
+      <li>天気予報・気流・過去 30 年の観測統計：<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>（各国気象機関の数値予報モデルと ERA5 再解析, CC BY 4.0）</li>
+      <li>太陽フレア（GOES X 線）・活動領域（黒点群）・Kp 指数・太陽風・黒点相対数：<a href="https://www.swpc.noaa.gov/" target="_blank" rel="noopener">NOAA 宇宙天気予報センター (SWPC)</a></li>
+      <li>地磁気ベクトル：国際標準地球磁場 IGRF-14（2025.0）の双極子項からアプリ内で計算</li>
+      <li>海岸線：Natural Earth（パブリックドメイン）</li>
+    </ul>
+    <h4>正直な範囲</h4>
+    <ul>
+      <li><b>16 日先まで</b>は各国気象機関の数値予報です。これがもっとも当たります。イギリスのクリスマスも、12 月 9 日以降は数値予報で予測されます。</li>
+      <li><b>それより先</b>は、その地点の過去 30 年の同じ時期の統計（平年値と降水・降雪の確率）に過去 30 年の気温トレンドの外挿（上限 ±3 °C）を加えたものです。「その日に雪が降るか」を断定はできず、確率として示します。</li>
+      <li><b>太陽フレアが 2 週間で気候を変える</b>という結合は、このアプリでは「理論レイヤー」として分けて扱い、検証タブで実データとの相関をその場で計算します。主流の気象学では、太陽フレアや黒点が日々の天気に与える影響はごく小さいとされており、検証で有意な相関が出ない地点では補正を自動的に 0 にします。手動モードで係数を設定すれば、理論どおりの効果を予測に反映して、記録と答え合わせで確かめられます。</li>
+      <li>太陽活動の見通しは約 27 日（太陽自転 1 周）まで。新しい黒点の出現やフレアの発生時刻は予測できません。</li>
+      <li>「注意報（目安）」は予報値からの機械判定で、公式の注意報・警報ではありません。防災上の判断は各国気象機関の発表に従ってください。</li>
+    </ul>
+    <p class="muted">Helios Climate v1.0.0 ・ MIT License ・ Masaaki Yamaguchi</p>
+  </div>
+</section>
+</main>
+<div id="tip"></div>
+<script>window.HC_LAND=/*LAND*/;</script>
+<script id="engine">
+/*ENGINE*/
+</script>
+<script id="app">
+/*APP*/
+</script>
+</body>
+</html>

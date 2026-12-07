@@ -1,0 +1,25 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Cordova config for the Android APK of Helios Climate.
+     ワークフロー (helios-app-build.yml) が cordova プロジェクトを作成し、
+     この config.xml と ../www (自己完結アプリ = helios_climate/index.html) を差し込みます。
+     通信先は Open-Meteo (気象) と NOAA SWPC (宇宙天気) の公開 API のみ。 -->
+<widget id="io.github.masaaki_avnturle.helios" version="1.0.0"
+        xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0">
+  <name>Helios Climate</name>
+  <description>ヘリオス永遠気候予測 — 地球の気流・地磁気ベクトル、各国の天気予報、太陽フレア・黒点の分析、好きな日付の気候予測。</description>
+  <author href="https://github.com/masaaki-avnturle/Bada">Masaaki Yamaguchi</author>
+  <content src="index.html" />
+  <access origin="https://api.open-meteo.com" />
+  <access origin="https://archive-api.open-meteo.com" />
+  <access origin="https://geocoding-api.open-meteo.com" />
+  <access origin="https://services.swpc.noaa.gov" />
+  <allow-intent href="http://*/*" />
+  <allow-intent href="https://*/*" />
+  <preference name="BackgroundColor" value="0xff0b0b0b" />
+  <preference name="android-minSdkVersion" value="24" />
+  <preference name="AndroidWindowSplashScreenBackgroundColor" value="#0b0b0b" />
+  <preference name="Orientation" value="default" />
+  <platform name="android">
+    <preference name="AndroidXEnabled" value="true" />
+  </platform>
+</widget>
