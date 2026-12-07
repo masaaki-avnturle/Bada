@@ -3,7 +3,7 @@
 // Bada のコード (src/bada/*.bada) を Bada の処理系で動かし、1.3.0 の JavaScript 実装 (tools/reference/) の結果と比べる。
 const fs = require("fs"), path = require("path"), cp = require("child_process");
 const root = path.join(__dirname, ".."), rd = p => fs.readFileSync(path.join(root, p), "utf8");
-const B = require("../src/bada.js"), E = require("./reference/engine.js"), S = require("./reference/silent.js"), T = require("./reference/thermal.js"), TF = require("./reference/thermofield.js"), BR = require("./reference/bridge.js");
+const B = require("../src/bada.js"), E = require("./reference/engine.js"), S = require("./reference/silent.js"), T = require("./reference/thermal.js"), TF = require("./reference/thermofield.js"), BR = require("./reference/bridge.js"), CR = require("./reference/corp.js");
 const { MODULES } = require("./build.js");
 let pass = 0, fail = 0; const ok = (c, n, x) => { c ? pass++ : fail++; console.log((c ? "✓ " : "✗ ") + n + (c || x === undefined ? "" : " → " + JSON.stringify(x))); };
 const neg = a => JSON.stringify(a).replace(/-/g, "0-");
@@ -204,20 +204,24 @@ ok(con.some(c => c[0] === "channel" && c[2] === "open") && sent && sent[3].lengt
 const BAGENDAS = ["スマホ向けの予約アプリを 3 か月で作りたい", "健康記録のアプリを Android と iOS で 8 週間で", "ゲームを作りたい",
   "業務管理のPCアプリを10週間で", "チャットアプリ", "通販サイトを Web とスマホで ９週間で", "学習アプリを 60 日で",
   "予約の受付を作りたい", "社内の日報を Windows と Ubuntu で 5 週間で", "何かの道具を作りたい"];
-let bSpec = 0, bText = 0, bSum = 0;
+const coreOf = rows => rows.filter(r => ["propose", "estimate", "concern", "revise", "schedule"].indexOf(r[1]) >= 0).map(r => [r[1], r[2]]);
+let bSpec = 0, bText = 0, bSum = 0, bCore = 0;
 for (const a of BAGENDAS) {
   const lit = '"' + a + '"';
   if (JSON.stringify(J("bf_agenda_spec(" + lit + ")")) === JSON.stringify(BR.spec(a))) bSpec++;
   if (q("bf_agenda_text(bf_agenda_spec(" + lit + "))") === BR.text(BR.spec(a))) bText++;
-  if (JSON.stringify(J("bf_summary(bf_run(bf_agenda_text(bf_agenda_spec(" + lit + "))))")) === JSON.stringify(BR.summary(a))) bSum++;
+  const bada = J("bf_summary(bf_run(bf_agenda_text(bf_agenda_spec(" + lit + "))))");
+  if (JSON.stringify(bada) === JSON.stringify(CR.summary(a))) bSum++;
+  if (JSON.stringify(coreOf(bada)) === JSON.stringify(coreOf(BR.summary(a)))) bCore++;
 }
 ok(bSpec === BAGENDAS.length, "思念波: 議題の文 → 数値 [分野・対応環境・期限] が元の mostik.js と一致: " + bSpec + "/" + BAGENDAS.length);
 ok(bText === BAGENDAS.length, "思念波: 数値 → 正規の議題の文が元の mostik.js と一致 (どの端末でも同じ文): " + bText + "/" + BAGENDAS.length);
-ok(bSum === BAGENDAS.length, "会議: 3 役の発言 (提案→見積り→差し戻し→日程→合意→決定→製作→納品) と数値が元の会議エンジンと一致: " + bSum + "/" + BAGENDAS.length);
+ok(bSum === BAGENDAS.length, "取締役会: 全役職の発言 (提案→見積り→予算→審査→日程→取りまとめ→承認×6→決定→製作→納品) が基準実装と一致: " + bSum + "/" + BAGENDAS.length);
+ok(bCore === BAGENDAS.length, "会議の数値の中核 (機能・見積り・差し戻し・日程) は、元の bada_meeting の会議エンジンと一致: " + bCore + "/" + BAGENDAS.length);
 // 数値だけでの往復 (思念リンクの種類 4): バイト列にして戻しても、同じ会議が組み立つ
 const bspec = J('bf_agenda_spec("予約アプリを 3 か月で")'), rt = J('lk_parse(lk_frame(4, bf_spec_bytes(bf_agenda_spec("予約アプリを 3 か月で"))))');
 ok(rt[0] === 4 && JSON.stringify(J("bf_spec_from_bytes(" + JSON.stringify(rt[1]) + ")")) === JSON.stringify(bspec), "思念リンクの枠 (種類 4) は 4 バイトの数値で、往復しても議題の数値が変わらない", rt[1]);
-ok(JSON.stringify(J('bf_summary(bf_run(bf_agenda_text(bf_spec_from_bytes([' + J('bf_spec_bytes(bf_agenda_spec("予約アプリを 3 か月で"))').join(",") + ']))))')) === JSON.stringify(BR.summary("予約アプリを 3 か月で")), "受け取った数値から組み立て直した議題でも、送り手と同じ会議になる");
+ok(JSON.stringify(J('bf_summary(bf_run(bf_agenda_text(bf_spec_from_bytes([' + J('bf_spec_bytes(bf_agenda_spec("予約アプリを 3 か月で"))').join(",") + ']))))')) === JSON.stringify(CR.summary("予約アプリを 3 か月で")), "受け取った数値から組み立て直した議題でも、送り手と同じ会議になる");
 // アプリとしての動き: 議題を入れて会議を開き、成果物 (アプリ本体・ビルド手順・論文) を書き出す
 ev("bridge.in", "", "予約アプリを 3 か月で"); ev("bridge.run", "", "");
 ok(+q("bf_decided(BF_MSGS[0])") === 1 && +q("bf_delivered(BF_MSGS[0])") === 1, "画面から: 議題を入れて会議を開くと、決定して製作・納品まで進む");

@@ -13,8 +13,8 @@ const { chromium } = require("playwright"), path = require("path"), fs = require
     // 思考入力を議題にして会議を開く
     await p.fill("#bfin", "業務管理の PC アプリを 10 週間で"); await p.click("#bfrun");
     const dec = await p.locator("#bfdec").innerText(), log = await p.locator("#bflog").innerText();
-    ok(/分野: 業務管理/.test(dec) && /対応環境: Windows/.test(dec) && /期間: 8\.8 週間/.test(dec), "会議が決定し、分野・対応環境・期間を表示", dec.replace(/\n/g, " "));
-    ok(/企画:/.test(log) && /アプリケーションエンジニア:/.test(log) && /プランナー:/.test(log) && /納品/.test(log), "3 役の発言が納品まで並ぶ");
+    ok(/分野: 業務管理/.test(dec) && /対応環境: Windows/.test(dec) && /期間: 8\.8 週間/.test(dec) && /概算費用: \d+ 万円/.test(dec) && /決裁: 会長が決定/.test(dec), "取締役会が決定し、分野・対応環境・期間・概算費用・決裁を表示", dec.replace(/\n/g, " "));
+    ok(/プランナー:/.test(log) && /経理:/.test(log) && /セキュリティ担当:/.test(log) && /課長:/.test(log) && /専務:/.test(log) && /社長:/.test(log) && /会長:/.test(log) && /納品/.test(log), "全役職の発言が納品まで並ぶ (会長・社長・専務・常務・理事・部長・課長・補佐・事務・経理・エンジニア代表・プランナー・セキュリティ担当)");
     // 成果物（アプリ本体・ビルド手順・論文）を書き出せる
     const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#bfdlapp")]);
     const fp = path.join(os.tmpdir(), "bf-e2e-app.html"); await dl.saveAs(fp); const app = fs.readFileSync(fp, "utf8");

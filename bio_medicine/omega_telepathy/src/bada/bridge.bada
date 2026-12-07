@@ -354,242 +354,284 @@ def bf_agreed_after(flow, role, seq) {
     return 0
 }
 
-# ---- 3 役 ----
-def bf_kikaku(flow) {
-    tail := flow[len(flow) - 1]
-    tk := tail[2]
-    if (tk == "agenda") {
-        text := tail[3]
-        dom := bf_domain(text)
-        names := bf_platforms(text)
-        dl := bf_deadline(text)
-        feats := bf_copy_list(dom[5])
-        data := [["domain", dom[0]], ["target", dom[2]], ["value", dom[3]], ["kpi", dom[4]],
-                 ["features", feats], ["later", []], ["platforms", names], ["deadline", dl], ["risks", dom[6]]]
-        dltxt := "期限の指定は無いので、見積りをもとに決めましょう。"
-        if (dl != nil) { dltxt := "期限は " + fixed(dl, 1) + " 週間です。" }
-        txt := "企画です。分野は「" + dom[0] + "」と見ました。対象は" + dom[2] + "。提供する価値は「" + dom[3] + "」です。機能は優先度順に、" + bf_names(feats) + "を考えています。対応環境は " + join(names, "・") + "、成功の指標は" + dom[4] + "です。" + dltxt + "エンジニアさん、見積りをお願いします。"
-        return ["propose", txt, data]
+# ---- 役職（大企業の取締役会を模した会議） ----
+# 会長・社長・専務・常務・理事・部長・課長・補佐・事務・経理・エンジニア代表・プランナー・
+# セキュリティ担当の全役が席に着く。各役は議事録だけを見て、自分の職務の発言を順に行う。
+# 稟議のように、現場（課長）から部門（部長）、役員（理事・常務・専務）、社長、会長へと
+# 承認が上がり、会長が決定する。決まった手順による模擬で、本物の役員でも決裁でもない。
+BF_RATE := 40
+BF_APPROVERS := ["kacho", "bucho", "riji", "jomu", "senmu", "president"]
+
+def bf_has_approve(flow, role) {
+    i := 0
+    while (i < len(flow)) {
+        if (flow[i][2] == "approve") { if (flow[i][1] == role) { return 1 } }
+        i := i + 1
     }
-    if (tk == "concern") {
-        p := bf_last_data(flow, ["propose", "revise"])
-        over := bf_dget(tail[4], "over_weeks")
-        team := bf_dget(tail[4], "team")
-        plat := bf_dget(p, "platforms")
-        dl := bf_dget(p, "deadline")
-        keep := bf_copy_list(bf_dget(p, "features"))
-        later := bf_copy_list(bf_dget(p, "later"))
-        prevlater := len(later)
-        stop := 0
-        while (stop == 0 && bf_dget(bf_estimate(keep, len(plat), team), "calendar_weeks") > dl) {
-            idx := 0 - 1
+    return 0
+}
+def bf_cost(flow) {
+    est := bf_last_data(flow, ["estimate"])
+    e := bf_dget(est, "estimate")
+    return bf_dget(e, "person_weeks") * BF_RATE
+}
+# セキュリティ審査: 機能ごとに注意する区分（決済・認証・認可・センサー・共有）を返す
+def bf_sec_flag(nm, tech) {
+    if (bf_has(nm, "決済") == 1) { return "決済" }
+    if (bf_has(tech, "認証") == 1) { return "認証" }
+    if (bf_has(tech, "認可") == 1) { return "認可" }
+    if (bf_has(nm, "センサー") == 1) { return "センサー" }
+    if (bf_has(nm, "共有") == 1) { return "共有" }
+    return ""
+}
+def bf_security_flags(features) {
+    flags := []
+    i := 0
+    while (i < len(features)) {
+        f := bf_sec_flag(features[i][0], features[i][4])
+        if (len(f) > 0) {
+            if (index_of(flags, f) < 0) { flags <- f }
+        }
+        i := i + 1
+    }
+    return flags
+}
+
+# ---- 各役の発言（[役割, 種類, 本文, データ] を返す）----
+# プランナー: 企画・提案
+def bf_spk_propose(text) {
+    dom := bf_domain(text)
+    names := bf_platforms(text)
+    dl := bf_deadline(text)
+    feats := bf_copy_list(dom[5])
+    data := [["domain", dom[0]], ["target", dom[2]], ["value", dom[3]], ["kpi", dom[4]],
+             ["features", feats], ["later", []], ["platforms", names], ["deadline", dl], ["risks", dom[6]]]
+    dltxt := "期限の指定は無いので、見積りをもとに決めましょう。"
+    if (dl != nil) { dltxt := "期限は " + fixed(dl, 1) + " 週間です。" }
+    txt := "プランナーです。分野は「" + dom[0] + "」と見ました。対象は" + dom[2] + "。提供する価値は「" + dom[3] + "」です。機能は優先度順に、" + bf_names(feats) + "を考えています。対応環境は " + join(names, "・") + "、成功の指標は" + dom[4] + "です。" + dltxt + "エンジニア代表、見積りをお願いします。"
+    return ["planner", "propose", txt, data]
+}
+# エンジニア代表: 構成と見積り
+def bf_spk_estimate(flow) {
+    p := bf_last_data(flow, ["propose", "revise"])
+    team := 2
+    names := bf_dget(p, "platforms")
+    feats := bf_dget(p, "features")
+    e := bf_estimate(feats, len(names), team)
+    st := bf_stack(names)
+    ents := bf_entities(feats)
+    data := [["estimate", e], ["stack", st], ["entities", ents], ["team", team]]
+    wk := ""
+    i := 0
+    while (i < len(feats)) {
+        if (i > 0) { wk := wk + "、" }
+        wk := wk + feats[i][0] + " " + fixed(feats[i][2], 1) + " 人週"
+        i := i + 1
+    }
+    up := ""
+    if (len(names) > 1) { up := "対応環境が " + len(names) + " つあるので実装を " + floor(35 * (len(names) - 1)) + "% 上乗せし、" }
+    txt := "エンジニア代表です。構成は、" + bf_dget(st, "client") + "。サーバーは " + bf_dget(st, "server") + "、保存は" + bf_dget(st, "db") + "です。主なデータは " + join(ents, "、") + "。工数は機能ごとに " + wk + "。" + up + "要件定義・設計・試験・公開準備を含めて合計 " + fixed(bf_dget(e, "person_weeks"), 1) + " 人週、" + team + " 人で " + fixed(bf_dget(e, "calendar_weeks"), 1) + " 週間です。"
+    return ["engineer", "estimate", txt, data]
+}
+# 課長: 現場の視点で、期限超過なら範囲の見直しを求める
+def bf_spk_concern(flow) {
+    p := bf_last_data(flow, ["propose", "revise"])
+    est := bf_last_data(flow, ["estimate"])
+    e := bf_dget(est, "estimate")
+    dl := bf_dget(p, "deadline")
+    cal := bf_dget(e, "calendar_weeks")
+    team := bf_dget(e, "team")
+    over := bf_r1(cal - dl)
+    txt := "課長です。現場の見立てでは " + fixed(cal, 1) + " 週間かかり、期限の " + fixed(dl, 1) + " 週間を " + fixed(over, 1) + " 週間超えます。プランナー、初版の範囲を絞るか、期限の見直しをお願いします。"
+    return ["kacho", "concern", txt, [["over_weeks", over], ["team", team]]]
+}
+# プランナー: 範囲の見直し（優先度の低い機能から次期へ。最重要は残して期限を延ばす）
+def bf_spk_revise(flow) {
+    tail := flow[len(flow) - 1]
+    p := bf_last_data(flow, ["propose", "revise"])
+    over := bf_dget(tail[4], "over_weeks")
+    team := bf_dget(tail[4], "team")
+    plat := bf_dget(p, "platforms")
+    dl := bf_dget(p, "deadline")
+    keep := bf_copy_list(bf_dget(p, "features"))
+    later := bf_copy_list(bf_dget(p, "later"))
+    prevlater := len(later)
+    stop := 0
+    while (stop == 0 && bf_dget(bf_estimate(keep, len(plat), team), "calendar_weeks") > dl) {
+        idx := 0 - 1
+        j := 0
+        while (j < len(keep)) {
+            if (keep[j][1] > 1) {
+                if (idx < 0) { idx := j } else if (keep[j][1] >= keep[idx][1]) { idx := j }
+            }
+            j := j + 1
+        }
+        if (idx < 0) { stop := 1 } else {
+            f := keep[idx]
+            nk := []
             j := 0
             while (j < len(keep)) {
-                if (keep[j][1] > 1) {
-                    if (idx < 0) { idx := j } else if (keep[j][1] >= keep[idx][1]) { idx := j }
-                }
+                if (j != idx) { nk <- keep[j] }
                 j := j + 1
             }
-            if (idx < 0) { stop := 1 } else {
-                f := keep[idx]
-                nk := []
-                j := 0
-                while (j < len(keep)) {
-                    if (j != idx) { nk <- keep[j] }
-                    j := j + 1
-                }
-                keep := nk
-                nl := [f]
-                j := 0
-                while (j < len(later)) { nl <- later[j]; j := j + 1 }
-                later := nl
-            }
-        }
-        movedcount := len(later) - prevlater
-        moved := []
-        j := 0
-        while (j < movedcount) { moved <- later[j]; j := j + 1 }
-        fits := 0
-        if (bf_dget(bf_estimate(keep, len(plat), team), "calendar_weeks") <= dl) { fits := 1 }
-        newdl := dl
-        enough := 1
-        if (movedcount == 0) { enough := 0 }
-        if (fits == 0) { enough := 0 }
-        if (enough == 0) { newdl := bf_dget(bf_estimate(keep, len(plat), team), "calendar_weeks") }
-        data := [["domain", bf_dget(p, "domain")], ["target", bf_dget(p, "target")], ["value", bf_dget(p, "value")], ["kpi", bf_dget(p, "kpi")],
-                 ["features", keep], ["later", later], ["platforms", plat], ["deadline", newdl], ["risks", bf_dget(p, "risks")]]
-        if (enough == 0) {
-            mv := ""
-            if (movedcount > 0) { mv := bf_names(moved) + "を次期に回しますが、" }
-            txt := "企画です。" + mv + "最重要の機能（" + bf_names(keep) + "）はこれ以上削れません。期限を " + fixed(newdl, 1) + " 週間に延ばす案でお願いします。エンジニアさん、再見積りをお願いします。"
-            return ["revise", txt, data]
-        }
-        txt := "企画です。" + fixed(over, 1) + " 週間の超過、了解しました。" + bf_names(moved) + "を次期に回し、初版は" + bf_names(keep) + "に絞ります。エンジニアさん、再見積りをお願いします。"
-        return ["revise", txt, data]
-    }
-    cond := 0
-    if (tk == "schedule") { cond := 1 }
-    if (tk == "agree") { if (tail[1] == "engineer") { cond := 1 } }
-    if (cond == 1) {
-        s := bf_last(flow, ["schedule"])
-        if (s != nil) {
-            if (bf_agreed_after(flow, "kikaku", s[0]) == 0) {
-                return ["agree", "企画です。この計画で提供する価値は保てます。合意します。", []]
-            }
+            keep := nk
+            nl := [f]
+            j := 0
+            while (j < len(later)) { nl <- later[j]; j := j + 1 }
+            later := nl
         }
     }
-    return nil
+    movedcount := len(later) - prevlater
+    moved := []
+    j := 0
+    while (j < movedcount) { moved <- later[j]; j := j + 1 }
+    fits := 0
+    if (bf_dget(bf_estimate(keep, len(plat), team), "calendar_weeks") <= dl) { fits := 1 }
+    newdl := dl
+    enough := 1
+    if (movedcount == 0) { enough := 0 }
+    if (fits == 0) { enough := 0 }
+    if (enough == 0) { newdl := bf_dget(bf_estimate(keep, len(plat), team), "calendar_weeks") }
+    data := [["domain", bf_dget(p, "domain")], ["target", bf_dget(p, "target")], ["value", bf_dget(p, "value")], ["kpi", bf_dget(p, "kpi")],
+             ["features", keep], ["later", later], ["platforms", plat], ["deadline", newdl], ["risks", bf_dget(p, "risks")]]
+    if (enough == 0) {
+        mv := ""
+        if (movedcount > 0) { mv := bf_names(moved) + "を次期に回しますが、" }
+        txt := "プランナーです。" + mv + "最重要の機能（" + bf_names(keep) + "）はこれ以上削れません。期限を " + fixed(newdl, 1) + " 週間に延ばす案でお願いします。エンジニア代表、再見積りをお願いします。"
+        return ["planner", "revise", txt, data]
+    }
+    txt := "プランナーです。" + fixed(over, 1) + " 週間の超過、了解しました。" + bf_names(moved) + "を次期に回し、初版は" + bf_names(keep) + "に絞ります。エンジニア代表、再見積りをお願いします。"
+    return ["planner", "revise", txt, data]
 }
-def bf_engineer(flow) {
-    tail := flow[len(flow) - 1]
-    tk := tail[2]
-    cond := 0
-    if (tk == "propose") { cond := 1 }
-    if (tk == "revise") { cond := 1 }
-    if (cond == 1) {
-        p := tail[4]
-        team := 2
-        names := bf_dget(p, "platforms")
-        feats := bf_dget(p, "features")
-        e := bf_estimate(feats, len(names), team)
-        st := bf_stack(names)
-        ents := bf_entities(feats)
-        data := [["estimate", e], ["stack", st], ["entities", ents], ["team", team]]
-        wk := ""
-        i := 0
-        while (i < len(feats)) {
-            if (i > 0) { wk := wk + "、" }
-            wk := wk + feats[i][0] + " " + fixed(feats[i][2], 1) + " 人週"
-            i := i + 1
-        }
-        up := ""
-        if (len(names) > 1) { up := "対応環境が " + len(names) + " つあるので実装を " + floor(35 * (len(names) - 1)) + "% 上乗せし、" }
-        txt := "エンジニアです。構成は、" + bf_dget(st, "client") + "。サーバーは " + bf_dget(st, "server") + "、保存は" + bf_dget(st, "db") + "です。主なデータは " + join(ents, "、") + "。工数は機能ごとに " + wk + "。" + up + "要件定義・設計・試験・公開準備を含めて合計 " + fixed(bf_dget(e, "person_weeks"), 1) + " 人週、" + team + " 人で " + fixed(bf_dget(e, "calendar_weeks"), 1) + " 週間です。プランナーさん、日程をお願いします。"
-        return ["estimate", txt, data]
-    }
-    cond2 := 0
-    if (tk == "schedule") { cond2 := 1 }
-    if (tk == "agree") { if (tail[1] == "kikaku") { cond2 := 1 } }
-    if (cond2 == 1) {
-        s := bf_last(flow, ["schedule"])
-        if (s != nil) {
-            if (bf_agreed_after(flow, "engineer", s[0]) == 0) {
-                return ["agree", "エンジニアです。この日程で実装できます。試験は、機能ごとの自動テストと、公開前の実機確認で進めます。合意します。", []]
-            }
-        }
-    }
-    return nil
+# 経理: 予算と採算
+def bf_spk_budget(flow) {
+    est := bf_last_data(flow, ["estimate"])
+    e := bf_dget(est, "estimate")
+    pw := bf_dget(e, "person_weeks")
+    cost := pw * BF_RATE
+    txt := "経理です。合計 " + fixed(pw, 1) + " 人週、1 人週あたり " + BF_RATE + " 万円として、概算費用は " + fixed(cost, 0) + " 万円です。採算の範囲で進められます。"
+    return ["keiri", "budget", txt, [["cost", cost], ["rate", BF_RATE]]]
 }
-def bf_planner(flow) {
+# セキュリティ担当: 審査
+def bf_spk_security(flow) {
+    p := bf_last_data(flow, ["propose", "revise"])
+    flags := bf_security_flags(bf_dget(p, "features"))
+    note := "特記事項なし"
+    if (len(flags) > 0) { note := "注意する区分は " + join(flags, "・") }
+    txt := "セキュリティ担当です。審査しました。" + note + "。公開前に脆弱性診断を行います。"
+    return ["security", "security", txt, [["flags", flags]]]
+}
+# 事務: 日程を組み、議事をまとめる
+def bf_spk_schedule(flow) {
+    p := bf_last_data(flow, ["propose", "revise"])
+    est := bf_last_data(flow, ["estimate"])
+    e := bf_dget(est, "estimate")
+    dl := bf_dget(p, "deadline")
+    cal := bf_dget(e, "calendar_weeks")
+    team := bf_dget(e, "team")
+    dom := bf_domain(flow[0][3])
+    phases := bf_dget(e, "phases")
+    sumph := 0
+    i := 0
+    while (i < len(phases)) { sumph := sumph + phases[i][1]; i := i + 1 }
+    if (sumph == 0) { sumph := 1 }
+    acc := 0
+    milestones := []
+    i := 0
+    while (i < len(phases)) {
+        acc := acc + phases[i][1]
+        endw := cal
+        if (i < len(phases) - 1) { endw := floor(acc / sumph * cal * 10 + 0.5) / 10 }
+        milestones <- [phases[i][0], phases[i][1], endw]
+        i := i + 1
+    }
+    risks := dom[6]
+    mtxt := []
+    i := 0
+    while (i < len(milestones)) { mtxt <- milestones[i][0] + " " + fixed(milestones[i][1], 1) + " 週間（第 " + fixed(milestones[i][2], 1) + " 週まで）"; i := i + 1 }
+    dltxt := "です。これを期限とします。"
+    if (dl != nil) { dltxt := "、期限 " + fixed(dl, 1) + " 週間に対して余裕は " + fixed(bf_r1(dl - cal), 1) + " 週間です。" }
+    txt := "事務です。日程を組みました。" + join(mtxt, "、") + "。全体で " + fixed(cal, 1) + " 週間" + dltxt
+    return ["jimu", "schedule", txt, [["milestones", milestones], ["total_weeks", cal], ["deadline", dl], ["risks", risks], ["team", team]]]
+}
+# 補佐: 役員向けの取りまとめ
+def bf_spk_brief(flow) {
+    p := bf_last_data(flow, ["propose", "revise"])
+    s := bf_last_data(flow, ["schedule"])
+    cost := bf_cost(flow)
+    txt := "補佐です。要点をまとめます。分野「" + bf_dget(p, "domain") + "」、初版は " + bf_names(bf_dget(p, "features")) + "、期間 " + fixed(bf_dget(s, "total_weeks"), 1) + " 週間、概算費用 " + fixed(cost, 0) + " 万円、主なリスク " + len(bf_dget(s, "risks")) + " 件です。役員の皆さま、ご承認をお願いします。"
+    return ["hosa", "brief", txt, []]
+}
+def bf_approve_text(role) {
+    if (role == "kacho") { return "課長です。現場で実行できる計画です。承認します。" }
+    if (role == "bucho") { return "部長です。部門の体制で対応できます。承認します。" }
+    if (role == "riji") { return "理事です。経営の方針と齟齬はありません。承認します。" }
+    if (role == "jomu") { return "常務です。事業の採算に問題ありません。承認します。" }
+    if (role == "senmu") { return "専務です。全社の重点に沿っています。承認します。" }
+    if (role == "president") { return "社長です。全体として妥当と判断します。承認します。" }
+    return "承認します。"
+}
+def bf_spk_approve(flow, role) { return [role, "approve", bf_approve_text(role), []] }
+# 会長: 最終決定
+def bf_spk_decide(flow) {
+    p := bf_last_data(flow, ["propose", "revise"])
+    s := bf_last_data(flow, ["schedule"])
+    total := bf_dget(s, "total_weeks")
+    team := bf_dget(s, "team")
+    cost := bf_cost(flow)
+    lt := ""
+    if (len(bf_dget(p, "later")) > 0) { lt := "次期に回すのは" + bf_names(bf_dget(p, "later")) + "。" }
+    txt := "会長です。全役の承認が揃いました。決定事項: 初版は" + bf_names(bf_dget(p, "features")) + "。" + lt + "期間は " + fixed(total, 1) + " 週間、体制は " + team + " 人、概算費用は " + fixed(cost, 0) + " 万円です。以上で取締役会を終わります。"
+    return ["chairman", "decide", txt, []]
+}
+
+# ---- 会議の進行（毎回ひとつの役が発言する）----
+def bf_step(flow) {
     tail := flow[len(flow) - 1]
-    tk := tail[2]
-    if (tk == "estimate") {
-        p := bf_last_data(flow, ["propose", "revise"])
-        e := bf_dget(tail[4], "estimate")
+    if (tail[2] == "agenda") { return bf_spk_propose(tail[3]) }
+    if (tail[2] == "concern") { return bf_spk_revise(flow) }
+    plan := bf_last(flow, ["propose", "revise"])
+    est := bf_last(flow, ["estimate"])
+    needest := 0
+    if (plan != nil) {
+        if (est == nil) { needest := 1 } else if (est[0] < plan[0]) { needest := 1 }
+    }
+    if (needest == 1) { return bf_spk_estimate(flow) }
+    if (bf_has_kind(flow, "concern") == 0) {
+        p := plan[4]
         dl := bf_dget(p, "deadline")
+        e := bf_dget(est[4], "estimate")
         cal := bf_dget(e, "calendar_weeks")
-        team := bf_dget(e, "team")
         if (dl != nil) {
-            if (cal > dl) {
-                over := bf_r1(cal - dl)
-                txt := "プランナーです。見積りは " + fixed(cal, 1) + " 週間で、期限の " + fixed(dl, 1) + " 週間を " + fixed(over, 1) + " 週間超えます。企画さん、初版の範囲を絞るか、期限の見直しをお願いします。"
-                return ["concern", txt, [["over_weeks", over], ["team", team]]]
-            }
-        }
-        dom := bf_domain(flow[0][3])
-        phases := bf_dget(e, "phases")
-        sumph := 0
-        i := 0
-        while (i < len(phases)) { sumph := sumph + phases[i][1]; i := i + 1 }
-        if (sumph == 0) { sumph := 1 }
-        acc := 0
-        milestones := []
-        i := 0
-        while (i < len(phases)) {
-            acc := acc + phases[i][1]
-            endw := cal
-            if (i < len(phases) - 1) { endw := floor(acc / sumph * cal * 10 + 0.5) / 10 }
-            milestones <- [phases[i][0], phases[i][1], endw]
-            i := i + 1
-        }
-        risks := dom[6]
-        mtxt := []
-        i := 0
-        while (i < len(milestones)) { mtxt <- milestones[i][0] + " " + fixed(milestones[i][1], 1) + " 週間（第 " + fixed(milestones[i][2], 1) + " 週まで）"; i := i + 1 }
-        dltxt := "です。これを期限とします。"
-        if (dl != nil) { dltxt := "、期限 " + fixed(dl, 1) + " 週間に対して余裕は " + fixed(bf_r1(dl - cal), 1) + " 週間です。" }
-        rtxt := []
-        i := 0
-        while (i < len(risks)) { rtxt <- risks[i][0] + " → " + risks[i][1]; i := i + 1 }
-        txt := "プランナーです。日程を組みました。" + join(mtxt, "、") + "。全体で " + fixed(cal, 1) + " 週間" + dltxt + "リスクは、" + join(rtxt, "。") + "。企画さん、エンジニアさん、合意できますか。"
-        return ["schedule", txt, [["milestones", milestones], ["total_weeks", cal], ["deadline", dl], ["risks", risks], ["team", team]]]
-    }
-    if (tk == "agree") {
-        s := bf_last(flow, ["schedule"])
-        if (s == nil) { return nil }
-        hask := bf_agreed_after(flow, "kikaku", s[0])
-        hase := bf_agreed_after(flow, "engineer", s[0])
-        if (hask == 1) {
-            if (hase == 1) {
-                if (bf_has_kind(flow, "decide") == 0) {
-                    pp := bf_last_data(flow, ["propose", "revise"])
-                    lt := ""
-                    if (len(bf_dget(pp, "later")) > 0) { lt := "次期に回すのは" + bf_names(bf_dget(pp, "later")) + "。" }
-                    txt := "プランナーです。全員の合意が取れました。決定事項: 初版は" + bf_names(bf_dget(pp, "features")) + "。" + lt + "期間は " + fixed(bf_dget(s[4], "total_weeks"), 1) + " 週間、体制は " + bf_dget(s[4], "team") + " 人です。以上で会議を終わります。"
-                    return ["decide", txt, []]
-                }
-            }
+            if (cal > dl) { return bf_spk_concern(flow) }
         }
     }
+    if (bf_has_kind(flow, "budget") == 0) { return bf_spk_budget(flow) }
+    if (bf_has_kind(flow, "security") == 0) { return bf_spk_security(flow) }
+    if (bf_has_kind(flow, "schedule") == 0) { return bf_spk_schedule(flow) }
+    if (bf_has_kind(flow, "brief") == 0) { return bf_spk_brief(flow) }
+    i := 0
+    while (i < len(BF_APPROVERS)) {
+        if (bf_has_approve(flow, BF_APPROVERS[i]) == 0) { return bf_spk_approve(flow, BF_APPROVERS[i]) }
+        i := i + 1
+    }
+    if (bf_has_kind(flow, "decide") == 0) { return bf_spk_decide(flow) }
+    if (bf_has_kind(flow, "order") == 0) { return ["president", "order", "社長です。決定に基づき、エンジニア代表に製作を指示します。アプリ本体・ビルド一式・論文を納品してください。", []] }
+    if (bf_has_kind(flow, "deliver") == 0) { return ["engineer", "deliver", "エンジニア代表です。製作しました。アプリ本体、Android・Windows・Ubuntu のビルド一式、論文を納品します。", []] }
     return nil
 }
-def bf_agent(role, flow) {
-    if (role == "kikaku") { return bf_kikaku(flow) }
-    if (role == "engineer") { return bf_engineer(flow) }
-    if (role == "planner") { return bf_planner(flow) }
-    return nil
-}
-# build=1 なら、決定のあと「製作の指示 → 納品」まで進める
-def bf_next(role, flow, build) {
-    d := bf_agent(role, flow)
-    if (d != nil) { return d }
-    if (build == 0) { return nil }
-    if (bf_decided(flow) == 0) { return nil }
-    if (role == "planner") {
-        if (bf_has_kind(flow, "order") == 0) {
-            return ["order", "プランナーです。エンジニアさん、決定した内容で製作をお願いします。作るものは、アプリ本体、Android（APK）・Windows 10 / 11（EXE）・Ubuntu（AppImage / deb）のビルド一式、そして論文です。", []]
-        }
-    }
-    if (role == "engineer") {
-        if (bf_has_kind(flow, "order") == 1) {
-            if (bf_has_kind(flow, "deliver") == 0) {
-                return ["deliver", "エンジニアです。製作しました。アプリ本体、Android・Windows・Ubuntu 向けのビルド一式、論文をまとめて納品します。", []]
-            }
-        }
-    }
-    return nil
-}
-# 議題の文から、会議を最後（納品）まで進める。msgs を返す
+# 議題の文から、取締役会を納品まで進める。msgs を返す
 def bf_run(agenda) {
     msgs := [[0, "host", "agenda", agenda, []]]
     seq := 1
     guard := 0
-    done := 0
-    while (guard < 60 && done == 0) {
-        spoke := 0
-        k := 0
-        while (k < 3 && spoke == 0) {
-            role := BF_ORDER[k]
-            d := bf_next(role, msgs, 1)
-            if (d != nil) {
-                msgs <- [seq, role, d[0], d[1], d[2]]
-                seq := seq + 1
-                spoke := 1
-            }
-            k := k + 1
+    while (guard < 80) {
+        st := bf_step(msgs)
+        if (st == nil) { guard := 80 } else {
+            msgs <- [seq, st[0], st[1], st[2], st[3]]
+            seq := seq + 1
+            if (st[1] == "deliver") { guard := 80 }
         }
-        if (spoke == 0) { done := 1 }
-        if (bf_delivered(msgs) == 1) { done := 1 }
         guard := guard + 1
     }
     return msgs
@@ -609,6 +651,8 @@ def bf_summary(msgs) {
             extra := fixed(bf_dget(e, "impl"), 1) + "|" + fixed(bf_dget(e, "person_weeks"), 1) + "|" + fixed(bf_dget(e, "calendar_weeks"), 1) + "|" + bf_dget(e, "team")
         }
         else if (kind == "concern") { extra := fixed(bf_dget(m[4], "over_weeks"), 1) + "|" + bf_dget(m[4], "team") }
+        else if (kind == "budget") { extra := fixed(bf_dget(m[4], "cost"), 1) + "|" + bf_dget(m[4], "rate") }
+        else if (kind == "security") { extra := join(bf_dget(m[4], "flags"), ",") }
         else if (kind == "schedule") {
             ms := bf_dget(m[4], "milestones")
             ew := []
