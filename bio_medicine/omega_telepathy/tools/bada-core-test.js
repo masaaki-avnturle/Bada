@@ -216,7 +216,7 @@ for (const a of BAGENDAS) {
 }
 ok(bSpec === BAGENDAS.length, "思念波: 議題の文 → 数値 [分野・対応環境・期限] が元の mostik.js と一致: " + bSpec + "/" + BAGENDAS.length);
 ok(bText === BAGENDAS.length, "思念波: 数値 → 正規の議題の文が元の mostik.js と一致 (どの端末でも同じ文): " + bText + "/" + BAGENDAS.length);
-ok(bSum === BAGENDAS.length, "取締役会: 全役職の発言 (提案→見積り→予算→審査→日程→取りまとめ→承認×6→決定→製作→納品) が基準実装と一致: " + bSum + "/" + BAGENDAS.length);
+ok(bSum === BAGENDAS.length, "取締役会: 全役職の発言 (提案→見積り→予算→審査→日程→意見×12→開票→多数決の決定→製作→納品) が基準実装と一致: " + bSum + "/" + BAGENDAS.length);
 ok(bCore === BAGENDAS.length, "会議の数値の中核 (機能・見積り・差し戻し・日程) は、元の bada_meeting の会議エンジンと一致: " + bCore + "/" + BAGENDAS.length);
 // 数値だけでの往復 (思念リンクの種類 4): バイト列にして戻しても、同じ会議が組み立つ
 const bspec = J('bf_agenda_spec("予約アプリを 3 か月で")'), rt = J('lk_parse(lk_frame(4, bf_spec_bytes(bf_agenda_spec("予約アプリを 3 か月で"))))');

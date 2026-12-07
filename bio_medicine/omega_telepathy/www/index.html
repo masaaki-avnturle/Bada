@@ -4242,18 +4242,57 @@ def bf_agreed_after(flow, role, seq) {
 # ---- 役職（大企業の取締役会を模した会議） ----
 # 会長・社長・専務・常務・理事・部長・課長・補佐・事務・経理・エンジニア代表・プランナー・
 # セキュリティ担当の全役が席に着く。各役は議事録だけを見て、自分の職務の発言を順に行う。
-# 稟議のように、現場（課長）から部門（部長）、役員（理事・常務・専務）、社長、会長へと
-# 承認が上がり、会長が決定する。決まった手順による模擬で、本物の役員でも決裁でもない。
+# 計画が固まると、役ごとに職務の立場から意見が対立する。三つの議案に分かれて討議し、
+# 多数決で決める。会長は投票せず、同数のときだけ裁定（キャスティングボート）を行う。
+#   A=原案どおり / B=範囲を絞って費用と期間を抑える / C=期間と費用に余裕を持たせ品質を厚くする
+# 決まった手順による模擬で、本物の役員でも決裁でもない。
 BF_RATE := 40
-BF_APPROVERS := ["kacho", "bucho", "riji", "jomu", "senmu", "president"]
+# 投票する12役（会長は投票せず裁定のみ）。この順で意見を述べる。
+BF_VOTERS := ["planner", "engineer", "keiri", "security", "kacho", "jimu", "hosa", "bucho", "riji", "jomu", "senmu", "president"]
 
-def bf_has_approve(flow, role) {
+def bf_has_opinion(flow, role) {
     i := 0
     while (i < len(flow)) {
-        if (flow[i][2] == "approve") { if (flow[i][1] == role) { return 1 } }
+        if (flow[i][2] == "opinion") { if (flow[i][1] == role) { return 1 } }
         i := i + 1
     }
     return 0
+}
+# 計画の数値 [期間(週), 機能数, 概算費用(万円), 審査区分の数] を返す
+def bf_metrics(flow) {
+    p := bf_last_data(flow, ["propose", "revise"])
+    est := bf_last_data(flow, ["estimate"])
+    e := bf_dget(est, "estimate")
+    cal := bf_dget(e, "calendar_weeks")
+    cost := bf_dget(e, "person_weeks") * BF_RATE
+    feats := bf_dget(p, "features")
+    flags := len(bf_security_flags(feats))
+    return [cal, len(feats), cost, flags]
+}
+# 各役が支持する議案（A/B/C）を職務の立場から決める。m=[期間,機能数,費用,審査数]
+def bf_vote(role, m) {
+    cal := m[0]
+    featcount := m[1]
+    cost := m[2]
+    flags := m[3]
+    if (role == "planner") { return "A" }
+    if (role == "engineer") { if (cal >= 10) { return "C" } return "A" }
+    if (role == "keiri") { return "B" }
+    if (role == "security") { if (flags >= 1) { return "C" } return "A" }
+    if (role == "kacho") { if (featcount >= 6) { return "B" } return "A" }
+    if (role == "jimu") { return "A" }
+    if (role == "hosa") { return "A" }
+    if (role == "bucho") { if (cost >= 600) { return "B" } return "A" }
+    if (role == "riji") { return "C" }
+    if (role == "jomu") { return "B" }
+    if (role == "senmu") { if (cost >= 600) { return "B" } return "A" }
+    if (role == "president") { if (flags >= 2) { return "C" } return "A" }
+    return "A"
+}
+def bf_motion_label(v) {
+    if (v == "A") { return "原案どおり" }
+    if (v == "B") { return "範囲を絞って費用と期間を抑える案" }
+    return "期間と費用に余裕を持たせ品質を厚くする案"
 }
 def bf_cost(flow) {
     est := bf_last_data(flow, ["estimate"])
@@ -4439,35 +4478,159 @@ def bf_spk_schedule(flow) {
     txt := "事務です。日程を組みました。" + join(mtxt, "、") + "。全体で " + fixed(cal, 1) + " 週間" + dltxt
     return ["jimu", "schedule", txt, [["milestones", milestones], ["total_weeks", cal], ["deadline", dl], ["risks", risks], ["team", team]]]
 }
-# 補佐: 役員向けの取りまとめ
-def bf_spk_brief(flow) {
+# 各役の討議（意見）: 職務の立場から議案 A/B/C を選び、理由を述べる
+def bf_opinion_reason(role, v, m) {
+    if (role == "planner") { return "プランナーです。提供する価値を守るため、原案（A）を推します。機能は優先度順に欲張らず出す前提です。" }
+    if (role == "engineer") {
+        if (v == "C") { return "エンジニア代表です。期間が " + fixed(m[0], 1) + " 週間と長く、無理をすると品質が落ちます。余裕を持たせる増強案（C）を推します。" }
+        return "エンジニア代表です。規模は手の内に収まります。原案（A）で問題ありません。"
+    }
+    if (role == "keiri") { return "経理です。概算費用は " + fixed(m[2], 0) + " 万円。採算を優先し、範囲を絞る圧縮案（B）を推します。" }
+    if (role == "security") {
+        if (v == "C") { return "セキュリティ担当です。注意する区分が " + m[3] + " 件あります。診断と対策の時間を確保する増強案（C）を推します。" }
+        return "セキュリティ担当です。注意する区分はありません。原案（A）で差し支えありません。"
+    }
+    if (role == "kacho") {
+        if (v == "B") { return "課長です。機能が " + m[1] + " 件と多く、現場は回しきれません。絞る圧縮案（B）を推します。" }
+        return "課長です。この機能数なら現場で回せます。原案（A）に賛成します。"
+    }
+    if (role == "jimu") { return "事務です。議事と段取りの観点では、合意済みの原案（A）がまとめやすいです。" }
+    if (role == "hosa") { return "補佐です。役員への説明のしやすさから、原案（A）を支持します。" }
+    if (role == "bucho") {
+        if (v == "B") { return "部長です。費用 " + fixed(m[2], 0) + " 万円は部門には重く、圧縮案（B）を推します。" }
+        return "部長です。部門の体制で対応できます。原案（A）で結構です。"
+    }
+    if (role == "riji") { return "理事です。長い目で見た品質とガバナンスのため、増強案（C）を推します。" }
+    if (role == "jomu") { return "常務です。事業の採算を最優先し、圧縮案（B）を推します。" }
+    if (role == "senmu") {
+        if (v == "B") { return "専務です。全社の投資配分から費用 " + fixed(m[2], 0) + " 万円は抑えたく、圧縮案（B）を推します。" }
+        return "専務です。全社の重点に沿っており、原案（A）を支持します。"
+    }
+    if (role == "president") {
+        if (v == "C") { return "社長です。信頼性が事業の生命線です。注意区分が " + m[3] + " 件ある以上、増強案（C）を推します。" }
+        return "社長です。全体として妥当で、原案（A）で進めてよいと考えます。"
+    }
+    return bf_motion_label(v)
+}
+def bf_spk_opinion(flow, role) {
+    m := bf_metrics(flow)
+    v := bf_vote(role, m)
+    txt := bf_opinion_reason(role, v, m)
+    return [role, "opinion", txt, [["motion", v]]]
+}
+# 票を数える
+def bf_tally_counts(flow) {
+    a := 0
+    b := 0
+    c := 0
+    i := 0
+    while (i < len(flow)) {
+        if (flow[i][2] == "opinion") {
+            v := bf_dget(flow[i][4], "motion")
+            if (v == "A") { a := a + 1 }
+            if (v == "B") { b := b + 1 }
+            if (v == "C") { c := c + 1 }
+        }
+        i := i + 1
+    }
+    return [a, b, c]
+}
+# 最多の議案。同数のときは A→B→C の順で先のものを採る（会長の裁定）
+def bf_winner(counts) {
+    a := counts[0]
+    b := counts[1]
+    c := counts[2]
+    mx := a
+    if (b > mx) { mx := b }
+    if (c > mx) { mx := c }
+    if (a == mx) { return "A" }
+    if (b == mx) { return "B" }
+    return "C"
+}
+def bf_is_tie(counts) {
+    a := counts[0]
+    b := counts[1]
+    c := counts[2]
+    mx := a
+    if (b > mx) { mx := b }
+    if (c > mx) { mx := c }
+    n := 0
+    if (a == mx) { n := n + 1 }
+    if (b == mx) { n := n + 1 }
+    if (c == mx) { n := n + 1 }
+    if (n > 1) { return 1 }
+    return 0
+}
+# 事務: 開票・集計
+def bf_spk_tally(flow) {
+    counts := bf_tally_counts(flow)
+    a := counts[0]
+    b := counts[1]
+    c := counts[2]
+    w := bf_winner(counts)
+    tie := bf_is_tie(counts)
+    txt := "事務です。開票します。原案（A）" + a + " 票、圧縮（B）" + b + " 票、増強（C）" + c + " 票でした。"
+    if (tie == 1) { txt := txt + "最多が同数です。会長の裁定を仰ぎます。" } else { txt := txt + "最多は" + bf_motion_label(w) + "（" + w + "）です。" }
+    return ["jimu", "tally", txt, [["a", a], ["b", b], ["c", c], ["winner", w], ["tie", tie]]]
+}
+# 可決された議案に沿って最終的な機能・期間・費用を計算する
+# B=最も優先度の低い機能を1つ次期へ回す / C=期間と工数に25%の余裕を足す
+def bf_motion_plan(flow, winner) {
     p := bf_last_data(flow, ["propose", "revise"])
-    s := bf_last_data(flow, ["schedule"])
-    cost := bf_cost(flow)
-    txt := "補佐です。要点をまとめます。分野「" + bf_dget(p, "domain") + "」、初版は " + bf_names(bf_dget(p, "features")) + "、期間 " + fixed(bf_dget(s, "total_weeks"), 1) + " 週間、概算費用 " + fixed(cost, 0) + " 万円、主なリスク " + len(bf_dget(s, "risks")) + " 件です。役員の皆さま、ご承認をお願いします。"
-    return ["hosa", "brief", txt, []]
+    plat := bf_dget(p, "platforms")
+    feats := bf_copy_list(bf_dget(p, "features"))
+    later := bf_copy_list(bf_dget(p, "later"))
+    team := 2
+    if (winner == "B") {
+        idx := 0 - 1
+        j := 0
+        while (j < len(feats)) {
+            if (feats[j][1] > 1) {
+                if (idx < 0) { idx := j } else if (feats[j][1] >= feats[idx][1]) { idx := j }
+            }
+            j := j + 1
+        }
+        if (idx >= 0) {
+            f := feats[idx]
+            nk := []
+            j := 0
+            while (j < len(feats)) {
+                if (j != idx) { nk <- feats[j] }
+                j := j + 1
+            }
+            feats := nk
+            nl := [f]
+            j := 0
+            while (j < len(later)) { nl <- later[j]; j := j + 1 }
+            later := nl
+        }
+    }
+    e := bf_estimate(feats, len(plat), team)
+    cal := bf_dget(e, "calendar_weeks")
+    pw := bf_dget(e, "person_weeks")
+    if (winner == "C") {
+        cal := bf_r1(cal * 1.25)
+        pw := bf_r1(pw * 1.25)
+    }
+    cost := pw * BF_RATE
+    return [["features", feats], ["later", later], ["weeks", cal], ["person_weeks", pw], ["cost", cost], ["winner", winner]]
 }
-def bf_approve_text(role) {
-    if (role == "kacho") { return "課長です。現場で実行できる計画です。承認します。" }
-    if (role == "bucho") { return "部長です。部門の体制で対応できます。承認します。" }
-    if (role == "riji") { return "理事です。経営の方針と齟齬はありません。承認します。" }
-    if (role == "jomu") { return "常務です。事業の採算に問題ありません。承認します。" }
-    if (role == "senmu") { return "専務です。全社の重点に沿っています。承認します。" }
-    if (role == "president") { return "社長です。全体として妥当と判断します。承認します。" }
-    return "承認します。"
-}
-def bf_spk_approve(flow, role) { return [role, "approve", bf_approve_text(role), []] }
-# 会長: 最終決定
+# 会長: 多数決の結果を宣言し、決定する
 def bf_spk_decide(flow) {
-    p := bf_last_data(flow, ["propose", "revise"])
-    s := bf_last_data(flow, ["schedule"])
-    total := bf_dget(s, "total_weeks")
-    team := bf_dget(s, "team")
-    cost := bf_cost(flow)
+    t := bf_last_data(flow, ["tally"])
+    w := bf_dget(t, "winner")
+    tie := bf_dget(t, "tie")
+    mp := bf_motion_plan(flow, w)
+    feats := bf_dget(mp, "features")
+    later := bf_dget(mp, "later")
+    weeks := bf_dget(mp, "weeks")
+    cost := bf_dget(mp, "cost")
     lt := ""
-    if (len(bf_dget(p, "later")) > 0) { lt := "次期に回すのは" + bf_names(bf_dget(p, "later")) + "。" }
-    txt := "会長です。全役の承認が揃いました。決定事項: 初版は" + bf_names(bf_dget(p, "features")) + "。" + lt + "期間は " + fixed(total, 1) + " 週間、体制は " + team + " 人、概算費用は " + fixed(cost, 0) + " 万円です。以上で取締役会を終わります。"
-    return ["chairman", "decide", txt, []]
+    if (len(later) > 0) { lt := "次期に回すのは" + bf_names(later) + "。" }
+    head := "会長です。多数決により、" + bf_motion_label(w) + "（" + w + "）を可決します。"
+    if (tie == 1) { head := "会長です。同数のため、議長の裁定で" + bf_motion_label(w) + "（" + w + "）を可決します。" }
+    txt := head + "決定事項: 初版は" + bf_names(feats) + "。" + lt + "期間は " + fixed(weeks, 1) + " 週間、体制は 2 人、概算費用は " + fixed(cost, 0) + " 万円です。以上で取締役会を終わります。"
+    return ["chairman", "decide", txt, [["winner", w], ["features", feats], ["later", later], ["weeks", weeks], ["cost", cost]]]
 }
 
 # ---- 会議の進行（毎回ひとつの役が発言する）----
@@ -4494,12 +4657,12 @@ def bf_step(flow) {
     if (bf_has_kind(flow, "budget") == 0) { return bf_spk_budget(flow) }
     if (bf_has_kind(flow, "security") == 0) { return bf_spk_security(flow) }
     if (bf_has_kind(flow, "schedule") == 0) { return bf_spk_schedule(flow) }
-    if (bf_has_kind(flow, "brief") == 0) { return bf_spk_brief(flow) }
     i := 0
-    while (i < len(BF_APPROVERS)) {
-        if (bf_has_approve(flow, BF_APPROVERS[i]) == 0) { return bf_spk_approve(flow, BF_APPROVERS[i]) }
+    while (i < len(BF_VOTERS)) {
+        if (bf_has_opinion(flow, BF_VOTERS[i]) == 0) { return bf_spk_opinion(flow, BF_VOTERS[i]) }
         i := i + 1
     }
+    if (bf_has_kind(flow, "tally") == 0) { return bf_spk_tally(flow) }
     if (bf_has_kind(flow, "decide") == 0) { return bf_spk_decide(flow) }
     if (bf_has_kind(flow, "order") == 0) { return ["president", "order", "社長です。決定に基づき、エンジニア代表に製作を指示します。アプリ本体・ビルド一式・論文を納品してください。", []] }
     if (bf_has_kind(flow, "deliver") == 0) { return ["engineer", "deliver", "エンジニア代表です。製作しました。アプリ本体、Android・Windows・Ubuntu のビルド一式、論文を納品します。", []] }
@@ -4545,6 +4708,9 @@ def bf_summary(msgs) {
             while (j < len(ms)) { ew <- fixed(ms[j][2], 1); j := j + 1 }
             extra := fixed(bf_dget(m[4], "total_weeks"), 1) + "|" + bf_dget(m[4], "team") + "|" + join(ew, ",") + "|" + len(bf_dget(m[4], "risks"))
         }
+        else if (kind == "opinion") { extra := bf_dget(m[4], "motion") }
+        else if (kind == "tally") { extra := bf_dget(m[4], "a") + "|" + bf_dget(m[4], "b") + "|" + bf_dget(m[4], "c") + "|" + bf_dget(m[4], "winner") + "|" + bf_dget(m[4], "tie") }
+        else if (kind == "decide") { extra := bf_dget(m[4], "winner") + "|" + bf_names(bf_dget(m[4], "features")) + "|" + fixed(bf_dget(m[4], "weeks"), 1) + "|" + fixed(bf_dget(m[4], "cost"), 0) }
         out <- [m[1], kind, extra]
         i := i + 1
     }
@@ -6336,10 +6502,37 @@ def bf_plan(msgs) {
     secflags := []
     sc := bf_last_data(msgs, ["security"])
     if (sc != nil) { secflags := bf_dget(sc, "flags") }
+    # 多数決の結果（会長の決定）を最終値に反映する。原案(A)なら基準どおり。
+    feats := bf_dget(p, "features")
+    later := bf_dget(p, "later")
+    weeks := bf_dget(s, "total_weeks")
+    motion := "A"
+    votes := []
+    tie := 0
+    dec := bf_last_data(msgs, ["decide"])
+    if (dec != nil) {
+        feats := bf_dget(dec, "features")
+        later := bf_dget(dec, "later")
+        weeks := bf_dget(dec, "weeks")
+        cost := bf_dget(dec, "cost")
+        motion := bf_dget(dec, "winner")
+    }
+    t := bf_last_data(msgs, ["tally"])
+    if (t != nil) {
+        votes := [bf_dget(t, "a"), bf_dget(t, "b"), bf_dget(t, "c")]
+        tie := bf_dget(t, "tie")
+    }
     return [["agenda", msgs[0][3]], ["domain", bf_dget(p, "domain")], ["target", bf_dget(p, "target")], ["value", bf_dget(p, "value")], ["kpi", bf_dget(p, "kpi")],
-            ["platforms", bf_dget(p, "platforms")], ["features", bf_dget(p, "features")], ["later", bf_dget(p, "later")], ["stack", bf_dget(e, "stack")],
+            ["platforms", bf_dget(p, "platforms")], ["features", feats], ["later", later], ["stack", bf_dget(e, "stack")],
             ["entities", bf_dget(e, "entities")], ["estimate", bf_dget(e, "estimate")], ["team", bf_dget(e, "team")], ["milestones", bf_dget(s, "milestones")],
-            ["total_weeks", bf_dget(s, "total_weeks")], ["risks", bf_dget(s, "risks")], ["cost", cost], ["secflags", secflags]]
+            ["total_weeks", weeks], ["risks", bf_dget(s, "risks")], ["cost", cost], ["secflags", secflags],
+            ["motion", motion], ["votes", votes], ["tie", tie], ["base_weeks", bf_dget(s, "total_weeks")]]
+}
+# 可決された議案の名称
+def bf_motion_name(v) {
+    if (v == "A") { return "原案どおり" }
+    if (v == "B") { return "範囲を絞って費用と期間を抑える案" }
+    return "期間と費用に余裕を持たせ品質を厚くする案"
 }
 def bf_slug(plan) {
     i := index_of(BF_SLUGS_JA, bf_dget(plan, "domain"))
@@ -6357,8 +6550,8 @@ def bf_view() {
     if (bf_decided(BF_MSGS[0]) == 1) { dis := 0 }
     return [
         el("div", ["class", "stat", "style", "margin-bottom:8px"], [
-            "⚠ ", el("b", [], ["思考や脳波を読むものではありません。"]), "思考入力（ドウェルや熱場で選んだ語）を議題にして、", el("b", [], ["大企業の取締役会"]), "（会長・社長・専務・常務・理事・部長・課長・補佐・事務・経理・エンジニア代表・プランナー・セキュリティ担当の全役職）が会議で「何を・どれだけ・いつまでに・いくらで作るか」を決め、成果物を作ります。端末どうしは議題を",
-            el("b", [], ["文字ではなく数値（思念波）"]), "で渡します。言語モデルは入っていません。見積りと日程は目安です。"]),
+            "⚠ ", el("b", [], ["思考や脳波を読むものではありません。"]), "思考入力（ドウェルや熱場で選んだ語）を議題にして、", el("b", [], ["大企業の取締役会"]), "（会長・社長・専務・常務・理事・部長・課長・補佐・事務・経理・エンジニア代表・プランナー・セキュリティ担当の全役職）が会議で「何を・どれだけ・いつまでに・いくらで作るか」を決めます。役ごとに職務の立場から", el("b", [], ["意見が対立"]), "し、三つの議案に分かれて討議して", el("b", [], ["多数決"]), "で決めます（会長は投票せず、同数のときだけ裁定）。端末どうしは議題を",
+            el("b", [], ["文字ではなく数値（思念波）"]), "で渡します。言語モデルは入っていません。見積りと日程は目安で、同じ議題なら必ず同じ結果になります。"]),
         el("div", ["class", "row"], [
             el("label", [], ["例から ", el("select", ["id", "bfex", "aria-label", "議題の例", "on:change", "bridge.example"], opts)]),
             el("button", ["class", "sec", "id", "bfuse", "on:click", "bridge.useinput"], ["この端末の思考入力を議題にする"])]),
@@ -6393,6 +6586,14 @@ def bf_show() {
     if (plan == nil) { set_text("bfdec", "") } else {
         dec := "― 決定 ―\n"
         dec := dec + "分野: " + bf_dget(plan, "domain") + " ｜ 対応環境: " + join(bf_dget(plan, "platforms"), "・") + "\n"
+        vt := bf_dget(plan, "votes")
+        mo := bf_dget(plan, "motion")
+        if (len(vt) == 3) {
+            votetxt := "多数決: 原案(A) " + vt[0] + " 票 ／ 圧縮(B) " + vt[1] + " 票 ／ 増強(C) " + vt[2] + " 票 → "
+            if (bf_dget(plan, "tie") == 1) { votetxt := votetxt + "同数のため会長が裁定し、" }
+            votetxt := votetxt + bf_motion_name(mo) + "(" + mo + ") を可決\n"
+            dec := dec + votetxt
+        }
         dec := dec + "初版の機能: " + bf_names(bf_dget(plan, "features")) + "\n"
         if (len(bf_dget(plan, "later")) > 0) { dec := dec + "次期に回す: " + bf_names(bf_dget(plan, "later")) + "\n" }
         dec := dec + "期間: " + fixed(bf_dget(plan, "total_weeks"), 1) + " 週間 ／ 体制: " + bf_dget(plan, "team") + " 人 ／ 概算費用: " + fixed(bf_dget(plan, "cost"), 0) + " 万円\n"
@@ -6400,7 +6601,7 @@ def bf_show() {
         secline := "特記事項なし"
         if (len(sf) > 0) { secline := join(sf, "・") }
         dec := dec + "セキュリティ審査: " + secline + "\n"
-        dec := dec + "決裁: 会長が決定（課長→部長→理事→常務→専務→社長→会長）\n"
+        dec := dec + "決定: 全役職が議案ごとに意見を述べ、多数決で決定（会長は投票せず、同数のときだけ裁定）\n"
         dec := dec + "成果物: アプリ本体・ビルド手順・論文（下のボタンで保存）"
         set_text("bfdec", dec)
     }
@@ -6505,7 +6706,7 @@ def bf_paper_md(plan) {
     e := bf_dget(plan, "estimate")
     md := "# " + bf_dget(plan, "domain") + "アプリの企画・設計・日程 — コンピュータ間の会議による決定の報告\n\n"
     md := md + "**作成**: Ω-Bifröst の取締役会（会長・社長・専務・常務・理事・部長・課長・補佐・事務・経理・エンジニア代表・プランナー・セキュリティ担当）\n\n"
-    md := md + "## 要旨\n\n全役職のコンピュータが議題「" + bf_dget(plan, "agenda") + "」について取締役会を開き、初版の範囲・見積り・予算・セキュリティ・日程を審議し、課長から会長までの決裁を経て決定した。議題は文字ではなく数値（思念波）で各端末に伝え、各端末が自分で同じ会議を組み立てた。見積り・予算・日程は分野ごとの知識表と決まった計算式によるもので、実測にもとづく評価ではない。概算費用は " + fixed(bf_dget(plan, "cost"), 0) + " 万円（1 人週 " + BF_RATE + " 万円換算）。\n\n"
+    md := md + "## 要旨\n\n全役職のコンピュータが議題「" + bf_dget(plan, "agenda") + "」について取締役会を開き、初版の範囲・見積り・予算・セキュリティ・日程を審議した。計画が固まった後、役ごとに職務の立場から三つの議案（A=原案どおり / B=範囲を絞って費用と期間を抑える / C=期間と費用に余裕を持たせ品質を厚くする）に分かれて討議し、多数決で決めた（会長は投票せず、同数のときだけ A→B→C の順で裁定した）。議題は文字ではなく数値（思念波）で各端末に伝え、各端末が自分で同じ会議を組み立てた。見積り・予算・日程は分野ごとの知識表と決まった計算式によるもので、実測にもとづく評価ではない。概算費用は " + fixed(bf_dget(plan, "cost"), 0) + " 万円（1 人週 " + BF_RATE + " 万円換算）。\n\n"
     md := md + "## 1. 企画\n\n- 分野: " + bf_dget(plan, "domain") + "\n- 対象: " + bf_dget(plan, "target") + "\n- 提供する価値: " + bf_dget(plan, "value") + "\n- 成功の指標: " + bf_dget(plan, "kpi") + "\n- 対応環境: " + join(bf_dget(plan, "platforms"), "・") + "\n\n"
     md := md + "| 初版の機能 | 優先度 | 実装工数 (人週) |\n|:--|:--|:--|\n"
     fs := bf_dget(plan, "features")
@@ -6526,8 +6727,19 @@ def bf_paper_md(plan) {
     rs := bf_dget(plan, "risks")
     i := 0
     while (i < len(rs)) { md := md + "- " + rs[i][0] + " → " + rs[i][1] + "\n"; i := i + 1 }
-    md := md + "\n## 7. 決裁\n\n現場（課長）→ 部門（部長）→ 役員（理事・常務・専務）→ 社長 → 会長の順に承認し、会長が決定した。\n\n"
-    md := md + "## 8. 限界\n\n- アプリ本体は雛形であり、上の機能そのものの実装は含まない。\n- 見積り・予算・日程は目安で、担当者による確認が必要である。概算費用は 1 人週あたりの固定単価による粗い試算にすぎない。\n- 議題の数値化（思念波）は、文章の代わりに決まった一覧の数を送るもので、思考や脳波を読むものではない。\n- 役職は、本物の役員でも決裁でもない。各役は知識表と決まった計算式で発言を組み立てる模擬であり、言語モデルではない。\n"
+    md := md + "\n## 7. 討議と採決（多数決）\n\n"
+    vt := bf_dget(plan, "votes")
+    mo := bf_dget(plan, "motion")
+    if (len(vt) == 3) {
+        md := md + "各役が職務の立場から議案を選び、次のとおり票が割れた。\n\n| 議案 | 内容 | 得票 |\n|:--|:--|:--|\n"
+        md := md + "| A | 原案どおり | " + vt[0] + " |\n| B | 範囲を絞って費用と期間を抑える | " + vt[1] + " |\n| C | 期間と費用に余裕を持たせ品質を厚くする | " + vt[2] + " |\n\n"
+        res := "多数決の結果、" + bf_motion_name(mo) + "（" + mo + "）を可決した。"
+        if (bf_dget(plan, "tie") == 1) { res := "最多が同数となり、会長が A→B→C の順で裁定し、" + bf_motion_name(mo) + "（" + mo + "）を可決した。" }
+        if (mo == "B") { res := res + "もっとも優先度の低い機能を 1 つ次期に回し、費用と期間を抑えた。" }
+        if (mo == "C") { res := res + "期間と工数に 25% の余裕を足し、品質とセキュリティに充てた（基準の " + fixed(bf_dget(plan, "base_weeks"), 1) + " 週間 → " + fixed(bf_dget(plan, "total_weeks"), 1) + " 週間）。" }
+        md := md + res + "会長は投票せず、同数のときだけ裁定する。\n\n"
+    }
+    md := md + "## 8. 限界\n\n- アプリ本体は雛形であり、上の機能そのものの実装は含まない。\n- 見積り・予算・日程は目安で、担当者による確認が必要である。概算費用は 1 人週あたりの固定単価による粗い試算にすぎない。上の工程表は基準（原案）の見積りで、可決した議案による増減は合計に反映した。\n- 議題の数値化（思念波）は、文章の代わりに決まった一覧の数を送るもので、思考や脳波を読むものではない。\n- 役職と多数決は、本物の役員でも採決でもない。各役は知識表と決まった計算式で立場（議案）を選ぶ模擬であり、言語モデルではない。同じ議題なら必ず同じ結果になる。\n"
     return md
 }
 
