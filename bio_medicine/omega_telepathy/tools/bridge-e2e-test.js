@@ -24,6 +24,17 @@ const { chromium } = require("playwright"), path = require("path"), fs = require
     await p2.goto("file://" + fp); await p2.fill("#t", "見本"); await p2.click("#f button");
     ok(/1 件/.test(await p2.locator("#count").innerText()) && e2.length === 0, "書き出したアプリ本体が実際に開いて動く (記録を 1 件追加できる)");
     await p2.close();
+    // 株主総会モード: 全役職が株主として出資の是非を議決権で決める
+    await p.selectOption("#bfmode", "agm");
+    await p.fill("#bfin", "通販サイトを Web とスマホで 9 週間で"); await p.click("#bfrun");
+    const agmDec = await p.locator("#bfdec").innerText(), agmLog = await p.locator("#bflog").innerText();
+    ok(/株主総会（この計画に出資するか）/.test(agmDec) && /必要資金: \d+ 万円/.test(agmDec) && /期待回収: 約 [\d.]+ 年/.test(agmDec) && /賛成 \d+% ／ 反対 \d+%/.test(agmDec) && /可決（出資決定・製作へ）/.test(agmDec), "株主総会: 必要資金・期待回収・議決権の賛否・可決を表示", agmDec.replace(/\n/g, " "));
+    ok(/議決権 \d+%/.test(agmLog) && /賛成します（出資）/.test(agmLog) && /出資を可決します/.test(agmLog) && !(await p.locator("#bfdlapp").isDisabled()), "株主総会(可決): 各役が議決権で賛否を述べ、可決すると成果物を保存できる");
+    // 否決される議題では、製作を見送り、成果物の保存ができない
+    await p.fill("#bfin", "チャットアプリを作りたい"); await p.click("#bfrun");
+    const noDec = await p.locator("#bfdec").innerText();
+    ok(/否決（出資見送り・製作中止）/.test(noDec) && /反対します（見送り）/.test(await p.locator("#bflog").innerText()) && (await p.locator("#bfdlapp").isDisabled()), "株主総会(否決): 出資が否決されると製作を見送り、成果物の保存はできない", noDec.replace(/\n/g, " "));
+    await p.selectOption("#bfmode", "board");
     // 思念波: 議題を数値にする。思念リンクが未接続なら、その旨を出す
     await p.click("#bfsend");
     ok(/4 バイト・文字 0 個/.test(await p.locator("#bfbytes").innerText()) && /思念リンクがつながっていません/.test(await p.locator("#bfstat").innerText()), "議題の数値 (4 バイト・文字 0 個) を表示し、未接続なら送らない");

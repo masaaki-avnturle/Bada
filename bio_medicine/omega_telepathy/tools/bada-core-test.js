@@ -218,6 +218,26 @@ ok(bSpec === BAGENDAS.length, "思念波: 議題の文 → 数値 [分野・対�
 ok(bText === BAGENDAS.length, "思念波: 数値 → 正規の議題の文が元の mostik.js と一致 (どの端末でも同じ文): " + bText + "/" + BAGENDAS.length);
 ok(bSum === BAGENDAS.length, "取締役会: 全役職の発言 (提案→見積り→予算→審査→日程→意見×12→開票→多数決の決定→製作→納品) が基準実装と一致: " + bSum + "/" + BAGENDAS.length);
 ok(bCore === BAGENDAS.length, "会議の数値の中核 (機能・見積り・差し戻し・日程) は、元の bada_meeting の会議エンジンと一致: " + bCore + "/" + BAGENDAS.length);
+// 株主総会モード: 全役職が議決権で出資の是非を決める。基準実装 (corp.js) と 1 件ずつ照合
+let bAgm = 0, nPass = 0, nFail = 0;
+for (const a of BAGENDAS) {
+  const lit = '"' + a + '"';
+  const bada = J("bf_summary(bf_run_agm(bf_agenda_text(bf_agenda_spec(" + lit + "))))");
+  if (JSON.stringify(bada) === JSON.stringify(CR.agmSummary(a))) bAgm++;
+  const res = bada.find(r => r[1] === "resolution"), last = bada[bada.length - 1];
+  const passed = res && res[2].split("|")[0] === "1";
+  if (passed) { nPass++; if (last[1] !== "deliver") bAgm = -999; } else { nFail++; if (last[1] !== "halt") bAgm = -999; }
+}
+ok(bAgm === BAGENDAS.length, "株主総会: 開会→議決権で出資の賛否×13→開票→過半数で可決/否決→(可決なら製作・納品/否決なら見送り) が基準実装と一致: " + bAgm + "/" + BAGENDAS.length);
+ok(nPass > 0 && nFail > 0, "株主総会: 可決も否決も実際に起きる (可決 " + nPass + " 件・否決 " + nFail + " 件。否決では製作に進まない)");
+// 画面の株主総会モード: 否決の議題では納品せず、成果物の保存ができない
+ev("bridge.mode", "", "agm");
+ev("bridge.in", "", "チャットアプリを作りたい"); ev("bridge.run", "", "");
+const agmHalt = +q("bf_decided(BF_MSGS[0])") === 1 && +q("bf_delivered(BF_MSGS[0])") === 0 && q('json(bf_dget(bf_last_data(BF_MSGS[0],["resolution"]),"passed"))') === "0";
+ok(agmHalt, "画面(株主総会): 出資が否決される議題では、決定はするが納品せず製作を見送る");
+ev("bridge.in", "", "通販サイトを Web とスマホで 9 週間で"); ev("bridge.run", "", "");
+ok(+q("bf_delivered(BF_MSGS[0])") === 1 && q('json(bf_dget(bf_last_data(BF_MSGS[0],["resolution"]),"passed"))') === "1", "画面(株主総会): 出資が可決される議題では、納品まで進む");
+ev("bridge.mode", "", "board");
 // 数値だけでの往復 (思念リンクの種類 4): バイト列にして戻しても、同じ会議が組み立つ
 const bspec = J('bf_agenda_spec("予約アプリを 3 か月で")'), rt = J('lk_parse(lk_frame(4, bf_spec_bytes(bf_agenda_spec("予約アプリを 3 か月で"))))');
 ok(rt[0] === 4 && JSON.stringify(J("bf_spec_from_bytes(" + JSON.stringify(rt[1]) + ")")) === JSON.stringify(bspec), "思念リンクの枠 (種類 4) は 4 バイトの数値で、往復しても議題の数値が変わらない", rt[1]);

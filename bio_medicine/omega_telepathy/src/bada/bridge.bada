@@ -826,8 +826,167 @@ def bf_summary(msgs) {
         else if (kind == "opinion") { extra := bf_dget(m[4], "motion") }
         else if (kind == "tally") { extra := bf_dget(m[4], "a") + "|" + bf_dget(m[4], "b") + "|" + bf_dget(m[4], "c") + "|" + bf_dget(m[4], "winner") + "|" + bf_dget(m[4], "tie") }
         else if (kind == "decide") { extra := bf_dget(m[4], "winner") + "|" + bf_names(bf_dget(m[4], "features")) + "|" + fixed(bf_dget(m[4], "weeks"), 1) + "|" + fixed(bf_dget(m[4], "cost"), 0) }
+        else if (kind == "share_open") { extra := fixed(bf_dget(m[4], "cost"), 0) + "|" + fixed(bf_dget(m[4], "payback"), 1) + "|" + bf_dget(m[4], "flags") }
+        else if (kind == "invest") { extra := bf_dget(m[4], "vote") + "|" + bf_dget(m[4], "share") }
+        else if (kind == "resolution") { extra := bf_dget(m[4], "passed") + "|" + bf_dget(m[4], "for") + "|" + bf_dget(m[4], "against") }
         out <- [m[1], kind, extra]
         i := i + 1
     }
     return out
+}
+
+# ================= 株主総会モード（出資の是非を議決権で決める） =================
+# 全役職が株主として議決権（持株比率）を持ち、取締役会が決めた計画への「出資するか」を
+# 実際に判断する。賛成の議決権が過半数（> 50%）なら可決（出資・製作へ）、届かなければ否決
+# （見送り）。決まった計算式による模擬で、本物の株主総会でも投資助言でもない。
+# 同じ議題なら必ず同じ結果になる。議決権の合計は 100%。
+BF_SHAREHOLDERS := ["chairman", "president", "senmu", "jomu", "riji", "bucho", "kacho", "hosa", "jimu", "keiri", "engineer", "planner", "security"]
+def bf_share(role) {
+    if (role == "chairman") { return 25 }
+    if (role == "president") { return 20 }
+    if (role == "senmu") { return 10 }
+    if (role == "jomu") { return 8 }
+    if (role == "riji") { return 7 }
+    if (role == "bucho") { return 6 }
+    if (role == "kacho") { return 4 }
+    if (role == "hosa") { return 3 }
+    if (role == "jimu") { return 2 }
+    if (role == "keiri") { return 5 }
+    if (role == "engineer") { return 4 }
+    if (role == "planner") { return 3 }
+    if (role == "security") { return 3 }
+    return 0
+}
+# 分野ごとの年間回収率（必要資金に対する 1 年の効果）。対応環境が多いほど届く範囲が広がる
+def bf_roi_rate(dom, nplat) {
+    base := 0.3
+    if (bf_has(dom, "販売") == 1) { base := 0.8 }
+    if (bf_has(dom, "予約") == 1) { base := 0.6 }
+    if (bf_has(dom, "ゲーム") == 1) { base := 0.5 }
+    if (bf_has(dom, "学習") == 1) { base := 0.45 }
+    if (bf_has(dom, "健康") == 1) { base := 0.4 }
+    if (bf_has(dom, "業務") == 1) { base := 0.4 }
+    return base + 0.05 * (nplat - 1)
+}
+# 出資判断の数値 [必要資金(万円), 期待回収年数, リスク区分数, 分野, 対応環境数]
+def bf_invest_metrics(msgs) {
+    dec := bf_last_data(msgs, ["decide"])
+    p := bf_last_data(msgs, ["propose", "revise"])
+    cost := bf_dget(dec, "cost")
+    dom := bf_dget(p, "domain")
+    nplat := len(bf_dget(p, "platforms"))
+    flags := len(bf_security_flags(bf_dget(dec, "features")))
+    rate := bf_roi_rate(dom, nplat)
+    payback := 1.0 / rate
+    return [cost, payback, flags, dom, nplat]
+}
+# 役ごとの許容回収年数（職務で違う）。リスク区分が多いほど厳しくする
+def bf_invest_threshold(role) {
+    if (role == "chairman") { return 3.0 }
+    if (role == "president") { return 3.0 }
+    if (role == "riji") { return 3.0 }
+    if (role == "planner") { return 3.0 }
+    if (role == "keiri") { return 1.8 }
+    if (role == "jomu") { return 1.8 }
+    if (role == "kacho") { return 1.8 }
+    return 2.2
+}
+# 1=賛成(出資), 0=反対(見送り)。セキュリティ担当はリスク区分 2 件以上で無条件に反対
+def bf_invest_vote(role, m) {
+    payback := m[1]
+    flags := m[2]
+    if (role == "security") {
+        if (flags >= 2) { return 0 }
+        if (payback <= 2.2 - 0.4 * flags) { return 1 }
+        return 0
+    }
+    if (payback <= bf_invest_threshold(role) - 0.3 * flags) { return 1 }
+    return 0
+}
+# 議長(会長): 株主総会を開き、議案（出資額・期待回収・リスク）を示す
+def bf_spk_share_open(msgs) {
+    m := bf_invest_metrics(msgs)
+    txt := "会長です。株主総会を開きます。議案は「" + m[3] + "アプリ」への出資の是非です。必要資金は " + fixed(m[0], 0) + " 万円、当社の試算では期待回収はおよそ " + fixed(m[1], 1) + " 年、セキュリティの注意区分は " + m[2] + " 件です。各位、議決権に基づき出資の可否をお願いします。"
+    return ["chairman", "share_open", txt, [["cost", m[0]], ["payback", m[1]], ["flags", m[2]]]]
+}
+# 各株主: 議決権に基づく出資判断
+def bf_spk_invest(role, m) {
+    v := bf_invest_vote(role, m)
+    sh := bf_share(role)
+    stance := "賛成します（出資）。"
+    reason := "回収まで " + fixed(m[1], 1) + " 年なら妥当と見ます。"
+    if (v == 0) {
+        stance := "反対します（見送り）。"
+        reason := "回収まで " + fixed(m[1], 1) + " 年は、当役の基準では長いと見ます。"
+        if (role == "security") {
+            if (m[2] >= 2) { reason := "注意区分が " + m[2] + " 件あり、対策の負担が見合わないと見ます。" } else { reason := "回収 " + fixed(m[1], 1) + " 年に対しリスクが見合いません。" }
+        }
+    }
+    txt := bf_rolename(role) + "です。議決権 " + sh + "%。" + reason + stance
+    return [role, "invest", txt, [["vote", v], ["share", sh]]]
+}
+# 議長(会長): 議決権を集計し、過半数なら可決（出資）
+def bf_spk_resolution(msgs) {
+    sumfor := 0
+    sumag := 0
+    nfor := 0
+    i := 0
+    while (i < len(msgs)) {
+        if (msgs[i][2] == "invest") {
+            sh := bf_dget(msgs[i][4], "share")
+            if (bf_dget(msgs[i][4], "vote") == 1) {
+                sumfor := sumfor + sh
+                nfor := nfor + 1
+            } else { sumag := sumag + sh }
+        }
+        i := i + 1
+    }
+    passed := 0
+    if (sumfor > 50) { passed := 1 }
+    cost := bf_invest_metrics(msgs)[0]
+    if (passed == 1) {
+        txt := "会長です。採決の結果、賛成 " + sumfor + "%・反対 " + sumag + "%。過半数の賛成により、本件への出資を可決します。総額 " + fixed(cost, 0) + " 万円を賛成株主 " + nfor + " 名の議決権で按分して拠出し、製作に入ります。"
+        return ["chairman", "resolution", txt, [["passed", 1], ["for", sumfor], ["against", sumag], ["nfor", nfor]]]
+    }
+    txt := "会長です。採決の結果、賛成 " + sumfor + "%・反対 " + sumag + "%。賛成が過半数に届かず、本件への出資を否決します。製作は見送ります。"
+    return ["chairman", "resolution", txt, [["passed", 0], ["for", sumfor], ["against", sumag], ["nfor", nfor]]]
+}
+# 議題 → 取締役会（決定まで）→ 株主総会（出資の是非）→ 可決なら製作・納品 / 否決なら見送り
+def bf_run_agm(agenda) {
+    board := bf_run(agenda)
+    msgs := []
+    di := 0 - 1
+    i := 0
+    while (i < len(board)) {
+        if (board[i][2] == "decide") { di := i }
+        i := i + 1
+    }
+    i := 0
+    while (i <= di) {
+        msgs <- board[i]
+        i := i + 1
+    }
+    seq := len(msgs)
+    so := bf_spk_share_open(msgs)
+    msgs <- [seq, so[0], so[1], so[2], so[3]]
+    seq := seq + 1
+    m := bf_invest_metrics(msgs)
+    k := 0
+    while (k < len(BF_SHAREHOLDERS)) {
+        iv := bf_spk_invest(BF_SHAREHOLDERS[k], m)
+        msgs <- [seq, iv[0], iv[1], iv[2], iv[3]]
+        seq := seq + 1
+        k := k + 1
+    }
+    rs := bf_spk_resolution(msgs)
+    msgs <- [seq, rs[0], rs[1], rs[2], rs[3]]
+    seq := seq + 1
+    if (bf_dget(rs[3], "passed") == 1) {
+        msgs <- [seq, "president", "order", "社長です。株主総会の可決を受け、エンジニア代表に製作を指示します。アプリ本体・ビルド一式・論文を納品してください。", []]
+        seq := seq + 1
+        msgs <- [seq, "engineer", "deliver", "エンジニア代表です。製作しました。アプリ本体、Android・Windows・Ubuntu のビルド一式、論文を納品します。", []]
+    } else {
+        msgs <- [seq, "president", "halt", "社長です。株主総会で出資が否決されたため、本件の製作は見送ります。", []]
+    }
+    return msgs
 }

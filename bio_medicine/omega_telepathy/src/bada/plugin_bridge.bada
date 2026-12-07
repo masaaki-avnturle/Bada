@@ -10,6 +10,7 @@
 # ============================================================
 
 BF_IN := [""]
+BF_MODE := ["board"]
 BF_MSGS := [[]]
 BF_STAT := ["議題を書いて「会議を開く」を押してください。この端末の思考入力をそのまま議題にできます。"]
 BF_BYTES := [""]
@@ -61,11 +62,29 @@ def bf_plan(msgs) {
         votes := [bf_dget(t, "a"), bf_dget(t, "b"), bf_dget(t, "c")]
         tie := bf_dget(t, "tie")
     }
+    # 株主総会（出資の是非）の結果。無ければ agm_for は -1
+    agm_for := 0 - 1
+    agm_ag := 0
+    agm_pass := 0
+    agm_nfor := 0
+    agm_pay := 0
+    agm_flags := 0
+    rv := bf_last_data(msgs, ["resolution"])
+    so := bf_last_data(msgs, ["share_open"])
+    if (rv != nil) {
+        agm_for := bf_dget(rv, "for")
+        agm_ag := bf_dget(rv, "against")
+        agm_pass := bf_dget(rv, "passed")
+        agm_nfor := bf_dget(rv, "nfor")
+        agm_pay := bf_dget(so, "payback")
+        agm_flags := bf_dget(so, "flags")
+    }
     return [["agenda", msgs[0][3]], ["domain", bf_dget(p, "domain")], ["target", bf_dget(p, "target")], ["value", bf_dget(p, "value")], ["kpi", bf_dget(p, "kpi")],
             ["platforms", bf_dget(p, "platforms")], ["features", feats], ["later", later], ["stack", bf_dget(e, "stack")],
             ["entities", bf_dget(e, "entities")], ["estimate", bf_dget(e, "estimate")], ["team", bf_dget(e, "team")], ["milestones", bf_dget(s, "milestones")],
             ["total_weeks", weeks], ["risks", bf_dget(s, "risks")], ["cost", cost], ["secflags", secflags],
-            ["motion", motion], ["votes", votes], ["tie", tie], ["base_weeks", bf_dget(s, "total_weeks")]]
+            ["motion", motion], ["votes", votes], ["tie", tie], ["base_weeks", bf_dget(s, "total_weeks")],
+            ["agm_for", agm_for], ["agm_against", agm_ag], ["agm_passed", agm_pass], ["agm_nfor", agm_nfor], ["agm_payback", agm_pay], ["agm_flags", agm_flags]]
 }
 # 可決された議案の名称
 def bf_motion_name(v) {
@@ -86,17 +105,26 @@ def bf_view() {
     i := 0
     while (i < len(BF_EXAMPLES)) { opts <- el("option", ["value", BF_EXAMPLES[i]], [BF_EXAMPLES[i]]); i := i + 1 }
     dis := 1
-    if (bf_decided(BF_MSGS[0]) == 1) { dis := 0 }
+    if (bf_delivered(BF_MSGS[0]) == 1) { dis := 0 }
+    mboard := ["value", "board"]
+    magm := ["value", "agm"]
+    if (BF_MODE[0] == "agm") { magm := ["value", "agm", "selected", "selected"] } else { mboard := ["value", "board", "selected", "selected"] }
+    runlabel := "取締役会を開く"
+    if (BF_MODE[0] == "agm") { runlabel := "株主総会を開く" }
     return [
         el("div", ["class", "stat", "style", "margin-bottom:8px"], [
-            "⚠ ", el("b", [], ["思考や脳波を読むものではありません。"]), "思考入力（ドウェルや熱場で選んだ語）を議題にして、", el("b", [], ["大企業の取締役会"]), "（会長・社長・専務・常務・理事・部長・課長・補佐・事務・経理・エンジニア代表・プランナー・セキュリティ担当の全役職）が会議で「何を・どれだけ・いつまでに・いくらで作るか」を決めます。役ごとに職務の立場から", el("b", [], ["意見が対立"]), "し、三つの議案に分かれて討議して", el("b", [], ["多数決"]), "で決めます（会長は投票せず、同数のときだけ裁定）。端末どうしは議題を",
-            el("b", [], ["文字ではなく数値（思念波）"]), "で渡します。言語モデルは入っていません。見積りと日程は目安で、同じ議題なら必ず同じ結果になります。"]),
+            "⚠ ", el("b", [], ["思考や脳波を読むものではありません。"]), "思考入力（ドウェルや熱場で選んだ語）を議題にして、", el("b", [], ["大企業の全役職"]), "（会長・社長・専務・常務・理事・部長・課長・補佐・事務・経理・エンジニア代表・プランナー・セキュリティ担当）が会議します。", el("b", [], ["取締役会"]), "は「何を・どれだけ・いつまでに・いくらで作るか」を、役ごとに", el("b", [], ["意見が対立"]), "して三つの議案で", el("b", [], ["多数決"]), "で決めます（会長は投票せず同数のみ裁定）。", el("b", [], ["株主総会"]), "は、その計画に", el("b", [], ["出資するか"]), "を各役が株主として判断し、", el("b", [], ["議決権の過半数"]), "で可決/否決します。端末どうしは議題を",
+            el("b", [], ["文字ではなく数値（思念波）"]), "で渡します。言語モデルは入っていません。見積り・費用・回収は目安で、本物の役員・採決・投資助言ではなく、同じ議題なら必ず同じ結果になります。"]),
         el("div", ["class", "row"], [
+            el("label", [], ["会議の種類 ", el("select", ["id", "bfmode", "aria-label", "会議の種類", "on:change", "bridge.mode"], [
+                el("option", mboard, ["取締役会（何を作るか・多数決）"]),
+                el("option", magm, ["株主総会（出資するか・議決権）"])])])]),
+        el("div", ["class", "row", "style", "margin-top:8px"], [
             el("label", [], ["例から ", el("select", ["id", "bfex", "aria-label", "議題の例", "on:change", "bridge.example"], opts)]),
             el("button", ["class", "sec", "id", "bfuse", "on:click", "bridge.useinput"], ["この端末の思考入力を議題にする"])]),
         el("div", ["class", "row", "style", "margin-top:8px"], [
             el("input", ["type", "text", "id", "bfin", "value", BF_IN[0], "placeholder", "議題（例: 予約アプリを 3 か月で）", "aria-label", "議題", "style", "flex:1", "on:input", "bridge.in"], []),
-            el("button", ["id", "bfrun", "on:click", "bridge.run"], ["会議を開く"])]),
+            el("button", ["id", "bfrun", "on:click", "bridge.run"], [runlabel])]),
         el("div", ["class", "row", "style", "margin-top:8px"], [
             el("button", ["class", "sec", "id", "bfsend", "on:click", "bridge.send"], ["議題を数値にして思念リンクで送る"]),
             el("span", ["class", "stat", "id", "bfbytes"], [""])]),
@@ -122,8 +150,9 @@ def bf_show() {
     set_text("bfstat", BF_STAT[0])
     set_text("bfbytes", BF_BYTES[0])
     plan := bf_plan(msgs)
+    rv := bf_last_data(msgs, ["resolution"])
     if (plan == nil) { set_text("bfdec", "") } else {
-        dec := "― 決定 ―\n"
+        dec := "― 取締役会の決定（何を作るか）―\n"
         dec := dec + "分野: " + bf_dget(plan, "domain") + " ｜ 対応環境: " + join(bf_dget(plan, "platforms"), "・") + "\n"
         vt := bf_dget(plan, "votes")
         mo := bf_dget(plan, "motion")
@@ -140,15 +169,30 @@ def bf_show() {
         secline := "特記事項なし"
         if (len(sf) > 0) { secline := join(sf, "・") }
         dec := dec + "セキュリティ審査: " + secline + "\n"
-        dec := dec + "決定: 全役職が議案ごとに意見を述べ、多数決で決定（会長は投票せず、同数のときだけ裁定）\n"
-        dec := dec + "成果物: アプリ本体・ビルド手順・論文（下のボタンで保存）"
+        if (rv == nil) {
+            dec := dec + "決定: 全役職が議案ごとに意見を述べ、多数決で決定（会長は投票せず、同数のときだけ裁定）\n"
+            dec := dec + "成果物: アプリ本体・ビルド手順・論文（下のボタンで保存）"
+        } else {
+            so := bf_last_data(msgs, ["share_open"])
+            dec := dec + "\n― 株主総会（この計画に出資するか）―\n"
+            dec := dec + "必要資金: " + fixed(bf_dget(so, "cost"), 0) + " 万円 ／ 期待回収: 約 " + fixed(bf_dget(so, "payback"), 1) + " 年 ／ リスク区分: " + bf_dget(so, "flags") + " 件\n"
+            dec := dec + "議決（議決権の合計 100%）: 賛成 " + bf_dget(rv, "for") + "% ／ 反対 " + bf_dget(rv, "against") + "% → "
+            if (bf_dget(rv, "passed") == 1) {
+                dec := dec + "可決（出資決定・製作へ）\n"
+                dec := dec + "出資: 総額 " + fixed(bf_dget(so, "cost"), 0) + " 万円を賛成株主 " + bf_dget(rv, "nfor") + " 名の議決権で按分\n"
+                dec := dec + "成果物: アプリ本体・ビルド手順・論文（下のボタンで保存）"
+            } else {
+                dec := dec + "否決（出資見送り・製作中止）\n"
+                dec := dec + "成果物: 出資が否決されたため、この議題では作成しません"
+            }
+        }
         set_text("bfdec", dec)
     }
-    enable := "true"
-    if (bf_decided(msgs) == 1) { enable := "" }
-    set_prop("bfdlapp", "disabled", enable != "")
-    set_prop("bfdlkit", "disabled", enable != "")
-    set_prop("bfdlpaper", "disabled", enable != "")
+    dis := 1
+    if (bf_delivered(msgs) == 1) { dis := 0 }
+    set_prop("bfdlapp", "disabled", dis)
+    set_prop("bfdlkit", "disabled", dis)
+    set_prop("bfdlpaper", "disabled", dis)
 }
 # 議題の文から会議を開く
 def bf_open_meeting(agenda) {
@@ -156,18 +200,25 @@ def bf_open_meeting(agenda) {
     canon := bf_agenda_text(spec)
     BF_IN[0] = canon
     set_prop("bfin", "value", canon)
-    BF_MSGS[0] = bf_run(canon)
+    kind := "取締役会"
+    if (BF_MODE[0] == "agm") {
+        BF_MSGS[0] = bf_run_agm(canon)
+        kind := "株主総会"
+    } else { BF_MSGS[0] = bf_run(canon) }
     BF_BYTES[0] = "思念波の議題: [" + join(bf_spec_bytes(spec), ", ") + "]（4 バイト・文字 0 個）"
-    done := "未決定"
-    if (bf_decided(BF_MSGS[0]) == 1) { done := "決定" }
-    BF_STAT[0] = "会議: 「" + canon + "」→ " + done + "（発言 " + len(BF_MSGS[0]) + " 件）。文字ではなく数値で組み立てた議題です。"
+    done := "決定"
+    rv := bf_last_data(BF_MSGS[0], ["resolution"])
+    if (rv != nil) {
+        if (bf_dget(rv, "passed") == 1) { done := "出資を可決" } else { done := "出資を否決（製作中止）" }
+    }
+    BF_STAT[0] = kind + ": 「" + canon + "」→ " + done + "（発言 " + len(BF_MSGS[0]) + " 件）。文字ではなく数値で組み立てた議題です。"
     commit("bridge", canon)
 }
 # 思念リンクで届いた数値の議題を受ける（link.bada から呼ばれる）
 def bf_recv_spec(sp) {
     canon := bf_agenda_text(sp)
     BF_IN[0] = canon
-    BF_MSGS[0] = bf_run(canon)
+    if (BF_MODE[0] == "agm") { BF_MSGS[0] = bf_run_agm(canon) } else { BF_MSGS[0] = bf_run(canon) }
     BF_BYTES[0] = "受信した思念波の議題: [" + join(bf_spec_bytes(sp), ", ") + "]（文字 0 個）→ こちらで組み立て直しました。"
     BF_STAT[0] = "相手から数値で議題を受け取り、同じ会議をこの端末でも開きました: 「" + canon + "」"
     if (plugin_on("bridge") == 1) {
@@ -278,16 +329,34 @@ def bf_paper_md(plan) {
         if (mo == "C") { res := res + "期間と工数に 25% の余裕を足し、品質とセキュリティに充てた（基準の " + fixed(bf_dget(plan, "base_weeks"), 1) + " 週間 → " + fixed(bf_dget(plan, "total_weeks"), 1) + " 週間）。" }
         md := md + res + "会長は投票せず、同数のときだけ裁定する。\n\n"
     }
-    md := md + "## 8. 限界\n\n- アプリ本体は雛形であり、上の機能そのものの実装は含まない。\n- 見積り・予算・日程は目安で、担当者による確認が必要である。概算費用は 1 人週あたりの固定単価による粗い試算にすぎない。上の工程表は基準（原案）の見積りで、可決した議案による増減は合計に反映した。\n- 議題の数値化（思念波）は、文章の代わりに決まった一覧の数を送るもので、思考や脳波を読むものではない。\n- 役職と多数決は、本物の役員でも採決でもない。各役は知識表と決まった計算式で立場（議案）を選ぶ模擬であり、言語モデルではない。同じ議題なら必ず同じ結果になる。\n"
+    af := bf_dget(plan, "agm_for")
+    if (af >= 0) {
+        md := md + "## 8. 株主総会（出資の是非）\n\n全役職が株主として議決権（持株比率・合計 100%）を持ち、本計画への出資の可否を判断した。必要資金は " + fixed(bf_dget(plan, "cost"), 0) + " 万円、当社試算の期待回収はおよそ " + fixed(bf_dget(plan, "agm_payback"), 1) + " 年、セキュリティの注意区分は " + bf_dget(plan, "agm_flags") + " 件。各役は職務の立場から許容できる回収年数を持ち、リスク区分が多いほど厳しく判断した。\n\n"
+        md := md + "採決の結果、賛成 " + af + "%・反対 " + bf_dget(plan, "agm_against") + "%。"
+        if (bf_dget(plan, "agm_passed") == 1) { md := md + "過半数の賛成により**出資を可決**し、総額 " + fixed(bf_dget(plan, "cost"), 0) + " 万円を賛成株主 " + bf_dget(plan, "agm_nfor") + " 名の議決権で按分して拠出し、製作に入った。\n\n" } else { md := md + "賛成が過半数に届かず**出資を否決**し、本件の製作は見送った。\n\n" }
+        md := md + "## 9. 限界\n\n"
+    } else { md := md + "## 8. 限界\n\n" }
+    md := md + "- アプリ本体は雛形であり、上の機能そのものの実装は含まない。\n- 見積り・予算・日程・期待回収は目安で、担当者による確認が必要である。概算費用は 1 人週あたりの固定単価による粗い試算にすぎない。上の工程表は基準（原案）の見積りで、可決した議案による増減は合計に反映した。\n- 期待回収と出資の判断は、分野ごとに決めた回収率と役ごとの基準による**模擬**であり、本物の投資判断でも投資助言でもない。実在の収益・費用の予測ではない。\n- 議題の数値化（思念波）は、文章の代わりに決まった一覧の数を送るもので、思考や脳波を読むものではない。\n- 役職・多数決・株主総会は、本物の役員でも採決でも株主総会でもない。各役は知識表と決まった計算式で立場を選ぶ模擬であり、言語モデルではない。同じ議題なら必ず同じ結果になる。\n"
     return md
 }
 
 def bf_event(name, a, v) {
     if (name == "in") { BF_IN[0] = v }
+    else if (name == "mode") {
+        BF_MODE[0] = v
+        if (v == "agm") {
+            BF_STAT[0] = "株主総会モード: 取締役会の決定のあと、全役職が株主として出資の是非を議決権で決めます。「株主総会を開く」を押してください。"
+            set_text("bfrun", "株主総会を開く")
+        } else {
+            BF_STAT[0] = "取締役会モード: 全役職が何を作るかを議論し、多数決で決めます。「取締役会を開く」を押してください。"
+            set_text("bfrun", "取締役会を開く")
+        }
+        bf_show()
+    }
     else if (name == "example") {
         BF_IN[0] = v
         set_prop("bfin", "value", v)
-        BF_STAT[0] = "議題を入れました。「会議を開く」を押してください。"
+        BF_STAT[0] = "議題を入れました。会議を開いてください。"
     }
     else if (name == "useinput") {
         t := trim(MSG[0])
