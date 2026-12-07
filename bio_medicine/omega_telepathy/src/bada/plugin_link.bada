@@ -174,6 +174,16 @@ def lk_receive(fr) {
         QD_CSTAT[0] = "相手から届いた配線: " + circ_encode(QD_CIRC[0]) + "  (" + len(QD_CIRC[0]) + " 個)。「回路を実行」で、こちらの記憶媒体で動かせます。"
         lk_log("← 受信: 配線 " + circ_encode(QD_CIRC[0]))
         LK_STAT[0] = "相手の回路の配線を受け取りました。"
+    } else if (kind == 4) {
+        sp := bf_spec_from_bytes(body)
+        if (sp == nil) {
+            lk_log("← 受信: 議題の数値が壊れています。捨てました。")
+            LK_STAT[0] = "壊れた議題を受け取りました。"
+            return 0
+        }
+        lk_log("← 受信: 議題（数値 " + len(body) + " バイト・文字 0 個）")
+        LK_STAT[0] = "Ω-Bifröst の議題を数値で受け取りました。"
+        bf_recv_spec(sp)
     } else {
         lk_log("← 受信: 知らない種類 " + kind)
         return 0

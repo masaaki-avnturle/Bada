@@ -1,0 +1,269 @@
+# ============================================================
+# plugin_bridge.bada -- プラグイン: Ω-Bifröst（Ω 思念橋）（純 Bada）
+#
+# 思考入力（ドウェルや熱場で選んだ語）を「議題」にして、企画・エンジニア・プランナーの
+# 3 役による会議（bridge.bada）を開き、決定から成果物（アプリ本体・ビルド手順・論文）を
+# 作る。端末どうしは、議題を文字ではなく数値（思念波）で渡す（🛰 思念リンク経由）。
+#
+# 言語モデルではない。思考や脳波を読むものでもない。見積りと日程は目安で、担当者の
+# 確認が要る。成果物は雛形とビルド手順で、APK / EXE そのものはこのアプリでは作れない。
+# ============================================================
+
+BF_IN := [""]
+BF_MSGS := [[]]
+BF_STAT := ["議題を書いて「会議を開く」を押してください。この端末の思考入力をそのまま議題にできます。"]
+BF_BYTES := [""]
+BF_SLUGS_JA := ["メッセージング", "販売・注文", "予約・日程", "学習", "健康記録", "業務管理", "ゲーム", "一般"]
+BF_SLUGS_EN := ["messaging", "shop", "booking", "learning", "health", "office", "game", "tool"]
+BF_EXAMPLES := ["スマホ向けの予約アプリを 3 か月で", "健康記録のアプリを Android と iOS で 8 週間で", "業務管理の PC アプリを 10 週間で", "学習アプリを 60 日で", "通販サイトを Web とスマホで 9 週間で", "チャットアプリを作りたい"]
+
+def bf_rolename(r) {
+    if (r == "host") { return "議題" }
+    if (r == "kikaku") { return "企画" }
+    if (r == "engineer") { return "アプリケーションエンジニア" }
+    if (r == "planner") { return "プランナー" }
+    return r
+}
+# 決定まで進んだ議事録 → 計画（成果物の素）。足りなければ nil
+def bf_plan(msgs) {
+    p := bf_last_data(msgs, ["propose", "revise"])
+    e := bf_last_data(msgs, ["estimate"])
+    s := bf_last_data(msgs, ["schedule"])
+    if (p == nil) { return nil }
+    if (e == nil) { return nil }
+    if (s == nil) { return nil }
+    return [["agenda", msgs[0][3]], ["domain", bf_dget(p, "domain")], ["target", bf_dget(p, "target")], ["value", bf_dget(p, "value")], ["kpi", bf_dget(p, "kpi")],
+            ["platforms", bf_dget(p, "platforms")], ["features", bf_dget(p, "features")], ["later", bf_dget(p, "later")], ["stack", bf_dget(e, "stack")],
+            ["entities", bf_dget(e, "entities")], ["estimate", bf_dget(e, "estimate")], ["team", bf_dget(e, "team")], ["milestones", bf_dget(s, "milestones")],
+            ["total_weeks", bf_dget(s, "total_weeks")], ["risks", bf_dget(s, "risks")]]
+}
+def bf_slug(plan) {
+    i := index_of(BF_SLUGS_JA, bf_dget(plan, "domain"))
+    en := "tool"
+    if (i >= 0) { en := BF_SLUGS_EN[i] }
+    return "bada-" + en
+}
+
+# ---- 画面 ----
+def bf_view() {
+    opts := []
+    i := 0
+    while (i < len(BF_EXAMPLES)) { opts <- el("option", ["value", BF_EXAMPLES[i]], [BF_EXAMPLES[i]]); i := i + 1 }
+    dis := 1
+    if (bf_decided(BF_MSGS[0]) == 1) { dis := 0 }
+    return [
+        el("div", ["class", "stat", "style", "margin-bottom:8px"], [
+            "⚠ ", el("b", [], ["思考や脳波を読むものではありません。"]), "思考入力（ドウェルや熱場で選んだ語）を議題にして、3 役のコンピュータが会議で「何を・どれだけ・いつまでに作るか」を決め、成果物を作ります。端末どうしは議題を",
+            el("b", [], ["文字ではなく数値（思念波）"]), "で渡します。言語モデルは入っていません。見積りと日程は目安です。"]),
+        el("div", ["class", "row"], [
+            el("label", [], ["例から ", el("select", ["id", "bfex", "aria-label", "議題の例", "on:change", "bridge.example"], opts)]),
+            el("button", ["class", "sec", "id", "bfuse", "on:click", "bridge.useinput"], ["この端末の思考入力を議題にする"])]),
+        el("div", ["class", "row", "style", "margin-top:8px"], [
+            el("input", ["type", "text", "id", "bfin", "value", BF_IN[0], "placeholder", "議題（例: 予約アプリを 3 か月で）", "aria-label", "議題", "style", "flex:1", "on:input", "bridge.in"], []),
+            el("button", ["id", "bfrun", "on:click", "bridge.run"], ["会議を開く"])]),
+        el("div", ["class", "row", "style", "margin-top:8px"], [
+            el("button", ["class", "sec", "id", "bfsend", "on:click", "bridge.send"], ["議題を数値にして思念リンクで送る"]),
+            el("span", ["class", "stat", "id", "bfbytes"], [""])]),
+        el("div", ["class", "stat", "id", "bfstat", "style", "margin-top:6px;white-space:pre-wrap"], [BF_STAT[0]]),
+        el("div", ["class", "stat", "id", "bflog", "style", "margin-top:6px;white-space:pre-wrap;color:var(--cyan);max-height:260px;overflow:auto"], [""]),
+        el("div", ["class", "stat", "id", "bfdec", "style", "margin-top:6px;white-space:pre-wrap"], [""]),
+        el("div", ["class", "row", "style", "margin-top:8px"], [
+            el("button", ["class", "sec", "id", "bfdlapp", "on:click", "bridge.dlapp", "disabled", dis], ["アプリ本体を保存 (.html)"]),
+            el("button", ["class", "sec", "id", "bfdlkit", "on:click", "bridge.dlkit", "disabled", dis], ["ビルド手順を保存 (.md)"]),
+            el("button", ["class", "sec", "id", "bfdlpaper", "on:click", "bridge.dlpaper", "disabled", dis], ["論文を保存 (.md)"])])]
+}
+def bf_mount() { bf_show() }
+def bf_stop() { }
+def bf_show() {
+    msgs := BF_MSGS[0]
+    lines := []
+    i := 0
+    while (i < len(msgs)) {
+        lines <- "• " + bf_rolename(msgs[i][1]) + ": " + msgs[i][3]
+        i := i + 1
+    }
+    set_text("bflog", join(lines, "\n"))
+    set_text("bfstat", BF_STAT[0])
+    set_text("bfbytes", BF_BYTES[0])
+    plan := bf_plan(msgs)
+    if (plan == nil) { set_text("bfdec", "") } else {
+        dec := "― 決定 ―\n"
+        dec := dec + "分野: " + bf_dget(plan, "domain") + " ｜ 対応環境: " + join(bf_dget(plan, "platforms"), "・") + "\n"
+        dec := dec + "初版の機能: " + bf_names(bf_dget(plan, "features")) + "\n"
+        if (len(bf_dget(plan, "later")) > 0) { dec := dec + "次期に回す: " + bf_names(bf_dget(plan, "later")) + "\n" }
+        dec := dec + "期間: " + fixed(bf_dget(plan, "total_weeks"), 1) + " 週間 ／ 体制: " + bf_dget(plan, "team") + " 人\n"
+        dec := dec + "成果物: アプリ本体・ビルド手順・論文（下のボタンで保存）"
+        set_text("bfdec", dec)
+    }
+    enable := "true"
+    if (bf_decided(msgs) == 1) { enable := "" }
+    set_prop("bfdlapp", "disabled", enable != "")
+    set_prop("bfdlkit", "disabled", enable != "")
+    set_prop("bfdlpaper", "disabled", enable != "")
+}
+# 議題の文から会議を開く
+def bf_open_meeting(agenda) {
+    spec := bf_agenda_spec(agenda)
+    canon := bf_agenda_text(spec)
+    BF_IN[0] = canon
+    set_prop("bfin", "value", canon)
+    BF_MSGS[0] = bf_run(canon)
+    BF_BYTES[0] = "思念波の議題: [" + join(bf_spec_bytes(spec), ", ") + "]（4 バイト・文字 0 個）"
+    done := "未決定"
+    if (bf_decided(BF_MSGS[0]) == 1) { done := "決定" }
+    BF_STAT[0] = "会議: 「" + canon + "」→ " + done + "（発言 " + len(BF_MSGS[0]) + " 件）。文字ではなく数値で組み立てた議題です。"
+    commit("bridge", canon)
+}
+# 思念リンクで届いた数値の議題を受ける（link.bada から呼ばれる）
+def bf_recv_spec(sp) {
+    canon := bf_agenda_text(sp)
+    BF_IN[0] = canon
+    BF_MSGS[0] = bf_run(canon)
+    BF_BYTES[0] = "受信した思念波の議題: [" + join(bf_spec_bytes(sp), ", ") + "]（文字 0 個）→ こちらで組み立て直しました。"
+    BF_STAT[0] = "相手から数値で議題を受け取り、同じ会議をこの端末でも開きました: 「" + canon + "」"
+    if (plugin_on("bridge") == 1) {
+        set_prop("bfin", "value", canon)
+        bf_show()
+    }
+    commit("bridge-rx", canon)
+}
+
+# ---- 成果物 ----
+def bf_esc(s) {
+    r := ""
+    i := 0
+    n := len(s)
+    while (i < n) {
+        c := char_at(s, i)
+        if (c == "<") { r := r + "&lt;" } else if (c == ">") { r := r + "&gt;" } else if (c == "&") { r := r + "&amp;" } else { r := r + c }
+        i := i + 1
+    }
+    return r
+}
+def bf_li_list(items) {
+    out := ""
+    i := 0
+    while (i < len(items)) { out := out + "<li>" + bf_esc(items[i]) + "</li>"; i := i + 1 }
+    if (len(items) == 0) { out := "<li>なし</li>" }
+    return out
+}
+def bf_opts(items) {
+    out := ""
+    i := 0
+    while (i < len(items)) { out := out + "<option>" + bf_esc(items[i]) + "</option>"; i := i + 1 }
+    return out
+}
+# 自己完結のアプリ本体（記録の追加・検索・状態の変更・端末内保存）
+def bf_app_html(plan) {
+    fn := []
+    i := 0
+    while (i < len(bf_dget(plan, "features"))) { fn <- bf_dget(plan, "features")[i][0]; i := i + 1 }
+    ln := []
+    i := 0
+    while (i < len(bf_dget(plan, "later"))) { ln <- bf_dget(plan, "later")[i][0]; i := i + 1 }
+    title := bf_dget(plan, "domain") + "アプリ"
+    key := bf_slug(plan) + ":records"
+    close := "</scr" + "ipt>"
+    h := "<!doctype html>\n<html lang=\"ja\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>" + bf_esc(title) + "</title>\n"
+    h := h + "<style>:root{--bg:#0f1218;--panel:#171c27;--line:#2a3348;--fg:#e8ebf2;--mut:#93a0b8;--acc:#7ab0ff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,sans-serif}main{max-width:720px;margin:0 auto;padding:16px}h1{font-size:20px}h2{font-size:15px;color:var(--mut);margin:18px 0 8px}input,select,button,textarea{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px}form{display:grid;gap:8px;grid-template-columns:1fr 1fr}form>*{min-width:0;width:100%}form .wide{grid-column:1/-1}button.primary{background:var(--acc);color:#071224;border:0;font-weight:600}ul{list-style:none;padding:0;margin:0;display:grid;gap:6px}li{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px}.note{color:var(--mut);font-size:12px}</style>\n</head>\n<body>\n<main>\n"
+    h := h + "<h1>" + bf_esc(title) + "</h1>\n<p class=\"note\">" + bf_esc(bf_dget(plan, "value")) + "。Ω-Bifröst の会議の決定から作った雛形です（記録の追加・検索・状態の変更・端末内への保存）。下の機能そのものは、まだ実装されていません。</p>\n"
+    h := h + "<h2>記録を追加</h2>\n<form id=\"f\">\n<input id=\"t\" placeholder=\"名前\" required aria-label=\"名前\">\n<select id=\"feat\" aria-label=\"関係する機能\">" + bf_opts(fn) + "</select>\n<textarea id=\"m\" class=\"wide\" rows=\"2\" placeholder=\"メモ\" aria-label=\"メモ\"></textarea>\n<button class=\"primary wide\">追加</button>\n</form>\n"
+    h := h + "<h2>記録</h2>\n<input id=\"q\" type=\"search\" placeholder=\"検索\" aria-label=\"検索\" style=\"width:100%;margin-bottom:8px\">\n<ul id=\"list\"></ul>\n<p class=\"note\" id=\"count\"></p>\n"
+    h := h + "<h2>初版の機能（会議の決定）</h2>\n<ul>" + bf_li_list(fn) + "</ul>\n<h2>次期に回した機能</h2>\n<ul>" + bf_li_list(ln) + "</ul>\n</main>\n"
+    h := h + "<scr" + "ipt>\n\"use strict\";\nvar KEY=" + json_str(key) + ",items=[];\ntry{items=JSON.parse(localStorage.getItem(KEY)||\"[]\")}catch(e){items=[]}\nfunction $(i){return document.getElementById(i)}\nfunction save(){try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){}}\nfunction render(){var q=$(\"q\").value.trim().toLowerCase(),L=$(\"list\"),sh=0;L.textContent=\"\";items.forEach(function(it,i){if(q&&(it.t+\" \"+it.m+\" \"+it.f).toLowerCase().indexOf(q)<0)return;var li=document.createElement(\"li\");sh++;li.textContent=it.t+\" — \"+it.f+(it.m?\"（\"+it.m+\"）\":\"\")+(it.done?\" ✓\":\"\");var d=document.createElement(\"button\");d.textContent=it.done?\"済み\":\"未了\";d.style.marginLeft=\"8px\";d.onclick=function(){it.done=!it.done;save();render()};li.appendChild(d);var x=document.createElement(\"button\");x.textContent=\"削除\";x.style.marginLeft=\"6px\";x.onclick=function(){items.splice(i,1);save();render()};li.appendChild(x);L.appendChild(li)});$(\"count\").textContent=sh+\" 件（全 \"+items.length+\" 件）\"}\n$(\"f\").addEventListener(\"submit\",function(e){e.preventDefault();items.unshift({t:$(\"t\").value.trim(),f:$(\"feat\").value,m:$(\"m\").value.trim(),done:false});$(\"t\").value=\"\";$(\"m\").value=\"\";save();render()});\n$(\"q\").addEventListener(\"input\",render);render();\n" + close + "\n</body>\n</html>\n"
+    return h
+}
+# ビルド手順（GitHub Actions のワークフローと Cordova / Electron の設定を含む）
+def bf_kit_md(plan) {
+    slug := bf_slug(plan)
+    pkg := "io.github.omegabifrost." + slug
+    nm := slug
+    yml := "name: Build " + nm + " (Android APK + Windows EXE + Ubuntu)\non:\n  workflow_dispatch:\njobs:\n  android-apk:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-java@v4\n        with: { distribution: temurin, java-version: '17' }\n      - uses: actions/setup-node@v4\n        with: { node-version: 20 }\n      - uses: android-actions/setup-android@v3\n      - run: |\n          yes | sdkmanager --licenses >/dev/null 2>&1 || true\n          sdkmanager \"platform-tools\" \"platforms;android-33\" \"build-tools;33.0.2\"\n          npm i -g cordova@12.0.0\n          cordova create cb " + pkg + " " + nm + "\n          rm -rf cb/www && mkdir cb/www && cp index.html cb/www/index.html && cp config.xml cb/config.xml\n          cd cb && cordova platform add android@12.0.1 && cordova build android\n      - uses: actions/upload-artifact@v4\n        with: { name: " + slug + "-android, path: cb/platforms/android/app/build/outputs/apk/debug/*.apk }\n  desktop:\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix: { os: [windows-latest, ubuntu-latest] }\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with: { node-version: 20 }\n      - run: mkdir -p electron/www && cp index.html electron/www/index.html\n        shell: bash\n      - working-directory: electron\n        run: npm install && npx electron-builder --publish never\n      - uses: actions/upload-artifact@v4\n        with: { name: " + slug + "-desktop-${{ matrix.os }}, path: 'electron/dist/*.(exe|AppImage|deb)' }\n"
+    cfg := "<?xml version='1.0' encoding='utf-8'?>\n<widget id=\"" + pkg + "\" version=\"1.0.0\" xmlns=\"http://www.w3.org/ns/widgets\">\n  <name>" + nm + "</name>\n  <content src=\"index.html\" />\n  <preference name=\"android-minSdkVersion\" value=\"24\" />\n</widget>\n"
+    pj := "{\n  \"name\": \"" + slug + "\",\n  \"version\": \"1.0.0\",\n  \"main\": \"main.js\",\n  \"scripts\": { \"dist\": \"electron-builder\" },\n  \"devDependencies\": { \"electron\": \"^31.0.0\", \"electron-builder\": \"^24.13.3\" },\n  \"build\": { \"appId\": \"" + pkg + "\", \"files\": [\"main.js\", \"package.json\"], \"extraResources\": [{ \"from\": \"www\", \"to\": \"www\" }], \"win\": { \"target\": \"nsis\" }, \"linux\": { \"target\": [\"AppImage\", \"deb\"], \"category\": \"Utility\" } }\n}\n"
+    mn := "const { app, BrowserWindow } = require('electron');\nconst path = require('path');\nfunction win(){ const w = new BrowserWindow({ width: 900, height: 760, backgroundColor: '#0f1218' }); w.setMenuBarVisibility(false); w.loadFile(path.join(app.isPackaged ? process.resourcesPath : __dirname, 'www', 'index.html')); }\napp.whenReady().then(win);\napp.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });\n"
+    md := "# " + nm + " — ビルド手順\n\n" + bf_dget(plan, "domain") + "アプリ。Ω-Bifröst（Ω 思念橋）の会議の決定から作られた雛形です。\nAPK / EXE そのものはこのアプリの中では作れません。次の 5 つのファイルを GitHub のリポジトリに置き、Actions を実行すると、Android（APK）・Windows 10 / 11（EXE）・Ubuntu（AppImage / deb）ができます。\n\n"
+    md := md + "## 1. index.html\n\n「アプリ本体を保存」で作った HTML をこの名前で置きます。\n\n"
+    md := md + "## 2. config.xml（Cordova・APK 用）\n\n```xml\n" + cfg + "```\n\n"
+    md := md + "## 3. electron/package.json（Electron・EXE / AppImage / deb 用）\n\n```json\n" + pj + "```\n\n"
+    md := md + "## 4. electron/main.js\n\n```js\n" + mn + "```\n\n"
+    md := md + "## 5. .github/workflows/build.yml\n\n```yaml\n" + yml + "```\n\n"
+    md := md + "APK はデバッグ署名、EXE はコード署名なしです。配る前に appId や作者名を自分のものに書き換えてください。見積りと日程は目安で、担当者の確認が要ります。\n"
+    return md
+}
+# 論文（Markdown）
+def bf_paper_md(plan) {
+    e := bf_dget(plan, "estimate")
+    md := "# " + bf_dget(plan, "domain") + "アプリの企画・設計・日程 — コンピュータ間の会議による決定の報告\n\n"
+    md := md + "**作成**: Ω-Bifröst（企画・プランナー・アプリケーションエンジニアの 3 役）\n\n"
+    md := md + "## 要旨\n\n3 役のコンピュータが議題「" + bf_dget(plan, "agenda") + "」について会議し、初版の範囲・見積り・日程を決定した。議題は文字ではなく数値（思念波）で各端末に伝え、各端末が自分で同じ会議を組み立てた。見積りと日程は分野ごとの知識表と決まった計算式によるもので、実測にもとづく評価ではない。\n\n"
+    md := md + "## 1. 企画\n\n- 分野: " + bf_dget(plan, "domain") + "\n- 対象: " + bf_dget(plan, "target") + "\n- 提供する価値: " + bf_dget(plan, "value") + "\n- 成功の指標: " + bf_dget(plan, "kpi") + "\n- 対応環境: " + join(bf_dget(plan, "platforms"), "・") + "\n\n"
+    md := md + "| 初版の機能 | 優先度 | 実装工数 (人週) |\n|:--|:--|:--|\n"
+    fs := bf_dget(plan, "features")
+    i := 0
+    while (i < len(fs)) { md := md + "| " + fs[i][0] + " | " + fs[i][1] + " | " + fixed(fs[i][2], 1) + " |\n"; i := i + 1 }
+    lt := "次期に回した機能は無い。"
+    if (len(bf_dget(plan, "later")) > 0) { lt := "次期に回した機能: " + bf_names(bf_dget(plan, "later")) + "。" }
+    md := md + "\n" + lt + "\n\n## 2. 設計\n\n- クライアント: " + bf_dget(bf_dget(plan, "stack"), "client") + "\n- サーバー: " + bf_dget(bf_dget(plan, "stack"), "server") + "\n- 保存: " + bf_dget(bf_dget(plan, "stack"), "db") + "\n- 主なデータ: " + join(bf_dget(plan, "entities"), "、") + "\n\n"
+    md := md + "## 3. 見積りと日程\n\n実装 " + fixed(bf_dget(e, "impl"), 1) + " 人週に、要件定義 15%・設計 15%・試験 25%・公開準備 5% を加えて合計 " + fixed(bf_dget(e, "person_weeks"), 1) + " 人週。" + bf_dget(plan, "team") + " 人で " + fixed(bf_dget(plan, "total_weeks"), 1) + " 週間。\n\n| 工程 | 期間 (週) | 終了 (第 n 週) |\n|:--|:--|:--|\n"
+    ms := bf_dget(plan, "milestones")
+    i := 0
+    while (i < len(ms)) { md := md + "| " + ms[i][0] + " | " + fixed(ms[i][1], 1) + " | " + fixed(ms[i][2], 1) + " |\n"; i := i + 1 }
+    md := md + "\n## 4. リスクと対策\n\n"
+    rs := bf_dget(plan, "risks")
+    i := 0
+    while (i < len(rs)) { md := md + "- " + rs[i][0] + " → " + rs[i][1] + "\n"; i := i + 1 }
+    md := md + "\n## 5. 限界\n\n- アプリ本体は雛形であり、上の機能そのものの実装は含まない。\n- 見積りと日程は目安で、担当者による確認が必要である。\n- 議題の数値化（思念波）は、文章の代わりに決まった一覧の数を送るもので、思考や脳波を読むものではない。\n- 会議の 3 役は知識表と計算式で発言を組み立てるもので、言語モデルではない。\n"
+    return md
+}
+
+def bf_event(name, a, v) {
+    if (name == "in") { BF_IN[0] = v }
+    else if (name == "example") {
+        BF_IN[0] = v
+        set_prop("bfin", "value", v)
+        BF_STAT[0] = "議題を入れました。「会議を開く」を押してください。"
+    }
+    else if (name == "useinput") {
+        t := trim(MSG[0])
+        if (len(t) == 0) { BF_STAT[0] = "思考入力の欄が空です。上のキーボードで議題を入力してください。" } else {
+            BF_IN[0] = t
+            set_prop("bfin", "value", t)
+            BF_STAT[0] = "この端末の思考入力を議題にしました: 「" + t + "」。「会議を開く」を押してください。"
+        }
+    }
+    else if (name == "run") {
+        ag := trim(BF_IN[0])
+        if (len(ag) == 0) { BF_STAT[0] = "議題が空です。例を選ぶか、思考入力を議題にしてください。" } else { bf_open_meeting(ag) }
+    }
+    else if (name == "send") {
+        ag := trim(BF_IN[0])
+        if (len(ag) == 0) { BF_STAT[0] = "先に議題を入れてください。" } else {
+            spec := bf_agenda_spec(ag)
+            bytes := bf_spec_bytes(spec)
+            BF_BYTES[0] = "思念波の議題: [" + join(bytes, ", ") + "]（4 バイト・文字 0 個）"
+            sent := 0
+            if (plugin_on("link") == 1) {
+                if (LK_ON[0] == 1) {
+                    if (lk_transmit(lk_frame(4, bytes), "議題（数値 4 バイト・文字 0 個）") == 1) { sent := 1 }
+                }
+            }
+            if (sent == 1) { BF_STAT[0] = "議題を数値（4 バイト）で思念リンクに送りました。文字は 1 つも送っていません。相手側では、同じ議題から同じ会議が開かれます。" }
+            else { BF_STAT[0] = "🛰 思念リンクがつながっていません。思念リンクのプラグインで「つなぐ」を押してから送ってください。数値の中身は上に表示しています。" }
+        }
+    }
+    else if (name == "dlapp") {
+        plan := bf_plan(BF_MSGS[0])
+        if (plan != nil) { emit(["download", bf_slug(plan) + ".html", bf_app_html(plan)]) }
+    }
+    else if (name == "dlkit") {
+        plan := bf_plan(BF_MSGS[0])
+        if (plan != nil) { emit(["download", bf_slug(plan) + "-build-kit.md", bf_kit_md(plan)]) }
+    }
+    else if (name == "dlpaper") {
+        plan := bf_plan(BF_MSGS[0])
+        if (plan != nil) { emit(["download", bf_slug(plan) + "-paper.md", bf_paper_md(plan)]) }
+    }
+    bf_show()
+}
+plugin_register("bridge", "🌉 Ω-Bifröst（Ω 思念橋）", "思考入力を議題にして、3 役のコンピュータが会議で決め、成果物を作る。議題は文字でなく数値で渡す", bf_view, bf_mount, bf_event, bf_stop)

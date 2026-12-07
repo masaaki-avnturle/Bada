@@ -3,7 +3,7 @@
 // Bada のコード (src/bada/*.bada) を Bada の処理系で動かし、1.3.0 の JavaScript 実装 (tools/reference/) の結果と比べる。
 const fs = require("fs"), path = require("path"), cp = require("child_process");
 const root = path.join(__dirname, ".."), rd = p => fs.readFileSync(path.join(root, p), "utf8");
-const B = require("../src/bada.js"), E = require("./reference/engine.js"), S = require("./reference/silent.js"), T = require("./reference/thermal.js"), TF = require("./reference/thermofield.js");
+const B = require("../src/bada.js"), E = require("./reference/engine.js"), S = require("./reference/silent.js"), T = require("./reference/thermal.js"), TF = require("./reference/thermofield.js"), BR = require("./reference/bridge.js");
 const { MODULES } = require("./build.js");
 let pass = 0, fail = 0; const ok = (c, n, x) => { c ? pass++ : fail++; console.log((c ? "✓ " : "✗ ") + n + (c || x === undefined ? "" : " → " + JSON.stringify(x))); };
 const neg = a => JSON.stringify(a).replace(/-/g, "0-");
@@ -200,4 +200,34 @@ ok(/^(HELLO|HELP|WATER|YES|NO|PLEASE|THANK YOU|STOP) $|^HE$/.test(q("MSG[0]")), 
 ev("link.mode", "", "wire"); const con = ev("link.connect", "", ""); const tx = ev("link.sendaddr", "", "");
 const sent = tx.find(c => c[0] === "channel" && c[2] === "send");
 ok(con.some(c => c[0] === "channel" && c[2] === "open") && sent && sent[3].length === 3 && sent[3][0] === 1 && sent[3].every(Number.isInteger), "思念リンク: 送る指示の中身は数の配列だけ (種類・番地・照合)", sent && sent[3]);
+// ---- Ω-Bifröst (Ω 思念橋): Mostik の会議を純 Bada に移植したものと、元のエンジンの照合 ----
+const BAGENDAS = ["スマホ向けの予約アプリを 3 か月で作りたい", "健康記録のアプリを Android と iOS で 8 週間で", "ゲームを作りたい",
+  "業務管理のPCアプリを10週間で", "チャットアプリ", "通販サイトを Web とスマホで ９週間で", "学習アプリを 60 日で",
+  "予約の受付を作りたい", "社内の日報を Windows と Ubuntu で 5 週間で", "何かの道具を作りたい"];
+let bSpec = 0, bText = 0, bSum = 0;
+for (const a of BAGENDAS) {
+  const lit = '"' + a + '"';
+  if (JSON.stringify(J("bf_agenda_spec(" + lit + ")")) === JSON.stringify(BR.spec(a))) bSpec++;
+  if (q("bf_agenda_text(bf_agenda_spec(" + lit + "))") === BR.text(BR.spec(a))) bText++;
+  if (JSON.stringify(J("bf_summary(bf_run(bf_agenda_text(bf_agenda_spec(" + lit + "))))")) === JSON.stringify(BR.summary(a))) bSum++;
+}
+ok(bSpec === BAGENDAS.length, "思念波: 議題の文 → 数値 [分野・対応環境・期限] が元の mostik.js と一致: " + bSpec + "/" + BAGENDAS.length);
+ok(bText === BAGENDAS.length, "思念波: 数値 → 正規の議題の文が元の mostik.js と一致 (どの端末でも同じ文): " + bText + "/" + BAGENDAS.length);
+ok(bSum === BAGENDAS.length, "会議: 3 役の発言 (提案→見積り→差し戻し→日程→合意→決定→製作→納品) と数値が元の会議エンジンと一致: " + bSum + "/" + BAGENDAS.length);
+// 数値だけでの往復 (思念リンクの種類 4): バイト列にして戻しても、同じ会議が組み立つ
+const bspec = J('bf_agenda_spec("予約アプリを 3 か月で")'), rt = J('lk_parse(lk_frame(4, bf_spec_bytes(bf_agenda_spec("予約アプリを 3 か月で"))))');
+ok(rt[0] === 4 && JSON.stringify(J("bf_spec_from_bytes(" + JSON.stringify(rt[1]) + ")")) === JSON.stringify(bspec), "思念リンクの枠 (種類 4) は 4 バイトの数値で、往復しても議題の数値が変わらない", rt[1]);
+ok(JSON.stringify(J('bf_summary(bf_run(bf_agenda_text(bf_spec_from_bytes([' + J('bf_spec_bytes(bf_agenda_spec("予約アプリを 3 か月で"))').join(",") + ']))))')) === JSON.stringify(BR.summary("予約アプリを 3 か月で")), "受け取った数値から組み立て直した議題でも、送り手と同じ会議になる");
+// アプリとしての動き: 議題を入れて会議を開き、成果物 (アプリ本体・ビルド手順・論文) を書き出す
+ev("bridge.in", "", "予約アプリを 3 か月で"); ev("bridge.run", "", "");
+ok(+q("bf_decided(BF_MSGS[0])") === 1 && +q("bf_delivered(BF_MSGS[0])") === 1, "画面から: 議題を入れて会議を開くと、決定して製作・納品まで進む");
+const dapp = ev("bridge.dlapp", "", ""), dkit = ev("bridge.dlkit", "", ""), dpap = ev("bridge.dlpaper", "", "");
+const dl = c => c.find(x => x[0] === "download");
+ok(dl(dapp) && /<!doctype html>/i.test(dl(dapp)[2]) && dl(dapp)[2].includes("予約と取り消し") && !/<\/script>/i.test(JSON.stringify(src)), "成果物: アプリ本体 (自己完結の HTML・決定した機能を含む) を書き出す");
+ok(dl(dkit) && dl(dkit)[2].includes("workflow_dispatch") && dl(dkit)[2].includes("electron-builder") && dl(dpap) && dl(dpap)[2].includes("## 要旨"), "成果物: ビルド手順 (GitHub Actions) と論文 (Markdown) を書き出す");
+// 橋としての受信: 相手から数値で届いた議題で、同じ会議がこの端末でも開く
+ev("core.plugin", "bridge", "0"); ev("core.plugin", "bridge", "1");
+q('bf_recv_spec(bf_agenda_spec("ゲームを 8 週間で"))');
+ok(q("BF_IN[0]").includes("ゲーム") && +q("bf_decided(BF_MSGS[0])") === 1, "思念リンクで数値の議題を受けると、こちらでも同じ議題から会議が開く");
+
 console.log(pass + " passed, " + fail + " failed"); process.exit(fail ? 1 : 0);
