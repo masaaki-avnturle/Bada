@@ -2,7 +2,13 @@
 /* 実際の公開 API (Open-Meteo / NOAA SWPC) に接続し、エンジンのパーサが応答を読めるか確認する。
    node helios_climate/tools/live-api-check.js   (Node 18+, ネットワーク必須) */
 const HC = require("../src/engine.js");
-const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); };
+const get1 = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error("HTTP " + r.status + " " + u); return r.json(); };
+// URL が配列のときは、アプリと同じく候補を順に試す
+const get = async (u) => {
+  let last;
+  for (const x of [].concat(u)) { try { const j = await get1(x); if (Array.isArray(u)) console.log("       using " + x); return j; } catch (e) { last = e; console.log("       " + e.message); } }
+  throw last;
+};
 const london = HC.cityById("london");
 const checks = [
   ["forecast (3 cities)", HC.url.forecast(HC.CITIES.slice(0, 3)), (j) => { const d = HC.normDaily(j[0]); return Array.isArray(j) && j.length === 3 && d.time.length === 16 && d.tmax[0] != null && d.gust.length === 16 ? d.time[0] + " tmax " + d.tmax[0] : null; }],

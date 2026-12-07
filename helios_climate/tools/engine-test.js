@@ -37,6 +37,9 @@ const kpB = HC.parseKp([{ time_tag: "2026-12-06T00:00:00", Kp: 3.0 }]);
 ok(kpB.length === 1 && kpB[0].kp === 3, "Kp object form");
 ok(HC.parsePlasma([["time_tag", "density", "speed", "temperature"], ["2026-12-06 00:00:00.000", "4.1", "512.3", "90000"], ["2026-12-06 00:01:00.000", null, null, null]]).length === 1, "plasma skips nulls");
 ok(HC.parseXray([{ time_tag: "2026-12-06T00:00:00Z", flux: 1e-6, energy: "0.1-0.8nm" }, { time_tag: "2026-12-06T00:00:00Z", flux: 1e-8, energy: "0.05-0.4nm" }]).length === 1, "xray long band only");
+const rt = HC.parsePlasma([{ time_tag: "2026-12-06T00:02:00", proton_speed: 500, proton_density: 3, active: true }, { time_tag: "2026-12-06T00:01:00", proton_speed: 480, proton_density: 4, active: true }, { time_tag: "2026-12-06T00:01:00", proton_speed: 1, proton_density: 1, active: false }]);
+ok(rt.length === 2 && rt[0].speed === 480 && rt[1].density === 3, "rtsw plasma form: active only, sorted ascending");
+ok(HC.parseMag([{ time_tag: "2026-12-06T00:01:00", bz_gsm: -4.2, bt: 6, active: true }])[0].bz === -4.2, "rtsw mag form");
 const fl = HC.parseFlares([{ begin_time: "2026-12-05T01:00:00Z", max_time: "2026-12-05T01:10:00Z", end_time: "2026-12-05T01:30:00Z", max_class: "M2.1", max_xrlong: 2.1e-5 }]);
 ok(fl.length === 1 && fl[0].cls === "M2.1" && fl[0].flux === 2.1e-5, "flares");
 const loc = HC.parseLocation("S12W45");
@@ -190,7 +193,7 @@ ok(isFinite(HC.sampleGrid(U, V, 89, 179.9).u), "edge sample finite");
 ok(HC.CITIES.length >= 80 && new Set(HC.CITIES.map((c) => c.id)).size === HC.CITIES.length, "unique city ids");
 ok(HC.UK_IDS.every((id) => HC.cityById(id).country === "イギリス"), "UK cities");
 ok(HC.CITIES.every((c) => Math.abs(c.lat) <= 90 && Math.abs(c.lon) <= 180), "city coordinates in range");
-const hosts = new Set(Object.values(HC.url).map((u) => new URL(typeof u !== "function" ? u : u === HC.url.archive ? u({ lat: 1, lon: 2 }, "2020-01-01", "2020-01-02") : u === HC.url.geocode ? u("York") : u([{ lat: 1, lon: 2 }])).host));
+const hosts = new Set(Object.values(HC.url).flat().map((u) => new URL(typeof u !== "function" ? u : u === HC.url.archive ? u({ lat: 1, lon: 2 }, "2020-01-01", "2020-01-02") : u === HC.url.geocode ? u("York") : u([{ lat: 1, lon: 2 }])).host));
 ok([...hosts].every((h) => /(^|\.)open-meteo\.com$|^services\.swpc\.noaa\.gov$/.test(h)), "only Open-Meteo / NOAA SWPC hosts");
 ok(HC.url.forecast(HC.CITIES.slice(0, 45)).length < 2000, "forecast URL length");
 

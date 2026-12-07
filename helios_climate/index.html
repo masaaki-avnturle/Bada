@@ -352,12 +352,15 @@ t_r = exp(−1/(1+E_r)),  E_r = C + 10·M + 100·X,  q_r = 2·min(黒点数,12)+
     })).filter((o) => isFinite(o.t) && o.kp != null);
   };
   HC.parsePlasma = function (j) {
-    return HC.tableToObjects(j).map((o) => ({ t: tms(o.time_tag), density: num(o.density), speed: num(o.speed) }))
-      .filter((o) => isFinite(o.t) && o.speed != null);
+    // products/solar-wind (density, speed) と json/rtsw (proton_density, proton_speed) の両形式
+    return HC.tableToObjects(j).filter((o) => o && o.active !== false)
+      .map((o) => ({ t: tms(o.time_tag), density: num(o.density != null ? o.density : o.proton_density), speed: num(o.speed != null ? o.speed : o.proton_speed) }))
+      .filter((o) => isFinite(o.t) && o.speed != null && o.speed > 0).sort((a, b) => a.t - b.t);
   };
   HC.parseMag = function (j) {
-    return HC.tableToObjects(j).map((o) => ({ t: tms(o.time_tag), bz: num(o.bz_gsm), bt: num(o.bt) }))
-      .filter((o) => isFinite(o.t) && o.bz != null);
+    return HC.tableToObjects(j).filter((o) => o && o.active !== false)
+      .map((o) => ({ t: tms(o.time_tag), bz: num(o.bz_gsm), bt: num(o.bt) }))
+      .filter((o) => isFinite(o.t) && o.bz != null).sort((a, b) => a.t - b.t);
   };
   HC.parseXray = function (j) {         // GOES 長波長 (0.1–0.8 nm) のみ
     return (Array.isArray(j) ? j : []).filter((o) => o && o.energy === "0.1-0.8nm")
@@ -909,8 +912,13 @@ t_r = exp(−1/(1+E_r)),  E_r = C + 10·M + 100·X,  q_r = 2·min(黒点数,12)+
     xray: "https://services.swpc.noaa.gov/json/goes/primary/xrays-3-day.json",
     flares: "https://services.swpc.noaa.gov/json/goes/primary/xray-flares-7-day.json",
     kp: "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json",
-    plasma: "https://services.swpc.noaa.gov/products/solar-wind/plasma-1-day.json",
-    mag: "https://services.swpc.noaa.gov/products/solar-wind/mag-1-day.json",
+    // 太陽風は提供ファイルが入れ替わることがあるため、候補を順に試す
+    plasma: ["https://services.swpc.noaa.gov/products/solar-wind/plasma-1-day.json",
+      "https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json",
+      "https://services.swpc.noaa.gov/products/solar-wind/plasma-7-day.json"],
+    mag: ["https://services.swpc.noaa.gov/products/solar-wind/mag-1-day.json",
+      "https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json",
+      "https://services.swpc.noaa.gov/products/solar-wind/mag-7-day.json"],
     cycle: "https://services.swpc.noaa.gov/json/solar-cycle/observed-solar-cycle-indices.json"
   };
 
@@ -1015,11 +1023,23 @@ t_r = exp(−1/(1+E_r)),  E_r = C + 10·M + 100·X,  q_r = 2·min(黒点数,12)+
     });
     S.grid = res.d; S.stamps.grid = res; return res;
   }
+  /* 直近 24 時間を約 300 点に間引く */
+  function thin(a) {
+    if (!a.length) return a;
+    const t1 = a[a.length - 1].t, b = a.filter((o) => o.t >= t1 - HC.DAY), st = Math.max(1, Math.ceil(b.length / 300));
+    return b.filter((_, i) => i % st === 0 || i === b.length - 1);
+  }
   async function loadSolar() {
     const U = HC.url, so = S.solar, errs = [];
     const one = async (key, ttl, url, parse) => {
       try {
-        const r = await cached("sw:" + key, ttl, async () => parse(await getJSON(url)));
+        const r = await cached("sw:" + key, ttl, async () => {
+          let last;
+          for (const u of [].concat(url)) {
+            try { const d = parse(await getJSON(u)); if (d.length || !Array.isArray(url)) return d; last = new Error("empty"); } catch (e) { last = e; }
+          }
+          throw last;
+        });
         so[key] = r.d; S.stamps["sw:" + key] = r;
         if (r.stale) errs.push(key);
       } catch (e) { errs.push(key); if (!so[key]) so[key] = []; }
@@ -1029,8 +1049,8 @@ t_r = exp(−1/(1+E_r)),  E_r = C + 10·M + 100·X,  q_r = 2·min(黒点数,12)+
       one("xray", 20, U.xray, (j) => { const a = HC.parseXray(j); return a.filter((_, i) => i % 5 === 0 || i === a.length - 1); }),
       one("flares", 20, U.flares, HC.parseFlares),
       one("kp", 30, U.kp, HC.parseKp),
-      one("plasma", 20, U.plasma, (j) => { const a = HC.parsePlasma(j); return a.filter((_, i) => i % 5 === 0); }),
-      one("mag", 20, U.mag, (j) => { const a = HC.parseMag(j); return a.filter((_, i) => i % 5 === 0); }),
+      one("plasma", 20, U.plasma, (j) => thin(HC.parsePlasma(j))),
+      one("mag", 20, U.mag, (j) => thin(HC.parseMag(j))),
       one("cycle", 1440, U.cycle, (j) => HC.parseSolarCycle(j).slice(-12 * 80))
     ]);
     S.errors.solar = errs;

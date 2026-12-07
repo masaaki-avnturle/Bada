@@ -124,12 +124,15 @@
     })).filter((o) => isFinite(o.t) && o.kp != null);
   };
   HC.parsePlasma = function (j) {
-    return HC.tableToObjects(j).map((o) => ({ t: tms(o.time_tag), density: num(o.density), speed: num(o.speed) }))
-      .filter((o) => isFinite(o.t) && o.speed != null);
+    // products/solar-wind (density, speed) と json/rtsw (proton_density, proton_speed) の両形式
+    return HC.tableToObjects(j).filter((o) => o && o.active !== false)
+      .map((o) => ({ t: tms(o.time_tag), density: num(o.density != null ? o.density : o.proton_density), speed: num(o.speed != null ? o.speed : o.proton_speed) }))
+      .filter((o) => isFinite(o.t) && o.speed != null && o.speed > 0).sort((a, b) => a.t - b.t);
   };
   HC.parseMag = function (j) {
-    return HC.tableToObjects(j).map((o) => ({ t: tms(o.time_tag), bz: num(o.bz_gsm), bt: num(o.bt) }))
-      .filter((o) => isFinite(o.t) && o.bz != null);
+    return HC.tableToObjects(j).filter((o) => o && o.active !== false)
+      .map((o) => ({ t: tms(o.time_tag), bz: num(o.bz_gsm), bt: num(o.bt) }))
+      .filter((o) => isFinite(o.t) && o.bz != null).sort((a, b) => a.t - b.t);
   };
   HC.parseXray = function (j) {         // GOES 長波長 (0.1–0.8 nm) のみ
     return (Array.isArray(j) ? j : []).filter((o) => o && o.energy === "0.1-0.8nm")
@@ -681,8 +684,13 @@
     xray: "https://services.swpc.noaa.gov/json/goes/primary/xrays-3-day.json",
     flares: "https://services.swpc.noaa.gov/json/goes/primary/xray-flares-7-day.json",
     kp: "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json",
-    plasma: "https://services.swpc.noaa.gov/products/solar-wind/plasma-1-day.json",
-    mag: "https://services.swpc.noaa.gov/products/solar-wind/mag-1-day.json",
+    // 太陽風は提供ファイルが入れ替わることがあるため、候補を順に試す
+    plasma: ["https://services.swpc.noaa.gov/products/solar-wind/plasma-1-day.json",
+      "https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json",
+      "https://services.swpc.noaa.gov/products/solar-wind/plasma-7-day.json"],
+    mag: ["https://services.swpc.noaa.gov/products/solar-wind/mag-1-day.json",
+      "https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json",
+      "https://services.swpc.noaa.gov/products/solar-wind/mag-7-day.json"],
     cycle: "https://services.swpc.noaa.gov/json/solar-cycle/observed-solar-cycle-indices.json"
   };
 

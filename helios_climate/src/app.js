@@ -93,11 +93,23 @@
     });
     S.grid = res.d; S.stamps.grid = res; return res;
   }
+  /* 直近 24 時間を約 300 点に間引く */
+  function thin(a) {
+    if (!a.length) return a;
+    const t1 = a[a.length - 1].t, b = a.filter((o) => o.t >= t1 - HC.DAY), st = Math.max(1, Math.ceil(b.length / 300));
+    return b.filter((_, i) => i % st === 0 || i === b.length - 1);
+  }
   async function loadSolar() {
     const U = HC.url, so = S.solar, errs = [];
     const one = async (key, ttl, url, parse) => {
       try {
-        const r = await cached("sw:" + key, ttl, async () => parse(await getJSON(url)));
+        const r = await cached("sw:" + key, ttl, async () => {
+          let last;
+          for (const u of [].concat(url)) {
+            try { const d = parse(await getJSON(u)); if (d.length || !Array.isArray(url)) return d; last = new Error("empty"); } catch (e) { last = e; }
+          }
+          throw last;
+        });
         so[key] = r.d; S.stamps["sw:" + key] = r;
         if (r.stale) errs.push(key);
       } catch (e) { errs.push(key); if (!so[key]) so[key] = []; }
@@ -107,8 +119,8 @@
       one("xray", 20, U.xray, (j) => { const a = HC.parseXray(j); return a.filter((_, i) => i % 5 === 0 || i === a.length - 1); }),
       one("flares", 20, U.flares, HC.parseFlares),
       one("kp", 30, U.kp, HC.parseKp),
-      one("plasma", 20, U.plasma, (j) => { const a = HC.parsePlasma(j); return a.filter((_, i) => i % 5 === 0); }),
-      one("mag", 20, U.mag, (j) => { const a = HC.parseMag(j); return a.filter((_, i) => i % 5 === 0); }),
+      one("plasma", 20, U.plasma, (j) => thin(HC.parsePlasma(j))),
+      one("mag", 20, U.mag, (j) => thin(HC.parseMag(j))),
       one("cycle", 1440, U.cycle, (j) => HC.parseSolarCycle(j).slice(-12 * 80))
     ]);
     S.errors.solar = errs;
