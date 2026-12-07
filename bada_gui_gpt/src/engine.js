@@ -1566,7 +1566,8 @@ function routeScores(text) {
 function ask(text, ctx) {
   ctx = ctx || {};
   if (!ctx.net) ctx.net = new Net(PEERS);
-  var toks = gptTokenize(text), sc = routeScores(text), best = sc[0].score > 0 ? sc[0].sys : SYS_BY_ID.kernel;
+  var toks = gptTokenize(text), sc = routeScores(text), hit = sc[0].score > 0, best = hit ? sc[0].sys : (SYS_BY_ID.xp || SYS_BY_ID.kernel);   /* 当たりなし → Bada XP の鍵なしエンジン */
+  ctx.fallback = !hit;
   var veh = metaphorInterpret(text).filter(function (m) { return m.sys === best.id; });
   var trace = [["トークン化", toks.length + " トークン"], ["意図解析", best.name + " (スコア " + sc[0].score + ")" + (veh.length ? " — 隠喩「" + veh[0].vehicle + "」経由" : "")],
                ["計画", best.dir + " の実行系を呼び出す"]];
@@ -1603,7 +1604,7 @@ function metaphorCompose(a, b) {
            from: A.metaphor.vehicle[0], to: C.metaphor.vehicle[0] };
 }
 B.metaphor = { interpret: metaphorInterpret, compose: metaphorCompose,
-  self: { vehicle: "虹の橋", tenor: "Bada GUI GPT (全システムの結合)", ground: "離れた世界 (チャット・ファイル・20 システム・声・思考) を一本の橋で結ぶ" } };
+  self: { vehicle: "虹の橋", tenor: "Bada GUI GPT (全システムの結合)", ground: "離れた世界 (チャット・ファイル・20 システムと Bada XP・声・思考) を一本の橋で結ぶ" } };
 
 /* ====================================================================
  * 6. 音声認識 — 合い言葉の照合 (認識そのものはブラウザーの Web Speech API)

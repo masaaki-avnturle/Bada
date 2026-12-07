@@ -2,7 +2,7 @@
 <!--
   Bada GUI GPT — codename "Bifröst" (ビフレスト / 虹の橋)
   ウルトラネットワークの zone:// プロトコルで、Bada chat・Bada FileMaker・
-  BadaMostik (20 種類の BadaGPT 関係システム)・音声認識・Ω-Telepathy (熱流体
+  BadaMostik (20 種類の BadaGPT 関係システム + Bada XP)・音声認識・Ω-Telepathy (熱流体
   シミュレーションによる思考入力)・位相量子回路・隠喩関係を一本に結合した単一 HTML。
   依存ゼロ・オフライン動作。このファイルは src/ から tools/build.js が生成します。
 -->
@@ -138,7 +138,7 @@ svg text{fill:var(--text);font:11px var(--mono)}
   <nav role="tablist" aria-label="機能" id="nav">
     <button role="tab" data-v="chat">💬 Bada chat</button>
     <button role="tab" data-v="fm">📁 FileMaker</button>
-    <button role="tab" data-v="mostik">🧩 BadaMostik 20</button>
+    <button role="tab" data-v="mostik">🧩 BadaMostik 20+XP</button>
     <button role="tab" data-v="omega">🧠 Ω-Telepathy</button>
     <button role="tab" data-v="topo">🪢 位相量子回路</button>
     <button role="tab" data-v="metaphor">🪞 隠喩</button>
@@ -193,7 +193,7 @@ svg text{fill:var(--text);font:11px var(--mono)}
 
     <!-- ───────── BadaMostik ───────── -->
     <section class="view" id="v-mostik" role="tabpanel">
-      <h2>🧩 BadaMostik — 20 種類の BadaGPT 関係システム</h2>
+      <h2>🧩 BadaMostik — 20 種類の BadaGPT 関係システム + Bada XP</h2>
       <p class="lead">これまでに作った Bada アプリの中核を、ひとつのハブに接続しました。chat で話しかけると、BadaGPT パイプライン (トークン化 → 意図解析 → 計画 → 生成 → 検証 → 応答) が最も合うシステムを選び、結果を GUI 部品として返します。</p>
       <div class="cards" id="cards"></div>
     </section>

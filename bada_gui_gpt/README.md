@@ -1,6 +1,6 @@
 # 🌈 Bada GUI GPT — コードネーム「Bifröst」(ビフレスト / 虹の橋)
 
-**ウルトラネットワークの zone:// プロトコルの上に、Bada chat・Bada FileMaker・BadaMostik(20 種類の BadaGPT 関係システム)・音声認識・Ω-Telepathy・位相量子回路・隠喩関係を一本に結合し、これまでの Bada アプリ 42 本すべてを開けるシェルにした GUI アプリ。**
+**ウルトラネットワークの zone:// プロトコルの上に、Bada chat・Bada FileMaker・BadaMostik(20 種類の BadaGPT 関係システム + Bada XP)・音声認識・Ω-Telepathy・位相量子回路・隠喩関係を一本に結合し、これまでの Bada アプリ 42 本すべてを開けるシェルにした GUI アプリ。**
 
 これまでの Bada アプリは北欧神話の名(Laevateinn、Mimir)を持っています。離れた世界を一本で結ぶ今回のアプリには、神々の国へ架かる虹の橋 **Bifröst** の名を付けました。橋を渡った先、すべての館が並ぶ神々の国の名を取って、全アプリを結合した OS は **Asgard**(アースガルズ)、OS と橋をつなぐローカルブリッジは世界樹 **Yggdrasil** です。
 
@@ -37,7 +37,7 @@
 
 入力は 3 通り: キーボード、🎙 **音声**(Web Speech API + 合い言葉のレーベンシュタイン照合:「ひらけバダ」「ファイルメーカー」「送信」など)、🧠 **Ω-Telepathy**。
 
-## 🧩 BadaMostik — 20 システム
+## 🧩 BadaMostik — 20 システム + Bada XP
 
 | # | システム | 由来 | 喩え | 実際に行うこと |
 |:--|:--|:--|:--|:--|
@@ -61,8 +61,21 @@
 | 18 | 🪢 位相量子回路 | `bada_gui_gpt` | 三つ編み | 結び目・組みひも語 → Jones 多項式と Yang–Baxter 回路 |
 | 19 | 📁 Bada FileMaker | `bada_gui_gpt` | 通訳 | chat の中でパスや小さなデータを変換 |
 | 20 | 🏛 Asgard ランチャー | `badaos-iso` | 門 | 「Mimir を開いて」でアプリの扉を出す |
+| +1 | 🪟 **Bada XP** | `bada_ruby/mobile` | そろばん | 計算機・要約・キーワード・文字数・不変量 Ξ・未知事前エンジン(鍵なしの中核)。**どのシステムにも当たらない問いの受け皿** |
 
 1〜16 は既存アプリの中核の計算だけを持ちます(フル機能は 🏛 Asgard OS から各アプリを開いてください)。17〜20 はこのアプリで加わったシステムです。20 システムすべてに喩え(隠喩)があり、喩えの言葉でも届きます。
+
+### 🪟 Bada XP との結合
+
+[Bada XP](../bada_ruby/mobile/)(Bada の ChatGPT 分派)を 2 通りに結合しています。
+
+- **中核をハブに移植** — `src/xp.js`。本家 `bada_ruby/mobile/www/index.html` と数値が一致することをテストで照合しています(Ξ・計算機・要約・キーワード・基底核選択・命題)。
+  - `12 の階乗を計算して` / `Γ(7)/5!` / `beta(2,3)` — 再帰下降の計算機(`eval` は使いません)
+  - `要約 <文章>` / `キーワード <文章>` / `文字数 <文章>` / `エントロピー <文章>`
+  - 20 システムのどの言葉にも当たらない問いは、Bada XP の未知事前エンジンが受けます(以前はカーネルのヘルプでした)
+- **本体はそのまま Asgard に** — 「Bada XP を開いて」または 🏛 Asgard OS の「AI アシスタント」から。バージョン切替・アプリ生成・添付・**本物の LLM 接続**は本体側の機能です。
+
+API キーは Bada XP 本体の localStorage にあり、Bifröst は読みも送りもしません。ハブ側の答えは文の統計量(H・M・N・Ξ)と決定的な規則によるもので、内容を理解した会話ではありません。
 
 ## 📁 FileMaker — 対応形式(32 形式)
 
@@ -146,7 +159,7 @@ zone:// の鍵導出(結び目図 → Kauffman ブラケット → ハッシュ)
 ```sh
 node bada_gui_gpt/tools/build.js          # src/ + apps.json → index.html
 node bada_gui_gpt/tools/build.js --check  # index.html が src/ と一致するか
-node bada_gui_gpt/tools/engine-test.js    # エンジンのテスト (126 件)
+node bada_gui_gpt/tools/engine-test.js    # エンジンのテスト (149 件)
 python3 badaos-iso/config/bifrost-bridge.py --self-test
 python3 bada_gui_gpt/tools/bundle_apps.py <出力先>   # 42 本を 1 か所に集める
 ```
@@ -154,6 +167,7 @@ python3 bada_gui_gpt/tools/bundle_apps.py <出力先>   # 42 本を 1 か所に�
 | ファイル | 内容 |
 |:--|:--|
 | `src/engine.js` | zone:// / chat / FileMaker / BadaMostik / 隠喩 / 音声 / かな予測 |
+| `src/xp.js` | Bada XP の鍵なし中核(計算機・要約・Ξ・未知事前エンジン) |
 | `src/omega.js` | 数学核(Γ・ζ・Jones)/ Ω-Telepathy / 位相量子回路 |
 | `src/ui.js` `src/shell.html` | 画面 |
 | `apps.json` | Asgard に並べる Bada アプリの一覧(ISO と各ラッパーの同梱もこれに従う) |

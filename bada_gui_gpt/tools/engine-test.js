@@ -6,7 +6,7 @@
  * index.html のインライン <script> を抜き出し、DOM 無しの vm で実行して検証します:
  *   1. zone://      鍵・封緘・DHT・改ざん拒否 (409)・chat の往復とレプリカ受理
  *   2. FileMaker    木構造 / 表 / ショートカット / パス / アーカイブ / inflate / 文字コード
- *   3. BadaMostik   20 システムのルーティングと各実行系 (量子・A*・証明器 など)
+ *   3. BadaMostik   20 システム + Bada XP のルーティングと各実行系 (量子・A*・証明器 など)
  *   4. 隠喩 / 音声の合い言葉 / かな予測
  *   5. 数学核       Γ・ζ・Mellin 推定・Jones 多項式 (既知の結び目)
  *   6. Ω-Telepathy  熱流体シミュレーションでの復号と位相検証
@@ -109,11 +109,11 @@ section("2. Bada FileMaker");
   ok(fm.formats.length >= 30, "形式数 " + fm.formats.length);
 }
 
-section("3. BadaMostik — 20 システム");
+section("3. BadaMostik — 20 システム + Bada XP");
 {
   const net = new B.zone.Net(B.mostik.peers), ctx = { net, rng: B.makeRng(1) };
-  ok(B.mostik.systems.length === 20, "システムは 20 種類");
-  ok(B.mostik.systems.every((s) => s.metaphor.vehicle.length && s.metaphor.tenor && s.metaphor.ground), "20 システムすべてに隠喩がある");
+  ok(B.mostik.systems.length === 21 && B.mostik.systems[20].id === "xp", "システムは 20 種類 + Bada XP");
+  ok(B.mostik.systems.every((s) => s.metaphor.vehicle.length && s.metaphor.tenor && s.metaphor.ground), "全システムに隠喩がある");
   for (const s of B.mostik.systems) {
     const o = B.mostik.ask(s.example, ctx);
     ok(o.sys === s.id && o.text.length > 0 && o.trace.length === 6, "ルーティング: " + s.id + " ← 「" + s.example + "」 (→ " + o.sys + ")");
@@ -220,6 +220,48 @@ section("8. Asgard — アプリ一覧");
   const root = path.join(__dirname, "..", "..");
   ok(B.apps.every((a) => fs.existsSync(path.join(root, a.path))), "全アプリの入口 HTML がリポジトリに存在");
   ok(B.apps.every((a) => !a.path.includes("..") && !a.path.startsWith("/") && a.name && a.group && a.icon), "パスは相対・項目が揃っている");
+}
+
+section("9. Bada XP — 鍵なし中核の結合");
+{
+  const X = B.xp, ctx = { net: new B.zone.Net(B.mostik.peers), rng: B.makeRng(1) };
+  ok(X.mathEval("2+3*4") === 14 && X.mathEval("(3^4-1)/5") === 16 && Math.abs(X.mathEval("Γ(7)") - 720) < 1e-9 && Math.abs(X.mathEval("5!") - 120) < 1e-9, "計算機 (優先順位・べき・Γ・階乗)");
+  ok(Math.abs(X.mathEval("beta(2,3)") - 1 / 12) < 1e-12 && X.mathEval("log2(8)") === 3 && Math.abs(X.mathEval("√(2)") - Math.SQRT2) < 1e-15, "計算機 (β・log2・√)");
+  let threw = 0;
+  for (const bad of ["2+", "foo(1)", "constructor(1)", "alert(1)", "1 2"]) { try { X.mathEval(bad); } catch (e) { threw++; } }
+  ok(threw === 5, "計算機は未知の名前・壊れた式を拒否する (eval ではない)");
+  const fact = B.mostik.ask("12 の階乗を計算して", ctx);
+  ok(fact.sys === "xp" && fact.xp.mode === "calc" && /479001600$/.test(fact.text), "chat から計算: 12! = 479001600");
+  ok(Math.abs(X.shannon(X.tokenize("a b a b")) - 1) < 1e-12 && X.shannon([]) === 0, "シャノン H (a b a b → 1 bit)");
+  const pl = X.place("海は量子の波である");
+  ok(Math.abs(pl.xi - pl.beta / Math.log(pl.N + 1)) < 1e-12 && pl.N === 9, "不変量 Ξ = β(H+1, M+1) / log(N+1)");
+  const long = "ガンマ関数は階乗を拡張する。ガンマ関数の部分積分はベータ関数を生む。今日は晴れ。ベータ関数はガンマ関数の比である。猫が寝ている。";
+  const sum = B.mostik.ask("要約 " + long, ctx);
+  ok(sum.sys === "xp" && sum.xp.mode === "summary" && sum.xp.summary.split("。").filter(Boolean).length === 3 && !/猫/.test(sum.xp.summary), "要約は頻度の高い 3 文を元の順で残す");
+  const kw = B.mostik.ask("キーワード gamma beta gamma zeta gamma beta", ctx);
+  ok(kw.xp.keywords[0][0] === "gamma" && kw.xp.keywords[0][1] === 3 && kw.gui.type === "bars", "キーワード抽出");
+  ok(B.mostik.ask("文字数 こんにちは世界", ctx).xp.counts.chars === 7, "文字数");
+  ok(B.mostik.ask("エントロピー こんにちは世界", ctx).xp.mode === "entropy", "エントロピー / Ξ の実計算");
+  const p41 = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => X.proveAbout("q" + i));
+  ok(p41.every((p) => ["proved", "disproved", "open"].includes(p.verdict)) && p41.some((p) => /41/.test(p.claim) ? /n=41/.test(p.detail) && p.verdict === "disproved" : true), "未知事前エンジン: 判定は proved / disproved / open のみ");
+  ok(X.answer("同じ問い").text === X.answer("同じ問い").text, "未知事前エンジンは決定的");
+  const fb = B.mostik.ask("今日はいい天気ですね", ctx);
+  ok(fb.sys === "xp" && /鍵なしエンジンが受けました/.test(fb.text), "どのシステムにも当たらない問いは Bada XP が受ける");
+  ok(B.mostik.ask("ヘルプ", ctx).sys === "kernel", "「ヘルプ」は従来どおりカーネル");
+  ok(B.mostik.ask("Bada XP を開いて", ctx).sys === "asgard" && B.mostik.ask("Bada XP を開いて", ctx).gui.ids[0] === "bada_xp", "「Bada XP を開いて」は本体の扉を出す");
+  ok(B.mostik.ask("@xp 使い方", ctx).gui.ids[0] === "bada_xp", "ヘルプから Bada XP 本体へ");
+  ok(B.metaphor.interpret("そろばんをはじいて")[0].sys === "xp" && B.mostik.ask("そろばんをはじいて", ctx).sys === "xp", "隠喩「そろばん」→ Bada XP");
+  ok(!/bada_xp_key|api\.anthropic|api\.openai/.test(m[1]), "API キーにも LLM の接続先にも触れない");
+
+  /* 本家 bada_ruby/mobile/www/index.html の関数と数値が一致するか (移植の忠実さ) */
+  const orig = fs.readFileSync(path.join(__dirname, "..", "..", "bada_ruby", "mobile", "www", "index.html"), "utf8");
+  const a = orig.indexOf("const LANCZOS_G"), b = orig.indexOf("// ===== version ladder");
+  const O = vm.runInNewContext("(function(){ var attachments=[];" + orig.slice(a, b) + "; return { xi, mathEval, summarize, keywords, proveAbout, basalSelect, localEquation, qnpuVerilog }; })()");
+  const samples = ["海は量子の波である", "Hello world hello", "ガンマ関数における大域的部分積分多様体", "a", "証明して: 素数は無限にある"];
+  ok(samples.every((t) => Math.abs(O.xi(t) - X.xi(t)) < 1e-12), "本家と一致: Ξ");
+  ok(["2+3*4", "Γ(7)/5!", "sqrt(2)^2", "beta(2,3)", "-2^2", "hypot(3,4)%3"].every((e) => Math.abs(O.mathEval(e) - X.mathEval(e)) < 1e-12), "本家と一致: 計算機");
+  ok(O.summarize(long, 3) === X.summarize(long, 3) && JSON.stringify(O.keywords(long)) === JSON.stringify(X.keywords(long)), "本家と一致: 要約・キーワード");
+  ok(samples.every((t) => O.basalSelect(t) === X.basalSelect(t) && O.proveAbout(t).claim === X.proveAbout(t).claim && O.proveAbout(t).verdict === X.proveAbout(t).verdict && O.localEquation(t) === X.equation(t)), "本家と一致: 基底核選択・命題・方程式");
 }
 
 console.log("\n" + (fail ? "FAILED" : "ALL PASS") + " — " + pass + " passed, " + fail + " failed");
