@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.util.Log;
 import android.view.Gravity;
 import android.webkit.CookieManager;
 import android.webkit.ValueCallback;
@@ -38,6 +39,7 @@ import java.net.URLDecoder;
  * through the system file picker (upload) and go out to Download/BadaFiles.
  */
 public class MainActivity extends Activity {
+    private static final String TAG = "BadaFiles";
     private static final int PICK = 1;
     private WebView web;
     private TextView splash;
@@ -53,7 +55,8 @@ public class MainActivity extends Activity {
         splash.setText("Bada Files を起動しています…");
         setContentView(splash);
 
-        new Thread(() -> {
+        // a roomy stack: the Bada compiler is recursive
+        new Thread(null, () -> {
             try {
                 if (!Python.isStarted()) {
                     Python.start(new AndroidPlatform(getApplicationContext()));
@@ -65,13 +68,15 @@ public class MainActivity extends Activity {
                         .callAttr("start", root.getAbsolutePath(),
                                 lib.getAbsolutePath())
                         .toInt();
+                Log.i(TAG, "server started on port " + port);
                 runOnUiThread(() -> show(port));
             } catch (Throwable t) {
+                Log.e(TAG, "start failed", t);
                 final String msg = String.valueOf(t);
                 runOnUiThread(() -> splash.setText(
                         "Bada Files を起動できませんでした。\n\n" + msg));
             }
-        }).start();
+        }, "badafiles-start", 8L * 1024 * 1024).start();
     }
 
     private void show(int port) {

@@ -18,7 +18,8 @@ while [ $i -lt 90 ]; do
 done
 if [ $ok -ne 1 ]; then
   echo "the server inside the app did not answer"
-  adb logcat -d | grep -iE "python|bada|AndroidRuntime|chaquo" | tail -120
+  [ -n "$SHOT" ] && adb exec-out screencap -p > "$SHOT"
+  adb logcat -d -s "BadaFiles:*" "python.stdout:*" "python.stderr:*" "AndroidRuntime:E" "libc:F" "DEBUG:F" | tail -150
   exit 1
 fi
 set -e

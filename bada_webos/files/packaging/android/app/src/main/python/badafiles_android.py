@@ -16,6 +16,7 @@ def start(root, libdir, port=8765):
     global _srv
     if _srv is not None:
         return _srv.server_address[1]
+    print("badafiles: start", root)
     import badalib_data
     os.makedirs(libdir, exist_ok=True)
     for name, text in badalib_data.FILES.items():
@@ -34,8 +35,10 @@ def start(root, libdir, port=8765):
             last = e
     else:
         raise last
+    print("badafiles: listening on", srv.server_address[1])
     srv.store.ensure_cloud()
     seed_demo(srv.store)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     _srv = srv
+    print("badafiles: ready")
     return srv.server_address[1]

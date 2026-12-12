@@ -471,6 +471,14 @@ class TestCloudOnStrictHost(TestCloudFilesystems):
         self.assertNotIn("report:final?.txt", on_disk)
         self.assertIn(host_name("report:final?.txt"), on_disk)
         self.assertIn("report:final?.txt", self.names(self.vol["ext4"]))
+        # case-only twins stay apart even where the host folds case
+        self.assertEqual(len({n.lower() for n in on_disk}), len(on_disk))
+        both = [n for n in self.names(self.vol["ext4"])
+                if n.lower() == "makefile"]
+        self.assertEqual(both, ["Makefile", "makefile"])
+        for n, part in (("makefile", b"differs"), ("Makefile", b"cc main.c")):
+            with open(self.store.abs(self.vol["ext4"] + "/" + n), "rb") as f:
+                self.assertIn(part, f.read())
         self.store.trash([self.vol["ext4"] + "/report:final?.txt"])
         self.assertNotIn("report:final?.txt", self.names(self.vol["ext4"]))
         back = self.store.restore(["report:final?.txt"])

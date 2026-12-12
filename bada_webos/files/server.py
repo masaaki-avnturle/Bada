@@ -309,10 +309,19 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(500, e.strerror or str(e))
 
 
+class _Server(ThreadingHTTPServer):
+    def server_bind(self):
+        # HTTPServer looks the host name up here (getfqdn), which can stall
+        # where there is no resolver; the name is not used by this app
+        import socketserver
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def make_server(root: str, host: str = "127.0.0.1", port: int = 8765,
                 pin: str = "", max_upload: int = 2 << 30,
                 quiet: bool = False) -> ThreadingHTTPServer:
-    srv = ThreadingHTTPServer((host, port), Handler)
+    srv = _Server((host, port), Handler)
     srv.daemon_threads = True
     srv.store = FileStore(root)
     srv.pin_hash = hashlib.sha256(pin.encode()).hexdigest() if pin else ""

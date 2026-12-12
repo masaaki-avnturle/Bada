@@ -53,6 +53,14 @@ def host_name(name: str) -> str:
     return out
 
 
+def host_twin_name(name: str) -> str:
+    """Where a case-only twin goes on a host that folds case: every ASCII
+    letter moves to its private-use code point, which the host never folds."""
+    out = host_name(name)
+    return "".join(chr(0xF000 + ord(c)) if c.isascii() and c.isalpha() else c
+                   for c in out)
+
+
 def logical_name(name: str) -> str:
     """Inverse of ``host_name``."""
     return "".join(chr(ord(c) - 0xF000) if 0xF001 <= ord(c) <= 0xF07F else c
@@ -90,6 +98,7 @@ class FileStore:
         self.host_os = bridge.host_os()
         self._lock = threading.RLock()
         self._idcache: dict = {}
+        self._cs: dict = {}
         self._cat = None
 
     # -- paths ---------------------------------------------------------------
@@ -104,12 +113,48 @@ class FileStore:
         v = self.norm(vpath)
         if not internal and v.split("/")[0] in INTERNAL:
             raise StoreError("that location is reserved")
-        p = os.path.join(self.root, *[self._h(x) for x in v.split("/")]) \
-            if v else self.root
+        p = self.root
+        if v and self.STRICT_HOST:
+            parts = v.split("/")
+            cloud = len(parts) > 2 and parts[0] == CLOUD
+            cs = cloud and self._case_sensitive(parts[1])
+            for i, seg in enumerate(parts):
+                p = os.path.join(p, self._host_seg(p, seg, cs)
+                                 if cloud and i >= 2 else host_name(seg))
+        elif v:
+            p = os.path.join(self.root, *v.split("/"))
         real = os.path.realpath(p)
         if real != self.root and not real.startswith(self.root + os.sep):
             raise StoreError("path leaves the drive")
         return p
+
+    def _case_sensitive(self, volume: str) -> bool:
+        """Does this cloud volume's format tell Makefile from makefile?"""
+        if volume not in self._cs:
+            fs = self.fs_of(f"{CLOUD}/{volume}/x")
+            self._cs[volume] = bool(
+                fs and bridge.fs_profile(fs)["case_sensitive"])
+        return self._cs[volume]
+
+    @staticmethod
+    def _host_seg(parent: str, seg: str, cs: bool) -> str:
+        """The host name of one path segment inside a cloud volume on a
+        strict host: the entry that holds exactly this name if there is one.
+        A new name that differs from a neighbour only by case is kept apart
+        from it (``host_twin_name``) when the volume's format is
+        case-sensitive."""
+        plain = host_name(seg)
+        try:
+            entries = os.listdir(parent)
+        except OSError:
+            return plain
+        twin = False
+        for e in entries:
+            name = logical_name(e)
+            if name == seg:
+                return e
+            twin = twin or name.lower() == seg.lower()
+        return host_twin_name(seg) if twin and cs else plain
 
     @staticmethod
     def join(folder: str, name: str) -> str:
@@ -379,8 +424,11 @@ class FileStore:
                 raise StoreError(f"{name}: {verdict}")
             prof = bridge.fs_profile(fs)
             new = unicodedata.normalize(prof["norm"], new)
-            legal = bridge.revise_name(new, self.host_os)
-            cs = prof["case_sensitive"] and self.host_os == "linux"
+            # a strict host keeps the volume's names through the mapping
+            legal = new if self.STRICT_HOST \
+                else bridge.revise_name(new, self.host_os)
+            cs = prof["case_sensitive"] and (self.host_os == "linux"
+                                             or self.STRICT_HOST)
         else:
             base = orig or name
             legal = bridge.revise_name(base, self.host_os)
