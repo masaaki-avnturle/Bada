@@ -205,7 +205,8 @@ class FileStore:
         p = self.abs(v, internal)
         if not os.path.isdir(p):
             raise StoreError("not a folder: " + (v or "/"))
-        names = sorted((self._l(n) for n in os.listdir(p)), key=str.lower)
+        names = sorted((self._l(n) for n in os.listdir(p)),
+                       key=lambda n: (n.lower(), n))
         if not v:
             names = [n for n in names
                      if n not in INTERNAL and n != CATALOG + ".tmp"]
@@ -915,7 +916,7 @@ class FileStore:
 
         def walk(d: str, rel: tuple):
             for name in sorted((self._l(n) for n in os.listdir(d)),
-                               key=str.lower):
+                               key=lambda n: (n.lower(), n)):
                 p = os.path.join(d, self._h(name))
                 if os.path.islink(p):
                     stats["skipped"] += 1
