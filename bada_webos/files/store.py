@@ -34,6 +34,31 @@ TEXT_LIMIT = 64 * 1024 * 1024       # larger text files are copied unrevised
 BADA_EOL_LIMIT = 4096               # small files: byte-wise Bada reference
 
 
+# Names a strict host (Windows) cannot hold are stored under private-use code
+# points (U+F000 + the character) — the convention Cygwin, WSL and macOS SMB
+# use — so a cloud volume keeps "report:final?.txt" exactly, on any host.
+_HOST_MAP = {c: chr(0xF000 + ord(c)) for c in '<>:"|?*\\'}
+_HOST_MAP.update({chr(i): chr(0xF000 + i) for i in range(1, 32)})
+_HOST_RESERVED = re.compile(r"^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)",
+                            re.I)
+
+
+def host_name(name: str) -> str:
+    """The name a strict host stores a logical name under."""
+    out = "".join(_HOST_MAP.get(c, c) for c in name)
+    if out and out[-1] in ". ":
+        out = out[:-1] + chr(0xF000 + ord(out[-1]))
+    if _HOST_RESERVED.match(out):
+        out = chr(0xF000 + ord(out[0])) + out[1:]
+    return out
+
+
+def logical_name(name: str) -> str:
+    """Inverse of ``host_name``."""
+    return "".join(chr(ord(c) - 0xF000) if 0xF001 <= ord(c) <= 0xF07F else c
+                   for c in name)
+
+
 class StoreError(Exception):
     """A request the store refuses (shown to the user as a message)."""
 
@@ -51,6 +76,14 @@ def _decode(data: bytes):
 
 
 class FileStore:
+    STRICT_HOST = os.name == "nt"       # the host refuses some names
+
+    def _h(self, name: str) -> str:
+        return host_name(name) if self.STRICT_HOST else name
+
+    def _l(self, name: str) -> str:
+        return logical_name(name) if self.STRICT_HOST else name
+
     def __init__(self, root: str):
         self.root = os.path.realpath(root)
         os.makedirs(self.root, exist_ok=True)
@@ -71,7 +104,8 @@ class FileStore:
         v = self.norm(vpath)
         if not internal and v.split("/")[0] in INTERNAL:
             raise StoreError("that location is reserved")
-        p = os.path.join(self.root, *v.split("/")) if v else self.root
+        p = os.path.join(self.root, *[self._h(x) for x in v.split("/")]) \
+            if v else self.root
         real = os.path.realpath(p)
         if real != self.root and not real.startswith(self.root + os.sep):
             raise StoreError("path leaves the drive")
@@ -171,7 +205,7 @@ class FileStore:
         p = self.abs(v, internal)
         if not os.path.isdir(p):
             raise StoreError("not a folder: " + (v or "/"))
-        names = sorted(os.listdir(p), key=str.lower)
+        names = sorted((self._l(n) for n in os.listdir(p)), key=str.lower)
         if not v:
             names = [n for n in names
                      if n not in INTERNAL and n != CATALOG + ".tmp"]
@@ -718,9 +752,10 @@ class FileStore:
                 src = self.abs(v)
                 if not os.path.lexists(src) or self._is_fixed(v):
                     continue
-                name = bridge.paste_name(os.listdir(tdir),
-                                         v.rsplit("/", 1)[-1], False)
-                shutil.move(src, os.path.join(tdir, name))
+                name = bridge.paste_name(
+                    [self._l(n) for n in os.listdir(tdir)],
+                    v.rsplit("/", 1)[-1], False)
+                shutil.move(src, os.path.join(tdir, self._h(name)))
                 cat["trash"][name] = v
                 self._rekey(v, None, meta_to=TRASH + "/" + name)
                 n += 1
@@ -733,7 +768,7 @@ class FileStore:
             out = []
             for name in names:
                 name = self.norm(name).rsplit("/", 1)[-1]
-                src = os.path.join(self.root, TRASH, name)
+                src = os.path.join(self.root, TRASH, self._h(name))
                 if not os.path.lexists(src):
                     continue
                 origin = cat["trash"].pop(name, name)
@@ -879,8 +914,9 @@ class FileStore:
             return n
 
         def walk(d: str, rel: tuple):
-            for name in sorted(os.listdir(d), key=str.lower):
-                p = os.path.join(d, name)
+            for name in sorted((self._l(n) for n in os.listdir(d)),
+                               key=str.lower):
+                p = os.path.join(d, self._h(name))
                 if os.path.islink(p):
                     stats["skipped"] += 1
                     continue
@@ -933,7 +969,8 @@ class FileStore:
                 for rel, p, data, isdir in self._revised_tree(
                         src, to_os, stats):
                     target = os.path.join(dst, *[
-                        bridge.revise_name(x, self.host_os) for x in rel])
+                        self._h(bridge.revise_name(x, self.host_os))
+                        for x in rel])
                     if isdir:
                         os.makedirs(target, exist_ok=True)
                     elif data is None:
@@ -993,12 +1030,11 @@ class FileStore:
         action, newname, data = self.revise_file(src, name, target)
         return newname, src, data
 
-    @staticmethod
-    def _plain_tree(src_dir: str):
+    def _plain_tree(self, src_dir: str):
         for d, dirs, files in os.walk(src_dir):
             rel = tuple(os.path.relpath(d, src_dir).split(os.sep))
-            rel = () if rel == (".",) else rel
+            rel = () if rel == (".",) else tuple(self._l(x) for x in rel)
             for n in sorted(dirs):
-                yield rel + (n,), os.path.join(d, n), None, True
+                yield rel + (self._l(n),), os.path.join(d, n), None, True
             for n in sorted(files):
-                yield rel + (n,), os.path.join(d, n), None, False
+                yield rel + (self._l(n),), os.path.join(d, n), None, False

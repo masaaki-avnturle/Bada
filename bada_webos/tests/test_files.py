@@ -444,6 +444,39 @@ class TestCloudFilesystems(unittest.TestCase):
                           "report_final?.txt", "report_final_.txt"])
 
 
+class TestCloudOnStrictHost(TestCloudFilesystems):
+    """The same cloud tests with the host-name mapping a Windows host needs:
+    names the host refuses are stored under private-use code points."""
+
+    def setUp(self):
+        FileStore.STRICT_HOST = True
+        super().setUp()
+
+    def tearDown(self):
+        super().tearDown()
+        FileStore.STRICT_HOST = os.name == "nt"
+
+    def test_host_names_are_legal(self):
+        from files.store import host_name, logical_name
+        for n in ["report:final?.txt", "a<b>|c*.txt", 'q"\\.txt', "dot.",
+                  "space ", "NUL", "com1.txt", "plain.txt", "日本語.txt"]:
+            h = host_name(n)
+            self.assertEqual(logical_name(h), n)
+            self.assertFalse(set(h) & set('<>:"|?*\\'), h)
+            self.assertFalse(h.endswith((".", " ")), h)
+        self.assertEqual(host_name("plain.txt"), "plain.txt")
+        self.assertNotEqual(host_name("NUL").lower(), "nul")
+        ext4 = self.store.abs(self.vol["ext4"])
+        on_disk = os.listdir(ext4)
+        self.assertNotIn("report:final?.txt", on_disk)
+        self.assertIn(host_name("report:final?.txt"), on_disk)
+        self.assertIn("report:final?.txt", self.names(self.vol["ext4"]))
+        self.store.trash([self.vol["ext4"] + "/report:final?.txt"])
+        self.assertNotIn("report:final?.txt", self.names(self.vol["ext4"]))
+        back = self.store.restore(["report:final?.txt"])
+        self.assertEqual(back, [self.vol["ext4"] + "/report:final?.txt"])
+
+
 class TestRelationshipsAndExchange(unittest.TestCase):
     """Joins between records (apps/files/lib/relate.bada) and the exchange
     formats FileMaker Pro imports and exports."""
