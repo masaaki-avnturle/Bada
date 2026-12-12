@@ -22,7 +22,7 @@ import urllib.parse
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import bridge, ui
+from . import bridge, exchange, ui
 from .store import FileStore, StoreError
 
 MAX_JSON = 1 << 20
@@ -156,7 +156,30 @@ class Handler(BaseHTTPRequestHandler):
                     "oses": bridge.os_catalog(),
                     "fields": bridge.fields(),
                     "layouts": bridge.layouts(),
-                    "fss": bridge.fs_catalog()})
+                    "fss": bridge.fs_catalog(),
+                    "relationships": bridge.relationships(),
+                    "jfields": bridge.jfields(),
+                    "join_ops": bridge.join_ops()})
+            if route == "/api/related":
+                return self._json(self.store.related(
+                    q.get("path", ""), q.get("rel", ""),
+                    json.loads(q.get("custom") or "null")))
+            if route == "/api/export":
+                fmt = q.get("format", "fmpxml")
+                if fmt not in exchange.FORMATS:
+                    return self._error(400, "unknown export format")
+                res = self.store.find(
+                    q.get("scope", "folder:"),
+                    requests=json.loads(q.get("find") or "[]"),
+                    quick=q.get("q", ""),
+                    sort=json.loads(q.get("sort") or "[]"))
+                ext, ctype = exchange.FORMATS[fmt]
+                text = exchange.to_text(res["records"], fmt)
+                if fmt == "csv":
+                    text = "\ufeff" + text
+                return self._send(200, text.encode("utf-8"), ctype, {
+                    "Content-Disposition":
+                    _disposition("attachment", "bada-files." + ext)})
             if route in ("/api/records", "/api/export.csv"):
                 res = self.store.find(
                     q.get("scope", "folder:"),
@@ -237,6 +260,12 @@ class Handler(BaseHTTPRequestHandler):
                     q.get("path", ""), q.get("name", ""), self.rfile, length,
                     int(q.get("mtime") or 0))
                 return self._json({"path": v})
+            if route == "/api/import":
+                if length > 16 * MAX_JSON:
+                    self.close_connection = True
+                    return self._error(413, "import file too large")
+                rows = exchange.parse(self.rfile.read(length))
+                return self._json(self.store.import_fields(rows))
             if length > MAX_JSON:
                 self.close_connection = True
                 return self._error(413, "request too large")

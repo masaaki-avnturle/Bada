@@ -28,12 +28,21 @@ def build_snapshot() -> dict:
             scopes[s] = store.find(s)
         info = {r["path"]: store.info(r["path"])
                 for r in scopes["all"]["records"]}
+        related = {}
+        for rel in ("formats", "siblings"):
+            for path in info:
+                res = store.related(path, rel)
+                res["records"] = res["records"][:30]
+                related[f"{path}|{rel}"] = res
         return {
             "meta": {"client_os": "macos", "host_os": store.host_os,
                      "oses": bridge.os_catalog(), "fields": bridge.fields(),
                      "layouts": bridge.layouts(),
-                     "fss": bridge.fs_catalog()},
-            "scopes": scopes, "info": info}
+                     "fss": bridge.fs_catalog(),
+                     "relationships": bridge.relationships(),
+                     "jfields": bridge.jfields(),
+                     "join_ops": bridge.join_ops()},
+            "scopes": scopes, "info": info, "related": related}
     finally:
         shutil.rmtree(root, ignore_errors=True)
 

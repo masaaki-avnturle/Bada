@@ -47,6 +47,20 @@ Bada 言語で書いたロジックの上で動く、ファイル共有つきフ
   「FS形式で書き出し」は、形式のメタデータを保ったアーカイブを作ります
   （ext4 / HFS+ はパーミッション・リンクつきの tar、NTFS / FAT32 は R/H 属性つきの zip）。
 
+- **FileMaker の機能との結合**
+  - **リレーションシップ（結合）とポータル** — レコードどうしを照合条件
+    「フィールド 演算子 フィールド」で結合し、フォームのポータルに関連レコードを表示します。
+    演算子は `=` `≠` `<` `>` `≦` `≧` `×`（すべて）。複数条件は AND。タグのように複数の値を
+    持つフィールドは、1つでも共通の値があれば一致します。定義済みのリレーションシップは
+    「同じファイルの別の形式・別の場所」「より新しい版」「同じタグ」「同じフォルダ」
+    「同じ拡張子」「同じ種類でより大きい」。「カスタム…」で自分の照合条件を組めます。
+    ポータルの行をクリックすると関連レコードへ移動します。
+  - **FileMaker Pro とのデータ受け渡し** — 「FileMaker 連携」から、対象レコードを
+    FMPXMLRESULT（XML）・Merge（`.mer`）・タブ区切り・CSV で書き出せます。FileMaker 側で
+    編集して書き出したファイルを読み込むと、`path`（または `folder` + `name`）が一致する
+    ファイルの「tags」「memo」に取り込みます。
+
+![結合とポータル](screenshot-join.png)
 ![クラウド: ext4 ボリューム](screenshot-cloud-ext4.png)
 ![クラウド: NTFS へ貼り付けたファイルのフォーム](screenshot-cloud-form.png)
 ![アイコン表示](screenshot-icons.png)
@@ -78,12 +92,14 @@ iPhone / iPad / Mac / Windows / Android のブラウザから開けます（Safa
 | `apps/files/lib/osid.bada` | OS カタログ、シグネチャ表、拡張子表、寛容な識別 `inspect`（Bada） |
 | `apps/files/lib/reviser.bada` | 名前・パス・改行・ショートカット・スクリプトの Reviser、変換計画、カット＆ペースト規則（Bada） |
 | `apps/files/lib/fsys.bada` | ファイルシステム形式（ext4 / NTFS / HFS+ / FAT32）の規則、正準レコードの見え方 `fs_view`、属性編集、貼り付け計画（Bada） |
+| `apps/files/lib/relate.bada` | リレーションシップ（結合）: 照合演算子、関連レコードの計算、定義済みの関係（Bada） |
 | `apps/files/lib/records.bada` | レコードの検索・ソート・集計（Bada） |
 | `files/bridge.py` | Bada VM の呼び出し（引数は VM の大域フレームに渡し、ソースへは埋め込まない） |
 | `files/store.py` | サンドボックス化したドライブ、ゴミ箱、共有、変換の実行 |
+| `files/exchange.py` | FileMaker が読み書きできる形式（FMPXMLRESULT / .mer / .tab / CSV）の入出力 |
 | `files/server.py` | 共有サーバと JSON API（Python 標準ライブラリのみ） |
 | `files/ui.py` | 画面（HTML 1ページ） |
-| `tests/test_files.py` | 37 テスト |
+| `tests/test_files.py` | 43 テスト |
 
 判断はすべて Bada 関数が行います（何のファイルか、どの OS が作ったか、どう変換するか、
 ペーストしてよいか、どのレコードが検索に合うか）。Python 側はバイト列の読み書きと
@@ -103,6 +119,12 @@ HTTP だけを受け持ちます。
   Mac OS X は HFS+（APFS ではなく）、Android は FAT32 の SD カード相当として扱います。
   ext4 ボリュームで大小文字だけが違う名前を共存させるには、サーバ側が Linux である
   必要があります。Unicode の NFC / NFD 変換だけは Python 標準ライブラリが行います。
+- **FileMaker について**: FileMaker Pro 本体や `.fmp12` データベースには接続しません
+  （非公開の形式のため）。結合・ポータルは同じ考え方をこのアプリの中に実装したもので、
+  受け渡しは FileMaker が読み書きできるテキスト形式で行います。書き出したファイルは
+  形式の仕様に沿って作り、このアプリ自身での読み戻しをテストしていますが、実際の
+  FileMaker Pro での読み込みは未確認です。読み込みで変わるのはタグとメモだけで、
+  ファイルの作成・移動・削除は行いません。
 - **「全OS」について**: 上の7系統です。BSD や ChromeOS などは Linux / Unix として扱います。
 - **変換しないもの**: 画像・動画・Office 文書などの中身の形式変換（HEIC→JPEG など）、
   Windows の `.lnk` と Finder エイリアス（識別のみ）。

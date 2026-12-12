@@ -22,7 +22,7 @@ for p in (_ROOT, os.path.join(_ROOT, "bada_silent_vim")):
 from bada import compile_source, load_program       # noqa: E402
 from bada.vm import BadaVM                           # noqa: E402
 
-LIB = os.path.join(_PKG, "apps", "files", "lib", "records.bada")
+LIB = os.path.join(_PKG, "apps", "files", "lib", "relate.bada")
 _SRC = None
 _CODE: dict = {}
 
@@ -221,3 +221,29 @@ def fs_paste_plan(name: str, orig: str, isdir: bool, size: int,
                   to_fs: str) -> tuple:
     r = call("fs_paste_plan", name, orig, 1 if isdir else 0, int(size), to_fs)
     return r[0], r[1], r[2]
+
+
+# --- relationships (joins) -------------------------------------------------
+def jfields() -> list:
+    return list(call("jfields"))
+
+
+def join_ops() -> list:
+    return list(call("join_ops"))
+
+
+def relationships() -> list:
+    return [{"id": r[0], "label": r[1], "predicates": [list(p) for p in r[2]]}
+            for r in call("relationships")]
+
+
+def relationship(rel_id: str) -> list:
+    return [list(p) for p in call("relationship", rel_id)]
+
+
+def check_relationship(rel: list) -> str:
+    return call("check_relationship", rel)
+
+
+def related(rows: list, cur: int, rel: list) -> list:
+    return list(call("related", rows, int(cur), rel))

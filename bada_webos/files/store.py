@@ -491,6 +491,69 @@ class FileStore:
                                 shutil.copyfileobj(f, out, 1 << 16)
             return f"{top}.{fs}.{'tar' if posix else 'zip'}", tmp
 
+    # -- relationships (joins) and exchange ----------------------------------
+    @staticmethod
+    def _key(rec: dict) -> str:
+        """A file's identity across formats: its original name, folded."""
+        base = rec.get("orig") or rec["name"]
+        return unicodedata.normalize("NFC", base).casefold().replace(",", "\x1f")
+
+    def related(self, vpath: str, rel_id: str = "", custom=None) -> dict:
+        """The records joined to one record by a relationship (a portal)."""
+        v = self.norm(vpath)
+        if custom:
+            rel = [[str(x) for x in pred] for pred in custom]
+            verdict = bridge.check_relationship(rel)
+            if verdict != "ok":
+                raise StoreError(verdict)
+        else:
+            rel = bridge.relationship(rel_id or "formats")
+            if not rel:
+                raise StoreError("unknown relationship")
+        recs = self.scope_records("all")
+        cur = next((i for i, r in enumerate(recs) if r["path"] == v), -1)
+        if cur < 0:
+            raise StoreError("no such record")
+        rows = [row + [r["fs"], self._key(r)]
+                for row, r in zip(self._rows(recs), recs)]
+        idx = bridge.related(rows, cur, rel)
+        return {"relationship": rel, "records": [recs[i] for i in idx],
+                "total": len(recs)}
+
+    def import_fields(self, rows: list) -> dict:
+        """Take the user fields (tags, memo) of imported records.
+
+        A row is matched to a file by ``path``, or by ``folder`` + ``name``.
+        Files are never created, moved or deleted by an import.
+        """
+        with self._lock:
+            updated, unmatched = 0, []
+            cat = self._catalog()
+            for row in rows:
+                path = row.get("path") or self.join(
+                    (row.get("folder") or "").strip("/"), row.get("name") or "")
+                try:
+                    v = self.norm(path)
+                    ok = bool(v) and os.path.lexists(self.abs(v))
+                except StoreError:
+                    ok = False
+                if not ok:
+                    unmatched.append(str(path)[:200])
+                    continue
+                old = cat["fields"].get(v, {})
+                tags = str(row.get("tags", old.get("tags", "")))
+                memo = str(row.get("memo", old.get("memo", "")))
+                if (tags, memo) != (old.get("tags", ""), old.get("memo", "")):
+                    if tags or memo:
+                        cat["fields"][v] = {"tags": tags, "memo": memo}
+                    else:
+                        cat["fields"].pop(v, None)
+                    updated += 1
+            self._save()
+            return {"rows": len(rows), "updated": updated,
+                    "unmatched": unmatched[:20],
+                    "unmatched_count": len(unmatched)}
+
     def info(self, vpath: str) -> dict:
         """One record plus how the Reviser would present it to every OS."""
         with self._lock:

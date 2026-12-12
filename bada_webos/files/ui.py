@@ -97,7 +97,7 @@ table.t td.num{text-align:right;font-variant-numeric:tabular-nums}
 .note{color:var(--warn);font-size:12.5px;margin:2px 0}
 .form h3{margin:14px 0 6px;font-size:13px;color:var(--dim)}
 .pos td,.pos th{font-size:12px;padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;word-break:break-all}
-.pos .btn{padding:2px 7px;font-size:12px}.pos th,.pos .perm{white-space:nowrap;word-break:normal}.fl .chk input{width:auto}.pos td:nth-child(2){min-width:120px}.fl .chk label{white-space:nowrap;display:flex;gap:5px;align-items:center;color:var(--text);font-size:14px;padding:0;text-align:left}
+.pos .btn{padding:2px 7px;font-size:12px}.pos th,.pos .perm{white-space:nowrap;word-break:normal}.fl .chk input{width:auto}.pos td:nth-child(2){min-width:120px}.pos td:nth-child(4){white-space:nowrap}.fl .chk label{white-space:nowrap;display:flex;gap:5px;align-items:center;color:var(--text);font-size:14px;padding:0;text-align:left}
 .findbox{max-width:640px;margin:0 auto}
 .req{margin-bottom:14px}.req h4{margin:0 0 8px;display:flex;align-items:center;gap:10px}
 .ops{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.ops button{font-family:ui-monospace,monospace}
@@ -134,9 +134,9 @@ table.t td.num{text-align:right;font-variant-numeric:tabular-nums}
   <button class="btn" id="paste">ペースト</button>
   <button class="btn" id="newfolder">新規フォルダ</button>
   <button class="btn pri" id="add">＋ 追加</button>
-  <button class="btn hide-s" id="csv" title="対象レコードを CSV に書き出す">書き出し</button>
+  <button class="btn hide-s" id="csv" title="FileMaker が読める形式で対象レコードを書き出す・読み込む">FileMaker 連携</button>
   <button class="btn" id="emptytrash" style="display:none">ゴミ箱を空にする</button>
-  <input type="file" id="file" multiple hidden>
+  <input type="file" id="file" multiple hidden><input type="file" id="imp" accept=".xml,.mer,.csv,.tab,.txt" hidden>
  </div>
  <section id="view"></section>
  <div id="status"></div>
@@ -148,12 +148,12 @@ const $=s=>document.querySelector(s);
 const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const enc=encodeURIComponent;
 const S={scope:'folder:',layout:'icons',mode:'browse',recs:[],total:0,size:0,summary:{kind:[],os:[]},sel:new Set(),cur:0,quick:'',find:[],sort:[],
-  clip:JSON.parse(sessionStorage.getItem('badaclip')||'null'),meta:null,selMode:false,hist:[],reqs:null,anchor:-1,info:null};
+  rel:'formats',custom:[['kind','=','kind']],clip:JSON.parse(sessionStorage.getItem('badaclip')||'null'),meta:null,selMode:false,hist:[],reqs:null,anchor:-1,info:null};
 const KIND={folder:'フォルダ',image:'画像',video:'ビデオ',audio:'オーディオ',pdf:'PDF',document:'書類',spreadsheet:'表計算',presentation:'プレゼン',archive:'アーカイブ',executable:'プログラム',script:'スクリプト',shortcut:'ショートカット',metadata:'メタデータ',code:'コード',text:'テキスト',database:'データベース',font:'フォント',data:'データ'};
 const KC={folder:'#3b82f6',image:'#10b981',video:'#8b5cf6',audio:'#ec4899',pdf:'#ef4444',document:'#2563eb',spreadsheet:'#16a34a',presentation:'#f97316',archive:'#a16207',executable:'#475569',script:'#0d9488',shortcut:'#0ea5e9',metadata:'#9ca3af',code:'#6366f1',text:'#64748b',database:'#b45309',font:'#7c3aed',data:'#94a3b8'};
 const OSC={windows:'#0078d4',macos:'#555',linux:'#e95420',ios:'#111',android:'#3ddc84',classicmac:'#8e6bbf',badaos:'#c026d3'};
 const OSS={windows:'Win',macos:'mac',linux:'Linux',ios:'iOS',android:'Android',classicmac:'Classic',badaos:'Bada'};
-const FL={name:'名前',kind:'種類',type:'タイプ',os:'作成元OS',ext:'拡張子',size:'サイズ',modified:'変更日',folder:'場所',tags:'タグ',memo:'メモ'};
+const FL={fs:'形式',key:'同一性キー',name:'名前',kind:'種類',type:'タイプ',os:'作成元OS',ext:'拡張子',size:'サイズ',modified:'変更日',folder:'場所',tags:'タグ',memo:'メモ'};
 const ACT={copy:'そのまま',eol:'改行コードを変換',shortcut:'ショートカットを変換',script:'スクリプトを書き換え',skip:'送らない（OS固有メタデータ）'};
 const HOW={content:'内容（シグネチャ）',extension:'拡張子',text:'テキスト解析',name:'名前',folder:'フォルダ',unknown:'不明（データとして保管）'};
 const EOL={crlf:'CRLF (Windows)',lf:'LF (Unix / macOS)',cr:'CR (Classic Mac)',mixed:'混在',none:'—','utf-16':'UTF-16'};
@@ -170,6 +170,7 @@ async function api(path,body){
     if(p==='/api/records'){const r=SNAP.scopes[u.searchParams.get('scope')]||{records:[],total:0,size:0,summary:{kind:[],os:[]}};
       if(u.searchParams.get('q')||(u.searchParams.get('find')||'[]')!=='[]'||(u.searchParams.get('sort')||'[]')!=='[]')toast('検索とソートは Bada が計算します。サーバを起動してください');return r}
     if(p==='/api/info')return SNAP.info[u.searchParams.get('path')];
+    if(p==='/api/related'){const k=u.searchParams.get('path')+'|'+u.searchParams.get('rel');if(SNAP.related[k])return SNAP.related[k];toast('カスタムの結合は Bada が計算します。サーバを起動してください');return {records:[],total:0}}
     throw new Error('snapshot')}
   const o=body===undefined?{}:{method:'POST',headers:{'X-Bada-Files':'1','Content-Type':'application/json'},body:JSON.stringify(body)};
   const r=await fetch(path,o);const j=await r.json().catch(()=>({error:'応答を読めません'}));
@@ -283,9 +284,33 @@ async function renderForm(v){
   </div>${r.notes.length?'<h3>寛容に受け入れた点</h3>'+r.notes.map(n=>`<div class="note">● ${h(n)}</div>`).join(''):''}
   <h3>作成元 OS の重ね合わせ（振幅）</h3><div class="amp">${amps}</div></div>
   ${fsbox}${pfs?`<h3>各ファイルシステム形式での姿（そこへペーストした結果）</h3><div class="box" style="padding:6px 10px;overflow:auto"><table class="pos" style="width:100%;border-collapse:collapse"><tr><th>形式</th><th>名前</th><th>属性</th><th>変更日時</th><th>クラウドが保持するもの</th></tr>${pfs}</table></div>`:''}
+  ${trash?'':`<h3>関連レコード（結合）</h3><div class="box"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="color:var(--dim);font-size:12px">リレーションシップ</span><select class="btn" id="relsel">${(S.meta.relationships||[]).map(x=>`<option value="${x.id}"${S.rel===x.id?' selected':''}>${h(x.label)}</option>`).join('')}<option value="custom"${S.rel==='custom'?' selected':''}>カスタム…</option></select></div><div id="releditor"></div><div id="portal" style="overflow:auto;margin-top:8px"></div></div>`}
   ${pos?`<h3>Reviser: 各 OS での姿</h3><div class="box" style="padding:6px 10px;overflow:auto"><table class="pos" style="width:100%;border-collapse:collapse">${pos}</table></div>`:''}</div></div>`;
+  if(!trash)loadPortal(r);
   if($('#pvtext'))fetch('/api/raw?path='+enc(r.path)).then(x=>x.text()).then(t=>{const e=$('#pvtext');if(e)e.textContent=t.slice(0,20000)}).catch(()=>{})}
 
+const OPL={'=':'＝ 一致','!=':'≠ 不一致','<':'＜','>':'＞','<=':'≦','>=':'≧','x':'× すべて'};
+async function loadPortal(r){
+  const ed=$('#releditor'),po=$('#portal');if(!po)return;
+  const def=(S.meta.relationships||[]).find(x=>x.id===S.rel);
+  if(S.rel==='custom'){const fo=sel=>S.meta.jfields.map(f=>`<option value="${f}"${f===sel?' selected':''}>${FL[f]||f}</option>`).join('');
+    ed.innerHTML=S.custom.map((p,i)=>`<div style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap"><span style="font-size:12px;color:var(--dim)">このレコードの</span><select class="btn" data-jp="${i}" data-jk="0">${fo(p[0])}</select><select class="btn" data-jp="${i}" data-jk="1">${S.meta.join_ops.map(o=>`<option value="${h(o)}"${o===p[1]?' selected':''}>${OPL[o]}</option>`).join('')}</select><span style="font-size:12px;color:var(--dim)">相手の</span><select class="btn" data-jp="${i}" data-jk="2">${fo(p[2])}</select>${S.custom.length>1?`<button class="btn" data-jdel="${i}">−</button>`:''}</div>`).join('')+'<button class="btn" id="jadd" style="margin-top:6px">＋ 照合条件（AND）</button>'}
+  else ed.innerHTML=def?`<div style="font-size:12px;color:var(--dim);margin-top:6px">${def.predicates.map(p=>`${FL[p[0]]||p[0]} ${h(OPL[p[1]]||p[1])} ${FL[p[2]]||p[2]}`).join(' かつ ')}</div>`:'';
+  let x;try{x=await api('/api/related?path='+enc(r.path)+(S.rel==='custom'?'&custom='+enc(JSON.stringify(S.custom)):'&rel='+enc(S.rel)))}catch(e){po.innerHTML='';return}
+  if(S.recs[S.cur]!==r||!$('#portal'))return;
+  S.portal=x.records;
+  $('#portal').innerHTML=x.records.length?`<table class="pos" style="width:100%;border-collapse:collapse"><tr><th>名前</th><th>場所</th><th>形式・属性</th><th>変更日</th><th>サイズ</th></tr>`+x.records.slice(0,200).map((q,i)=>`<tr data-goto="${i}" style="cursor:pointer"><td>${h(q.name)}</td><td>${h(q.folder||'Bada Drive')}</td><td class="perm">${q.fs?h(q.fs+' '+q.fsv.perm):''}</td><td style="white-space:nowrap">${h(q.modified)}</td><td style="white-space:nowrap">${q.dir?'':fsize(q.size)}</td></tr>`).join('')+`</table><div style="font-size:12px;color:var(--dim);margin-top:6px">関連レコード ${x.records.length} 件 / 全 ${x.total} レコード — 行をクリックで関連レコードへ移動</div>`:'<div style="color:var(--dim);padding:8px 0">関連レコードはありません</div>'}
+async function gotoRec(q){S.hist.push(S.scope);S.scope='folder:'+q.folder;S.find=[];S.quick='';$('#q').value='';S.sel=new Set([q.path]);S.layout='form';S.mode='browse';await load(q.path)}
+function exportSheet(){if(SNAP)return toast('スナップショットでは書き出せません');
+  const qs=`scope=${enc(S.scope)}&q=${enc(S.quick)}&find=${enc(JSON.stringify(S.find))}&sort=${enc(JSON.stringify(S.sort))}`;
+  sheet(`<h3>FileMaker との受け渡し</h3><p style="color:var(--dim);margin-top:0">対象レコード ${S.recs.length} 件を、FileMaker Pro が読み込める形式で書き出します。</p>`+
+  [['fmpxml','FMPXMLRESULT（XML）','ファイル › レコードのインポート › XML データソース'],['mer','Merge（.mer）','1行目がフィールド名'],['tab','タブ区切り（.tab）','フィールド名の行なし'],['csv','CSV','表計算ソフト向け']].map(([f,n,d])=>`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)"><span style="flex:1">${n}<br><span style="color:var(--dim);font-size:12px">${d}</span></span><a class="btn" style="text-decoration:none" href="/api/export?format=${f}&${qs}" download>書き出し</a></div>`).join('')+
+  `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)"><span style="flex:1">読み込み<br><span style="color:var(--dim);font-size:12px">FileMaker から書き出した XML / .mer / CSV の「tags」「memo」を、path（または folder + name）が一致するファイルに取り込みます</span></span><button class="btn pri" id="impbtn">読み込み…</button></div>`);
+  $('#impbtn').onclick=()=>$('#imp').click()}
+$('#imp').onchange=async()=>{const f=$('#imp').files[0];$('#imp').value='';if(!f)return;
+  const r=await fetch('/api/import',{method:'POST',headers:{'X-Bada-Files':'1'},body:f});const j=await r.json().catch(()=>({error:'応答を読めません'}));
+  $('#modal').style.display='none';if(!r.ok)return toast('⚠ '+(j.error||r.status),5000);
+  toast(`${j.rows} 行を読み込み、${j.updated} レコードを更新しました`+(j.unmatched_count?`（一致するファイルなし ${j.unmatched_count} 行）`:''),5000);load()};
 function renderFind(v){
   if(!S.reqs)S.reqs=[{omit:false,c:{}}];
   const F=S.meta.fields;
@@ -357,6 +382,9 @@ $('#view').addEventListener('click',e=>{
   const mo=e.target.closest('[data-more]');if(mo){const b=mo.getBoundingClientRect();e.stopPropagation();return menu(+mo.dataset.more,b.left,b.bottom)}
   const th=e.target.closest('[data-sortf]');if(th){const f=th.dataset.sortf,k=S.sort.findIndex(x=>x[0]===f);
     if(e.shiftKey){if(k>=0)S.sort[k][1]=!S.sort[k][1];else S.sort.push([f,false])}else S.sort=(k===0&&S.sort.length===1)?[[f,!S.sort[0][1]]]:[[f,false]];return load()}
+  const gt=e.target.closest('[data-goto]');if(gt&&S.portal)return gotoRec(S.portal[+gt.dataset.goto]);
+  if(e.target.id==='jadd'){S.custom.push(['kind','=','kind']);return loadPortal(S.recs[S.cur])}
+  if(e.target.dataset.jdel!==undefined){S.custom.splice(+e.target.dataset.jdel,1);return loadPortal(S.recs[S.cur])}
   const cv=e.target.dataset.conv,dl=e.target.dataset.dl,act=e.target.dataset.act,r0=S.recs[S.cur];
   if(cv)return convert(r0,cv);if(dl!==undefined&&e.target.dataset.dl!==undefined&&e.target.matches('[data-dl]'))return download([r0],dl);
   if(act){S.sel=new Set([r0.path]);return command(act,S.cur)}
@@ -379,6 +407,8 @@ $('#view').addEventListener('input',e=>{const t=e.target;if(t.dataset.req!==unde
 $('#view').addEventListener('focusin',e=>{if(e.target.classList.contains('fi'))S.lastField=e.target});
 $('#view').addEventListener('change',async e=>{const r=S.recs[S.cur];if(!r||S.layout!=='form'||S.mode!=='browse')return;
   if(e.target.id==='f_name'&&e.target.value&&e.target.value!==r.name){const x=await api('/api/rename',{path:r.path,name:e.target.value});load(x.path)}
+  if(e.target.id==='relsel'){S.rel=e.target.value;return loadPortal(r)}
+  if(e.target.dataset.jp!==undefined){S.custom[+e.target.dataset.jp][+e.target.dataset.jk]=e.target.value;return loadPortal(r)}
   if(e.target.id==='f_mode'||e.target.dataset.attr){const key=e.target.dataset.attr||'mode',value=key==='mode'?e.target.value:e.target.checked;
     try{await api('/api/attr',{path:r.path,key,value})}catch(x){}return load(r.path)}
   if(e.target.id==='f_tags'||e.target.id==='f_memo'){await api('/api/fields',{path:r.path,tags:$('#f_tags').value,memo:$('#f_memo').value});r.tags=$('#f_tags').value;r.memo=$('#f_memo').value;toast('保存しました',1200)}});
@@ -402,7 +432,7 @@ $('#selmode').onclick=()=>{S.selMode=!S.selMode;if(S.selMode&&S.layout==='form')
 $('#paste').onclick=()=>paste(folderOf());
 $('#newfolder').onclick=async()=>{const n=await ask('新規フォルダ','名称未設定フォルダ','作成');if(n){const x=await api('/api/mkdir',{path:folderOf(),name:n});load(x.path)}};
 $('#add').onclick=()=>$('#file').click();$('#file').onchange=()=>{upload([...$('#file').files]);$('#file').value=''};
-$('#csv').onclick=()=>{if(SNAP)return toast('スナップショットでは書き出せません');location.href=`/api/export.csv?scope=${enc(S.scope)}&q=${enc(S.quick)}&find=${enc(JSON.stringify(S.find))}&sort=${enc(JSON.stringify(S.sort))}`};
+$('#csv').onclick=exportSheet;
 $('#emptytrash').onclick=async()=>{if(confirm('「最近削除した項目」を完全に消去します。元に戻せません。'))
   {const x=await api('/api/empty-trash',{});toast(`${x.count} 項目を消去しました`);load()}};
 const V=$('#view');

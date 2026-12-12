@@ -444,6 +444,110 @@ class TestCloudFilesystems(unittest.TestCase):
                           "report_final?.txt", "report_final_.txt"])
 
 
+class TestRelationshipsAndExchange(unittest.TestCase):
+    """Joins between records (apps/files/lib/relate.bada) and the exchange
+    formats FileMaker Pro imports and exports."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.store = FileStore(self.tmp.name)
+        demo.seed(self.store)
+        demo.seed_cloud(self.store)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_join_operators(self):
+        rows = [
+            ["a.txt", "text", "", "", "txt", 120, "2026-12-01", "d",
+             "work, home", "", "ext4", "a.txt"],
+            ["a.txt", "text", "", "", "txt", 120, "2026-12-05", "e",
+             "Home", "", "ntfs", "a.txt"],
+            ["b.png", "image", "", "", "png", 900, "2026-11-01", "d",
+             "", "", "ext4", "b.png"],
+        ]
+        rel = bridge.related
+        self.assertEqual(rel(rows, 0, [["key", "=", "key"]]), [1])
+        self.assertEqual(rel(rows, 0, [["tags", "=", "tags"]]), [1])  # multi-key
+        self.assertEqual(rel(rows, 2, [["tags", "=", "tags"]]), [])   # empty
+        self.assertEqual(rel(rows, 0, [["size", "<", "size"]]), [2])
+        self.assertEqual(rel(rows, 0, [["kind", "!=", "kind"]]), [2])
+        self.assertEqual(rel(rows, 0, [["name", "x", "name"]]), [1, 2])
+        self.assertEqual(rel(rows, 0, [["key", "=", "key"],
+                                       ["modified", "<", "modified"]]), [1])
+        self.assertEqual(rel(rows, 1, [["key", "=", "key"],
+                                       ["modified", "<", "modified"]]), [])
+        self.assertEqual(bridge.check_relationship([["key", "=", "key"]]),
+                         "ok")
+        self.assertNotEqual(bridge.check_relationship([["zz", "=", "key"]]),
+                            "ok")
+        self.assertNotEqual(bridge.check_relationship([["key", "~", "key"]]),
+                            "ok")
+
+    def test_same_file_is_joined_across_formats(self):
+        s, e = self.store, "Cloud/Linux-ext4"
+        s.paste("copy", [e + "/report:final?.txt"], "Cloud/Android-FAT32")
+        s.paste("copy", [e + "/report:final?.txt"], "Cloud/Windows-NTFS")
+        got = sorted(r["path"] for r in
+                     s.related(e + "/report:final?.txt")["records"])
+        self.assertEqual(got, ["Cloud/Android-FAT32/report_final_.txt",
+                               "Cloud/Windows-NTFS/report_final_.txt"])
+        back = s.related("Cloud/Windows-NTFS/report_final_.txt")["records"]
+        self.assertIn(e + "/report:final?.txt", [r["path"] for r in back])
+
+    def test_other_relationships(self):
+        s = self.store
+        self.assertEqual([r["name"] for r in
+                          s.related("Windows/memo.txt", "tags")["records"]],
+                         ["notes.md"])
+        sib = s.related("Windows/memo.txt", "siblings")["records"]
+        self.assertTrue(all(r["folder"] == "Windows" for r in sib))
+        custom = s.related("Windows/memo.txt", custom=[
+            ["ext", "=", "ext"], ["size", "<", "size"]])["records"]
+        self.assertTrue(custom)
+        self.assertTrue(all(r["ext"] == "txt" and r["size"] > 37
+                            for r in custom))
+        with self.assertRaises(StoreError):
+            s.related("Windows/memo.txt", custom=[["nope", "=", "ext"]])
+        with self.assertRaises(StoreError):
+            s.related("Windows/memo.txt", "no-such-relationship")
+
+    def test_filemaker_formats_round_trip(self):
+        from files import exchange
+        recs = self.store.find("folder:Windows")["records"]
+        for fmt in exchange.FORMATS:
+            rows = exchange.parse(exchange.to_text(recs, fmt).encode())
+            self.assertEqual([r["name"] for r in rows],
+                             [r["name"] for r in recs], fmt)
+            self.assertEqual(rows[0]["folder"], "Windows", fmt)
+        xml = exchange.to_fmpxml(recs)
+        self.assertIn('xmlns="http://www.filemaker.com/fmpxmlresult"', xml)
+        self.assertIn('NAME="size" TYPE="NUMBER"', xml)
+        self.assertIn(f'<RESULTSET FOUND="{len(recs)}">', xml)
+        import xml.etree.ElementTree as ET
+        ET.fromstring(xml)                                  # well formed
+
+    def test_import_takes_tags_and_memo_only(self):
+        from files import exchange
+        s = self.store
+        data = ("name,folder,tags,memo\r\n"
+                "memo.txt,Windows,FileMaker,edited in FileMaker\r\n"
+                "ghost.txt,Windows,x,y\r\n").encode()
+        res = s.import_fields(exchange.parse(data))
+        self.assertEqual((res["rows"], res["updated"],
+                          res["unmatched_count"]), (2, 1, 1))
+        r = s.record("Windows/memo.txt")
+        self.assertEqual((r["tags"], r["memo"]),
+                         ("FileMaker", "edited in FileMaker"))
+        self.assertFalse(os.path.exists(s.abs("Windows/ghost.txt")))
+        with self.assertRaises(StoreError):
+            exchange.parse(b'<!DOCTYPE x [<!ENTITY a "b">]><x/>')
+        with self.assertRaises(StoreError):
+            exchange.parse(b"just,some,cells\r\n1,2,3\r\n")
+        res = s.import_fields([{"path": "../../etc/passwd", "tags": "x"}])
+        self.assertEqual(res["unmatched_count"], 1)
+
+
 class TestServer(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -501,6 +605,20 @@ class TestServer(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as e:
             self.get("/api/raw?path=../../etc/passwd")
         self.assertEqual(e.exception.code, 400)
+
+    def test_related_export_import(self):
+        rel = json.loads(self.get(
+            "/api/related?path=Windows/memo.txt&rel=tags")[1])
+        self.assertEqual([r["name"] for r in rel["records"]], ["notes.md"])
+        h, body = self.get("/api/export?format=fmpxml&scope=folder:Windows")
+        self.assertIn("bada-files.xml", h["Content-Disposition"])
+        self.assertIn(b"<FMPXMLRESULT", body)
+        req = urllib.request.Request(
+            self.base + "/api/import",
+            data=b"path,tags\r\nWindows/setup.exe,installer\r\n",
+            headers={"X-Bada-Files": "1"})
+        with urllib.request.urlopen(req) as r:
+            self.assertEqual(json.loads(r.read())["updated"], 1)
 
     def test_pin(self):
         srv = make_server(self.tmp.name, port=0, pin="2468", quiet=True)
