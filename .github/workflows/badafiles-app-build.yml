@@ -211,7 +211,8 @@ jobs:
 
       - name: Build the debug APK
         working-directory: bada_webos/files/packaging/android
-        run: gradle assembleDebug --no-daemon --stacktrace
+        # one retry: fetching the plugins from Maven Central can fail transiently
+        run: gradle assembleDebug --no-daemon --stacktrace || gradle assembleDebug --no-daemon --stacktrace
 
       - name: Stage the APK
         run: |
