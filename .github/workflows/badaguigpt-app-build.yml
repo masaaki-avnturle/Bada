@@ -129,6 +129,13 @@ jobs:
           GRADLE
           cd cordova-build
           cordova platform add android@12.0.1
+          # init スクリプトは cordova.gradle など「適用されるスクリプト」自身の buildscript には
+          # 届かない (versioncompare の取得がそこで 429 になる)。プラットフォームの *.gradle に
+          # 書かれた mavenCentral() の前にも同じミラーを差し込む。
+          grep -rl --include='*.gradle' 'mavenCentral()' platforms/android | while read -r f; do
+            sed -i 's#^\( *\)mavenCentral()#\1maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }\n\1mavenCentral()#' "$f"
+          done
+          grep -rn --include='*.gradle' -B1 'mavenCentral()' platforms/android
           for i in 1 2 3 4; do
             if cordova build android --verbose; then break; fi
             if [ "$i" = 4 ]; then exit 1; fi
