@@ -68,14 +68,34 @@ Bada 言語で書いたロジックの上で動く、ファイル共有つきフ
 
 ## ダウンロード
 
-GitHub の **Actions** タブ →「Bada Files app build」→ 最新の実行 → Artifacts の
-**BadaFiles** をダウンロードして展開します（Python 3.10 以降が必要、ほかのインストールは不要）。
+GitHub の **Actions** タブ →「Bada Files app build」→ 最新の実行 → 画面下の
+**Artifacts** から、使う機器に合うものをダウンロードします（zip で落ちてくるので展開します）。
 
-- macOS / Linux: `sh start.sh`
-- Windows: `start.bat` をダブルクリック
+| Artifact | 中身 | インストール |
+|---|---|---|
+| **BadaFiles-windows** | `BadaFiles-Setup.exe`（Python 同梱のインストーラ） | 実行してウィザードに従う。スタートメニューの「Bada Files」で起動。管理者権限は不要 |
+| **BadaFiles-ubuntu** | `badafiles_1.0.0_all.deb` | `sudo apt install ./badafiles_1.0.0_all.deb`。アプリ一覧の「Bada Files」か `badafiles` で起動 |
+| **BadaFiles-android** | `BadaFiles.apk`（Python と Bada VM を同梱） | 端末にコピーして開き、「提供元不明のアプリ」を許可してインストール |
+| **BadaFiles** | Python 3.10 以降があればどの OS でも動く一式 | macOS / Linux: `sh start.sh`、Windows: `start.bat` |
 
-ブラウザで http://localhost:8765/ を開きます。同じパッケージは
-`cd bada_webos && python3 -m files.package dist` でも作れます。
+- **Windows / Ubuntu** — 起動するとこのパソコン内だけ（127.0.0.1）でサーバーが立ち、
+  ブラウザが開きます。小さな操作ウインドウの「終了」で止まります。ドライブは `~/BadaFiles`。
+  二重起動しても 2 つ目は立てず、ブラウザを開くだけです。
+- **Android** — アプリの中で同じサーバーと Bada VM が動き、画面は WebView で表示します。
+  ドライブはアプリ専用領域にあり、端末のファイルは「アップロード」で取り込み、
+  ダウンロードは `Download/BadaFiles` に保存されます。Android 7.0 以降。
+- Windows のインストーラと APK は署名していません（Windows は SmartScreen の警告、
+  Android は提供元不明アプリの許可が必要です）。APK はデバッグビルドです。
+
+自分で作る場合:
+
+```bash
+python3 bada_webos/files/packaging/build_deb.py dist        # Ubuntu（dpkg-deb が必要）
+python  bada_webos/files/packaging/build_windows.py dist    # Windows（PyInstaller と Inno Setup 6 が必要）
+python3 bada_webos/files/packaging/android/stage.py \
+  && (cd bada_webos/files/packaging/android && gradle assembleDebug)   # Android SDK と JDK 17 が必要
+cd bada_webos && python3 -m files.package ../dist           # どの OS でも動く zip
+```
 
 ## 使い方
 
@@ -110,7 +130,9 @@ iPhone / iPad / Mac / Windows / Android のブラウザから開けます（Safa
 | `files/exchange.py` | FileMaker が読み書きできる形式（FMPXMLRESULT / .mer / .tab / CSV）の入出力 |
 | `files/server.py` | 共有サーバと JSON API（Python 標準ライブラリのみ） |
 | `files/ui.py` | 画面（HTML 1ページ） |
-| `tests/test_files.py` | 43 テスト |
+| `files/launcher.py` | デスクトップ用ランチャー（サーバー起動、ブラウザを開く、操作ウインドウ） |
+| `files/packaging/` | Ubuntu の .deb、Windows インストーラ（PyInstaller + Inno Setup）、Android アプリ（Chaquopy + WebView）のビルド |
+| `tests/test_files.py` | 45 テスト |
 
 判断はすべて Bada 関数が行います（何のファイルか、どの OS が作ったか、どう変換するか、
 ペーストしてよいか、どのレコードが検索に合うか）。Python 側はバイト列の読み書きと
@@ -150,4 +172,6 @@ HTTP だけを受け持ちます。
 - **セキュリティ**: 既定では自分のコンピュータ（127.0.0.1）だけに公開します。
   `--host 0.0.0.0` で LAN に公開するときは `--pin` を付けてください。通信は HTTP（暗号化なし）
   なので、信頼できるネットワーク内で使ってください。共有リンクは PIN なしで開けます。
-- **ネイティブアプリではありません**: ブラウザで動く Web アプリです。
+- **ネイティブ UI ではありません**: 画面はブラウザで動く Web アプリです。Windows / Ubuntu /
+  Android のパッケージは、同じサーバーと Bada VM を同梱して起動するための入れ物で、
+  画面はブラウザ（Android は WebView）に表示します。
