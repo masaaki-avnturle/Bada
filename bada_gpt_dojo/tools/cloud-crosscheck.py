@@ -139,6 +139,7 @@ def tag(v):
 
 def main() -> int:
     cs = cases()
+    pages = [os.path.abspath(a) for a in sys.argv[1:2]]    # default: the dojo page
     want = [canon(bridge.call(fn, *args)) for fn, args in cs]
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "cases.json")
@@ -146,7 +147,7 @@ def main() -> int:
             json.dump([[fn, [tag(a) for a in args]] for fn, args in cs], f,
                       ensure_ascii=False)
         got = json.loads(subprocess.run(
-            ["node", os.path.join(HERE, "cloud-crosscheck.js"), path],
+            ["node", os.path.join(HERE, "cloud-crosscheck.js"), path] + pages,
             check=True, capture_output=True, text=True,
             encoding="utf-8").stdout)
     bad = [(c, w, g) for c, w, g in zip(cs, want, got) if w != g]
@@ -154,7 +155,8 @@ def main() -> int:
         print(f"MISMATCH {fn}({json.dumps(args, ensure_ascii=False)[:160]})"
               f"\n  python: {w[:300]}\n  js:     {g[:300]}")
     print(f"{len(cs) - len(bad)} / {len(cs)} library calls give the same "
-          "result on the Python VM and on the dojo page's interpreter")
+          "result on the Python VM and on the page's interpreter "
+          f"({os.path.relpath(pages[0]) if pages else 'bada_gpt_dojo/index.html'})")
     return 1 if bad or len(got) != len(cs) else 0
 
 

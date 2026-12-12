@@ -12,7 +12,8 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 
-const src = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+const page = process.argv[3] || path.join(__dirname, "..", "index.html");   /* 既定は道場のページ */
+const src = fs.readFileSync(page, "utf8");
 const m = src.match(/<script>([\s\S]*)<\/script>/);
 const el = () => new Proxy({ style: {}, value: "", innerHTML: "" }, {
   get(t, p){ return p in t ? t[p] : (p === "querySelectorAll" ? () => [] : () => el()); },
@@ -25,10 +26,11 @@ const sandbox = {
   document: { getElementById(){ return el(); }, createElement(){ return el(); }, querySelectorAll(){ return []; },
               addEventListener(){}, removeEventListener(){} }
 };
+if (/Bifrost\.cloud/.test(src)){ delete sandbox.document; Object.assign(sandbox, { TextEncoder, TextDecoder }); }      /* Bada GUI GPT: 画面は起こさずエンジンだけ */
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 vm.runInContext(m[1], sandbox, { filename: "index.html<script>" });
-const raw = vm.runInContext("badaFilesRaw", sandbox);
+const raw = vm.runInContext('typeof badaFilesRaw === "function" ? badaFilesRaw : Bifrost.cloud.raw', sandbox);
 
 function arg(v){
   if (Array.isArray(v)) return v.map(arg);

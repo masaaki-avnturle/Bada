@@ -30,6 +30,13 @@ on:
       - 'bada_gui_gpt/**'
       - 'bada_ruby/mobile/www/**'
       - '.github/workflows/badaguigpt-app-build.yml'
+  # プルリクエストでもビルドし、Actions のアーティファクトからダウンロードできるようにする
+  pull_request:
+    paths:
+      - 'bada_gui_gpt/**'
+      - 'bada_webos/apps/files/lib/**'
+      - 'bada_gpt_dojo/tools/**'
+      - '.github/workflows/badaguigpt-app-build.yml'
 
 permissions:
   contents: write
@@ -54,8 +61,13 @@ jobs:
           '
           node --check /tmp/bifrost.js
           echo "Bada GUI GPT self-check OK"
-      - name: Engine tests (zone / filemaker / mostik / metaphor / math / telepathy / topology)
+      - name: Engine tests (zone / filemaker / mostik / metaphor / math / telepathy / topology / cloud folder)
         run: node bada_gui_gpt/tools/engine-test.js
+      - name: Cloud folder — embedded Bada libraries are current and agree with the Python VM
+        run: |
+          set -e
+          python3 bada_gpt_dojo/tools/embed-cloud.py --check
+          python3 bada_gpt_dojo/tools/cloud-crosscheck.py bada_gui_gpt/index.html
       - name: App catalogue bundles (apps.json → every entry exists)
         run: python3 bada_gui_gpt/tools/bundle_apps.py "$RUNNER_TEMP/bundle" --desktop "$RUNNER_TEMP/desktop"
       - name: Yggdrasil bridge self-test

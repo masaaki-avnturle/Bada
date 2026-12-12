@@ -138,6 +138,7 @@ svg text{fill:var(--text);font:11px var(--mono)}
   <nav role="tablist" aria-label="機能" id="nav">
     <button role="tab" data-v="chat">💬 Bada chat</button>
     <button role="tab" data-v="fm">📁 FileMaker</button>
+    <button role="tab" data-v="cloud">☁ クラウド</button>
     <button role="tab" data-v="mostik">🧩 BadaMostik 20+XP</button>
     <button role="tab" data-v="omega">🧠 Ω-Telepathy</button>
     <button role="tab" data-v="topo">🪢 位相量子回路</button>
@@ -189,6 +190,26 @@ svg text{fill:var(--text);font:11px var(--mono)}
       </div>
       <div class="panel"><h3>対応形式</h3><div class="tbl" id="fm-list" style="margin-top:8px"></div>
         <p class="muted" style="margin:10px 0 0">「全ての形式」ではありません。未対応の主なもの: Office 文書 (docx / xlsx / odt)、PDF、動画・音声、バイナリ plist、暗号化 ZIP、Shift_JIS への書き出し。Yggdrasil OS 上では、これらは「Ubuntu アプリで開く」から LibreOffice などに渡せます。</p></div>
+    </section>
+
+    <!-- ───────── クラウドフォルダー ───────── -->
+    <section class="view" id="v-cloud" role="tabpanel">
+      <h2>☁ クラウドフォルダー — 形式のちがうファイルを相互にコピー＆ペースト</h2>
+      <p class="lead">Linux (ext4) / Windows (NTFS) / Mac OS X (HFS+) / Apple (APFS) / Android (FAT32) の 5 つのボリューム。貼り付け先の形式に合わせて名前・属性の見え方を Bada の関数が変換し、表せない情報はクラウドが保持します (元の形式へ戻すと元に戻ります)。中身はこの端末の中だけにあり、外へは送りません。</p>
+      <div class="row" id="cl-vols" role="tablist" aria-label="ボリューム" style="margin-bottom:10px"></div>
+      <div class="panel">
+        <h3 id="cl-title"></h3>
+        <div class="muted" id="cl-prof" style="margin:6px 0 10px"></div>
+        <div class="row">
+          <button id="cl-copy">コピー</button><button id="cl-cut">カット</button><button id="cl-paste" class="primary" disabled>ペースト</button>
+          <button id="cl-up">アップロード</button><button id="cl-down">ダウンロード</button><button id="cl-zone">zone で chat へ送る</button>
+          <button id="cl-del">削除</button><button id="cl-reset">初期状態に戻す</button>
+          <input type="file" id="cl-file" multiple hidden aria-label="アップロードするファイル">
+        </div>
+        <div class="tbl" id="cl-list" style="margin-top:10px"></div>
+        <div class="muted" id="cl-note" style="margin-top:8px"></div>
+      </div>
+      <div class="panel"><h3>Bada が決めた変換</h3><pre class="mono" id="cl-log" style="margin-top:8px;white-space:pre-wrap" aria-live="polite">ファイルにチェックを付けてコピー / カットし、別のボリュームを開いてペーストしてください。</pre></div>
     </section>
 
     <!-- ───────── BadaMostik ───────── -->

@@ -66,6 +66,7 @@ function show(v) {
   if (v === "ledger") renderLedger();
   if (v === "os") osConnect();
   if (v === "omega") omegaMath();
+  if (v === "cloud") renderCloud();
 }
 $("nav").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) show(b.dataset.v); });
 function chips() {
@@ -598,6 +599,87 @@ renderBada();
 $("fm-os").addEventListener("click", function () {
   if (!fmOut) return;
   bridge("/open", { name: fmOut.name, b64: fm.b64enc(fmOut.bytes) }).then(function (d) { toast("~/Bifrost/" + d.name + " に保存して既定のアプリで開きました"); }, function () { toast("Ubuntu アプリに渡せませんでした (ブリッジ未接続)"); });
+});
+
+/* ---------- ☁ クラウドフォルダー ---------- */
+var CL = B.cloud, clCur = "ext4", clSel = {}, clClip = null, clReady = false;
+function clBytes(node) { var b = new Uint8Array(node.data.length); for (var i = 0; i < b.length; i++) b[i] = node.data.charCodeAt(i) & 255; return b; }
+function clLog(lines) { $("cl-log").textContent = lines.join("\n"); }
+function clPicked() { return CL.state().vols[clCur].filter(function (n) { return clSel[n.id]; }).map(function (n) { return n.id; }); }
+function clNeed() { var ids = clPicked(); if (!ids.length) toast("先にファイルにチェックを付けてください"); return ids; }
+function renderCloud() {
+  if (!CL.hasBigInt) { clear($("cl-list")).appendChild(h("p", { class: "bad", text: "この端末のブラウザーは BigInt に対応していないため、クラウドフォルダーを動かせません。" })); return; }
+  try { if (!clReady) { CL.init(false); clReady = true; } }
+  catch (e) { clear($("cl-list")).appendChild(h("p", { class: "bad", text: "Bada ライブラリを読み込めませんでした: " + e.message })); return; }
+  var st = CL.state(), prof = CL.profile(clCur), vols = clear($("cl-vols"));
+  CL.fsList().forEach(function (fs) {
+    var p = CL.profile(fs);
+    vols.appendChild(h("button", { role: "tab", "data-fs": fs, class: fs === clCur ? "primary" : null, "aria-selected": fs === clCur ? "true" : "false", text: p.volume + " (" + st.vols[fs].length + ")",
+      on: { click: function () { clCur = fs; clSel = {}; renderCloud(); } } }));
+  });
+  $("cl-title").textContent = prof.label;
+  $("cl-prof").textContent = "大小文字: " + (prof.caseSensitive ? "区別する" : "区別しない") + " ／ 使えない文字: " + (prof.forbidden || "なし") + " ／ 名前の正規化: " + prof.norm +
+    " ／ 権限: " + (prof.model === "posix" ? "rwx ビット" : "属性 (R / H)") + " ／ リンク: " + (prof.links ? "可" : "不可");
+  var pb = $("cl-paste");
+  pb.disabled = !clClip;
+  pb.textContent = clClip ? "ペースト (" + clClip.ids.length + " 件 / " + CL.profile(clClip.fs).volume + " から)" : "ペースト";
+  var nodes = st.vols[clCur].slice().sort(function (a, b) { var x = a.name.toLowerCase(), y = b.name.toLowerCase(); return x < y ? -1 : x > y ? 1 : a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+  var body = h("tbody");
+  nodes.forEach(function (n) {
+    var vw = CL.view(clCur, n), idn = CL.identify(n);
+    var box = h("input", { type: "checkbox", "data-id": n.id, "aria-label": n.name + " を選ぶ", on: { change: function () { clSel[n.id] = box.checked; } } });
+    box.checked = !!clSel[n.id];
+    body.appendChild(h("tr", { style: vw.hidden ? "opacity:.6" : null }, [
+      h("td", null, [box]),
+      h("td", { text: (n.dir ? "📁 " : n.link ? "🔗 " : "") + n.name + (n.link ? "  → " + n.link : "") }),
+      h("td", { text: n.dir ? "フォルダ" : n.link ? "シンボリックリンク" : idn.type + (idn.osText ? " / " + idn.osText : "") }),
+      h("td", { class: "mono", text: vw.perm }),
+      h("td", { class: "mono", text: vw.shownText }),
+      h("td", { class: "muted", text: vw.notes.join(" ／ ") })]));
+  });
+  var list = clear($("cl-list"));
+  if (nodes.length) list.appendChild(h("table", null, [h("thead", null, [h("tr", null, ["", "名前", "種類 / 作成元", prof.model === "posix" ? "権限" : "属性", "更新日時", "クラウドが保持する情報"].map(function (c) { return h("th", { text: c }); }))]), body]));
+  else list.appendChild(h("p", { class: "muted", text: "空です。ほかのボリュームからペーストするか、アップロードしてください。" }));
+  $("cl-note").textContent = st.unsaved ? "中身が大きいため、この端末には保存していません (アプリを閉じると初期状態に戻ります)。" : "";
+}
+$("cl-copy").addEventListener("click", function () { var ids = clNeed(); if (ids.length) { clClip = { mode: "copy", fs: clCur, ids: ids }; renderCloud(); } });
+$("cl-cut").addEventListener("click", function () { var ids = clNeed(); if (ids.length) { clClip = { mode: "cut", fs: clCur, ids: ids }; renderCloud(); } });
+$("cl-paste").addEventListener("click", function () {
+  if (!clClip) return;
+  var r = CL.paste(clClip.mode, clClip.fs, clClip.ids, clCur);
+  clLog([r.pasted + " 件をペースト (改名 " + r.renamed + " / 復元 " + r.restored + ")"].concat(r.log));
+  if (clClip.mode === "cut") clClip = null;
+  clSel = {}; renderCloud();
+});
+$("cl-del").addEventListener("click", function () { var ids = clNeed(); if (!ids.length) return; clLog([CL.remove(clCur, ids) + " 件を削除"]); clSel = {}; if (clClip && clClip.fs === clCur) clClip = null; renderCloud(); });
+$("cl-reset").addEventListener("click", function () {
+  if (!window.confirm("クラウドフォルダーを初期状態に戻します。入れたファイルは消えます。よろしいですか?")) return;
+  CL.init(true); clReady = true; clSel = {}; clClip = null; clLog(["初期状態に戻しました。"]); renderCloud();
+});
+$("cl-up").addEventListener("click", function () { $("cl-file").click(); });
+$("cl-file").addEventListener("change", function () {
+  var files = Array.prototype.slice.call($("cl-file").files || []), left = files.length, lines = [];
+  files.forEach(function (file) {
+    var rd = new FileReader();
+    rd.onload = function () {
+      var bytes = new Uint8Array(rd.result), s = "";
+      for (var q = 0; q < bytes.length; q += 8192) s += String.fromCharCode.apply(null, bytes.subarray(q, q + 8192));
+      try { var n = CL.add(clCur, file.name, s, {}); lines.push("アップロード: " + file.name + (n.name !== file.name ? " → " + n.name + " (この形式の規則で改名)" : "")); }
+      catch (e) { lines.push("✗ " + e.message); }
+      if (--left === 0) { CL.save(); clLog(lines); $("cl-file").value = ""; renderCloud(); }
+    };
+    rd.onerror = function () { lines.push("✗ " + file.name + ": 読み込めません"); if (--left === 0) { CL.save(); clLog(lines); renderCloud(); } };
+    rd.readAsArrayBuffer(file);
+  });
+});
+function clFiles() { return clNeed().map(function (id) { return CL.find(clCur, id); }).filter(function (n) { return n && !n.dir && !n.link; }); }
+$("cl-down").addEventListener("click", function () { var fl = clFiles(); fl.forEach(function (n) { download(n.name, clBytes(n)); }); if (!fl.length && clPicked().length) toast("フォルダとリンクはダウンロードできません"); });
+$("cl-zone").addEventListener("click", function () {
+  var fl = clFiles();
+  if (!fl.length) return;
+  if (fl.some(function (n) { return n.size > 200000; })) { toast("chat で送れるのは 200 KB までです"); return; }
+  fl.forEach(function (n) { selected = post("あなた", "クラウドフォルダー (" + CL.profile(clCur).volume + ") からファイルを送ります: " + n.name, { gui: { type: "file", name: n.name, size: n.size, b64: fm.b64enc(clBytes(n)) } }); });
+  save(); show("chat"); renderMsgs();
 });
 
 /* ---------- 台帳 ---------- */
