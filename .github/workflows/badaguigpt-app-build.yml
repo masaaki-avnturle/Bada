@@ -22,6 +22,14 @@ on:
   push:
     tags:
       - 'badaguigpt-v*'
+    # アプリ本体が変わったら自動でビルドし、Actions のアーティファクトに置く
+    branches:
+      - main
+      - 'claude/bada-gui-gpt-**'
+    paths:
+      - 'bada_gui_gpt/**'
+      - 'bada_ruby/mobile/www/**'
+      - '.github/workflows/badaguigpt-app-build.yml'
 
 permissions:
   contents: write
