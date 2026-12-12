@@ -70,7 +70,8 @@ def build(out_dir: str) -> str:
         for tree, exts in TREES:
             base = os.path.join(_ROOT, tree)
             for d, dirs, names in os.walk(base):
-                dirs[:] = sorted(x for x in dirs if x != "__pycache__")
+                dirs[:] = sorted(x for x in dirs
+                                 if x not in ("__pycache__", "packaging"))
                 for n in sorted(names):
                     if n.endswith(exts):
                         full = os.path.join(d, n)

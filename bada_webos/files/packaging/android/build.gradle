@@ -1,0 +1,6 @@
+// Bada Files for Android: the Python host + Bada VM run inside the app
+// (Chaquopy), and a WebView shows the same interface as on the desktop.
+plugins {
+    id 'com.android.application' version '8.5.2' apply false
+    id 'com.chaquo.python' version '16.0.0' apply false
+}

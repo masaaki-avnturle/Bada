@@ -8,4 +8,6 @@ find mode.  See ``files/README.md``.
 from .store import FileStore
 from .app import FilesApp
 
+__version__ = "1.0.0"
+
 __all__ = ["FileStore", "FilesApp"]

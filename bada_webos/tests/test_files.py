@@ -633,5 +633,31 @@ class TestServer(unittest.TestCase):
             srv.server_close()
 
 
+class TestLauncherAndPackaging(unittest.TestCase):
+    def test_launcher_starts_once(self):
+        from files import launcher
+        with tempfile.TemporaryDirectory() as tmp:
+            srv = launcher.start(os.path.join(tmp, "drive"), 0)
+            try:
+                port = srv.server_address[1]
+                self.assertTrue(launcher.running(port))
+                self.assertTrue(os.path.isdir(
+                    os.path.join(tmp, "drive", "Cloud", "Linux-ext4")))
+            finally:
+                srv.shutdown()
+                srv.server_close()
+            self.assertFalse(launcher.running(port))
+
+    def test_icon(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..",
+                                        "files", "packaging"))
+        import icon
+        self.assertTrue(icon.png(32).startswith(b"\x89PNG\r\n\x1a\n"))
+        ico = icon.ico()
+        self.assertEqual(ico[:6], b"\0\0\x01\0\x04\0")
+        self.assertEqual(icon.rgba(16)[0][0], (0, 0, 0, 0))    # clear corner
+        self.assertEqual(icon.rgba(16)[10][8][3], 255)         # solid folder
+
+
 if __name__ == "__main__":
     unittest.main()

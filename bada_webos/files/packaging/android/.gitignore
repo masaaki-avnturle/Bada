@@ -1,0 +1,8 @@
+# copied in by stage.py before each build
+app/src/main/python/bada/
+app/src/main/python/files/
+app/src/main/python/badalib_data.py
+.gradle/
+build/
+app/build/
+local.properties

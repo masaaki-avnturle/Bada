@@ -321,17 +321,21 @@ def make_server(root: str, host: str = "127.0.0.1", port: int = 8765,
     return srv
 
 
+def seed_demo(store: FileStore) -> None:
+    """Fill an empty drive (and the cloud volumes) with the sample files."""
+    from . import demo as demo_mod
+    if not [n for n in os.listdir(store.root)
+            if not n.startswith(".") and n != "Cloud"]:
+        demo_mod.seed(store)
+    demo_mod.seed_cloud(store)
+
+
 def serve(root: str, host: str = "127.0.0.1", port: int = 8765,
           pin: str = "", demo: bool = False) -> None:
     srv = make_server(root, host, port, pin)
     srv.store.ensure_cloud()
-    if demo and not [n for n in os.listdir(srv.store.root)
-                     if not n.startswith(".") and n != "Cloud"]:
-        from . import demo as demo_mod
-        demo_mod.seed(srv.store)
     if demo:
-        from . import demo as demo_mod
-        demo_mod.seed_cloud(srv.store)
+        seed_demo(srv.store)
     shown = "localhost" if host in ("127.0.0.1", "0.0.0.0") else host
     print(f"Bada Files — drive {srv.store.root}")
     print(f"  open http://{shown}:{srv.server_address[1]}/")
