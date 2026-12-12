@@ -293,7 +293,8 @@ class TestCloudFilesystems(unittest.TestCase):
                       self.store.find("folder:" + v)["records"])
 
     def test_formats(self):
-        self.assertEqual(bridge.fs_list(), ["ext4", "ntfs", "hfsplus", "fat32"])
+        self.assertEqual(bridge.fs_list(),
+                         ["ext4", "ntfs", "hfsplus", "apfs", "fat32"])
         p = {f["id"]: f for f in bridge.fs_catalog()}
         self.assertTrue(p["ext4"]["case_sensitive"])
         self.assertFalse(p["ntfs"]["case_sensitive"])
@@ -437,11 +438,49 @@ class TestCloudFilesystems(unittest.TestCase):
         with self.assertRaises(StoreError):
             s.export_fs("")
 
+    def test_apfs_apple_file_system(self):
+        s = self.store
+        p = {f["id"]: f for f in bridge.fs_catalog()}["apfs"]
+        self.assertEqual((p["volume"], p["os"], p["case_sensitive"],
+                          p["grain"], p["links"], p["model"]),
+                         ("Apple-APFS", "macos", False, 1, True, "posix"))
+        self.assertIn("Photo.HEIC", self.names(self.vol["apfs"]))
+        # Linux -> Apple: ":" cannot stay, case twins cannot coexist
+        out = s.paste("copy", [self.vol["ext4"] + "/" + n for n in
+                               ("report:final?.txt", "Makefile", "makefile",
+                                "build.sh", "latest")], self.vol["apfs"])
+        names = self.names(self.vol["apfs"])
+        self.assertIn("report_final?.txt", names)
+        self.assertIn("makefile 2", names)
+        r = {x["name"]: x for x in
+             s.find("folder:" + self.vol["apfs"])["records"]}
+        self.assertEqual(r["build.sh"]["fsv"]["perm"], "-rwxr-xr-x")
+        self.assertEqual(r["latest"]["fsv"]["perm"], "lrwxrwxrwx")
+        # Apple -> Windows -> Android -> Linux: the names come back
+        for a, b in (("apfs", "ntfs"), ("ntfs", "fat32")):
+            s.mkdir(self.vol[b], "hop")
+            s.paste("copy", [self.vol[a] + ("/hop/" if a != "apfs" else "/")
+                             + n for n in self.names(
+                                 self.vol[a] + ("/hop" if a != "apfs" else ""))
+                             if n.startswith(("report", "akefile", "build"))
+                             or "akefile" in n], self.vol[b] + "/hop")
+        s.mkdir(self.vol["ext4"], "back")
+        s.paste("copy", [self.vol["fat32"] + "/hop/" + n for n in
+                         self.names(self.vol["fat32"] + "/hop")],
+                self.vol["ext4"] + "/back")
+        self.assertEqual(self.names(self.vol["ext4"] + "/back"),
+                         ["Makefile", "build.sh", "makefile",
+                          "report:final?.txt"])
+        back = {x["name"]: x for x in
+                s.find("folder:" + self.vol["ext4"] + "/back")["records"]}
+        self.assertEqual(back["build.sh"]["fsv"]["perm"], "-rwxr-xr-x")
+
     def test_info_shows_every_format(self):
         i = self.store.info(self.vol["ext4"] + "/report:final?.txt")
         self.assertEqual([f["name"] for f in i["per_fs"]],
                          ["report:final?.txt", "report_final_.txt",
-                          "report_final?.txt", "report_final_.txt"])
+                          "report_final?.txt", "report_final?.txt",
+                          "report_final_.txt"])
 
 
 class TestCloudOnStrictHost(TestCloudFilesystems):

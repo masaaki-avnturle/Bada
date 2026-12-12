@@ -200,7 +200,7 @@ async function load(keep){
 function go(scope,push=true){if(push&&scope!==S.scope)S.hist.push(S.scope);S.scope=scope;S.sel.clear();S.cur=0;S.find=[];S.quick='';$('#q').value='';S.mode='browse';if(S.layout==='form')S.layout='icons';$('#side').classList.remove('open');load()}
 const folderOf=()=>S.scope.startsWith('folder:')?S.scope.slice(7):null;
 const fsOfPath=p=>(S.meta.fss||[]).find(f=>p==='Cloud/'+f.volume||(p||'').startsWith('Cloud/'+f.volume+'/'));
-const FSC={ext4:'#e95420',ntfs:'#0078d4',hfsplus:'#555',fat32:'#3ddc84'};
+const FSC={ext4:'#e95420',ntfs:'#0078d4',hfsplus:'#555',apfs:'#a259ff',fat32:'#3ddc84'};
 const permOf=r=>r.fsv?`<span class="perm">${h(r.fsv.perm)}</span>`:'';
 
 function renderSide(){

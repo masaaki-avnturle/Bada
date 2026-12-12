@@ -3,7 +3,8 @@
 // The cloud folder holds one volume per filesystem format:
 //
 //   ext4     Linux            hfsplus  Mac OS X (HFS+)
-//   ntfs     Windows          fat32    Android (SD card / shared storage)
+//   ntfs     Windows          apfs     Apple File System (macOS / iOS)
+//   fat32    Android (SD card / shared storage)
 //
 // The cloud keeps ONE canonical record per file — POSIX mode, hidden flag,
 // modification time in nanoseconds, link target, original name — and every
@@ -14,7 +15,7 @@
 
 #include reviser.bada
 
-def fs_list() { return ["ext4", "ntfs", "hfsplus", "fat32"] }
+def fs_list() { return ["ext4", "ntfs", "hfsplus", "apfs", "fat32"] }
 
 def fs_known(fs) { return member(fs_list(), fs) }
 
@@ -22,6 +23,7 @@ def fs_label(fs) {
   -< fs <-> "ext4"    { return "ext4 (Linux)" }
   -< fs <-> "ntfs"    { return "NTFS (Windows)" }
   -< fs <-> "hfsplus" { return "HFS+ (Mac OS X)" }
+  -< fs <-> "apfs"    { return "APFS (Apple File System)" }
   -< fs <-> "fat32"   { return "FAT32 (Android)" }
   return ""
 }
@@ -31,6 +33,7 @@ def fs_volume(fs) {
   -< fs <-> "ext4"    { return "Linux-ext4" }
   -< fs <-> "ntfs"    { return "Windows-NTFS" }
   -< fs <-> "hfsplus" { return "MacOSX-HFS+" }
+  -< fs <-> "apfs"    { return "Apple-APFS" }
   -< fs <-> "fat32"   { return "Android-FAT32" }
   return ""
 }
@@ -39,13 +42,15 @@ def fs_volume(fs) {
 def fs_os(fs) {
   -< fs <-> "ntfs"    { return "windows" }
   -< fs <-> "hfsplus" { return "macos" }
+  -< fs <-> "apfs"    { return "macos" }
   -< fs <-> "fat32"   { return "android" }
   return "linux"
 }
 
 def fs_case_sensitive(fs) { return fs <-> "ext4" }
 
-// how names are stored: HFS+ decomposes Unicode (NFD); leaving it, recompose
+// how names are stored: HFS+ decomposes Unicode (NFD); leaving it, recompose.
+// APFS keeps a name as it was given (shown here composed, NFC).
 def fs_norm(fs) {
   -< fs <-> "hfsplus" { return "NFD" }
   return "NFC"
@@ -54,6 +59,7 @@ def fs_norm(fs) {
 // modification-time granularity, in nanoseconds
 def fs_time_grain(fs) {
   -< fs <-> "ext4"    { return 1 }
+  -< fs <-> "apfs"    { return 1 }
   -< fs <-> "ntfs"    { return 100 }
   -< fs <-> "hfsplus" { return 1000000000 }
   return 2000000000
@@ -69,7 +75,7 @@ def fs_has_links(fs) { return fs != "fat32" }
 
 // "posix" formats show rwx permission bits, "attr" formats show R/H flags
 def fs_model(fs) {
-  -< (fs <-> "ext4") + (fs <-> "hfsplus") { return "posix" }
+  -< (fs <-> "ext4") + (fs <-> "hfsplus") + (fs <-> "apfs") { return "posix" }
   return "attr"
 }
 
@@ -141,7 +147,7 @@ def fs_view(fs, name, isdir, mode, hidden, mtime, link, orig) {
   -< model <-> "posix" {
     perm <- mode_text(mode, isdir, link)
     hid <- dot
-    -< fs <-> "hfsplus" { hid <- (dot + hidden) > 0 }
+    -< (fs <-> "hfsplus") + (fs <-> "apfs") { hid <- (dot + hidden) > 0 }
     -< (fs <-> "ext4") * hidden * (dot <-> 0) {
       append(notes, "隠し属性は ext4 では表せない（名前が . で始まるものだけが隠しファイル）— クラウドが保持")
     }

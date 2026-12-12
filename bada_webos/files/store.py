@@ -517,7 +517,7 @@ class FileStore:
     def export_fs(self, vpath: str) -> tuple:
         """An archive of a cloud path carrying its format's own metadata.
 
-        POSIX formats (ext4, HFS+) become a tar with permission bits, symbolic
+        POSIX formats (ext4, HFS+, APFS) become a tar with permission bits, symbolic
         links and timestamps; attribute formats (NTFS, FAT32) a zip with the
         read-only / hidden attributes.  Returns ``(file name, temp path)``.
         """

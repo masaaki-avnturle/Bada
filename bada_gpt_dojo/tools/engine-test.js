@@ -125,4 +125,40 @@ assert(get("lessonCheck")("L7", "qubit q0 q1\nH q0\nCNOT q0 q1\nstate\nmeasure")
 const pg = get("dojoProgress")();
 assert(pg.done === pg.total && pg.rank === "免許皆伝", "passing all lessons grants 免許皆伝");
 
+/* 8. クラウドフォルダー — Bada Files の規則 (fsys.bada) をページ内で実行 */
+assert(get("BADA_FILES_LIB").indexOf("def fs_paste_plan") >= 0, "the Bada Files libraries are embedded in the page");
+const call = get("badaFilesCall");
+assert(call("fs_list", []).join() === "ext4,ntfs,hfsplus,apfs,fat32", "five formats: ext4 / NTFS / HFS+ / APFS / FAT32");
+assert(call("revise_name", ["report:final?.txt", "windows"]) === "report_final_.txt", "revise_name runs on the page's Bada interpreter");
+get("cloudInit")(true);
+const names = fs => get("cloudNames")(fs).slice().sort();
+const idsOf = (fs, list) => get("cloud").vols[fs].filter(n => list.indexOf(n.name) >= 0).map(n => n.id);
+assert(names("ext4").indexOf("Makefile") >= 0 && names("ext4").indexOf("makefile") >= 0, "ext4 keeps Makefile and makefile apart");
+assert(names("apfs").indexOf("Photo.HEIC") >= 0, "the Apple (APFS) volume has its samples");
+const paste = get("cloudPaste");
+const hop1 = paste("copy", "ext4", idsOf("ext4", ["report:final?.txt", "Makefile", "makefile", "build.sh", "latest"]), "ntfs");
+assert(hop1.pasted === 5 && hop1.renamed === 2, "Linux → Windows: 5 pasted, 2 renamed by NTFS rules");
+assert(names("ntfs").indexOf("report_final_.txt") >= 0 && names("ntfs").indexOf("makefile 2") >= 0, "NTFS names: report_final_.txt, makefile 2");
+const view = get("cloudView");
+const onNtfs = n => get("cloud").vols.ntfs.filter(x => x.name === n)[0];
+assert(view("ntfs", onNtfs("build.sh")).notes.join().indexOf("実行権限") >= 0, "the exec bit NTFS cannot show is carried by the cloud");
+paste("copy", "ntfs", idsOf("ntfs", ["report_final_.txt", "Makefile", "makefile 2", "build.sh", "latest"]), "fat32");
+assert(view("fat32", get("cloud").vols.fat32.filter(x => x.name === "latest")[0]).notes.join().indexOf("シンボリックリンク") >= 0, "Windows → Android: FAT32 cannot hold the link; the cloud carries its target");
+paste("copy", "fat32", idsOf("fat32", ["report_final_.txt", "Makefile", "makefile 2", "build.sh", "latest"]), "apfs");
+assert(names("apfs").indexOf("report_final?.txt") >= 0, "Android → Apple: APFS allows ? again but not :");
+get("cloud").vols.ext4 = [];
+const back = paste("cut", "apfs", idsOf("apfs", ["report_final?.txt", "Makefile", "makefile 2", "build.sh", "latest"]), "ext4");
+assert(back.restored === 2, "Apple → Linux: both original names are restored");
+assert(names("ext4").join() === "Makefile,build.sh,latest,makefile,report:final?.txt", "after Linux → Windows → Android → Apple → Linux the names are the original ones");
+const sh = get("cloud").vols.ext4.filter(x => x.name === "build.sh")[0];
+const lk = get("cloud").vols.ext4.filter(x => x.name === "latest")[0];
+assert(view("ext4", sh).perm === "-rwxr-xr-x" && view("ext4", lk).perm === "lrwxrwxrwx" && lk.link === "report:final?.txt", "permissions and the link target survive the round trip");
+assert(sh.mtime === "1780000000123456789" && view("ext4", sh).shown === "1780000000123456789", "the nanosecond timestamp survives (FAT32 showed it rounded to 2 s)");
+assert(names("apfs").indexOf("Makefile") < 0, "cut removed the files from the source volume");
+assert(get("cloudIdentify")(sh).type.length > 0, "files are identified by the Bada inspect function");
+const saved = JSON.parse(get("localStorage").getItem("badaGptDojo.cloud.v1"));
+assert(saved.vols.ext4.length === 5, "the cloud folder is saved on the device");
+get("curTab = 'cloud'"); get("render")();
+assert(true, "the cloud tab renders without error");
+
 console.log("\nALL ENGINE TESTS PASSED");

@@ -128,6 +128,11 @@ def seed_cloud(store) -> int:
     put("MacOSX-HFS+", unicodedata.normalize("NFD", "ガイドブック.txt"),
         "HFS+ は名前を NFD で保管\n".encode(), 0o644)
     put("MacOSX-HFS+", "Run.command", b"#!/bin/sh\necho hi\n", 0o755)
+    put("Apple-APFS", "Keynote 発表.key", b"PK\x03\x04" + bytes(26), 0o644)
+    put("Apple-APFS", "Photo.HEIC",
+        bytes(4) + b"ftypheic" + bytes(20), 0o644)
+    put("Apple-APFS", "deploy.command", b"#!/bin/zsh\necho deploy\n", 0o755)
+    put("Apple-APFS", ".DS_Store", b"\0\0\0\1Bud1" + bytes(24), 0o644)
     put("Android-FAT32", "IMG_0001.JPG", _png((90, 160, 230)), 0o644)
     put("Android-FAT32", "notes.txt", b"from the SD card\r\n", 0o644)
     store.mkdir(vols["Android-FAT32"], "DCIM")
