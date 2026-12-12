@@ -26,7 +26,7 @@ def load_program(path: str, _seen: set | None = None) -> str:
     _seen.add(path)
     base = os.path.dirname(path)
     out: list[str] = []
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         for line in f:
             stripped = line.strip()
             if stripped.startswith("#include"):

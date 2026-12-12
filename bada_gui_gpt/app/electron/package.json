@@ -1,0 +1,36 @@
+{
+  "name": "bada-gui-gpt",
+  "productName": "BadaGUIGPT",
+  "version": "1.0.0",
+  "description": "Bada GUI GPT (codename Bifrost) — Bada chat over the zone:// ultra-network protocol, Bada FileMaker cross-OS file format conversion, the BadaMostik hub of 20 BadaGPT systems, a shell that opens every Bada app, voice passphrases, a thermal-fluid simulation Omega-Telepathy input, topological quantum circuits and the metaphor map, as a self-contained HTML app",
+  "author": "Masaaki Yamaguchi",
+  "license": "MIT",
+  "homepage": "https://github.com/masaaki-avnturle/Bada",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64",
+    "dist:linux": "electron-builder --linux --x64"
+  },
+  "devDependencies": { "electron": "^31.0.0", "electron-builder": "^24.13.3" },
+  "build": {
+    "appId": "io.github.masaaki_avnturle.badaguigpt",
+    "productName": "BadaGUIGPT",
+    "publish": null,
+    "files": ["main.js", "preload.js", "package.json"],
+    "extraResources": [{ "from": "../www", "to": "www" }],
+    "directories": { "output": "dist" },
+    "win": {
+      "target": ["nsis", "portable"],
+      "artifactName": "BadaGUIGPT-${version}-${arch}.${ext}"
+    },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
+    "portable": { "artifactName": "BadaGUIGPT-${version}-portable.${ext}" },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Utility",
+      "artifactName": "BadaGUIGPT-${version}-${arch}.${ext}",
+      "maintainer": "masaaki-avnturle"
+    }
+  }
+}

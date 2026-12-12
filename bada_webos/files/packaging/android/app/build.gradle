@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.application'
+    id 'com.chaquo.python'
+}
+
+android {
+    namespace 'com.bada.files'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.bada.files"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+        ndk {
+            // phones / tablets (arm) and emulators, Chromebooks (x86_64)
+            abiFilters "arm64-v8a", "armeabi-v7a", "x86_64"
+        }
+    }
+
+    buildTypes {
+        release {
+            // built unsigned in CI; the debug APK is the downloadable artifact
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version "3.11"
+    }
+}
+
+dependencies {
+    // none: a plain Activity + WebView; the app logic is Python + Bada
+}

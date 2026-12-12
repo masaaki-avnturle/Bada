@@ -1,0 +1,263 @@
+name: Bada Files app build (tests + downloadable packages)
+
+# bada_webos/files/ の「Bada Files」— Bada 言語で書いたロジックの上で動く
+# 全OS対応ファイル共有アプリ（Reviser による相互変換、寛容なファイル識別、
+# カット＆ペースト、ext4 / NTFS / HFS+ / FAT32 のクラウドフォルダー、
+# FileMaker 式のリレーションシップとポータル）。
+#
+# テストを実行し、次の 4 つを Actions アーティファクトとして添付します。
+#   BadaFiles          Python 3 だけで動く配布パッケージ（start.sh / start.bat）
+#   BadaFiles-ubuntu   Ubuntu 用 .deb（sudo apt install ./badafiles_*.deb）
+#   BadaFiles-windows  Windows インストーラ BadaFiles-Setup.exe（Python 同梱）
+#   BadaFiles-android  Android 用 BadaFiles.apk（Python + Bada VM 同梱）
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "bada_webos/files/**"
+      - "bada_webos/apps/files/**"
+      - "bada_webos/tests/test_files.py"
+      - "bada_silent_vim/bada/**"
+      - ".github/workflows/badafiles-app-build.yml"
+  push:
+    branches: [ "main", "claude/bada-file-sharing-app-1gimay" ]
+    paths:
+      - "bada_webos/files/**"
+      - "bada_webos/apps/files/**"
+      - "bada_webos/tests/test_files.py"
+      - "bada_silent_vim/bada/**"
+      - ".github/workflows/badafiles-app-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Test (identification, Reviser, filesystems, joins, server)
+        working-directory: bada_webos
+        run: python3 -m unittest tests.test_files -v
+
+      - name: Build the package
+        working-directory: bada_webos
+        run: |
+          python3 -m files.package ../dist
+          cd ../dist && unzip -q BadaFiles.zip && rm BadaFiles.zip
+
+      - name: Smoke-test the package
+        run: |
+          cd dist/BadaFiles/bada_webos
+          HOME="$RUNNER_TEMP" python3 -m files serve --demo --port 8765 &
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            curl -fs http://127.0.0.1:8765/api/meta > /dev/null && break
+            sleep 1
+          done
+          curl -fs "http://127.0.0.1:8765/api/records?scope=folder:Cloud" | grep -q "Linux-ext4"
+          curl -fs "http://127.0.0.1:8765/" | grep -q "Bada Files"
+          kill %1
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: BadaFiles
+          path: dist/BadaFiles
+          if-no-files-found: error
+
+  ubuntu-deb:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build the .deb
+        run: /usr/bin/python3 bada_webos/files/packaging/build_deb.py dist
+
+      - name: Install it
+        run: |
+          # a third-party index on the runner image may be unreachable; the
+          # Ubuntu archives are what the packages below come from
+          sudo apt-get update -q || true
+          sudo apt-get install -y ./dist/badafiles_*.deb desktop-file-utils xvfb x11-utils
+          desktop-file-validate /usr/share/applications/badafiles.desktop
+
+      - name: Smoke-test the installed app
+        run: |
+          export HOME="$RUNNER_TEMP/home" && mkdir -p "$HOME"
+          xvfb-run -a sh -c '
+            badafiles --no-browser --port 8766 &
+            app=$!
+            for i in $(seq 1 20); do
+              curl -fs http://127.0.0.1:8766/api/meta > /dev/null && break
+              sleep 1
+            done
+            curl -fs "http://127.0.0.1:8766/api/records?scope=folder:Cloud" | grep -q "Linux-ext4"
+            curl -fs http://127.0.0.1:8766/ | grep -q "Bada Files"
+            sleep 2
+            xwininfo -root -tree | grep "Bada Files"
+            kill $app
+          '
+
+      - name: Upload the .deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: BadaFiles-ubuntu
+          path: dist/badafiles_*.deb
+          if-no-files-found: error
+
+  windows-installer:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Test on Windows
+        working-directory: bada_webos
+        run: python -m unittest tests.test_files -v
+
+      - name: Install PyInstaller and Inno Setup
+        run: |
+          python -m pip install --disable-pip-version-check pyinstaller
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Build the installer
+        run: python bada_webos/files/packaging/build_windows.py dist
+
+      - name: Install silently and smoke-test the installed app
+        run: |
+          $dir = "$env:RUNNER_TEMP\BadaFilesApp"
+          $p = Start-Process "dist\BadaFiles-Setup.exe" -Wait -PassThru -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=$dir"
+          if ($p.ExitCode -ne 0) { throw "installer exit code $($p.ExitCode)" }
+          if (-not (Test-Path "$dir\BadaFiles.exe")) { throw "BadaFiles.exe was not installed" }
+          $app = Start-Process "$dir\BadaFiles.exe" -PassThru -ArgumentList "--no-browser", "--port", "8791", "--root", "$env:RUNNER_TEMP\drive"
+          $ok = $false
+          for ($i = 0; $i -lt 40; $i++) {
+            try {
+              $r = Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:8791/api/meta"
+              if ($r.StatusCode -eq 200) { $ok = $true; break }
+            } catch { }
+            Start-Sleep -Seconds 1
+          }
+          if (-not $ok) { throw "the installed app did not answer" }
+          $c = (Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:8791/api/records?scope=folder:Cloud").Content
+          if ($c -notmatch "Linux-ext4") { throw "cloud volumes missing" }
+          $c = (Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:8791/").Content
+          if ($c -notmatch "Bada Files") { throw "UI page missing" }
+          Start-Sleep -Seconds 2
+          $app.Refresh()
+          Write-Host "control window title: '$($app.MainWindowTitle)'"
+          Stop-Process -Id $app.Id -Force
+          $u = Start-Process "$dir\unins000.exe" -Wait -PassThru -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
+          if ($u.ExitCode -ne 0) { throw "uninstaller exit code $($u.ExitCode)" }
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: BadaFiles-windows
+          path: dist/BadaFiles-Setup.exe
+          if-no-files-found: error
+
+  android-apk:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python (Chaquopy compiles the app's Python with it)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+
+      - name: Install SDK platform + build-tools
+        run: sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Stage the Python host, the Bada VM and the Bada libraries
+        run: python3 bada_webos/files/packaging/android/stage.py
+
+      - name: Build the debug APK
+        working-directory: bada_webos/files/packaging/android
+        # one retry: fetching the plugins from Maven Central can fail transiently
+        run: gradle assembleDebug --no-daemon --stacktrace || gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Stage the APK
+        run: |
+          mkdir -p dist
+          cp bada_webos/files/packaging/android/app/build/outputs/apk/debug/app-debug.apk dist/BadaFiles.apk
+          ls -la dist
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BadaFiles-android
+          path: dist/BadaFiles.apk
+          if-no-files-found: error
+
+  android-smoke:
+    needs: android-apk
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download the APK
+        uses: actions/download-artifact@v4
+        with:
+          name: BadaFiles-android
+          path: dist
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Start the app in an emulator and talk to its server
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          disable-animations: true
+          script: sh bada_webos/files/packaging/android/ci_smoke.sh dist/BadaFiles.apk dist/android-screenshot.png
+
+      - name: Upload the emulator screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: BadaFiles-android-screenshot
+          path: dist/android-screenshot.png
+          if-no-files-found: ignore

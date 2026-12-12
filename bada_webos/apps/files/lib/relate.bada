@@ -1,0 +1,139 @@
+// relate.bada — relationships (joins) between records, in Bada.
+//
+// Modelled on the relationships of a desktop database: two occurrences of the
+// records table are joined by one or more predicates
+//
+//     left field   operator   right field
+//
+// and the records on the right that satisfy every predicate for the current
+// record are its *related records*, shown in a portal.  Operators:
+//
+//     =   !=   <   >   <=   >=   x (every record: the cartesian join)
+//
+// As in a multi-key match field, a field holding several values ("a, b")
+// matches with "=" when the two sides share at least one value.
+//
+// A join row is a record row (see fields()) followed by two more columns:
+//   fs   the filesystem format of the cloud volume ("" outside the cloud)
+//   key  the file's identity across formats (its original name, case-folded)
+
+#include records.bada
+
+def jfields() { return fields() + ["fs", "key"] }
+
+def jindex(name) {
+  f <- jfields()
+  i <- 0
+  -> i < len(f) {
+    -< f[i] <-> name { return i }
+    i <- i + 1
+  }
+  return 0 - 1
+}
+
+def join_ops() { return ["=", "!=", "<", ">", "<=", ">=", "x"] }
+
+// the separate values of a multi-key field, case-folded, without blanks
+def keys_of(v) {
+  parts <- split(lower(str(v)), ",")
+  out <- []
+  i <- 0
+  -> i < len(parts) {
+    k <- trim(parts[i])
+    -< k != "" { append(out, k) }
+    i <- i + 1
+  }
+  return out
+}
+
+def share_key(a, b) {
+  ka <- keys_of(a)
+  kb <- keys_of(b)
+  i <- 0
+  -> i < len(ka) {
+    -< member(kb, ka[i]) { return 1 }
+    i <- i + 1
+  }
+  return 0
+}
+
+// does  a <op> b  hold?   numeric fields compare as numbers
+def join_match(a, op, b, numeric) {
+  -< op <-> "x" { return 1 }
+  -< op <-> "=" {
+    -< numeric { return a <-> b }
+    return share_key(a, b)
+  }
+  -< op <-> "!=" {
+    -< numeric { return a != b }
+    return share_key(a, b) <-> 0
+  }
+  x <- a
+  y <- b
+  -< numeric <-> 0 { x <- lower(str(a))  y <- lower(str(b)) }
+  -< op <-> "<"  { return x < y }
+  -< op <-> ">"  { return x > y }
+  -< op <-> "<=" { return x <= y }
+  -< op <-> ">=" { return x >= y }
+  return 0
+}
+
+// the related records of row `cur`:  rel = [[left, op, right], ...]
+// (a record is never related to itself)
+def related(rows, cur, rel) {
+  out <- []
+  -< len(rel) <-> 0 { return out }
+  j <- 0
+  -> j < len(rows) {
+    ok <- (j != cur)
+    p <- 0
+    -> (p < len(rel)) * ok {
+      li <- jindex(rel[p][0])
+      ri <- jindex(rel[p][2])
+      -< (li < 0) + (ri < 0) { ok <- 0 } >- {
+        numeric <- (rel[p][0] <-> "size") * (rel[p][2] <-> "size")
+        -< join_match(rows[cur][li], rel[p][1], rows[j][ri], numeric) <-> 0 { ok <- 0 }
+      }
+      p <- p + 1
+    }
+    -< ok { append(out, j) }
+    j <- j + 1
+  }
+  return out
+}
+
+// the relationships the app defines: [id, label, predicates]
+def relationships() {
+  return [
+    ["formats", "同じファイルの別の形式・別の場所", [["key", "=", "key"]]],
+    ["newer",   "同じファイルのより新しい版",       [["key", "=", "key"], ["modified", "<", "modified"]]],
+    ["tags",    "同じタグを持つレコード",           [["tags", "=", "tags"]]],
+    ["siblings","同じフォルダのレコード",           [["folder", "=", "folder"], ["fs", "=", "fs"]]],
+    ["ext",     "同じ拡張子のレコード",             [["ext", "=", "ext"]]],
+    ["larger",  "同じ種類でより大きいレコード",     [["kind", "=", "kind"], ["size", "<", "size"]]]
+  ]
+}
+
+def relationship(id) {
+  r <- relationships()
+  i <- 0
+  -> i < len(r) {
+    -< r[i][0] <-> id { return r[i][2] }
+    i <- i + 1
+  }
+  return []
+}
+
+// is a user-defined relationship well formed?  "ok" or the reason
+def check_relationship(rel) {
+  -< len(rel) <-> 0 { return "照合条件が1つ以上必要です" }
+  i <- 0
+  -> i < len(rel) {
+    -< len(rel[i]) != 3 { return "照合条件は「フィールド 演算子 フィールド」です" }
+    -< jindex(rel[i][0]) < 0 { return "未知のフィールド: " + str(rel[i][0]) }
+    -< jindex(rel[i][2]) < 0 { return "未知のフィールド: " + str(rel[i][2]) }
+    -< member(join_ops(), rel[i][1]) <-> 0 { return "未知の演算子: " + str(rel[i][1]) }
+    i <- i + 1
+  }
+  return "ok"
+}

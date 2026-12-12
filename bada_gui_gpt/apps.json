@@ -1,0 +1,338 @@
+[
+ {
+  "id": "bada_vm_pro",
+  "path": "bada_vm_pro/index.html",
+  "icon": "🜁",
+  "name": "Bada VM Pro",
+  "group": "集大成",
+  "desc": "ブラウザー型シェル・BadaGPT カーネル・Bada on Rails・合い言葉"
+ },
+ {
+  "id": "bada_quantos",
+  "path": "bada_quantos/index.html",
+  "icon": "⚛",
+  "name": "Bada QuantOS",
+  "group": "集大成",
+  "desc": "擬似量子オペレーティングシステム"
+ },
+ {
+  "id": "bada_asobi",
+  "path": "bada_asobi/index.html",
+  "icon": "🜂",
+  "name": "Bada 遊",
+  "group": "集大成",
+  "desc": "量子「遊び」処理系と違反思考変異アルゴリズム"
+ },
+ {
+  "id": "bada_gpt_dojo",
+  "path": "bada_gpt_dojo/index.html",
+  "icon": "⛩",
+  "name": "BadaGPT 道場",
+  "group": "集大成",
+  "desc": "ChatGPT の技を伝授する稽古アプリ"
+ },
+ {
+  "id": "zone_browser",
+  "path": "bada_gui_ide/dist/zone-browser.html",
+  "icon": "🌐",
+  "name": "ZoneBrowser",
+  "group": "ネットワークと暗号",
+  "desc": "zone:// 専用ブラウザ + ZoneShield"
+ },
+ {
+  "id": "bada_zone",
+  "path": "bada_gui_ide/dist/bada-zone.html",
+  "icon": "🔗",
+  "name": "zone.bada ランナー",
+  "group": "ネットワークと暗号",
+  "desc": "zone:// スキームの Bada ソースを実行"
+ },
+ {
+  "id": "jcrypto",
+  "path": "bada_webos/examples/jcrypto.html",
+  "icon": "🔐",
+  "name": "Quantum Crypto · Jones",
+  "group": "ネットワークと暗号",
+  "desc": "Jones 多項式で解く量子暗号"
+ },
+ {
+  "id": "qcache",
+  "path": "bada_webos/examples/qcache.html",
+  "icon": "💽",
+  "name": "Quantum Cache Disk",
+  "group": "ネットワークと暗号",
+  "desc": "ハードディスクを量子キャッシュとして再解釈"
+ },
+ {
+  "id": "clearcast_tokyo",
+  "path": "clearcast_tokyo/index.html",
+  "icon": "🔑",
+  "name": "クリアキャスト東京",
+  "group": "ネットワークと暗号",
+  "desc": "東京のテレビ・ラジオ"
+ },
+ {
+  "id": "laevateinn",
+  "path": "laevateinn/index.html",
+  "icon": "⚔",
+  "name": "Laevateinn「アル」",
+  "group": "AI アシスタント",
+  "desc": "自動走行アシスタント AI"
+ },
+ {
+  "id": "mimir",
+  "path": "mimir/index.html",
+  "icon": "🕶",
+  "name": "Mimir",
+  "group": "AI アシスタント",
+  "desc": "AR グラス・コンシェルジュ"
+ },
+ {
+  "id": "soundfilm",
+  "path": "mp3_to_video/index.html",
+  "icon": "🎬",
+  "name": "Bada SoundFilm",
+  "group": "AI アシスタント",
+  "desc": "MP3 → 動画 変換スタジオ"
+ },
+ {
+  "id": "bada_xp",
+  "path": "bada_ruby/mobile/www/index.html",
+  "icon": "💬",
+  "name": "Bada XP",
+  "group": "AI アシスタント",
+  "desc": "Bada の ChatGPT 分派"
+ },
+ {
+  "id": "cpp_builder",
+  "path": "cpp_builder/index.html",
+  "icon": "🏗",
+  "name": "Bada C++Builder",
+  "group": "開発",
+  "desc": "RAD IDE (フォームデザイナ + 実行系)"
+ },
+ {
+  "id": "bada_gui_ide",
+  "path": "bada_gui_ide/www/index.html",
+  "icon": "🖱",
+  "name": "Bada GUI IDE",
+  "group": "開発",
+  "desc": "コンパイラ & インタープリタ"
+ },
+ {
+  "id": "qevolve",
+  "path": "bada_webos/examples/qevolve.html",
+  "icon": "🧬",
+  "name": "Self-Evolving Quantum Algorithm",
+  "group": "開発",
+  "desc": "自己進化する量子アルゴリズムの原型"
+ },
+ {
+  "id": "freeform",
+  "path": "bada_webos/examples/freeform.html",
+  "icon": "🪟",
+  "name": "Bada Freeform",
+  "group": "ホログラムと方程式映像",
+  "desc": "マルチウィンドウ デスクトップ"
+ },
+ {
+  "id": "hologram",
+  "path": "bada_webos/examples/hologram.html",
+  "icon": "📽",
+  "name": "Hologram Display",
+  "group": "ホログラムと方程式映像",
+  "desc": "方程式群の映像をホログラム表示"
+ },
+ {
+  "id": "hologram_floatup",
+  "path": "bada_webos/examples/hologram_floatup.html",
+  "icon": "🫧",
+  "name": "Hologram float-up",
+  "group": "ホログラムと方程式映像",
+  "desc": "Jones レリーフの浮上表示"
+ },
+ {
+  "id": "hologram_pyramid",
+  "path": "bada_webos/examples/hologram_pyramid.html",
+  "icon": "🔺",
+  "name": "Hologram pyramid",
+  "group": "ホログラムと方程式映像",
+  "desc": "ピラミッド型ホログラム"
+ },
+ {
+  "id": "hologlass",
+  "path": "bada_webos/examples/hologlass.html",
+  "icon": "🪟",
+  "name": "透過ホログラフィー",
+  "group": "ホログラムと方程式映像",
+  "desc": "透過ディスプレイ + 日本語 HHKB"
+ },
+ {
+  "id": "holokbd",
+  "path": "bada_webos/examples/holokbd.html",
+  "icon": "⌨",
+  "name": "Holographic HHKB",
+  "group": "ホログラムと方程式映像",
+  "desc": "ホログラフィック キーボード"
+ },
+ {
+  "id": "holomirror",
+  "path": "bada_webos/examples/holomirror.html",
+  "icon": "🪞",
+  "name": "Mirror App",
+  "group": "ホログラムと方程式映像",
+  "desc": "タブレットとスマホの間の空中像"
+ },
+ {
+  "id": "holovision",
+  "path": "bada_webos/examples/holovision.html",
+  "icon": "🥽",
+  "name": "Spatial Hologram",
+  "group": "ホログラムと方程式映像",
+  "desc": "空間パススルー表示"
+ },
+ {
+  "id": "eqvideo",
+  "path": "bada_webos/examples/eqvideo.html",
+  "icon": "🎞",
+  "name": "方程式群 3D アニメーション辞典",
+  "group": "ホログラムと方程式映像",
+  "desc": "方程式群の 3D アニメーション"
+ },
+ {
+  "id": "kaleido",
+  "path": "bada_webos/examples/kaleido.html",
+  "icon": "❄",
+  "name": "方程式群 万華鏡",
+  "group": "ホログラムと方程式映像",
+  "desc": "万華鏡ギャラリー"
+ },
+ {
+  "id": "slideshow",
+  "path": "bada_webos/examples/slideshow.html",
+  "icon": "🖼",
+  "name": "方程式群 スライドショー",
+  "group": "ホログラムと方程式映像",
+  "desc": "フラッシュ遷移のスライドショー"
+ },
+ {
+  "id": "topdown",
+  "path": "bada_webos/examples/topdown.html",
+  "icon": "🗺",
+  "name": "方程式群 2D トップダウン",
+  "group": "ホログラムと方程式映像",
+  "desc": "領域の 2D 映像"
+ },
+ {
+  "id": "transport",
+  "path": "bada_webos/examples/transport.html",
+  "icon": "🚄",
+  "name": "方程式群 トランスポート",
+  "group": "ホログラムと方程式映像",
+  "desc": "3D アニメーション辞典 (輸送)"
+ },
+ {
+  "id": "omega_telepathy",
+  "path": "bio_medicine/omega_telepathy/www/index.html",
+  "icon": "🧠",
+  "name": "Ω-Telepathy (初代)",
+  "group": "Ω シリーズ (シミュレーション)",
+  "desc": "概念 BCI「思考タイピング」シミュレータ"
+ },
+ {
+  "id": "omega_thermal_trace",
+  "path": "bio_medicine/omega_thermal_trace/www/index.html",
+  "icon": "🌡",
+  "name": "Ω-Thermal Trace",
+  "group": "Ω シリーズ (シミュレーション)",
+  "desc": "熱の軌跡のシミュレータ"
+ },
+ {
+  "id": "omega_tomograph",
+  "path": "bio_medicine/omega_tomograph/index.html",
+  "icon": "🩻",
+  "name": "Ω-Tomograph",
+  "group": "Ω シリーズ (シミュレーション)",
+  "desc": "Γ 大域的部分積分多様体トモグラフ"
+ },
+ {
+  "id": "omega_biofeedback",
+  "path": "bio_medicine/omega_biofeedback/www/index.html",
+  "icon": "💓",
+  "name": "Ω-Biofeedback Oracle",
+  "group": "Ω シリーズ (シミュレーション)",
+  "desc": "バイオフィードバックの演出"
+ },
+ {
+  "id": "omega_apriori_cpu",
+  "path": "bio_medicine/omega_apriori_cpu/index.html",
+  "icon": "🧮",
+  "name": "Ω-Apriori Core",
+  "group": "Ω シリーズ (シミュレーション)",
+  "desc": "未知事前エンジン CPU"
+ },
+ {
+  "id": "omega_apriori_injector",
+  "path": "bio_medicine/omega_apriori_injector/index.html",
+  "icon": "💉",
+  "name": "Ω-Apriori Injector Studio",
+  "group": "Ω シリーズ (シミュレーション)",
+  "desc": "付加 AI のインジェクタ"
+ },
+ {
+  "id": "omega_attach_station",
+  "path": "bio_medicine/omega_attach_station/index.html",
+  "icon": "🛰",
+  "name": "Ω-Attach Station",
+  "group": "Ω シリーズ (シミュレーション)",
+  "desc": "アタッチ ステーション"
+ },
+ {
+  "id": "omega_codegen",
+  "path": "bio_medicine/omega_codegen/index.html",
+  "icon": "🧾",
+  "name": "Ω-Apriori CodeGen Studio",
+  "group": "Ω シリーズ (シミュレーション)",
+  "desc": "コード生成スタジオ"
+ },
+ {
+  "id": "omega_function_foundry",
+  "path": "bio_medicine/omega_function_foundry/index.html",
+  "icon": "⚒",
+  "name": "Ω-Function Foundry",
+  "group": "Ω シリーズ (シミュレーション)",
+  "desc": "関数の鋳造所"
+ },
+ {
+  "id": "omega_host_app",
+  "path": "bio_medicine/omega_host_app/index.html",
+  "icon": "📝",
+  "name": "Ω-Host App",
+  "group": "Ω シリーズ (シミュレーション)",
+  "desc": "メモ帳 + 付加 AI"
+ },
+ {
+  "id": "omega_patternforge",
+  "path": "bio_medicine/omega_patternforge/index.html",
+  "icon": "🧩",
+  "name": "Ω-PatternForge",
+  "group": "Ω シリーズ (シミュレーション)",
+  "desc": "デザインパターンの鍛造"
+ },
+ {
+  "id": "omega_self_evolve",
+  "path": "bio_medicine/omega_self_evolve/index.html",
+  "icon": "♾",
+  "name": "Ω-SelfEvolve",
+  "group": "Ω シリーズ (シミュレーション)",
+  "desc": "自己進化ソース + 一意 ID"
+ },
+ {
+  "id": "omega_telomere_forge",
+  "path": "bio_medicine/omega_telomere_forge/index.html",
+  "icon": "🧫",
+  "name": "Ω-Telomere Forge",
+  "group": "Ω シリーズ (シミュレーション)",
+  "desc": "テロメアのシミュレーション"
+ }
+]

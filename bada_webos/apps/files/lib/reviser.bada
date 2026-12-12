@@ -1,0 +1,478 @@
+// reviser.bada — the file Reviser of the Bada Files app, in Bada.
+//
+// The Bada Reviser rewrites a source into another dialect while preserving
+// its meaning.  Here the "dialects" are operating systems: a shared file is
+// revised from the conventions of the OS that wrote it into the conventions
+// of the OS that pulls it — and back (mutual conversion):
+//
+//   names      forbidden characters, reserved device names, length limits
+//   paths      separators, drive letters, home directories
+//   text       line endings  CRLF <-> LF <-> CR
+//   shortcuts  .url (Windows) <-> .webloc (macOS/iOS) <-> .desktop (Linux)
+//   scripts    .bat (DOS family) <-> .sh / .command (Unix family)
+//
+// Unmapped words are kept verbatim, exactly like the keyword Reviser.
+
+#include osid.bada
+
+// --- names -----------------------------------------------------------------
+def reserved_names() {
+  return ["CON","PRN","AUX","NUL","COM1","COM2","COM3","COM4","COM5","COM6",
+          "COM7","COM8","COM9","LPT1","LPT2","LPT3","LPT4","LPT5","LPT6",
+          "LPT7","LPT8","LPT9"]
+}
+
+def first_dot_stem(name) {
+  d <- index_of(name, ".", 0)
+  -< d < 0 { return name }
+  return substr(name, 0, d)
+}
+
+// a file name legal on `to_os`, changed as little as possible
+def revise_name(name, to_os) {
+  forb <- os_forbidden(to_os)
+  out <- ""
+  i <- 0
+  -> i < len(name) {
+    c <- name[i]
+    -< char_in(forb, c) + (c < " ") { out <- out + "_" } >- { out <- out + c }
+    i <- i + 1
+  }
+  -< (to_os <-> "windows") + (to_os <-> "android") {
+    out <- name_core(out)
+    -< member(reserved_names(), upper(first_dot_stem(out))) { out <- "_" + out }
+  }
+  -< (out <-> "") + (out <-> ".") + (out <-> "..") { out <- "_" }
+  mx <- os_max_name(to_os)
+  -< len(out) > mx {
+    e <- ext_of(out)
+    -< (e != "") * (len(e) + 1 < mx) {
+      out <- substr(out, 0, mx - len(e) - 1) + "." + e
+    } >- {
+      out <- substr(out, 0, mx)
+    }
+  }
+  return out
+}
+
+// --- paths -----------------------------------------------------------------
+// split on both separators so a mixed path is tolerated
+def path_parts(path, sep) {
+  raw <- split(replace_all(path, "\\", "/"), "/")
+  -< sep <-> ":" { raw <- split(path, ":") }
+  out <- []
+  i <- 0
+  -> i < len(raw) {
+    -< raw[i] != "" { append(out, raw[i]) }
+    i <- i + 1
+  }
+  return out
+}
+
+// analyse a path written for `os`:
+//   [root, drive, user, parts]   root = "home" | "abs" | "rel" | "unc"
+def path_parse(path, os) {
+  sep <- os_sep(os)
+  parts <- path_parts(path, sep)
+  -< os <-> "windows" {
+    -< starts_with(path, "\\\\") { return ["unc", "", "", parts] }
+    -< (len(path) >= 2) * (len(parts) > 0) {
+      -< path[1] <-> ":" {
+        drive <- upper(path[0])
+        rest <- []
+        i <- 1
+        -> i < len(parts) { append(rest, parts[i])  i <- i + 1 }
+        -< len(rest) >= 2 {
+          -< lower(rest[0]) <-> "users" {
+            tail2 <- []
+            i <- 2
+            -> i < len(rest) { append(tail2, rest[i])  i <- i + 1 }
+            return ["home", drive, rest[1], tail2]
+          }
+        }
+        return ["abs", drive, "", rest]
+      }
+    }
+    return ["rel", "", "", parts]
+  }
+  -< os <-> "classicmac" {
+    -< (len(parts) >= 3) * (contains(path, ":")) {
+      -< parts[1] <-> "Users" {
+        t <- []
+        i <- 3
+        -> i < len(parts) { append(t, parts[i])  i <- i + 1 }
+        return ["home", parts[0], parts[2], t]
+      }
+    }
+    -< starts_with(path, ":") { return ["rel", "", "", parts] }
+    t <- []
+    i <- 1
+    -> i < len(parts) { append(t, parts[i])  i <- i + 1 }
+    -< len(parts) > 0 { return ["abs", parts[0], "", t] }
+    return ["rel", "", "", parts]
+  }
+  -< starts_with(path, "/") <-> 0 { return ["rel", "", "", parts] }
+  -< os <-> "android" {
+    skip <- 0
+    -< starts_with(path, "/storage/emulated/0") { skip <- 3 }
+    -< starts_with(path, "/sdcard") { skip <- 1 }
+    -< skip > 0 {
+      t <- []
+      i <- skip
+      -> i < len(parts) { append(t, parts[i])  i <- i + 1 }
+      return ["home", "", "", t]
+    }
+    return ["abs", "", "", parts]
+  }
+  -< os <-> "ios" {
+    -< starts_with(path, "/var/mobile") + starts_with(path, "/private/var/mobile") {
+      skip <- 2 + starts_with(path, "/private")
+      t <- []
+      i <- skip
+      -> i < len(parts) { append(t, parts[i])  i <- i + 1 }
+      return ["home", "", "", t]
+    }
+    return ["abs", "", "", parts]
+  }
+  hd <- "home"
+  -< os <-> "macos" { hd <- "Users" }
+  -< len(parts) >= 2 {
+    -< parts[0] <-> hd {
+      t <- []
+      i <- 2
+      -> i < len(parts) { append(t, parts[i])  i <- i + 1 }
+      return ["home", "", parts[1], t]
+    }
+  }
+  // other drives mounted the Unix way
+  -< (len(parts) >= 2) * ((parts[0] <-> "Volumes") + (parts[0] <-> "mnt") + (parts[0] <-> "media")) {
+    -< len(parts[1]) <-> 1 {
+      t <- []
+      i <- 2
+      -> i < len(parts) { append(t, parts[i])  i <- i + 1 }
+      return ["abs", upper(parts[1]), "", t]
+    }
+  }
+  return ["abs", "", "", parts]
+}
+
+// rewrite a path from one OS's convention into another's
+def revise_path(path, from_os, to_os) {
+  p <- path_parse(path, from_os)
+  root <- p[0]
+  drive <- p[1]
+  user <- p[2]
+  -< user <-> "" { user <- "user" }
+  parts <- []
+  i <- 0
+  -> i < len(p[3]) { append(parts, revise_name(p[3][i], to_os))  i <- i + 1 }
+  sep <- os_sep(to_os)
+  body <- join(parts, sep)
+  -< root <-> "rel" {
+    -< to_os <-> "classicmac" { return ":" + body }
+    return body
+  }
+  -< root <-> "unc" {
+    -< to_os <-> "windows" { return "\\\\" + body }
+    -< to_os <-> "classicmac" { return body }
+    return "//" + body
+  }
+  -< root <-> "home" {
+    h <- os_home(to_os)
+    -< (to_os <-> "android") + (to_os <-> "ios") { return h + body }
+    -< len(parts) <-> 0 { return h + user }
+    return h + user + sep + body
+  }
+  // absolute
+  -< to_os <-> "windows" {
+    -< drive <-> "" { drive <- "C" }
+    -< len(drive) != 1 { drive <- "C" }
+    return drive + ":\\" + body
+  }
+  -< to_os <-> "classicmac" {
+    -< drive <-> "" { drive <- "Macintosh HD" }
+    return drive + ":" + body
+  }
+  -< (drive <-> "") + (drive <-> "C") + (len(drive) != 1) { return "/" + body }
+  -< to_os <-> "macos" { return "/Volumes/" + drive + "/" + body }
+  return "/mnt/" + lower(drive) + "/" + body
+}
+
+// --- text: line endings ----------------------------------------------------
+// the reference EOL reviser over a byte list: every CRLF, lone CR and lone LF
+// becomes the target OS's line ending
+def revise_eol(bytes, to_os) {
+  nl <- eol_bytes(os_eol(to_os))
+  out <- []
+  n <- len(bytes)
+  i <- 0
+  -> i < n {
+    b <- bytes[i]
+    -< (b <-> 13) + (b <-> 10) {
+      -< b <-> 13 {
+        -< i + 1 < n {
+          -< bytes[i + 1] <-> 10 { i <- i + 1 }
+        }
+      }
+      k <- 0
+      -> k < len(nl) { append(out, nl[k])  k <- k + 1 }
+    } >- {
+      append(out, b)
+    }
+    i <- i + 1
+  }
+  return out
+}
+
+// --- shortcuts: .url <-> .webloc <-> .desktop ------------------------------
+def shortcut_ext(os) {
+  -< (os <-> "windows") + (os <-> "android") { return "url" }
+  -< (os <-> "macos") + (os <-> "ios") + (os <-> "classicmac") { return "webloc" }
+  return "desktop"
+}
+
+def xml_unescape(s) {
+  return replace_all(replace_all(replace_all(s, "&lt;", "<"), "&gt;", ">"), "&amp;", "&")
+}
+
+def xml_escape(s) {
+  return replace_all(replace_all(replace_all(s, "&", "&amp;"), "<", "&lt;"), ">", "&gt;")
+}
+
+def lines_of(text) {
+  return split(replace_all(replace_all(text, CR + "\n", "\n"), CR, "\n"), "\n")
+}
+
+// the link target of a shortcut in any of the three formats ("" if none)
+def shortcut_url(text) {
+  a <- index_of(text, "<string>", 0)
+  -< contains(text, "<plist") * (a >= 0) {
+    b <- index_of(text, "</string>", a)
+    -< b > a { return xml_unescape(trim(substr(text, a + 8, b))) }
+  }
+  ls <- lines_of(text)
+  i <- 0
+  -> i < len(ls) {
+    l <- trim(ls[i])
+    -< starts_with(upper(substr(l, 0, 4)), "URL=") { return trim(tail(l, 4)) }
+    i <- i + 1
+  }
+  return ""
+}
+
+def make_shortcut(url, title, to_os) {
+  e <- shortcut_ext(to_os)
+  -< e <-> "url" {
+    return "[InternetShortcut]" + CR + "\nURL=" + url + CR + "\n"
+  }
+  -< e <-> "webloc" {
+    return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n\t<key>URL</key>\n\t<string>" + xml_escape(url) + "</string>\n</dict>\n</plist>\n"
+  }
+  return "[Desktop Entry]\nEncoding=UTF-8\nType=Link\nName=" + title + "\nURL=" + url + "\nIcon=text-html\n"
+}
+
+// --- scripts: DOS family <-> Unix family -----------------------------------
+def script_family(ext) {
+  -< (ext <-> "bat") + (ext <-> "cmd") { return "dos" }
+  -< member(["sh", "bash", "zsh", "command"], ext) { return "unix" }
+  return ""
+}
+
+def os_family(os) {
+  -< os <-> "windows" { return "dos" }
+  return "unix"
+}
+
+def script_ext(os) {
+  -< os <-> "windows" { return "bat" }
+  -< os <-> "macos" { return "command" }
+  return "sh"
+}
+
+// command words: [dos, unix]  (first match wins in either direction)
+def command_rules() {
+  return [
+    ["dir","ls"], ["copy","cp"], ["move","mv"], ["del","rm"], ["type","cat"],
+    ["cls","clear"], ["md","mkdir"], ["rd","rmdir"], ["findstr","grep"],
+    ["set","export"], ["where","which"], ["tasklist","ps"], ["taskkill","kill"],
+    ["ipconfig","ifconfig"], ["tracert","traceroute"], ["ren","mv"],
+    ["erase","rm"], ["xcopy","cp -r"], ["pause","read"], ["fc","diff"],
+    ["chdir","cd"], ["more","less"]
+  ]
+}
+
+def revise_command(word, from_fam) {
+  r <- command_rules()
+  a <- 0
+  b <- 1
+  w <- lower(word)
+  -< from_fam <-> "unix" { a <- 1  b <- 0  w <- word }
+  i <- 0
+  -> i < len(r) {
+    -< r[i][a] <-> w { return r[i][b] }
+    i <- i + 1
+  }
+  return word
+}
+
+// %NAME% -> $NAME   and   %1 -> $1
+def vars_to_unix(s) {
+  out <- ""
+  n <- len(s)
+  i <- 0
+  -> i < n {
+    c <- s[i]
+    done <- 0
+    -< c <-> "%" {
+      -< i + 1 < n {
+        -< is_digit(s[i + 1]) { out <- out + "$" + s[i + 1]  i <- i + 2  done <- 1 }
+      }
+      -< done <-> 0 {
+        j <- i + 1
+        -> (j < n) * is_ident(s[j - (j >= n)]) { j <- j + 1 }
+        -< (j < n) * (j > i + 1) {
+          -< s[j] <-> "%" { out <- out + "$" + substr(s, i + 1, j)  i <- j + 1  done <- 1 }
+        }
+      }
+    }
+    -< done <-> 0 { out <- out + c  i <- i + 1 }
+  }
+  return out
+}
+
+// $NAME / ${NAME} -> %NAME%   and   $1 -> %1
+def vars_to_dos(s) {
+  out <- ""
+  n <- len(s)
+  i <- 0
+  -> i < n {
+    c <- s[i]
+    done <- 0
+    -< (c <-> "$") * (i + 1 < n) {
+      d <- s[i + 1]
+      -< is_digit(d) { out <- out + "%" + d  i <- i + 2  done <- 1 }
+      -< (done <-> 0) * (d <-> "{") {
+        e <- index_of(s, "}", i)
+        -< e > i + 2 { out <- out + "%" + substr(s, i + 2, e) + "%"  i <- e + 1  done <- 1 }
+      }
+      -< (done <-> 0) * is_ident(d) {
+        j <- i + 1
+        -> (j < n) * is_ident(s[j - (j >= n)]) { j <- j + 1 }
+        out <- out + "%" + substr(s, i + 1, j) + "%"
+        i <- j
+        done <- 1
+      }
+    }
+    -< done <-> 0 { out <- out + c  i <- i + 1 }
+  }
+  return out
+}
+
+def revise_script_line(line, from_fam) {
+  body <- trim(line)
+  -< body <-> "" { return "" }
+  ind <- substr(line, 0, index_of(line, body, 0))
+  -< from_fam <-> "dos" {
+    low <- lower(body)
+    -< low <-> "@echo off" { return "#!/bin/sh" }
+    -< starts_with(low, "rem ") { return ind + "# " + tail(body, 4) }
+    -< low <-> "rem" { return ind + "#" }
+    -< starts_with(body, "::") { return ind + "#" + tail(body, 2) }
+    -< starts_with(body, "@") { body <- tail(body, 1) }
+  } >- {
+    -< starts_with(body, "#!") { return "@echo off" }
+    -< starts_with(body, "# ") { return ind + "REM " + tail(body, 2) }
+    -< starts_with(body, "#") { return ind + "REM " + tail(body, 1) }
+  }
+  sp <- index_of(body, " ", 0)
+  word <- body
+  rest <- ""
+  -< sp > 0 { word <- substr(body, 0, sp)  rest <- tail(body, sp) }
+  -< from_fam <-> "dos" { return ind + revise_command(word, "dos") + vars_to_unix(rest) }
+  return ind + revise_command(word, "unix") + vars_to_dos(rest)
+}
+
+// rewrite a whole script between the DOS and Unix families
+def revise_script(text, from_fam, to_fam) {
+  -< from_fam <-> to_fam { return text }
+  ls <- lines_of(text)
+  out <- []
+  i <- 0
+  -> i < len(ls) {
+    append(out, revise_script_line(ls[i], from_fam))
+    i <- i + 1
+  }
+  nl <- "\n"
+  -< to_fam <-> "dos" { nl <- CR + "\n" }
+  return join(out, nl)
+}
+
+// --- the conversion plan ---------------------------------------------------
+// what the Reviser does to one file travelling to `to_os`:
+//   [action, new name]   action = copy | eol | shortcut | script | skip
+def convert_plan(name, isdir, is_text, to_os) {
+  j <- junk_os(name)
+  -< (j != "") * (j != to_os) { return ["skip", name] }
+  -< isdir { return ["copy", revise_name(name, to_os)] }
+  ext <- ext_of(name)
+  -< member(["url", "webloc", "desktop"], ext) * is_text {
+    e <- shortcut_ext(to_os)
+    -< e != ext { return ["shortcut", revise_name(stem_of(name) + "." + e, to_os)] }
+  }
+  fam <- script_family(ext)
+  -< (fam != "") * is_text {
+    -< fam != os_family(to_os) {
+      return ["script", revise_name(stem_of(name) + "." + script_ext(to_os), to_os)]
+    }
+  }
+  -< is_text { return ["eol", revise_name(name, to_os)] }
+  return ["copy", revise_name(name, to_os)]
+}
+
+// --- cut and paste ---------------------------------------------------------
+def name_taken(names, name, case_sensitive) {
+  -< case_sensitive { return member(names, name) }
+  low <- lower(name)
+  i <- 0
+  -> i < len(names) {
+    -< lower(names[i]) <-> low { return 1 }
+    i <- i + 1
+  }
+  return 0
+}
+
+// a free name in a folder: "report.txt" -> "report 2.txt" -> "report 3.txt"
+def paste_name(names, name, case_sensitive) {
+  -< name_taken(names, name, case_sensitive) <-> 0 { return name }
+  stem <- stem_of(name)
+  ext <- tail(name_core(name), len(stem))
+  k <- 2
+  -> k < 10000 {
+    cand <- stem + " " + str(k) + ext
+    -< name_taken(names, cand, case_sensitive) <-> 0 { return cand }
+    k <- k + 1
+  }
+  return name
+}
+
+def vparent(path) {
+  d <- last_index_of(path, "/")
+  -< d <= 0 { return "" }
+  return substr(path, 0, d)
+}
+
+def vbase(path) {
+  d <- last_index_of(path, "/")
+  return tail(path, d + 1)
+}
+
+// may `src` be pasted into folder `dst`?   "ok" | "noop" | reason
+//   mode = "cut" (move) or "copy";  paths are "/"-separated, "" is the root
+def paste_check(mode, src, src_isdir, dst) {
+  -< src <-> "" { return "the root folder cannot be moved" }
+  -< src_isdir {
+    -< (dst <-> src) + starts_with(dst, src + "/") { return "a folder cannot be pasted into itself" }
+  }
+  -< (mode <-> "cut") * (vparent(src) <-> dst) { return "noop" }
+  return "ok"
+}
