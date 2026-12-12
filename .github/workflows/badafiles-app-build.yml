@@ -85,7 +85,9 @@ jobs:
 
       - name: Install it
         run: |
-          sudo apt-get update -q
+          # a third-party index on the runner image may be unreachable; the
+          # Ubuntu archives are what the packages below come from
+          sudo apt-get update -q || true
           sudo apt-get install -y ./dist/badafiles_*.deb desktop-file-utils xvfb x11-utils
           desktop-file-validate /usr/share/applications/badafiles.desktop
 
