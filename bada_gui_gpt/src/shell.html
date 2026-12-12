@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<!--
+  Bada GUI GPT — codename "Bifröst" (ビフレスト / 虹の橋)
+  ウルトラネットワークの zone:// プロトコルで、Bada chat・Bada FileMaker・
+  BadaMostik (20 種類の BadaGPT 関係システム + Bada XP)・音声認識・Ω-Telepathy (熱流体
+  シミュレーションによる思考入力)・位相量子回路・隠喩関係を一本に結合した単一 HTML。
+  依存ゼロ・オフライン動作。このファイルは src/ から tools/build.js が生成します。
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bada GUI GPT — Bifröst</title>
+<style>
+:root{
+  --bg:#0b0e14; --panel:#121722; --panel2:#171d2b; --line:#262f42; --text:#e6e9ef; --muted:#8e97ab;
+  --accent:#7aa2ff; --accent-ink:#0b0e14; --good:#5fd39a; --bad:#ff7b7b; --warn:#f0c060;
+  --rainbow:linear-gradient(90deg,#ff6b6b,#f0a04b,#f0d24b,#5fd39a,#4bc0f0,#7a8cff,#c47aff);
+  --r:10px; --font:system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans CJK JP","Yu Gothic UI",sans-serif;
+  --mono:ui-monospace,"SF Mono",Consolas,"Noto Sans Mono CJK JP",monospace;
+}
+@media (prefers-color-scheme: light){
+  :root{ --bg:#f5f6f9; --panel:#ffffff; --panel2:#eef0f5; --line:#d5d9e3; --text:#161a23; --muted:#5b6475; --accent:#2f5bd8; --accent-ink:#ffffff; --good:#12805a; --bad:#c43434; --warn:#8a6100; }
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.6 var(--font);display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0}
+textarea{font-family:var(--mono);font-size:12.5px;resize:vertical}
+h1,h2,h3{margin:0;line-height:1.3}
+h2{font-size:16px} h3{font-size:13px;color:var(--muted);font-weight:600;letter-spacing:.04em}
+.muted{color:var(--muted)} .mono{font-family:var(--mono);font-size:12.5px} .good{color:var(--good)} .bad{color:var(--bad)} .warn{color:var(--warn)}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--panel);position:relative;flex-wrap:wrap}
+header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--rainbow)}
+header h1{font-size:17px;white-space:nowrap}
+header h1 span{color:var(--muted);font-weight:400;font-size:13px;margin-left:8px}
+.chips{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.chip{border:1px solid var(--line);border-radius:999px;padding:1px 10px;font-size:12px;color:var(--muted);white-space:nowrap}
+.app{flex:1;display:flex;min-height:0}
+nav{display:flex;flex-direction:column;gap:2px;padding:10px 8px;background:var(--panel);border-right:1px solid var(--line);width:168px;flex:none;overflow:auto}
+nav button{border:0;background:transparent;text-align:left;padding:8px 10px;border-radius:8px;white-space:nowrap}
+nav button[aria-selected="true"]{background:var(--panel2);box-shadow:inset 3px 0 0 var(--accent)}
+main{flex:1;min-width:0;min-height:0;display:flex}
+.view{display:none;flex:1;min-width:0;min-height:0;overflow:auto;padding:16px}
+.view.on{display:block}
+#v-chat.on{display:flex;padding:0;overflow:hidden}
+.rooms{width:150px;flex:none;border-right:1px solid var(--line);padding:12px 8px;overflow:auto}
+.rooms button{display:block;width:100%;text-align:left;border:0;background:transparent;border-radius:8px;padding:6px 8px;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rooms button[aria-current="true"]{background:var(--panel2)}
+.talk{flex:1;min-width:0;display:flex;flex-direction:column}
+.msgs{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:min(720px,92%);background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
+.msg.me{align-self:flex-end;background:var(--panel2)}
+.msg.sel{border-color:var(--accent)}
+.msg .who{font-size:12px;color:var(--muted);margin-bottom:2px}
+.msg .body{white-space:pre-wrap;overflow-wrap:anywhere}
+.msg .foot{font-size:11.5px;color:var(--muted);margin-top:6px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.msg details{margin-top:6px;font-size:12px;color:var(--muted)}
+.msg details ol{margin:4px 0 0;padding-left:20px}
+.composer{border-top:1px solid var(--line);padding:10px 12px;background:var(--panel)}
+.composer .row{display:flex;gap:8px}
+.composer input{flex:1}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+.wire{width:270px;flex:none;border-left:1px solid var(--line);padding:12px;overflow:auto;font-size:12.5px}
+.wire dl{margin:8px 0;display:grid;grid-template-columns:auto 1fr;gap:3px 10px}
+.wire dt{color:var(--muted)} .wire dd{margin:0;font-family:var(--mono);overflow-wrap:anywhere}
+.gui{margin-top:8px}
+.tbl{overflow:auto;max-width:100%}
+table{border-collapse:collapse;font-size:12.5px}
+th,td{border:1px solid var(--line);padding:3px 8px;text-align:left;vertical-align:top}
+th{background:var(--panel2);font-weight:600;white-space:nowrap}
+.bars{display:grid;grid-template-columns:auto minmax(80px,1fr) auto;gap:4px 10px;align-items:center;font-size:12.5px}
+.bars .track{background:var(--panel2);border-radius:4px;height:10px;overflow:hidden}
+.bars .fill{background:var(--accent);height:100%;border-radius:4px}
+pre.code{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:12px/1.5 var(--mono);overflow:auto;max-height:260px;white-space:pre}
+.mx td{width:34px;height:26px;text-align:center;padding:0;font-size:10.5px;font-family:var(--mono);color:var(--text)}
+.grid{display:grid;gap:1px;width:max-content;background:var(--line);border:1px solid var(--line)}
+.grid i{width:18px;height:18px;background:var(--panel2);display:block}
+.grid i.w{background:var(--muted)} .grid i.p{background:var(--accent)} .grid i.s{background:var(--good)} .grid i.g{background:var(--bad)}
+.kv{display:grid;grid-template-columns:auto auto;gap:2px 16px;font-size:12.5px;width:max-content;max-width:100%}
+.kv b{font-family:var(--mono);font-weight:600}
+.win{border:1px solid var(--line);border-radius:8px;overflow:hidden;width:min(320px,100%);background:var(--panel2)}
+.win .bar{background:var(--accent);color:var(--accent-ink);padding:3px 10px;font-size:12.5px;font-weight:600}
+.win .in{padding:10px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.notes{display:flex;gap:3px;align-items:flex-end;height:74px;margin-bottom:6px}
+.notes i{width:16px;background:var(--accent);border-radius:3px 3px 0 0;display:block}
+.holo{height:92px;position:relative;perspective:400px;overflow:hidden;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+.holo span{position:absolute;left:24px;top:22px;font:700 34px/1 var(--font);letter-spacing:.12em;color:#4bc0f0;text-shadow:0 0 12px #4bc0f0}
+#os-frames iframe{width:100%;height:calc(100vh - 210px);min-height:420px;border:1px solid var(--line);border-radius:8px;background:#fff;display:none}
+#os-frames iframe.on{display:block}
+#os-tasks button[aria-selected="true"]{border-color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:6px}
+.card .t{font-weight:600}
+.card .ex{font-size:12px;color:var(--muted)}
+.card button{align-self:flex-start;margin-top:auto}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:14px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lead{color:var(--muted);margin:4px 0 14px;max-width:78ch}
+.note{border-left:3px solid var(--warn);background:var(--panel2);padding:8px 12px;border-radius:0 8px 8px 0;font-size:12.5px;margin-bottom:14px;max-width:90ch}
+.drop{border:1.5px dashed var(--line);border-radius:var(--r);padding:14px;text-align:center;color:var(--muted)}
+.drop.over{border-color:var(--accent);color:var(--text)}
+.kb{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;direction:rtl;max-width:430px}
+.kb .col{display:grid;gap:4px;direction:ltr}
+.key{position:relative;height:34px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;user-select:none;padding:0}
+.key.pred{border-color:var(--accent)}
+.key b{position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--accent)}
+.key.dwell b{width:100%;transition:width var(--dwell,700ms) linear}
+canvas{border-radius:8px;border:1px solid var(--line);max-width:100%;background:#000}
+svg text{fill:var(--text);font:11px var(--mono)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--accent);border-radius:999px;padding:6px 16px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+#toast.on{opacity:1}
+@media (max-width:900px){
+  .app{flex-direction:column}
+  nav{flex-direction:row;width:auto;max-width:100vw;border-right:0;border-bottom:1px solid var(--line);padding:6px;overflow-x:auto}
+  header h1{white-space:normal}
+  header h1 span{display:block;margin-left:0}
+  .chips{margin-left:0}
+  .wire,.rooms{display:none}
+}
+@media (prefers-reduced-motion: reduce){ .key.dwell b{transition:none} }
+</style>
+</head>
+<body>
+<header>
+  <h1>🌈 Bada GUI GPT <span>codename Bifröst — ビフレスト(虹の橋)</span></h1>
+  <div class="chips" aria-live="polite">
+    <span class="chip" id="c-peers"></span><span class="chip" id="c-ledger"></span><span class="chip" id="c-qkd"></span>
+  </div>
+</header>
+<div class="app">
+  <nav role="tablist" aria-label="機能" id="nav">
+    <button role="tab" data-v="chat">💬 Bada chat</button>
+    <button role="tab" data-v="fm">📁 FileMaker</button>
+    <button role="tab" data-v="mostik">🧩 BadaMostik 20+XP</button>
+    <button role="tab" data-v="omega">🧠 Ω-Telepathy</button>
+    <button role="tab" data-v="topo">🪢 位相量子回路</button>
+    <button role="tab" data-v="metaphor">🪞 隠喩</button>
+    <button role="tab" data-v="os">🏛 Asgard OS</button>
+    <button role="tab" data-v="ledger">📜 台帳</button>
+  </nav>
+  <main>
+    <!-- ───────── Bada chat ───────── -->
+    <section class="view" id="v-chat" role="tabpanel">
+      <div class="rooms"><h3>部屋 (zone)</h3><div id="rooms" style="margin-top:8px"></div><button id="room-new" style="margin-top:8px">+ 新しい部屋</button></div>
+      <div class="talk">
+        <div class="msgs" id="msgs" aria-live="polite"></div>
+        <div class="composer">
+          <div class="row">
+            <input id="say" placeholder="話しかける (例: ベル状態を作って / 経路を計画して / 「虹の橋で会おう」を封緘して)" aria-label="メッセージ" autocomplete="off">
+            <button id="mic" title="音声認識 (合い言葉 / 口述)" aria-label="音声認識">🎙</button>
+            <button id="brain" title="Ω-Telepathy で入力" aria-label="Ω-Telepathy で入力">🧠</button>
+            <button id="send" class="primary">送信</button>
+          </div>
+          <div class="hint" id="say-hint">メッセージは 1 通ずつ zone://chat.or.jp/… に封緘して送られ、読むたびに DHT 解決 → Bell 対 QKD → Jones 鍵 AEAD 検証を通ります。</div>
+        </div>
+      </div>
+      <aside class="wire" aria-label="zone 配線">
+        <h3>zone:// 配線</h3>
+        <div id="wire"><p class="muted">メッセージを選ぶと、その封緘レコードの経路と鍵が表示されます。</p></div>
+        <div class="row"><button id="tamper">改ざんテスト</button></div>
+        <p class="muted" style="margin-top:10px">教育用の暗号です (LCG 鍵ストリーム)。実運用の機密保護には使えません。</p>
+      </aside>
+    </section>
+
+    <!-- ───────── FileMaker ───────── -->
+    <section class="view" id="v-fm" role="tabpanel">
+      <h2>📁 Bada FileMaker — OS 間ファイル形式の相互変換</h2>
+      <p class="lead">Windows / macOS / Linux / Android で使われる代表的な形式を、共通の中間モデル (テキスト・表・木構造・ショートカット・パス・アーカイブ・画像) を経由して相互に変換します。変換はすべてこの端末の中で行われ、どこにも送信されません。</p>
+      <div class="cols">
+        <div class="panel">
+          <h3>入力</h3>
+          <div class="drop" id="drop" style="margin:8px 0">ここにファイルをドロップ、または <input type="file" id="file" aria-label="ファイルを選ぶ"></div>
+          <textarea id="fm-in" rows="9" style="width:100%" placeholder="またはテキストを貼り付け" aria-label="入力テキスト"></textarea>
+          <div class="row" style="margin-top:8px"><label for="fm-from">形式</label><select id="fm-from"></select><span class="muted" id="fm-src"></span></div>
+        </div>
+        <div class="panel">
+          <h3>出力</h3>
+          <div class="row" style="margin:8px 0"><label for="fm-to">変換先</label><select id="fm-to"></select><button class="primary" id="fm-go">変換</button></div>
+          <textarea id="fm-out" rows="9" style="width:100%" readonly aria-label="出力"></textarea>
+          <div class="row" style="margin-top:8px"><button id="fm-dl" disabled>ダウンロード</button><button id="fm-zone" disabled>zone で chat へ送る</button><button id="fm-os" disabled hidden>Ubuntu アプリで開く</button><span id="fm-msg" class="muted"></span></div>
+        </div>
+      </div>
+      <div class="panel"><h3>対応形式</h3><div class="tbl" id="fm-list" style="margin-top:8px"></div>
+        <p class="muted" style="margin:10px 0 0">「全ての形式」ではありません。未対応の主なもの: Office 文書 (docx / xlsx / odt)、PDF、動画・音声、バイナリ plist、暗号化 ZIP、Shift_JIS への書き出し。Yggdrasil OS 上では、これらは「Ubuntu アプリで開く」から LibreOffice などに渡せます。</p></div>
+    </section>
+
+    <!-- ───────── BadaMostik ───────── -->
+    <section class="view" id="v-mostik" role="tabpanel">
+      <h2>🧩 BadaMostik — 20 種類の BadaGPT 関係システム + Bada XP</h2>
+      <p class="lead">これまでに作った Bada アプリの中核を、ひとつのハブに接続しました。chat で話しかけると、BadaGPT パイプライン (トークン化 → 意図解析 → 計画 → 生成 → 検証 → 応答) が最も合うシステムを選び、結果を GUI 部品として返します。</p>
+      <div class="cards" id="cards"></div>
+    </section>
+
+    <!-- ───────── Ω-Telepathy ───────── -->
+    <section class="view" id="v-omega" role="tabpanel">
+      <h2>🧠 Ω-Telepathy — 熱エネルギー流体シミュレーションによる思考入力</h2>
+      <div class="note"><b>シミュレーションです。</b> 実際の脳・体温・思考は計測しておらず、読心や医療用途には使えません。「対象者」はソフトウェア内の模擬被験者で、意図はあなたのキー操作 (ドウェル = 注視の代理) が与えます。模擬の赤外線カメラは表面温度だけを見て、内部の熱源を順モデルから間接的に推定します。</div>
+      <div class="cols">
+        <div class="panel">
+          <h3>① 意図 (かな) — キーに重ねて待つ、またはクリック</h3>
+          <div class="kb" id="kb" style="margin:10px 0"></div>
+          <div class="row"><button id="om-bs">⌫ 一字消す</button><button id="om-clr">消去</button></div>
+          <div class="row" style="margin-top:10px"><label for="om-noise">カメラ雑音 NETD</label><input type="range" id="om-noise" min="0.01" max="16" step="0.01" value="0.05"><span class="mono" id="om-noise-v"></span></div>
+          <div class="row"><label for="om-shift">位置ずれ</label><input type="range" id="om-shift" min="0" max="3" step="0.1" value="0"><span class="mono" id="om-shift-v"></span></div>
+        </div>
+        <div class="panel">
+          <h3>② 模擬赤外線カメラ (表面温度)</h3>
+          <canvas id="ir" width="288" height="288" style="margin-top:10px" aria-label="模擬赤外線カメラの映像"></canvas>
+          <div class="muted mono" id="ir-cap">意図を入力すると熱流体が動きます</div>
+        </div>
+        <div class="panel">
+          <h3>③ 間接推定 (復号)</h3>
+          <div class="mono" style="font-size:22px;min-height:36px;margin-top:6px" id="om-text" aria-live="polite"></div>
+          <div class="bars" id="om-post" style="margin:8px 0"></div>
+          <div class="kv" id="om-kv"></div>
+          <h3 style="margin-top:12px">予測された命令</h3>
+          <div class="row" id="om-cands" style="margin-top:6px"></div>
+        </div>
+      </div>
+      <div class="cols">
+        <div class="panel"><h3>シミュレーション内の復号精度</h3>
+          <p class="muted" style="margin:6px 0">模擬被験者・模擬カメラでの数値です。現実の人間での精度ではなく、リポジトリの silent talk (無音テキストの決定論的照合) とも測っているものが違うため、優劣の比較はできません。</p>
+          <div class="row"><button id="om-bench">計測する</button><span class="muted" id="om-bench-msg"></span></div>
+          <div class="tbl" id="om-bench-out" style="margin-top:8px"></div></div>
+        <div class="panel"><h3>数学核 — ガンマ関数・ゼータ関数・シャノン</h3><div id="om-math" style="margin-top:8px"></div></div>
+      </div>
+    </section>
+
+    <!-- ───────── 位相量子回路 ───────── -->
+    <section class="view" id="v-topo" role="tabpanel">
+      <h2>🪢 位相量子回路 — 組みひもを量子回路として実行する</h2>
+      <p class="lead">位相幾何学の組みひも σ<sub>i</sub> を、Yang–Baxter 方程式を満たすユニタリ行列 R (Bell 基底行列) の 2 量子ビットゲートに写します。組みひもの閉包からは Jones 多項式が厳密に計算されます。「思考中枢の量子回路」は数理モデル上の比喩で、神経科学的な主張ではありません。</p>
+      <div class="panel">
+        <div class="row"><label for="tp-knot">結び目</label><select id="tp-knot"></select>
+          <label for="tp-word">組みひも語</label><input id="tp-word" class="mono" size="18" placeholder="例: 1 -2 1 -2">
+          <label for="tp-think">思考 (かな)</label><input id="tp-think" size="10" placeholder="例: うみ">
+          <button class="primary" id="tp-run">実行</button></div>
+      </div>
+      <div class="cols">
+        <div class="panel"><h3>組みひも図</h3><div id="tp-braid" style="margin-top:8px;overflow:auto"></div><div class="kv" id="tp-kv" style="margin-top:10px"></div></div>
+        <div class="panel"><h3>量子回路 (R = σ, R† = σ⁻¹)</h3><div id="tp-circ" style="margin-top:8px;overflow:auto"></div><h3 style="margin-top:12px">出力分布 (|000…⟩ から)</h3><div class="bars" id="tp-probs" style="margin-top:8px"></div></div>
+      </div>
+    </section>
+
+    <!-- ───────── 隠喩 ───────── -->
+    <section class="view" id="v-metaphor" role="tabpanel">
+      <h2>🪞 隠喩 — これまでのアプリの「A は B である」</h2>
+      <p class="lead">各アプリは、ひとつの喩えから生まれています。喩えの言葉で話しかけても、対応するシステムに届きます (例:「剣で道を切り開いて」→ Laevateinn の A* 経路計画)。</p>
+      <div class="panel"><div class="row"><input id="mt-in" style="flex:1" placeholder="喩えで話す (例: 泉を覗いて / 結び目で封じて / 海に波を立てて)" aria-label="喩え"><button id="mt-go" class="primary">読み解く</button></div><div id="mt-out" style="margin-top:10px"></div></div>
+      <div class="panel"><div class="row"><select id="mt-a" aria-label="システム A"></select><span>を</span><select id="mt-b" aria-label="システム B"></select><span>の喩えで読む</span><button id="mt-mix">合成</button></div><div id="mt-mixed" style="margin-top:10px"></div></div>
+      <div class="panel"><div class="tbl" id="mt-table"></div></div>
+    </section>
+
+    <!-- ───────── Asgard OS ───────── -->
+    <section class="view" id="v-os" role="tabpanel">
+      <h2>🏛 Asgard OS — 全 Bada アプリを結合したウルトラネットワーク OS</h2>
+      <p class="lead">Bada w9wm OS (Ubuntu 22.04 + w9wm) の上で、この Bifröst がシェルになり、これまでの Bada アプリすべてをひとつの場所から開けます。アプリはこの画面の中のタスクとして並べて切り替えられ、OS 上では独立したウィンドウにもできます。OS 側のローカルブリッジ「Yggdrasil」(127.0.0.1 のみ) があれば、インストール済みの Ubuntu アプリの一覧・起動と、システムの状態表示が加わります。</p>
+      <div class="panel" id="os-stage" hidden>
+        <div class="row" id="os-tasks" role="tablist" aria-label="実行中のアプリ"></div>
+        <div id="os-frames"></div>
+      </div>
+      <div class="panel"><div class="row"><span id="os-state" class="chip"></span><button id="os-retry">再接続</button><input id="os-find" placeholder="アプリを絞り込む" aria-label="アプリを絞り込む" style="margin-left:auto"></div>
+        <div class="kv" id="os-status" style="margin-top:10px"></div></div>
+      <div id="os-bada"></div>
+      <div class="panel"><h3>Ubuntu アプリ</h3><div id="os-apps" style="margin-top:8px"></div></div>
+      <div class="panel"><h3>形式とアプリの対応</h3><div class="tbl" id="os-map" style="margin-top:8px"></div></div>
+    </section>
+
+    <!-- ───────── 台帳 ───────── -->
+    <section class="view" id="v-ledger" role="tabpanel">
+      <h2>📜 Akashic ゾーン台帳</h2>
+      <p class="lead">publish・fetch・検証拒否・カーネル更新は、追記専用の台帳に事実として刻まれます (新しい順)。</p>
+      <div class="row" style="margin-bottom:10px"><button id="lg-clear">この端末の履歴を消去</button></div>
+      <div class="tbl" id="ledger"></div>
+    </section>
+  </main>
+</div>
+<div id="toast" role="status"></div>
+<script>
+/*ENGINE*/
+</script>
+</body>
+</html>
