@@ -89,3 +89,46 @@ def seed(store) -> int:
     for rel, (tags, memo) in USER_FIELDS.items():
         store.set_fields(rel, tags, memo)
     return n
+
+
+def seed_cloud(store) -> int:
+    """Fill the cloud folder's volumes with files typical of each format."""
+    import unicodedata
+    from .store import CLOUD
+    vols = {v.rsplit("/", 1)[-1]: v for v in store.ensure_cloud()}
+    if any(os.listdir(store.abs(v)) for v in vols.values()):
+        return 0
+    n = 0
+
+    def put(vol, name, data=b"", mode=None, hidden=False, age=0):
+        nonlocal n
+        v = store.save_upload(vols[vol], name, __import__("io").BytesIO(data),
+                              len(data))
+        if mode is not None:
+            store.set_attr(v, "mode", oct(mode)[2:])
+        if hidden:
+            store.set_attr(v, "hidden", True)
+        # distinct, sub-second timestamps so each format's rounding shows
+        t = 1_780_000_000_123_456_789 + age * 86_400_000_000_000 + n * 1_000_000_001
+        os.utime(store.abs(v), ns=(t, t))
+        n += 1
+        return v
+
+    put("Linux-ext4", "build.sh", b"#!/bin/sh\nmake all\n", 0o755)
+    put("Linux-ext4", "id_rsa", b"-----BEGIN KEY-----\n", 0o600)
+    put("Linux-ext4", ".profile", b"export EDITOR=vim\n", 0o644)
+    put("Linux-ext4", "report:final?.txt", b"a name only ext4 allows\n", 0o644)
+    put("Linux-ext4", "Makefile", b"all:\n\tcc main.c\n", 0o644)
+    put("Linux-ext4", "makefile", b"# differs from Makefile only by case\n", 0o644)
+    put("Linux-ext4", "カフェのメモ.txt", "NFC の名前\n".encode(), 0o664)
+    store.make_link(vols["Linux-ext4"], "latest", "report:final?.txt")
+    put("Windows-NTFS", "Readme.txt", b"read-only on Windows\r\n", 0o444)
+    put("Windows-NTFS", "pagefile.dat", bytes(64), 0o644, hidden=True)
+    put("Windows-NTFS", "Setup.exe", b"MZ\x90\0" + bytes(60), 0o755)
+    put("MacOSX-HFS+", unicodedata.normalize("NFD", "ガイドブック.txt"),
+        "HFS+ は名前を NFD で保管\n".encode(), 0o644)
+    put("MacOSX-HFS+", "Run.command", b"#!/bin/sh\necho hi\n", 0o755)
+    put("Android-FAT32", "IMG_0001.JPG", _png((90, 160, 230)), 0o644)
+    put("Android-FAT32", "notes.txt", b"from the SD card\r\n", 0o644)
+    store.mkdir(vols["Android-FAT32"], "DCIM")
+    return n

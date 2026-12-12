@@ -8,7 +8,7 @@
 //
 // A record is a list of field values in the order of fields().
 
-#include reviser.bada
+#include fsys.bada
 
 def fields() {
   return ["name", "kind", "type", "os", "ext", "size", "modified", "folder", "tags", "memo"]

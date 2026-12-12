@@ -17,13 +17,17 @@ import os
 import re
 import secrets
 import shutil
+import tarfile
 import tempfile
 import threading
+import time
+import unicodedata
 import zipfile
 
 from . import bridge
 
 TRASH = ".Trash"
+CLOUD = "Cloud"                     # the cloud folder: one volume per format
 CATALOG = ".bada_files.json"
 INTERNAL = {TRASH, CATALOG}
 TEXT_LIMIT = 64 * 1024 * 1024       # larger text files are copied unrevised
@@ -85,7 +89,7 @@ class FileStore:
                     self._cat = json.load(f)
             except (OSError, ValueError):
                 self._cat = {}
-            for k in ("fields", "shares", "trash"):
+            for k in ("fields", "shares", "trash", "meta"):
                 self._cat.setdefault(k, {})
         return self._cat
 
@@ -96,14 +100,22 @@ class FileStore:
             json.dump(self._cat, f, ensure_ascii=False, indent=1)
         os.replace(tmp, path)
 
-    def _rekey(self, old: str, new):
-        """Follow a moved / deleted path in the catalog (None = forget)."""
-        cat = self._catalog()
-        for k in [k for k in cat["fields"]
-                  if k == old or k.startswith(old + "/")]:
-            v = cat["fields"].pop(k)
+    @staticmethod
+    def _remap(table: dict, old: str, new, keep: bool = False):
+        """Move (or with ``keep`` copy) the entries at/under a path."""
+        for k in [k for k in table if k == old or k.startswith(old + "/")]:
+            v = table[k] if keep else table.pop(k)
             if new is not None:
-                cat["fields"][new + k[len(old):]] = v
+                table[new + k[len(old):]] = dict(v)
+
+    def _rekey(self, old: str, new, meta_to=None):
+        """Follow a moved / deleted path in the catalog (None = forget).
+
+        ``meta_to`` sends the filesystem record somewhere else than the user
+        fields (the trash keeps it so a restore brings it back)."""
+        cat = self._catalog()
+        self._remap(cat["fields"], old, new)
+        self._remap(cat["meta"], old, new if meta_to is None else meta_to)
         for tok, p in list(cat["shares"].items()):
             if p == old or p.startswith(old + "/"):
                 if new is None:
@@ -139,6 +151,10 @@ class FileStore:
         user = cat["fields"].get(v, {})
         token = next((t for t, sp in cat["shares"].items() if sp == v), "")
         rec = dict(ident)
+        rec.update(self._fs_fields(v, name, isdir, st))
+        if rec["link"]:
+            rec["kind"], rec["how"] = "shortcut", "link"
+            rec["type"] = "Symbolic link → " + rec["link"]
         rec.update({
             "name": name, "path": v, "dir": isdir,
             "folder": v.rsplit("/", 1)[0] if "/" in v else "",
@@ -239,6 +255,242 @@ class FileStore:
                         "os": bridge.summary(rows, idx, "os")},
         }
 
+    # -- the cloud folder: filesystem formats --------------------------------
+    def ensure_cloud(self) -> list:
+        """Create the cloud folder's volumes (one per filesystem format)."""
+        with self._lock:
+            out = []
+            for fs in bridge.fs_list():
+                v = self.join(CLOUD, bridge.fs_profile(fs)["volume"])
+                os.makedirs(self.abs(v), exist_ok=True)
+                out.append(v)
+            return out
+
+    def fs_of(self, vpath: str) -> str:
+        """The filesystem format a path lives in ("" outside the cloud)."""
+        parts = self.norm(vpath).split("/")
+        if len(parts) >= 2 and parts[0] == CLOUD:
+            for fs in bridge.fs_list():
+                if bridge.fs_profile(fs)["volume"] == parts[1]:
+                    return fs
+        return ""
+
+    def _is_fixed(self, v: str) -> bool:
+        """The cloud folder and its volumes cannot be moved or renamed."""
+        parts = v.split("/")
+        return parts[0] == CLOUD and (
+            len(parts) == 1 or (len(parts) == 2 and self.fs_of(v) != ""))
+
+    def _canon(self, v: str, isdir: bool, st) -> dict:
+        """The canonical record the cloud keeps for a file."""
+        m = self._catalog()["meta"].get(v, {})
+        return {"mode": int(m.get("mode", st.st_mode & 0o777)),
+                "hidden": bool(m.get("hidden", False)),
+                "link": m.get("link", ""), "orig": m.get("orig", "")}
+
+    def _set_meta(self, v: str, **kw):
+        meta = self._catalog()["meta"]
+        m = dict(meta.get(v, {}))
+        for k, val in kw.items():
+            if val in ("", None, False):
+                m.pop(k, None)
+            else:
+                m[k] = val
+        if m:
+            meta[v] = m
+        else:
+            meta.pop(v, None)
+
+    @staticmethod
+    def _time_text(ns: int, grain: int) -> str:
+        t = time.localtime(ns // 1_000_000_000)
+        base = time.strftime("%Y-%m-%d %H:%M:%S", t)
+        if grain >= 1_000_000_000:
+            return base
+        digits = 9 if grain == 1 else 7
+        return base + "." + f"{ns % 1_000_000_000:09d}"[:digits]
+
+    def _fs_fields(self, v: str, name: str, isdir: bool, st) -> dict:
+        c = self._canon(v, isdir, st)
+        fs = self.fs_of(v)
+        out = {"fs": fs, "mode": c["mode"], "link": c["link"],
+               "orig": c["orig"], "fsv": None}
+        if fs:
+            view = bridge.fs_view(fs, name, isdir, c["mode"], c["hidden"],
+                                  st.st_mtime_ns, c["link"], c["orig"])
+            prof = bridge.fs_profile(fs)
+            view["shown_text"] = self._time_text(view["shown"], prof["grain"])
+            view["norm"] = ("NFD" if unicodedata.normalize("NFD", name) == name
+                            and unicodedata.normalize("NFC", name) != name
+                            else "NFC")
+            out["fsv"] = view
+        return out
+
+    def _place(self, folder: str, name: str, orig: str = "",
+               isdir: bool = False, size: int = 0, taken=None) -> tuple:
+        """The name a file takes in a folder, by that folder's format.
+
+        Returns ``(name, original name to carry or "")``.  In a cloud volume
+        the format's rules apply (Bada ``fs_paste_plan``); elsewhere the
+        host's.  Raises :class:`StoreError` when the format cannot hold it.
+        """
+        name = name.replace("/", "_")
+        fs = self.fs_of(self.join(folder, "x"))
+        names = self._names(folder) if taken is None else taken
+        if fs:
+            verdict, new, carry = bridge.fs_paste_plan(
+                name, orig, isdir, size, fs)
+            if verdict != "ok":
+                raise StoreError(f"{name}: {verdict}")
+            prof = bridge.fs_profile(fs)
+            new = unicodedata.normalize(prof["norm"], new)
+            legal = bridge.revise_name(new, self.host_os)
+            cs = prof["case_sensitive"] and self.host_os == "linux"
+        else:
+            base = orig or name
+            legal = bridge.revise_name(base, self.host_os)
+            carry = base if legal != base else ""
+            cs = False
+        free = bridge.paste_name(names, legal, cs)
+        if fs and free != legal and legal not in names and not carry:
+            carry = orig or name    # displaced only by a case-blind format
+        return free, carry
+
+    def _conform(self, vdir: str, stats: dict):
+        """Bring every name below a pasted folder to its new format."""
+        taken: list = []
+        for child in self._children(vdir):
+            p = self.abs(child)
+            name = child.rsplit("/", 1)[-1]
+            isdir = os.path.isdir(p)
+            st = os.stat(p)
+            c = self._canon(child, isdir, st)
+            new, carry = self._place(vdir, name, c["orig"], isdir,
+                                     st.st_size, taken)
+            taken.append(new)
+            target = self.join(vdir, new)
+            if new != name:
+                os.rename(p, self.abs(target))
+                self._rekey(child, target)
+                stats["restored" if c["orig"] and not carry
+                      else "renamed"] += 1
+            self._set_meta(target, orig=carry)
+            if isdir:
+                self._conform(target, stats)
+
+    def _tree_max(self, p: str) -> int:
+        if not os.path.isdir(p):
+            return os.path.getsize(p)
+        big = 0
+        for d, _dirs, files in os.walk(p):
+            for n in files:
+                try:
+                    big = max(big, os.path.getsize(os.path.join(d, n)))
+                except OSError:
+                    pass
+        return big
+
+    def set_attr(self, vpath: str, key: str, value) -> dict:
+        """Edit an attribute in the terms of the file's own format."""
+        with self._lock:
+            v = self.norm(vpath)
+            p = self.abs(v)
+            if not self.fs_of(v) or self._is_fixed(v):
+                raise StoreError("attributes belong to files in a cloud volume")
+            isdir = os.path.isdir(p)
+            c = self._canon(v, isdir, os.stat(p))
+            if key == "mode":
+                try:
+                    mode = int(str(value), 8)
+                except ValueError:
+                    raise StoreError("the mode is three octal digits, like 644")
+                if not 0 <= mode <= 0o777:
+                    raise StoreError("the mode is three octal digits, like 644")
+                hidden = c["hidden"]
+            elif key in ("readonly", "exec", "hidden"):
+                mode, hidden = bridge.fs_set_attr(
+                    c["mode"], c["hidden"], isdir, key, bool(value))
+            else:
+                raise StoreError("unknown attribute")
+            self._set_meta(v, mode=mode, hidden=hidden)
+            self._catalog()["meta"].setdefault(v, {})["mode"] = mode
+            self._save()
+            return self.record(v)
+
+    def make_link(self, folder: str, name: str, target: str) -> str:
+        """A symbolic link, kept as a cloud record (never a host symlink)."""
+        with self._lock:
+            d = self.norm(folder)
+            if not self.fs_of(self.join(d, "x")):
+                raise StoreError("links live in a cloud volume")
+            new, carry = self._place(d, name or "link")
+            v = self.join(d, new)
+            with open(self.abs(v), "wb"):
+                pass
+            self._set_meta(v, link=target, orig=carry, mode=0o777)
+            self._save()
+            return v
+
+    def export_fs(self, vpath: str) -> tuple:
+        """An archive of a cloud path carrying its format's own metadata.
+
+        POSIX formats (ext4, HFS+) become a tar with permission bits, symbolic
+        links and timestamps; attribute formats (NTFS, FAT32) a zip with the
+        read-only / hidden attributes.  Returns ``(file name, temp path)``.
+        """
+        with self._lock:
+            v = self.norm(vpath)
+            fs = self.fs_of(v)
+            if not fs:
+                raise StoreError("only cloud volumes export a filesystem archive")
+            recs = [self.record(v)] + (
+                [self.record(c) for c in self._walk(v)]
+                if os.path.isdir(self.abs(v)) else [])
+            prof = bridge.fs_profile(fs)
+            top = v.rsplit("/", 1)[-1]
+            base = v.rsplit("/", 1)[0]
+            posix = prof["model"] == "posix"
+            fd, tmp = tempfile.mkstemp(prefix="badafs_",
+                                       suffix=".tar" if posix else ".zip")
+            os.close(fd)
+            if posix:
+                with tarfile.open(tmp, "w", format=tarfile.PAX_FORMAT) as tar:
+                    for r in recs:
+                        ti = tarfile.TarInfo(r["path"][len(base) + 1:])
+                        ti.mtime = r["fsv"]["shown"] / 1e9
+                        ti.mode = r["mode"]
+                        if r["link"]:
+                            ti.type, ti.linkname = tarfile.SYMTYPE, r["link"]
+                            tar.addfile(ti)
+                        elif r["dir"]:
+                            ti.type = tarfile.DIRTYPE
+                            tar.addfile(ti)
+                        else:
+                            ti.size = r["size"]
+                            with open(self.abs(r["path"]), "rb") as f:
+                                tar.addfile(ti, f)
+            else:
+                with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+                    for r in recs:
+                        t = time.localtime(r["fsv"]["shown"] // 1_000_000_000)
+                        arc = r["path"][len(base) + 1:] + ("/" if r["dir"] else "")
+                        zi = zipfile.ZipInfo(arc, (max(t[0], 1980),) + t[1:6])
+                        zi.create_system = 0            # DOS attributes
+                        fv = r["fsv"]
+                        zi.external_attr = ((0x10 if r["dir"] else 0x20)
+                                            | (0x01 if fv["readonly"] else 0)
+                                            | (0x02 if fv["hidden"] else 0))
+                        zi.compress_type = zipfile.ZIP_DEFLATED
+                        if r["dir"]:
+                            z.writestr(zi, b"")
+                        elif r["link"]:
+                            z.writestr(zi, r["link"].encode("utf-8"))
+                        else:
+                            with open(self.abs(r["path"]), "rb") as f, \
+                                    z.open(zi, "w") as out:
+                                shutil.copyfileobj(f, out, 1 << 16)
+            return f"{top}.{fs}.{'tar' if posix else 'zip'}", tmp
+
     def info(self, vpath: str) -> dict:
         """One record plus how the Reviser would present it to every OS."""
         with self._lock:
@@ -255,6 +507,24 @@ class FileStore:
                 "path": bridge.revise_path(home, "linux", o["id"]),
                 "eol": o["eol"]})
         rec["per_os"] = per_os
+        per_fs = []
+        p = self.abs(rec["path"])
+        st = os.stat(p)
+        c = self._canon(rec["path"], rec["dir"], st)
+        for fs in bridge.fs_list():
+            prof = bridge.fs_profile(fs)
+            verdict, name, carry = bridge.fs_paste_plan(
+                rec["name"], c["orig"], rec["dir"], rec["size"], fs)
+            name = unicodedata.normalize(prof["norm"], name)
+            view = bridge.fs_view(fs, name, rec["dir"], c["mode"], c["hidden"],
+                                  st.st_mtime_ns, c["link"], carry)
+            per_fs.append({
+                "id": fs, "label": prof["label"], "name": name,
+                "ok": verdict == "ok", "verdict": verdict,
+                "perm": view["perm"], "norm": prof["norm"],
+                "shown": self._time_text(view["shown"], prof["grain"]),
+                "notes": view["notes"]})
+        rec["per_fs"] = per_fs
         return rec
 
     # -- editing -------------------------------------------------------------
@@ -263,14 +533,17 @@ class FileStore:
 
     def _free_name(self, folder: str, name: str) -> str:
         """A legal, unused name in a folder (tolerant: revised, not refused)."""
-        legal = bridge.revise_name(name.replace("/", "_"), self.host_os)
-        return bridge.paste_name(self._names(folder), legal, False)
+        return self._place(folder, name)[0]
 
     def mkdir(self, folder: str, name: str) -> str:
         with self._lock:
-            v = self.join(self.norm(folder),
-                          self._free_name(folder, name or "untitled folder"))
+            new, carry = self._place(folder, name or "untitled folder",
+                                     isdir=True)
+            v = self.join(self.norm(folder), new)
             os.mkdir(self.abs(v))
+            if carry:
+                self._set_meta(v, orig=carry)
+                self._save()
             return v
 
     def rename(self, vpath: str, name: str) -> str:
@@ -278,15 +551,19 @@ class FileStore:
             v = self.norm(vpath)
             if not v or not name.strip():
                 raise StoreError("a name is required")
+            if self._is_fixed(v):
+                raise StoreError("the cloud volumes keep their names")
             folder = v.rsplit("/", 1)[0] if "/" in v else ""
             old = v.rsplit("/", 1)[-1]
-            legal = bridge.revise_name(name.replace("/", "_"), self.host_os)
+            others = [n for n in self._names(folder) if n != old]
+            isdir = os.path.isdir(self.abs(v))
+            legal, carry = self._place(folder, name, "", isdir, 0, others)
             if legal == old:
                 return v
-            others = [n for n in self._names(folder) if n != old]
-            new = self.join(folder, bridge.paste_name(others, legal, False))
+            new = self.join(folder, legal)
             os.rename(self.abs(v), self.abs(new))
             self._rekey(v, new)
+            self._set_meta(new, orig=carry)
             self._save()
             return new
 
@@ -310,6 +587,8 @@ class FileStore:
             if not os.path.isdir(self.abs(d)):
                 raise StoreError("the destination is not a folder")
             done, skipped = [], []
+            stats = {"renamed": 0, "restored": 0}
+            dst_fs = self.fs_of(self.join(d, "x"))
             for s in sources:
                 s = self.norm(s)
                 src = self.abs(s)
@@ -324,17 +603,44 @@ class FileStore:
                 if verdict != "ok":
                     skipped.append({"path": s, "why": verdict})
                     continue
-                new = self.join(d, self._free_name(d, s.rsplit("/", 1)[-1]))
+                if mode == "cut" and self._is_fixed(s):
+                    skipped.append({"path": s, "why":
+                                    "the cloud volumes stay where they are"})
+                    continue
+                name = s.rsplit("/", 1)[-1]
+                st = os.stat(src)
+                c = self._canon(s, isdir, st)
+                try:
+                    if dst_fs:          # e.g. FAT32's 4 GB limit, whole tree
+                        bridge_max = bridge.fs_profile(dst_fs)["max_file"]
+                        if bridge_max and self._tree_max(src) > bridge_max:
+                            self._place(d, name, c["orig"], False,
+                                        self._tree_max(src))
+                    free, carry = self._place(d, name, c["orig"], isdir,
+                                              st.st_size)
+                except StoreError as e:
+                    skipped.append({"path": s, "why": str(e)})
+                    continue
+                new = self.join(d, free)
                 if mode == "cut":
                     shutil.move(src, self.abs(new))
                     self._rekey(s, new)
-                elif isdir:
-                    shutil.copytree(src, self.abs(new), symlinks=True)
                 else:
-                    shutil.copy2(src, self.abs(new))
+                    if isdir:
+                        shutil.copytree(src, self.abs(new), symlinks=True)
+                    else:
+                        shutil.copy2(src, self.abs(new))
+                    self._remap(self._catalog()["meta"], s, new, keep=True)
+                if free != name and (carry or c["orig"]):
+                    stats["restored" if c["orig"] and not carry
+                          else "renamed"] += 1
+                self._set_meta(new, orig=carry)
+                if isdir:
+                    self._conform(new, stats)
                 done.append(new)
             self._save()
-            return {"pasted": done, "skipped": skipped}
+            return {"pasted": done, "skipped": skipped, "converted": stats,
+                    "fs": dst_fs}
 
     def trash(self, paths: list) -> int:
         with self._lock:
@@ -347,13 +653,13 @@ class FileStore:
                 if not v:
                     continue
                 src = self.abs(v)
-                if not os.path.lexists(src):
+                if not os.path.lexists(src) or self._is_fixed(v):
                     continue
                 name = bridge.paste_name(os.listdir(tdir),
                                          v.rsplit("/", 1)[-1], False)
                 shutil.move(src, os.path.join(tdir, name))
                 cat["trash"][name] = v
-                self._rekey(v, None)
+                self._rekey(v, None, meta_to=TRASH + "/" + name)
                 n += 1
             self._save()
             return n
@@ -374,6 +680,7 @@ class FileStore:
                 new = self.join(folder, self._free_name(
                     folder, origin.rsplit("/", 1)[-1]))
                 shutil.move(src, self.abs(new))
+                self._remap(cat["meta"], TRASH + "/" + name, new)
                 out.append(new)
             self._save()
             return out
@@ -391,18 +698,24 @@ class FileStore:
                         os.remove(p)
                     n += 1
             self._catalog()["trash"] = {}
+            self._remap(self._catalog()["meta"], TRASH, None)
             self._save()
             return n
 
-    def save_upload(self, folder: str, name: str, stream, length: int) -> str:
+    def save_upload(self, folder: str, name: str, stream, length: int,
+                    mtime_ms: int = 0) -> str:
         """Accept a file from any OS: its name is revised, never refused."""
         with self._lock:
             d = self.norm(folder)
             if not os.path.isdir(self.abs(d)):
                 raise StoreError("the destination is not a folder")
             base = re.split(r"[\\/]", name or "")[-1] or "untitled"
-            v = self.join(d, self._free_name(d, base))
+            free, carry = self._place(d, base, "", False, length)
+            v = self.join(d, free)
             dst = self.abs(v)
+            if carry:
+                self._set_meta(v, orig=carry)
+                self._save()
         with open(dst, "wb") as f:
             left = length
             while left > 0:
@@ -411,6 +724,8 @@ class FileStore:
                     break
                 f.write(chunk)
                 left -= len(chunk)
+        if mtime_ms > 0:
+            os.utime(dst, ns=(mtime_ms * 1_000_000, mtime_ms * 1_000_000))
         return v
 
     # -- sharing -------------------------------------------------------------

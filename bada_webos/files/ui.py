@@ -69,7 +69,7 @@ main{display:grid;grid-template-rows:auto auto 1fr auto;min-width:0;min-height:0
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
 .cell{border-radius:10px;padding:10px 6px 8px;text-align:center;cursor:default;position:relative;user-select:none;-webkit-user-select:none}
 .cell:hover{background:var(--card)}.cell.sel,.row.sel,tr.sel{background:var(--sel)}
-.cell.cut,.row.cut,tr.cut{opacity:.45}.junk .nm{color:var(--dim)}
+.cell.cut,.row.cut,tr.cut{opacity:.45}.junk .nm{color:var(--dim)}.hid{opacity:.55}.perm{font:11px ui-monospace,Menlo,Consolas,monospace;color:var(--dim)}.fsb{font-size:11px;border:1px solid var(--acc);color:var(--acc);border-radius:6px;padding:0 6px;margin-left:8px;font-weight:500;vertical-align:middle}.chk{display:flex;gap:14px;flex-wrap:wrap;padding:5px 0}
 .cell .ic{height:64px;display:grid;place-items:center}.cell .ic img{max-width:72px;max-height:64px;border-radius:6px;box-shadow:0 0 0 1px var(--line)}
 .cell .nm{font-size:12.5px;word-break:break-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:6px}
 .cell .sub{font-size:11px;color:var(--dim)}
@@ -97,7 +97,7 @@ table.t td.num{text-align:right;font-variant-numeric:tabular-nums}
 .note{color:var(--warn);font-size:12.5px;margin:2px 0}
 .form h3{margin:14px 0 6px;font-size:13px;color:var(--dim)}
 .pos td,.pos th{font-size:12px;padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;word-break:break-all}
-.pos .btn{padding:2px 7px;font-size:12px}
+.pos .btn{padding:2px 7px;font-size:12px}.pos th,.pos .perm{white-space:nowrap;word-break:normal}.fl .chk input{width:auto}.pos td:nth-child(2){min-width:120px}.fl .chk label{white-space:nowrap;display:flex;gap:5px;align-items:center;color:var(--text);font-size:14px;padding:0;text-align:left}
 .findbox{max-width:640px;margin:0 auto}
 .req{margin-bottom:14px}.req h4{margin:0 0 8px;display:flex;align-items:center;gap:10px}
 .ops{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.ops button{font-family:ui-monospace,monospace}
@@ -186,7 +186,7 @@ function thumb(r){
   if(!SNAP&&!r.dir&&r.kind==='image'&&/^(PNG|JPEG|GIF|WebP) /.test(r.type)&&r.size<8e6&&!r.path.startsWith('.Trash'))return `<img loading="lazy" src="/api/raw?path=${enc(r.path)}" alt="">`;
   return icon(r)}
 function osb(r){return r.os?`<span class="os" style="background:${OSC[r.os]}" title="${h(r.os_text)}">${OSS[r.os]}</span>`:''}
-function cls(r,i){return (S.sel.has(r.path)?' sel':'')+(S.clip&&S.clip.mode==='cut'&&S.clip.paths.includes(r.path)?' cut':'')+(r.junk?' junk':'')}
+function cls(r,i){return (r.fsv&&r.fsv.hidden?' hid':'')+(S.sel.has(r.path)?' sel':'')+(S.clip&&S.clip.mode==='cut'&&S.clip.paths.includes(r.path)?' cut':'')+(r.junk?' junk':'')}
 
 async function load(keep){
   const p=`/api/records?scope=${enc(S.scope)}&q=${enc(S.quick)}&find=${enc(JSON.stringify(S.find))}&sort=${enc(JSON.stringify(S.sort))}`;
@@ -198,10 +198,16 @@ async function load(keep){
 
 function go(scope,push=true){if(push&&scope!==S.scope)S.hist.push(S.scope);S.scope=scope;S.sel.clear();S.cur=0;S.find=[];S.quick='';$('#q').value='';S.mode='browse';if(S.layout==='form')S.layout='icons';$('#side').classList.remove('open');load()}
 const folderOf=()=>S.scope.startsWith('folder:')?S.scope.slice(7):null;
+const fsOfPath=p=>(S.meta.fss||[]).find(f=>p==='Cloud/'+f.volume||(p||'').startsWith('Cloud/'+f.volume+'/'));
+const FSC={ext4:'#e95420',ntfs:'#0078d4',hfsplus:'#555',fat32:'#3ddc84'};
+const permOf=r=>r.fsv?`<span class="perm">${h(r.fsv.perm)}</span>`:'';
 
 function renderSide(){
   let s='<h1>ファイル</h1><h2>場所</h2>';
-  for(const [id,name,c,g] of LOCS)s+=`<button class="loc${(S.scope===id||(id==='folder:'&&folderOf()!==null))?' on':''}" data-scope="${id}"><span class="dot" style="background:${c}">${g}</span>${name}</button>`;
+  const cf=folderOf()!==null?fsOfPath(folderOf()):null;
+  for(const [id,name,c,g] of LOCS)s+=`<button class="loc${(S.scope===id||(id==='folder:'&&folderOf()!==null&&!cf))?' on':''}" data-scope="${id}"><span class="dot" style="background:${c}">${g}</span>${name}</button>`;
+  s+='<h2>クラウドフォルダー（ファイルシステム形式）</h2>';
+  for(const f of S.meta.fss||[])s+=`<button class="loc${cf&&cf.id===f.id?' on':''}" data-scope="folder:Cloud/${h(f.volume)}"><span class="dot" style="background:${FSC[f.id]}">☁</span>${h(f.label)}</button>`;
   s+='<h2>作成元 OS</h2>';
   for(const o of S.meta.oses)s+=`<button class="loc${S.scope==='os:'+o.id?' on':''}" data-scope="os:${o.id}"><span class="dot" style="background:${OSC[o.id]}">${OSS[o.id][0]}</span>${h(o.label)}</button>`;
   s+=`<h2>このデバイス</h2><div style="padding:2px 8px;color:var(--dim);font-size:12px">${h((S.meta.oses.find(o=>o.id===S.meta.client_os)||{}).label||'')} として識別。<br>ダウンロードはこの OS 用に変換されます。</div>`;
@@ -212,6 +218,7 @@ function renderBar(){
   if(f!==null){const parts=f?f.split('/'):[];c=`<a data-scope="folder:">Bada Drive</a>`;let acc='';parts.forEach((p,i)=>{acc+=(i?'/':'')+p;c+=' › '+(i===parts.length-1?h(p):`<a data-scope="folder:${h(acc)}">${h(p)}</a>`)})}
   else if(S.scope.startsWith('os:'))c=h(S.meta.oses.find(o=>o.id===S.scope.slice(3)).label)+' で作られたファイル';
   else c=(LOCS.find(l=>l[0]===S.scope)||[])[1]||'';
+  const cfs=f!==null?fsOfPath(f):null;if(cfs)c+=`<span class="fsb" title="大文字小文字: ${cfs.case_sensitive?'区別する':'区別しない'} / 名前: ${cfs.norm} / 禁止文字: ${h(cfs.forbidden)}">${h(cfs.label)}</span>`;
   $('#crumbs').innerHTML=c;
   $('#back').disabled=!S.hist.length&&!(f);
   document.querySelectorAll('#mode button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.mode));
@@ -234,11 +241,11 @@ function paintSel(){document.querySelectorAll('#view .item').forEach(el=>el.clas
 function render(){renderSide();renderBar();const v=$('#view');
   if(S.mode==='find')return renderFind(v);
   if(!S.recs.length){v.innerHTML=`<div class="empty">${S.find.length||S.quick?'条件に合うレコードがありません':folderOf()!==null?'このフォルダは空です。<br>ファイルをここにドロップ、または「＋ 追加」':'項目がありません'}</div>`;return}
-  if(S.layout==='icons')v.innerHTML='<div class="grid">'+S.recs.map((r,i)=>`<div class="cell item${cls(r)}" data-i="${i}" title="${h(r.name)}"><button class="more" data-more="${i}">⋯</button><div class="ic">${thumb(r)}</div><div class="nm">${h(r.name)}</div><div class="sub">${r.dir?'':fsize(r.size)} ${osb(r)}</div></div>`).join('')+'</div>';
-  else if(S.layout==='list')v.innerHTML=S.recs.map((r,i)=>`<div class="row item${cls(r)}" data-i="${i}"><span class="ic">${icon(r)}</span><span class="nm">${h(r.name)}${r.notes.length?' <span class="note" style="display:inline" title="'+h(r.notes.join(' / '))+'">●</span>':''}</span>${osb(r)}<span class="sub hide-s">${h(r.type)}</span><span class="sub">${r.dir?'':fsize(r.size)}</span><span class="sub hide-s">${h(r.modified)}</span><button class="more" data-more="${i}">⋯</button></div>`).join('');
-  else if(S.layout==='table'){const F=S.meta.fields;
-    v.innerHTML='<table class="t"><thead><tr>'+F.map(f=>{const k=S.sort.findIndex(x=>x[0]===f);return `<th data-sortf="${f}">${FL[f]}${k>=0?(S.sort[k][1]?' ↓':' ↑')+(S.sort.length>1?k+1:''):''}</th>`}).join('')+'<th>識別メモ</th></tr></thead><tbody>'+
-    S.recs.map((r,i)=>`<tr class="item${cls(r)}" data-i="${i}"><td>${h(r.name)}</td><td>${KIND[r.kind]||r.kind}</td><td>${h(r.type)}</td><td>${h(r.os_text)}</td><td>${h(r.ext)}</td><td class="num">${r.dir?'':fsize(r.size)}</td><td>${h(r.modified)}</td><td>${h(r.folder)}</td><td>${h(r.tags)}</td><td>${h(r.memo)}</td><td class="note">${h(r.notes.join(' / '))}</td></tr>`).join('')+'</tbody></table>'}
+  if(S.layout==='icons')v.innerHTML='<div class="grid">'+S.recs.map((r,i)=>`<div class="cell item${cls(r)}" data-i="${i}" title="${h(r.name)}"><button class="more" data-more="${i}">⋯</button><div class="ic">${thumb(r)}</div><div class="nm">${h(r.name)}</div><div class="sub">${r.dir?'':fsize(r.size)} ${osb(r)}</div>${permOf(r)}</div>`).join('')+'</div>';
+  else if(S.layout==='list')v.innerHTML=S.recs.map((r,i)=>`<div class="row item${cls(r)}" data-i="${i}"><span class="ic">${icon(r)}</span><span class="nm">${h(r.name)}${r.notes.length?' <span class="note" style="display:inline" title="'+h(r.notes.join(' / '))+'">●</span>':''}</span>${osb(r)}${permOf(r)}<span class="sub hide-s">${h(r.type)}</span><span class="sub">${r.dir?'':fsize(r.size)}</span><span class="sub hide-s">${h(r.modified)}</span><button class="more" data-more="${i}">⋯</button></div>`).join('');
+  else if(S.layout==='table'){const F=S.meta.fields,anyfs=S.recs.some(r=>r.fsv);
+    v.innerHTML='<table class="t"><thead><tr>'+F.map(f=>{const k=S.sort.findIndex(x=>x[0]===f);return `<th data-sortf="${f}">${FL[f]}${k>=0?(S.sort[k][1]?' ↓':' ↑')+(S.sort.length>1?k+1:''):''}</th>`}).join('')+(anyfs?'<th>属性</th><th>この形式での変更日時</th>':'')+'<th>識別メモ</th></tr></thead><tbody>'+
+    S.recs.map((r,i)=>`<tr class="item${cls(r)}" data-i="${i}"><td>${h(r.name)}</td><td>${KIND[r.kind]||r.kind}</td><td>${h(r.type)}</td><td>${h(r.os_text)}</td><td>${h(r.ext)}</td><td class="num">${r.dir?'':fsize(r.size)}</td><td>${h(r.modified)}</td><td>${h(r.folder)}</td><td>${h(r.tags)}</td><td>${h(r.memo)}</td>${anyfs?`<td class="perm">${r.fsv?h(r.fsv.perm):''}</td><td>${r.fsv?h(r.fsv.shown_text):''}</td>`:''}<td class="note">${h(r.notes.concat(r.fsv?r.fsv.notes:[]).join(' / '))}</td></tr>`).join('')+'</tbody></table>'}
   else renderForm(v)}
 
 async function renderForm(v){
@@ -251,8 +258,17 @@ async function renderForm(v){
   if(!SNAP&&!r.dir&&!trash){if(r.kind==='image'&&/^(PNG|JPEG|GIF|WebP) /.test(r.type))pv=`<img src="/api/raw?path=${enc(r.path)}" alt="">`;else if(r.is_text&&r.size<2e6)pv='<pre id="pvtext">読み込み中…</pre>'}
   const amps=O.map((o,i)=>`<span>${h(o.label)}</span><span><i style="width:${Math.round(r.amps[i]*100)}%"></i></span><span>${r.amps[i].toFixed(2)}</span>`).join('');
   const pos=(info.per_os||[]).map(p=>`<tr><th>${h(p.label)}</th><td>${h(p.name)}<br><span style="color:var(--dim)">${h(p.path)}</span></td><td>${ACT[p.action]}</td><td style="white-space:nowrap">${p.action==='skip'?'':`<button class="btn" data-conv="${p.id}">変換</button> <button class="btn" data-dl="${p.id}">DL</button>`}</td></tr>`).join('');
+  const fsp=r.fs?S.meta.fss.find(f=>f.id===r.fs):null,fv=r.fsv,dis=(trash||SNAP)?'disabled':'';
+  const fsbox=fsp?`<h3>ファイルシステム: ${h(fsp.label)}</h3><div class="box"><div class="fl">
+   <label>${fsp.model==='posix'?'パーミッション':'属性'}</label><div class="ro"><span class="perm" style="font-size:14px;color:var(--text)">${h(fv.perm)}</span>${fsp.model==='posix'&&!r.link?` &nbsp; <input id="f_mode" value="${(r.mode&511).toString(8).padStart(3,'0')}" style="width:64px" maxlength="3" ${dis}>`:''}</div>
+   <label>切り替え</label><div class="chk"><label><input type="checkbox" data-attr="readonly" ${fv.readonly?'checked':''} ${dis}> 読み取り専用</label><label><input type="checkbox" data-attr="hidden" ${fv.hidden?'checked':''} ${dis}> 隠し</label>${r.dir?'':`<label><input type="checkbox" data-attr="exec" ${fv.exec?'checked':''} ${dis}> 実行可能</label>`}</div>
+   <label>変更日時</label><div class="ro">${h(fv.shown_text)} <span style="color:var(--dim);font-size:12px">（この形式の精度: ${fsp.grain>=1e9?fsp.grain/1e9+' 秒':fsp.grain+' ナノ秒'}）</span></div>
+   <label>名前の規則</label><div class="ro">${fsp.case_sensitive?'大文字小文字を区別':'大文字小文字を区別しない'} · Unicode ${h(fv.norm)} · 禁止文字 <code>${h(fsp.forbidden)}</code></div>
+   ${r.link?`<label>リンク先</label><div class="ro">${h(r.link)}</div>`:''}${r.orig?`<label>元の名前</label><div class="ro">${h(r.orig)}</div>`:''}
+  </div>${fv.notes.map(n=>`<div class="note">● ${h(n)}</div>`).join('')}</div>`:'';
+  const pfs=(info.per_fs||[]).map(p=>`<tr><th>${h(p.label)}</th><td>${p.ok?h(p.name):'<span class="note">'+h(p.verdict)+'</span>'}</td><td class="perm">${h(p.perm)}</td><td>${h(p.shown)}</td><td class="note">${h(p.notes.join(' / '))}</td></tr>`).join('');
   v.innerHTML=`<div class="form"><div><div class="box prev">${pv}</div>
-   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${r.dir?'<button class="btn pri" data-act="open">開く</button>':''}<button class="btn" data-act="cut">カット</button><button class="btn" data-act="copy">コピー</button>${trash?'<button class="btn" data-act="restore">元に戻す</button>':'<button class="btn" data-act="share">共有</button><button class="btn" data-dl="">DL</button><button class="btn" data-act="trash">削除</button>'}</div></div>
+   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${r.dir?'<button class="btn pri" data-act="open">開く</button>':''}<button class="btn" data-act="cut">カット</button><button class="btn" data-act="copy">コピー</button>${trash?'<button class="btn" data-act="restore">元に戻す</button>':'<button class="btn" data-act="share">共有</button><button class="btn" data-dl="">DL</button><button class="btn" data-act="trash">削除</button>'}${r.fs&&!trash?'<button class="btn" data-act="exportfs" title="この形式のメタデータを保ったアーカイブ">FS形式で書き出し</button>':''}</div></div>
   <div><div class="box"><div class="fl">
    <label>名前</label><input id="f_name" value="${h(r.name)}" ${trash?'disabled':''}>
    <label>種類</label><div class="ro">${KIND[r.kind]||r.kind} — ${h(r.type)}</div>
@@ -266,6 +282,7 @@ async function renderForm(v){
    <label>メモ</label><textarea id="f_memo" rows="2" ${trash?'disabled':''}>${h(r.memo)}</textarea>
   </div>${r.notes.length?'<h3>寛容に受け入れた点</h3>'+r.notes.map(n=>`<div class="note">● ${h(n)}</div>`).join(''):''}
   <h3>作成元 OS の重ね合わせ（振幅）</h3><div class="amp">${amps}</div></div>
+  ${fsbox}${pfs?`<h3>各ファイルシステム形式での姿（そこへペーストした結果）</h3><div class="box" style="padding:6px 10px;overflow:auto"><table class="pos" style="width:100%;border-collapse:collapse"><tr><th>形式</th><th>名前</th><th>属性</th><th>変更日時</th><th>クラウドが保持するもの</th></tr>${pfs}</table></div>`:''}
   ${pos?`<h3>Reviser: 各 OS での姿</h3><div class="box" style="padding:6px 10px;overflow:auto"><table class="pos" style="width:100%;border-collapse:collapse">${pos}</table></div>`:''}</div></div>`;
   if($('#pvtext'))fetch('/api/raw?path='+enc(r.path)).then(x=>x.text()).then(t=>{const e=$('#pvtext');if(e)e.textContent=t.slice(0,20000)}).catch(()=>{})}
 
@@ -291,7 +308,8 @@ function selected(){return S.recs.filter(r=>S.sel.has(r.path))}
 function setClip(mode,recs){if(!recs.length)return;S.clip={mode,paths:recs.map(r=>r.path)};sessionStorage.setItem('badaclip',JSON.stringify(S.clip));toast(`${recs.length} 項目を${mode==='cut'?'カット':'コピー'}しました。移動先のフォルダで「ペースト」`);render()}
 async function paste(dest){
   if(!S.clip)return;const r=await api('/api/paste',{mode:S.clip.mode,paths:S.clip.paths,dest});
-  let m=`${r.pasted.length} 項目をペーストしました`;if(r.skipped.length)m+=` / ${r.skipped.length} 項目は不可: ${r.skipped[0].why}`;toast(m,3500);
+  let m=`${r.pasted.length} 項目をペーストしました`;const cv=r.converted||{},tf=r.fs&&S.meta.fss.find(f=>f.id===r.fs);
+  if(tf)m+=`（${tf.label} 形式に変換`+(cv.renamed?`・名前を変換 ${cv.renamed}`:'')+(cv.restored?`・元の名前を復元 ${cv.restored}`:'')+'）';else if(cv.restored)m+=`（元の名前を復元 ${cv.restored}）`;if(r.skipped.length)m+=` / ${r.skipped.length} 項目は不可: ${r.skipped[0].why}`;toast(m,5000);
   if(S.clip.mode==='cut'){S.clip=null;sessionStorage.removeItem('badaclip')}load()}
 function open_(r,i){if(r.dir&&S.scope!=='trash')go('folder:'+r.path);else{S.cur=i;S.layout='form';render()}}
 function ask(title,value,ok='OK'){return new Promise(res=>{const d=$('#modal .dlg');d.innerHTML=`<h3>${h(title)}</h3><input class="fi" id="askv" value="${h(value)}"><div class="acts"><button class="btn" id="askc">キャンセル</button><button class="btn pri" id="asko">${ok}</button></div>`;
@@ -315,13 +333,13 @@ async function share(r){const x=await api('/api/share',{path:r.path});const url=
   $('#shstop').onclick=async()=>{await api('/api/unshare',{path:r.path});$('#modal').style.display='none';toast('共有を停止しました');load()};load(r.path)}
 async function upload(files){const dest=folderOf();if(dest===null){toast('フォルダを開いてから追加してください');return}
   let n=0;for(const f of files){toast(`アップロード中 ${++n}/${files.length}: ${f.name}`,60000);
-    const r=await fetch(`/api/upload?path=${enc(dest)}&name=${enc(f.name)}`,{method:'POST',headers:{'X-Bada-Files':'1'},body:f});
+    const r=await fetch(`/api/upload?path=${enc(dest)}&name=${enc(f.name)}&mtime=${f.lastModified||0}`,{method:'POST',headers:{'X-Bada-Files':'1'},body:f});
     if(!r.ok){const j=await r.json().catch(()=>({}));toast('⚠ '+(j.error||r.status),4000);break}}
   if(n)toast(`${n} 項目を追加しました`);load()}
 
 function menu(i,x,y){const r=S.recs[i];if(!r)return;if(!S.sel.has(r.path)){S.sel.clear();S.sel.add(r.path);S.cur=i;render()}
   const many=S.sel.size>1,t=S.scope==='trash';
-  const items=t?[['restore','元に戻す']]:[['open',r.dir?'開く':'フォームで開く'],['info','情報を見る'],0,['cut','カット'],['copy','コピー'],['dup','複製'],0,['rename','名前を変更'],['conv','ほかの OS 用に変換…'],['dl','ダウンロード（このデバイス用）'],['dlraw','ダウンロード（そのまま）'],['share',r.share?'共有リンクを表示':'共有…'],0,['trash','削除']];
+  const items=t?[['restore','元に戻す']]:[['open',r.dir?'開く':'フォームで開く'],['info','情報を見る'],0,['cut','カット'],['copy','コピー'],['dup','複製'],0,['rename','名前を変更'],['conv','ほかの OS 用に変換…'],['dl','ダウンロード（このデバイス用）'],['dlraw','ダウンロード（そのまま）'],['share',r.share?'共有リンクを表示':'共有…']].concat(r.fs?[['exportfs','FS形式のアーカイブで書き出し']]:[]).concat([0,['trash','削除']]);
   const m=$('#menu');m.innerHTML=items.map(a=>a?((many&&['open','info','rename','conv','share'].includes(a[0]))?'':`<button data-cmd="${a[0]}">${a[1]}</button>`):'<hr>').join('');
   m.style.display='block';const w=m.offsetWidth,hh=m.offsetHeight;m.style.left=Math.max(4,Math.min(x,innerWidth-w-6))+'px';m.style.top=Math.max(4,Math.min(y,innerHeight-hh-6))+'px';m.dataset.i=i}
 async function command(cmd,i){const r=S.recs[i],sel=selected().length?selected():[r];if(!r)return;
@@ -330,6 +348,7 @@ async function command(cmd,i){const r=S.recs[i],sel=selected().length?selected()
   if(cmd==='dup'){await api('/api/paste',{mode:'copy',paths:sel.map(x=>x.path),dest:r.folder});load()}
   if(cmd==='rename')rename(r);if(cmd==='conv')osSheet(r);if(cmd==='dl')download(sel,'');if(cmd==='dlraw')download(sel,'asis');
   if(cmd==='share')share(r);if(cmd==='trash')trash(sel);
+  if(cmd==='exportfs'){if(SNAP)return toast('スナップショットでは書き出せません');location.href='/api/export-fs?path='+enc(r.path)}
   if(cmd==='restore'){const x=await api('/api/restore',{paths:sel.map(s=>s.name)});toast(`${x.paths.length} 項目を元に戻しました`);load()}}
 
 /* ---------- events ---------- */
@@ -360,6 +379,8 @@ $('#view').addEventListener('input',e=>{const t=e.target;if(t.dataset.req!==unde
 $('#view').addEventListener('focusin',e=>{if(e.target.classList.contains('fi'))S.lastField=e.target});
 $('#view').addEventListener('change',async e=>{const r=S.recs[S.cur];if(!r||S.layout!=='form'||S.mode!=='browse')return;
   if(e.target.id==='f_name'&&e.target.value&&e.target.value!==r.name){const x=await api('/api/rename',{path:r.path,name:e.target.value});load(x.path)}
+  if(e.target.id==='f_mode'||e.target.dataset.attr){const key=e.target.dataset.attr||'mode',value=key==='mode'?e.target.value:e.target.checked;
+    try{await api('/api/attr',{path:r.path,key,value})}catch(x){}return load(r.path)}
   if(e.target.id==='f_tags'||e.target.id==='f_memo'){await api('/api/fields',{path:r.path,tags:$('#f_tags').value,memo:$('#f_memo').value});r.tags=$('#f_tags').value;r.memo=$('#f_memo').value;toast('保存しました',1200)}});
 $('#view').addEventListener('keydown',e=>{if(S.mode==='find'&&e.key==='Enter'&&e.target.classList.contains('fi'))performFind()});
 $('#menu').addEventListener('click',e=>{const c=e.target.dataset.cmd;if(c){const i=+$('#menu').dataset.i;$('#menu').style.display='none';command(c,i)}});

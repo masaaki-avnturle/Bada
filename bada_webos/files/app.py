@@ -36,7 +36,30 @@ class FilesApp:
             requests=[{"criteria": [["os", "Windows"], ["kind", "text"]]}],
             sort=[["size", True]])
 
+        # the cloud folder: copy & paste across filesystem formats and back
+        demo.seed_cloud(store)
+        vol = {f["id"]: "Cloud/" + f["volume"] for f in bridge.fs_catalog()}
+        src = vol["ext4"] + "/report:final?.txt"
+        before = store.record(vol["ext4"] + "/build.sh")
+        hop = store.paste("copy", [src, vol["ext4"] + "/build.sh"],
+                          vol["fat32"])
+        store.mkdir(vol["ext4"], "returned")
+        home = store.paste("cut", hop["pasted"], vol["ext4"] + "/returned")
+        after = store.record(vol["ext4"] + "/returned/build.sh")
+        cloud = {
+            "formats": [f["label"] for f in bridge.fs_catalog()],
+            "fat32_names": [p.rsplit("/", 1)[-1] for p in hop["pasted"]],
+            "returned_names": sorted(p.rsplit("/", 1)[-1]
+                                     for p in home["pasted"]),
+            "round_trip_ok": (
+                sorted(p.rsplit("/", 1)[-1] for p in home["pasted"])
+                == ["build.sh", "report:final?.txt"]
+                and after["fsv"]["perm"] == before["fsv"]["perm"]
+                and after["fsv"]["shown"] == before["fsv"]["shown"]),
+        }
+
         self.report = {
+            "cloud": cloud,
             "root": root,
             "records": len(recs),
             "files": len(files),
@@ -72,6 +95,11 @@ class FilesApp:
              f"{tl['shortcut']} shortcuts, {tl['script']} scripts, "
              f"{tl['skipped']} metadata skipped"),
             ("cut & paste", "ok" if r["cut_paste_ok"] else "FAIL"),
+            ("cloud folder formats", " · ".join(r["cloud"]["formats"])),
+            ("ext4 → FAT32 → ext4",
+             f"{' , '.join(r['cloud']['fat32_names'])} → "
+             f"{' , '.join(r['cloud']['returned_names'])} "
+             f"({'lossless' if r['cloud']['round_trip_ok'] else 'FAIL'})"),
             ("records / layouts",
              f"{r['records']} records · {' / '.join(r['layouts'])}"),
             ("find mode (os=Windows, kind=text)", ", ".join(r["found"])),

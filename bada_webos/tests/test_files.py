@@ -267,8 +267,181 @@ class TestStore(unittest.TestCase):
     def test_app_report(self):
         r = FilesApp().boot()
         self.assertTrue(r["cut_paste_ok"])
+        self.assertTrue(r["cloud"]["round_trip_ok"])
         self.assertEqual(r["found"], ["memo.txt"])
         self.assertGreaterEqual(r["identified"], r["files"] - 1)
+
+
+class TestCloudFilesystems(unittest.TestCase):
+    """The cloud folder: one volume per filesystem format, mutual conversion
+    on copy & paste (rules in apps/files/lib/fsys.bada)."""
+
+    T = 1_780_000_003_123_456_789
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.store = FileStore(self.tmp.name)
+        demo.seed_cloud(self.store)
+        self.vol = {f["id"]: "Cloud/" + f["volume"]
+                    for f in bridge.fs_catalog()}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def names(self, v):
+        return sorted(r["name"] for r in
+                      self.store.find("folder:" + v)["records"])
+
+    def test_formats(self):
+        self.assertEqual(bridge.fs_list(), ["ext4", "ntfs", "hfsplus", "fat32"])
+        p = {f["id"]: f for f in bridge.fs_catalog()}
+        self.assertTrue(p["ext4"]["case_sensitive"])
+        self.assertFalse(p["ntfs"]["case_sensitive"])
+        self.assertEqual(p["hfsplus"]["norm"], "NFD")
+        self.assertEqual(p["fat32"]["grain"], 2_000_000_000)
+        self.assertEqual(p["fat32"]["max_file"], 2 ** 32 - 1)
+        self.assertFalse(p["fat32"]["links"])
+
+    def test_one_record_seen_through_each_format(self):
+        view = lambda fs, **k: bridge.fs_view(                 # noqa: E731
+            fs, k.get("name", "run.sh"), False, k.get("mode", 0o750),
+            k.get("hidden", False), self.T, k.get("link", ""), "")
+        self.assertEqual(view("ext4")["perm"], "-rwxr-x---")
+        self.assertEqual(view("ext4")["shown"], self.T)
+        self.assertEqual(view("ntfs")["perm"], "A")
+        self.assertEqual(view("ntfs")["shown"], self.T - self.T % 100)
+        self.assertEqual(view("hfsplus")["shown"], 1_780_000_003_000_000_000)
+        self.assertEqual(view("fat32")["shown"], 1_780_000_002_000_000_000)
+        self.assertEqual(view("ntfs", mode=0o444, name=".x")["perm"], "RHA")
+        self.assertTrue(view("fat32", link="t")["notes"])       # no symlinks
+        self.assertEqual(view("ext4", link="t")["perm"], "lrwxrwxrwx")
+        self.assertTrue(view("ext4", hidden=True)["notes"])     # carried
+        self.assertTrue(view("hfsplus", hidden=True)["hidden"])
+
+    def test_attribute_editing(self):
+        self.assertEqual(bridge.fs_set_attr(0o644, False, False,
+                                            "readonly", True), (0o444, False))
+        self.assertEqual(bridge.fs_set_attr(0o444, False, False,
+                                            "readonly", False), (0o644, False))
+        self.assertEqual(bridge.fs_set_attr(0o644, False, False,
+                                            "exec", True), (0o755, False))
+        v = self.vol["ntfs"] + "/Setup.exe"
+        self.assertEqual(self.store.set_attr(v, "readonly", True)
+                         ["fsv"]["perm"], "RA")
+        v = self.vol["ext4"] + "/build.sh"
+        self.assertEqual(self.store.set_attr(v, "mode", "700")
+                         ["fsv"]["perm"], "-rwx------")
+        with self.assertRaises(StoreError):
+            self.store.set_attr(v, "mode", "9z")
+
+    def test_ext4_to_fat32_and_back_is_lossless(self):
+        s, e, f = self.store, self.vol["ext4"], self.vol["fat32"]
+        before = {r["name"]: r for r in s.find("folder:" + e)["records"]}
+        out = s.paste("copy", [r["path"] for r in before.values()], f)
+        self.assertEqual(out["skipped"], [])
+        fat = self.names(f)
+        self.assertIn("report_final_.txt", fat)      # forbidden characters
+        self.assertIn("makefile 2", fat)             # case-blind collision
+        link = s.record(f + "/latest")
+        self.assertEqual(link["link"], "report:final?.txt")
+        self.assertTrue(any("FAT32" in n for n in link["fsv"]["notes"]))
+        self.assertEqual(s.record(f + "/build.sh")["fsv"]["perm"], "A")
+        s.mkdir(e, "returned")
+        back = s.paste("cut", out["pasted"], e + "/returned")
+        self.assertEqual(back["converted"]["restored"], 2)
+        after = {r["name"]: r for r in
+                 s.find("folder:" + e + "/returned")["records"]}
+        self.assertEqual(sorted(after), sorted(before))
+        for name, b in before.items():
+            a = after[name]
+            self.assertEqual((a["fsv"]["perm"], a["link"], a["orig"]),
+                             (b["fsv"]["perm"], b["link"], ""), name)
+            if not b["link"]:
+                self.assertEqual(a["fsv"]["shown"], b["fsv"]["shown"], name)
+
+    def test_folder_contents_are_conformed(self):
+        s, e = self.store, self.vol["ext4"]
+        s.mkdir(e, "proj")
+        s.paste("copy", [e + "/Makefile", e + "/makefile",
+                         e + "/report:final?.txt"], e + "/proj")
+        out = s.paste("copy", [e + "/proj"], self.vol["ntfs"])
+        self.assertEqual(out["converted"]["renamed"], 2)
+        self.assertEqual(self.names(self.vol["ntfs"] + "/proj"),
+                         ["Makefile", "makefile 2", "report_final_.txt"])
+        s.paste("cut", [self.vol["ntfs"] + "/proj"], self.vol["hfsplus"])
+        self.assertEqual(self.names(self.vol["hfsplus"] + "/proj"),
+                         ["Makefile", "makefile 2", "report_final?.txt"])
+
+    def test_unicode_normalisation(self):
+        import unicodedata
+        s = self.store
+        nfd = [n for n in self.names(self.vol["hfsplus"]) if "txt" in n][0]
+        self.assertEqual(nfd, unicodedata.normalize("NFD", "ガイドブック.txt"))
+        out = s.paste("copy", [self.vol["hfsplus"] + "/" + nfd],
+                      self.vol["ntfs"])
+        self.assertEqual(out["pasted"][0].rsplit("/", 1)[-1],
+                         "ガイドブック.txt")           # recomposed (NFC)
+        v = s.save_upload(self.vol["hfsplus"], "データ.txt", io.BytesIO(b""), 0)
+        self.assertEqual(v.rsplit("/", 1)[-1],
+                         unicodedata.normalize("NFD", "データ.txt"))
+
+    def test_fat32_refuses_files_over_4gb(self):
+        self.assertEqual(bridge.fs_paste_plan("a.iso", "", False,
+                                              2 ** 32 - 1, "fat32")[0], "ok")
+        self.assertNotEqual(bridge.fs_paste_plan("a.iso", "", False,
+                                                 2 ** 32, "fat32")[0], "ok")
+        self.assertEqual(bridge.fs_paste_plan("a.iso", "", False,
+                                              2 ** 40, "ntfs")[0], "ok")
+        big = self.store.abs(self.vol["ext4"] + "/big.img")
+        with open(big, "wb") as f:
+            f.truncate(2 ** 32 + 5)                  # sparse: no disk used
+        out = self.store.paste("copy", [self.vol["ext4"] + "/big.img"],
+                               self.vol["fat32"])
+        self.assertEqual(out["pasted"], [])
+        self.assertIn("4 GB", out["skipped"][0]["why"])
+
+    def test_volumes_are_fixed_and_trash_keeps_the_record(self):
+        s, e = self.store, self.vol["ext4"]
+        with self.assertRaises(StoreError):
+            s.rename(e, "x")
+        self.assertEqual(s.trash([e, "Cloud"]), 0)
+        self.assertEqual(s.paste("cut", [e], self.vol["ntfs"])["pasted"], [])
+        s.trash([e + "/build.sh"])
+        s.restore(["build.sh"])
+        self.assertEqual(s.record(e + "/build.sh")["fsv"]["perm"],
+                         "-rwxr-xr-x")
+
+    def test_archives_carry_each_formats_metadata(self):
+        import tarfile
+        s = self.store
+        name, tmp = s.export_fs(self.vol["ext4"])
+        try:
+            self.assertTrue(name.endswith(".ext4.tar"))
+            with tarfile.open(tmp) as tar:
+                m = {t.name.split("/", 1)[-1]: t for t in tar.getmembers()}
+            self.assertEqual(m["build.sh"].mode, 0o755)
+            self.assertEqual(m["id_rsa"].mode, 0o600)
+            self.assertTrue(m["latest"].issym())
+            self.assertEqual(m["latest"].linkname, "report:final?.txt")
+        finally:
+            os.remove(tmp)
+        name, tmp = s.export_fs(self.vol["ntfs"])
+        try:
+            self.assertTrue(name.endswith(".ntfs.zip"))
+            z = {i.filename.split("/", 1)[-1]: i.external_attr & 0xff
+                 for i in zipfile.ZipFile(tmp).infolist()}
+            self.assertEqual(z["Readme.txt"], 0x21)      # read-only+archive
+            self.assertEqual(z["pagefile.dat"], 0x22)    # hidden+archive
+        finally:
+            os.remove(tmp)
+        with self.assertRaises(StoreError):
+            s.export_fs("")
+
+    def test_info_shows_every_format(self):
+        i = self.store.info(self.vol["ext4"] + "/report:final?.txt")
+        self.assertEqual([f["name"] for f in i["per_fs"]],
+                         ["report:final?.txt", "report_final_.txt",
+                          "report_final?.txt", "report_final_.txt"])
 
 
 class TestServer(unittest.TestCase):

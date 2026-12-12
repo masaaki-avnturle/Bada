@@ -15,6 +15,7 @@ def build_snapshot() -> dict:
     try:
         store = FileStore(root)
         demo.seed(store)
+        demo.seed_cloud(store)
         store.share("paper.pdf")
         store.trash(["mystery"])
         scopes = {}
@@ -30,7 +31,8 @@ def build_snapshot() -> dict:
         return {
             "meta": {"client_os": "macos", "host_os": store.host_os,
                      "oses": bridge.os_catalog(), "fields": bridge.fields(),
-                     "layouts": bridge.layouts()},
+                     "layouts": bridge.layouts(),
+                     "fss": bridge.fs_catalog()},
             "scopes": scopes, "info": info}
     finally:
         shutil.rmtree(root, ignore_errors=True)

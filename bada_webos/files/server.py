@@ -155,7 +155,8 @@ class Handler(BaseHTTPRequestHandler):
                     "host_os": self.store.host_os,
                     "oses": bridge.os_catalog(),
                     "fields": bridge.fields(),
-                    "layouts": bridge.layouts()})
+                    "layouts": bridge.layouts(),
+                    "fss": bridge.fs_catalog()})
             if route in ("/api/records", "/api/export.csv"):
                 res = self.store.find(
                     q.get("scope", "folder:"),
@@ -194,6 +195,14 @@ class Handler(BaseHTTPRequestHandler):
                     ctype = ("text/plain; charset=utf-8" if rec["is_text"]
                              else "application/octet-stream")
                 return self._stream(p, rec["name"], ctype, "inline")
+            if route == "/api/export-fs":
+                name, tmp = self.store.export_fs(q.get("path", ""))
+                try:
+                    return self._stream(
+                        tmp, name, "application/x-tar" if name.endswith(".tar")
+                        else "application/zip", "attachment")
+                finally:
+                    os.remove(tmp)
             if route == "/api/download":
                 os_id = q.get("os") or self._client_os()
                 return self._send_export(
@@ -225,7 +234,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.close_connection = True
                     return self._error(413, "file too large for this server")
                 v = self.store.save_upload(
-                    q.get("path", ""), q.get("name", ""), self.rfile, length)
+                    q.get("path", ""), q.get("name", ""), self.rfile, length,
+                    int(q.get("mtime") or 0))
                 return self._json({"path": v})
             if length > MAX_JSON:
                 self.close_connection = True
@@ -242,6 +252,9 @@ class Handler(BaseHTTPRequestHandler):
                 s.set_fields(body["path"], str(body.get("tags", "")),
                              str(body.get("memo", "")))
                 return self._json({"ok": True})
+            if route == "/api/attr":
+                return self._json(s.set_attr(body["path"], body["key"],
+                                             body.get("value")))
             if route == "/api/paste":
                 return self._json(s.paste(body["mode"], list(body["paths"]),
                                           body.get("dest", "")))
@@ -282,10 +295,14 @@ def make_server(root: str, host: str = "127.0.0.1", port: int = 8765,
 def serve(root: str, host: str = "127.0.0.1", port: int = 8765,
           pin: str = "", demo: bool = False) -> None:
     srv = make_server(root, host, port, pin)
+    srv.store.ensure_cloud()
     if demo and not [n for n in os.listdir(srv.store.root)
-                     if not n.startswith(".")]:
+                     if not n.startswith(".") and n != "Cloud"]:
         from . import demo as demo_mod
         demo_mod.seed(srv.store)
+    if demo:
+        from . import demo as demo_mod
+        demo_mod.seed_cloud(srv.store)
     shown = "localhost" if host in ("127.0.0.1", "0.0.0.0") else host
     print(f"Bada Files — drive {srv.store.root}")
     print(f"  open http://{shown}:{srv.server_address[1]}/")

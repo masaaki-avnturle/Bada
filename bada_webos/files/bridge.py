@@ -166,3 +166,58 @@ def summary(rows: list, idx: list, field: str) -> list:
 
 def total_size(rows: list, idx: list) -> int:
     return int(call("total_size", rows, list(idx)))
+
+
+# --- filesystem formats of the cloud folder --------------------------------
+def fs_list() -> list:
+    return list(call("fs_list"))
+
+
+_PROFILES: dict = {}
+
+
+def fs_profile(fs: str) -> dict:
+    if fs not in _PROFILES:
+        r = call("fs_profile", fs)
+        _PROFILES[fs] = {
+            "id": r[0], "label": r[1], "volume": r[2], "os": r[3],
+            "case_sensitive": bool(r[4]), "norm": r[5], "grain": int(r[6]),
+            "max_file": int(r[7]), "links": bool(r[8]), "model": r[9],
+            "forbidden": r[10]}
+    return _PROFILES[fs]
+
+
+def fs_catalog() -> list:
+    return [fs_profile(fs) for fs in fs_list()]
+
+
+_VIEWS: dict = {}
+
+
+def fs_view(fs: str, name: str, isdir: bool, mode: int, hidden: bool,
+            mtime_ns: int, link: str, orig: str) -> dict:
+    key = (fs, name, isdir, mode, hidden, mtime_ns, link, orig)
+    v = _VIEWS.get(key)
+    if v is None:
+        r = call("fs_view", fs, name, 1 if isdir else 0, int(mode),
+                 1 if hidden else 0, int(mtime_ns), link, orig)
+        v = {"perm": r[0], "attrs": r[1], "shown": int(r[2]),
+             "hidden": bool(r[3]), "readonly": bool(r[4]),
+             "exec": bool(r[5]), "notes": list(r[6])}
+        if len(_VIEWS) > 20000:
+            _VIEWS.clear()
+        _VIEWS[key] = v
+    return dict(v)
+
+
+def fs_set_attr(mode: int, hidden: bool, isdir: bool, key: str,
+                on: bool) -> tuple:
+    r = call("fs_set_attr", int(mode), 1 if hidden else 0,
+             1 if isdir else 0, key, 1 if on else 0)
+    return int(r[0]), bool(r[1])
+
+
+def fs_paste_plan(name: str, orig: str, isdir: bool, size: int,
+                  to_fs: str) -> tuple:
+    r = call("fs_paste_plan", name, orig, 1 if isdir else 0, int(size), to_fs)
+    return r[0], r[1], r[2]
