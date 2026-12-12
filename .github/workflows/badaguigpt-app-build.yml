@@ -106,9 +106,22 @@ jobs:
           rm -rf cordova-build/www
           cp -r "$APP/www" cordova-build/www
           cp "$APP/cordova/config.xml" cordova-build/config.xml
+          # Maven Central が 429 (Too Many Requests) を返すことがあるので、
+          # Google のミラーを先に引き、それでも落ちたら間を置いてやり直す。
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/central-mirror.gradle" <<'GRADLE'
+          allprojects {
+            buildscript { repositories { maven { url "https://maven-central.storage-download.googleapis.com/maven2/" } } }
+            repositories { maven { url "https://maven-central.storage-download.googleapis.com/maven2/" } }
+          }
+          GRADLE
           cd cordova-build
           cordova platform add android@12.0.1
-          cordova build android --verbose
+          for i in 1 2 3 4; do
+            if cordova build android --verbose; then break; fi
+            if [ "$i" = 4 ]; then exit 1; fi
+            echo "build failed (attempt $i) — retrying in $((i*60))s"; sleep $((i*60))
+          done
       - name: Collect APK
         run: |
           mkdir -p out
