@@ -1,0 +1,73 @@
+name: Bada Files app build (tests + downloadable package)
+
+# bada_webos/files/ の「Bada Files」— Bada 言語で書いたロジックの上で動く
+# 全OS対応ファイル共有アプリ（Reviser による相互変換、寛容なファイル識別、
+# カット＆ペースト、ext4 / NTFS / HFS+ / FAT32 のクラウドフォルダー、
+# FileMaker 式のリレーションシップとポータル）。
+#
+# テストを実行し、Python 3 だけで動く配布パッケージを Actions アーティファクト
+# 「BadaFiles」として添付します。ダウンロードして展開し、
+#   macOS / Linux: sh start.sh      Windows: start.bat
+# で起動、ブラウザで http://localhost:8765/ を開きます。
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "bada_webos/files/**"
+      - "bada_webos/apps/files/**"
+      - "bada_webos/tests/test_files.py"
+      - "bada_silent_vim/bada/**"
+      - ".github/workflows/badafiles-app-build.yml"
+  push:
+    branches: [ "main", "claude/bada-file-sharing-app-1gimay" ]
+    paths:
+      - "bada_webos/files/**"
+      - "bada_webos/apps/files/**"
+      - "bada_webos/tests/test_files.py"
+      - "bada_silent_vim/bada/**"
+      - ".github/workflows/badafiles-app-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Test (identification, Reviser, filesystems, joins, server)
+        working-directory: bada_webos
+        run: python3 -m unittest tests.test_files -v
+
+      - name: Build the package
+        working-directory: bada_webos
+        run: |
+          python3 -m files.package ../dist
+          cd ../dist && unzip -q BadaFiles.zip && rm BadaFiles.zip
+
+      - name: Smoke-test the package
+        run: |
+          cd dist/BadaFiles/bada_webos
+          HOME="$RUNNER_TEMP" python3 -m files serve --demo --port 8765 &
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            curl -fs http://127.0.0.1:8765/api/meta > /dev/null && break
+            sleep 1
+          done
+          curl -fs "http://127.0.0.1:8765/api/records?scope=folder:Cloud" | grep -q "Linux-ext4"
+          curl -fs "http://127.0.0.1:8765/" | grep -q "Bada Files"
+          kill %1
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: BadaFiles
+          path: dist/BadaFiles
+          if-no-files-found: error

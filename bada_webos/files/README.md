@@ -66,6 +66,17 @@ Bada 言語で書いたロジックの上で動く、ファイル共有つきフ
 ![アイコン表示](screenshot-icons.png)
 ![フォーム表示](screenshot-form.png)
 
+## ダウンロード
+
+GitHub の **Actions** タブ →「Bada Files app build」→ 最新の実行 → Artifacts の
+**BadaFiles** をダウンロードして展開します（Python 3.10 以降が必要、ほかのインストールは不要）。
+
+- macOS / Linux: `sh start.sh`
+- Windows: `start.bat` をダブルクリック
+
+ブラウザで http://localhost:8765/ を開きます。同じパッケージは
+`cd bada_webos && python3 -m files.package dist` でも作れます。
+
 ## 使い方
 
 ```bash
