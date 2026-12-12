@@ -96,6 +96,7 @@ jobs:
           export HOME="$RUNNER_TEMP/home" && mkdir -p "$HOME"
           xvfb-run -a sh -c '
             badafiles --no-browser --port 8766 &
+            app=$!
             for i in $(seq 1 20); do
               curl -fs http://127.0.0.1:8766/api/meta > /dev/null && break
               sleep 1
@@ -104,7 +105,7 @@ jobs:
             curl -fs http://127.0.0.1:8766/ | grep -q "Bada Files"
             sleep 2
             xwininfo -root -tree | grep "Bada Files"
-            kill %1
+            kill $app
           '
 
       - name: Upload the .deb
