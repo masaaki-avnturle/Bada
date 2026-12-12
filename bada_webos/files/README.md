@@ -132,7 +132,7 @@ iPhone / iPad / Mac / Windows / Android のブラウザから開けます（Safa
 | `files/ui.py` | 画面（HTML 1ページ） |
 | `files/launcher.py` | デスクトップ用ランチャー（サーバー起動、ブラウザを開く、操作ウインドウ） |
 | `files/packaging/` | Ubuntu の .deb、Windows インストーラ（PyInstaller + Inno Setup）、Android アプリ（Chaquopy + WebView）のビルド |
-| `tests/test_files.py` | 45 テスト |
+| `tests/test_files.py` | 56 テスト |
 
 判断はすべて Bada 関数が行います（何のファイルか、どの OS が作ったか、どう変換するか、
 ペーストしてよいか、どのレコードが検索に合うか）。Python 側はバイト列の読み書きと
@@ -150,8 +150,12 @@ HTTP だけを受け持ちます。
   ACL の詳細、拡張属性・リソースフォーク・代替データストリームは扱いません。
   シンボリックリンクはクラウド上のレコードで、サーバ上に実リンクは作りません。
   Mac OS X は HFS+（APFS ではなく）、Android は FAT32 の SD カード相当として扱います。
-  ext4 ボリュームで大小文字だけが違う名前を共存させるには、サーバ側が Linux である
-  必要があります。Unicode の NFC / NFD 変換だけは Python 標準ライブラリが行います。
+  ext4 ボリュームで大小文字だけが違う名前を共存できるのは、サーバ側が Linux か Windows の
+  ときです（macOS は未対応）。Windows では、Windows が保存できない名前（`:` `?` など）や
+  大小文字だけ違う 2 つ目の名前を、私用領域の文字（U+F000 番台。Cygwin / WSL と同じ方式）に
+  置き換えて保存します。アプリの中では元の名前のままですが、エクスプローラーでは
+  その部分が読めない文字で表示されます。
+  Unicode の NFC / NFD 変換だけは Python 標準ライブラリが行います。
 - **FileMaker について**: FileMaker Pro 本体や `.fmp12` データベースには接続しません
   （非公開の形式のため）。結合・ポータルは同じ考え方をこのアプリの中に実装したもので、
   受け渡しは FileMaker が読み書きできるテキスト形式で行います。書き出したファイルは
