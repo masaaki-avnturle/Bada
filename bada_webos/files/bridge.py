@@ -16,7 +16,9 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _PKG = os.path.dirname(_HERE)
 _ROOT = os.path.dirname(_PKG)
 for p in (_ROOT, os.path.join(_ROOT, "bada_silent_vim")):
-    if p not in sys.path:
+    # in a packaged app (Windows, Android) the VM is already importable and
+    # these folders do not exist; a missing sys.path entry breaks Android
+    if os.path.isdir(p) and p not in sys.path:
         sys.path.insert(0, p)
 
 from bada import compile_source, load_program       # noqa: E402
