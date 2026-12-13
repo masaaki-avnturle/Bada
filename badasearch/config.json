@@ -1,0 +1,13 @@
+{
+  "name": "Bada",
+  "repo": "masaaki-avnturle/Bada",
+  "branch": "main",
+  "site": "",
+  "exclude": ["badasearch/"],
+  "remotes": [
+    {
+      "name": "tuplenetwork",
+      "index": "https://masaaki-avnturle.github.io/tuplenetwork/badasearch/index/"
+    }
+  ]
+}

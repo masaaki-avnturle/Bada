@@ -417,6 +417,18 @@ class ManifoldOperator {
 
 ---
 
+## 🔎 BadaSearch — リポジトリ全文検索
+
+[`badasearch/`](badasearch/) — 論文 PDF・TeX・ソースコード 2,400 文書を横断する全文検索エンジン
+（BM25 ＋ かな漢字 2-gram、依存なしの静的サイト ＋ CLI）。
+
+```sh
+python3 badasearch/badasearch.py serve                # ブラウザで検索
+python3 badasearch/badasearch.py search "Jones 多項式"    # 端末で検索
+```
+
+---
+
 ## 🔗 関連リポジトリ
 
 | リポジトリ | 内容 | リンク |
