@@ -14,7 +14,7 @@ import zipfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from files import bridge, demo                        # noqa: E402
+from files import bridge, demo, osclip                      # noqa: E402
 from files.app import FilesApp                        # noqa: E402
 from files.server import make_server                  # noqa: E402
 from files.store import FileStore, StoreError         # noqa: E402
@@ -626,6 +626,192 @@ class TestRelationshipsAndExchange(unittest.TestCase):
             exchange.parse(b"just,some,cells\r\n1,2,3\r\n")
         res = s.import_fields([{"path": "../../etc/passwd", "tags": "x"}])
         self.assertEqual(res["unmatched_count"], 1)
+
+
+class TestOsClipboard(unittest.TestCase):
+    """Copy / cut & paste with the OS file manager (Explorer, Nautilus)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.store = FileStore(os.path.join(self.tmp.name, "drive"))
+        self.store.ensure_cloud()
+        self.ext = os.path.join(self.tmp.name, "outside")
+        os.makedirs(os.path.join(self.ext, "album", "sub"))
+        files = [("plain.txt", b"BB"), ("album/sub/x.txt", b"C"),
+                 ("move.txt", b"M")]
+        if os.name != "nt":             # a name Windows itself refuses
+            files.append(("album/aux.txt", b"D"))
+        for rel, data in files:
+            with open(os.path.join(self.ext, *rel.split("/")), "wb") as f:
+                f.write(data)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def out(self, *rel):
+        return os.path.join(self.ext, *rel)
+
+    def test_text_forms_of_the_file_managers(self):
+        paths = [self.out("plain.txt"), self.out("日本語 の名前.txt")]
+        offers = osclip.encode_targets(paths, "cut")
+        for target in ("x-special/gnome-copied-files", "UTF8_STRING"):
+            self.assertEqual(osclip.decode_target(target, offers[target]),
+                             {"mode": "cut", "paths": paths})
+        self.assertEqual(
+            osclip.decode_target("text/uri-list", offers["text/uri-list"],
+                                 offers["application/x-kde-cutselection"]),
+            {"mode": "cut", "paths": paths})
+        self.assertEqual(osclip.decode_target(
+            "text/uri-list", b"# c\r\nfile:///a%20b\r\n")["mode"], "copy")
+        self.assertIsNone(osclip.decode_target("UTF8_STRING", b"just text"))
+        self.assertIsNone(osclip.decode_target(
+            "text/uri-list", b"https://example.com/a\r\n"))
+        self.assertEqual(osclip.from_uri("file://otherhost/etc/passwd"), "")
+
+    def test_paste_from_the_os_into_a_cloud_volume(self):
+        r = self.store.import_host(
+            [self.out("plain.txt"), self.out("album")], "Cloud/Windows-NTFS")
+        self.assertEqual(r["pasted"], ["Cloud/Windows-NTFS/plain.txt",
+                                       "Cloud/Windows-NTFS/album"])
+        self.assertFalse(r["moved"])
+        names = [x["name"] for x in self.store.scope_records(
+            "folder:Cloud/Windows-NTFS/album")]
+        self.assertIn("sub", names)
+        self.assertNotIn("aux.txt", names)      # reserved on Windows: revised
+        self.assertEqual(r["converted"]["renamed"], 0 if os.name == "nt" else 1)
+        self.assertTrue(os.path.exists(self.out("plain.txt")))  # a copy
+
+    def test_cut_in_the_os_moves_the_file(self):
+        r = self.store.import_host([self.out("move.txt")], "", move=True)
+        self.assertEqual(r["pasted"], ["move.txt"])
+        self.assertTrue(r["moved"])
+        self.assertFalse(os.path.exists(self.out("move.txt")))
+        with open(self.store.abs("move.txt"), "rb") as f:
+            self.assertEqual(f.read(), b"M")
+
+    def test_what_cannot_be_pasted_is_reported_not_lost(self):
+        self.store.import_host([self.out("plain.txt")], "")
+        r = self.store.import_host(
+            [self.out("gone.txt"), self.store.abs("plain.txt"),
+             self.tmp.name], "", move=True)
+        self.assertEqual(r["pasted"], [])
+        self.assertEqual(len(r["skipped"]), 3)
+        self.assertTrue(os.path.exists(self.store.abs("plain.txt")))
+        self.assertTrue(os.path.isdir(self.ext))
+
+    def test_copy_to_the_os_gives_host_paths(self):
+        self.store.import_host([self.out("plain.txt")], "Cloud/Linux-ext4")
+        paths, staged = self.store.host_paths(
+            ["Cloud/Linux-ext4/plain.txt"], os.path.join(self.tmp.name, "st"))
+        self.assertEqual(staged, 0)
+        self.assertEqual(paths, [self.store.abs("Cloud/Linux-ext4/plain.txt")])
+        with self.assertRaises(StoreError):
+            self.store.host_paths(["nope.txt"], self.tmp.name)
+
+    def test_names_the_host_cannot_show_are_staged(self):
+        FileStore.STRICT_HOST = True
+        try:
+            v = "Cloud/Linux-ext4"
+            self.store.mkdir(v, "box")
+            for folder, name in ((v, "report:final?.txt"),
+                                 (v + "/box", "a*b.txt")):
+                self.store.save_upload(folder, name, io.BytesIO(b"r"), 1)
+            stage = os.path.join(self.tmp.name, "stage")
+            paths, staged = self.store.host_paths(
+                [v + "/report:final?.txt", v + "/box"], stage)
+            self.assertEqual(staged, 2)
+            self.assertEqual(sorted(os.listdir(stage)),
+                             ["box", "report:final?.txt"]
+                             if self.store.host_os != "windows"
+                             else ["box", "report_final_.txt"])
+            inner = os.listdir(os.path.join(stage, "box"))
+            self.assertEqual(len(inner), 1)
+            self.assertTrue(all(ord(c) < 0xF000 for c in inner[0]))
+        finally:
+            FileStore.STRICT_HOST = os.name == "nt"
+
+    @unittest.skipUnless(osclip.backend(), "no OS file clipboard here")
+    def test_round_trip_through_the_real_clipboard(self):
+        paths = [self.out("plain.txt"), self.out("album")]
+        try:
+            osclip.write(paths, "cut")
+        except OSError as e:
+            self.skipTest(f"the clipboard is not usable here: {e}")
+        got = osclip.read()
+        self.assertEqual(got["mode"], "cut")
+        self.assertEqual([os.path.normcase(p) for p in got["paths"]],
+                         [os.path.normcase(p) for p in paths])
+        osclip.write([self.out("move.txt")], "copy")    # replaces the first
+        self.assertEqual(osclip.read()["mode"], "copy")
+        self.assertEqual(len(osclip.read()["paths"]), 1)
+
+
+class TestOsClipboardApi(unittest.TestCase):
+    """The server routes, with the OS clipboard replaced by a stand-in."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.srv = make_server(os.path.join(self.tmp.name, "drive"), port=0,
+                               quiet=True)
+        self.srv.store.ensure_cloud()
+        self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.clip = None
+        self.saved = (osclip.backend, osclip.read, osclip.write)
+        osclip.backend = lambda: "x11"
+        osclip.read = lambda: self.clip
+        osclip.write = lambda paths, mode="copy": setattr(
+            self, "clip", {"mode": mode, "paths": list(paths)})
+        self.file = os.path.join(self.tmp.name, "from os.txt")
+        with open(self.file, "wb") as f:
+            f.write(b"os")
+
+    def tearDown(self):
+        osclip.backend, osclip.read, osclip.write = self.saved
+        self.srv.shutdown()
+        self.srv.server_close()
+        self.tmp.cleanup()
+
+    def call(self, path, body=None):
+        req = urllib.request.Request(
+            self.base + path,
+            data=None if body is None else json.dumps(body).encode(),
+            headers={"X-Bada-Files": "1"})
+        with urllib.request.urlopen(req) as r:
+            return json.loads(r.read())
+
+    def test_paste_copy_and_own_files(self):
+        self.assertEqual(self.call("/api/meta")["osclip"], "x11")
+        self.assertEqual(self.call("/api/osclip"), {"files": 0})
+        self.clip = {"mode": "copy", "paths": [self.file]}
+        peek = self.call("/api/osclip")
+        self.assertEqual((peek["files"], peek["own"], peek["names"]),
+                         (1, False, ["from os.txt"]))
+        r = self.call("/api/osclip/paste", {"dest": "Cloud/Android-FAT32"})
+        self.assertEqual(r["pasted"], ["Cloud/Android-FAT32/from os.txt"])
+        self.assertEqual(r["fs"], "fat32")
+        # Bada Files -> the OS: real host paths; then it knows them as its own
+        r = self.call("/api/osclip/copy",
+                      {"mode": "cut",
+                       "paths": ["Cloud/Android-FAT32/from os.txt"]})
+        self.assertEqual((r["count"], r["mode"], r["staged"]), (1, "cut", 0))
+        self.assertEqual(self.clip["paths"], [self.srv.store.abs(
+            "Cloud/Android-FAT32/from os.txt")])
+        self.assertTrue(self.call("/api/osclip/paste", {"dest": ""})["own"])
+
+    def test_only_this_computer_may_use_the_clipboard(self):
+        from files import server
+        orig = server.Handler._local
+        server.Handler._local = lambda h: False
+        try:
+            self.assertEqual(self.call("/api/meta")["osclip"], "")
+            self.clip = {"mode": "cut", "paths": [self.file]}
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                self.call("/api/osclip/paste", {"dest": ""})
+            self.assertEqual(e.exception.code, 400)
+            self.assertTrue(os.path.exists(self.file))
+        finally:
+            server.Handler._local = orig
 
 
 class TestServer(unittest.TestCase):

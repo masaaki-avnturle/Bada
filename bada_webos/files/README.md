@@ -106,6 +106,7 @@ cd bada_webos
 python3 cli.py files serve --demo             # 各OSのサンプル入りで起動 → http://localhost:8765/
 python3 cli.py files serve --root ~/BadaFiles # 自分のフォルダを開く
 python3 cli.py files serve --host 0.0.0.0 --pin 2468   # LAN で共有（PIN つき）
+badafiles --lan --pin 2468                    # インストール版 (.deb / Windows) を LAN 共有つきで起動
 
 python3 cli.py files identify FILE...         # コマンドラインで識別
 python3 cli.py files convert FILE --to windows  # 変換コピーを隣に作る
@@ -115,6 +116,43 @@ python3 cli.py files html examples/files.html # 読み取り専用スナップ�
 iPhone / iPad / Mac / Windows / Android のブラウザから開けます（Safari の
 「ホーム画面に追加」でアプリのように使えます）。WebOS のターミナルには `files` コマンド、
 デスクトップには「Bada Files」ウインドウが加わります。
+
+## OS のファイルマネージャーとのコピー / カット & ペースト
+
+Windows のエクスプローラーや Linux の Nautilus でコピー / カットしたファイルを、そのまま
+Bada Files にペーストできます。逆向き(Bada Files でコピー / カット → エクスプローラーや
+Nautilus でペースト)もできます。OS のクリップボード(Windows は `CF_HDROP`、Linux は
+X11 の CLIPBOARD)を直接読み書きします(`osclip.py`、標準ライブラリのみ)。
+
+| 向き | 操作 |
+|:--|:--|
+| OS → Bada Files | エクスプローラー / Nautilus でコピーまたはカット → Bada Files でフォルダを開き **Ctrl+V**(または「OS からペースト」)。カットなら元のファイルは移動されます |
+| Bada Files → OS | Bada Files でファイルを選び **Ctrl+C / Ctrl+X**(または右クリックの「コピー」「カット」)→ エクスプローラー / Nautilus でペースト |
+
+- ペースト先がクラウドの各ボリューム(ext4 / NTFS / HFS+ / APFS / FAT32)なら、その形式の規則で
+  名前が変換されます(例: Nautilus の `report:final?.txt` → NTFS ボリュームでは `report_final_.txt`)。
+- Windows では、クラウドボリュームの「Windows が持てない名前」は変換したコピーを OS に渡します
+  (この場合カットはコピーとして渡します)。
+- 対応するファイルマネージャーの形式: `x-special/gnome-copied-files`(Nautilus・Nemo・Caja・Thunar)、
+  `text/uri-list`(GTK 4 の Nautilus・Dolphin など)、Nautilus 3.30〜42 のテキスト形式。
+- この機能が使えるのは、**Bada Files が動いているそのコンピューターのブラウザー**だけです
+  (ほかの端末から LAN 経由で開いた画面は、そのコンピューターのクリップボードに触れません)。
+
+### Windows ⇄ Linux(ASTEC-X で Nautilus を表示している場合を含む)
+
+ファイルのクリップボードは「同じコンピューター上のパス」を運ぶものなので、Windows のエクスプローラーと
+**別のマシンで動く** Nautilus の間を、クリップボードだけで直接つなぐことはできません(ASTEC-X などの
+PC X サーバーが橋渡しするのは文字列で、リモートのファイルの中身ではありません)。Bada Files を間に置きます。
+
+1. **Linux 側**で Bada Files を LAN 共有つきで起動: `badafiles --lan --pin 2468`
+   (ASTEC-X の画面に出して構いません。Nautilus と同じ X ディスプレイのクリップボードを使います)
+2. Linux 側: Nautilus でコピー / カット → Bada Files(Linux 側の画面)で Ctrl+V。
+   逆向きは Bada Files で Ctrl+C → Nautilus でペースト。
+3. **Windows 側**: ブラウザーで `http://<Linux のアドレス>:8765/` を開き PIN を入力。
+   エクスプローラーでコピーしたファイルは、その画面に **Ctrl+V またはドラッグ&ドロップ**で入ります。
+   取り出すときは「ダウンロード(このデバイス用)」— Windows 向けに名前・改行などを変換して保存します。
+
+Windows 側で Bada Files を動かし、Linux のブラウザーから開く逆の構成も同じです。
 
 ## 構成
 
@@ -131,6 +169,7 @@ iPhone / iPad / Mac / Windows / Android のブラウザから開けます（Safa
 | `files/exchange.py` | FileMaker が読み書きできる形式（FMPXMLRESULT / .mer / .tab / CSV）の入出力 |
 | `files/server.py` | 共有サーバと JSON API（Python 標準ライブラリのみ） |
 | `files/ui.py` | 画面（HTML 1ページ） |
+| `files/osclip.py` | OS のファイルクリップボード(Windows `CF_HDROP` / X11 CLIPBOARD)の読み書き |
 | `files/launcher.py` | デスクトップ用ランチャー（サーバー起動、ブラウザを開く、操作ウインドウ） |
 | `files/packaging/` | Ubuntu の .deb、Windows インストーラ（PyInstaller + Inno Setup）、Android アプリ（Chaquopy + WebView）のビルド |
 | `tests/test_files.py` | 58 テスト |
@@ -144,6 +183,13 @@ HTTP だけを受け持ちます。
 - **「量子」について**: 作成元OSは、証拠の重みを正規化した振幅（2乗和 = 1）として持ち、
   最大振幅を測定結果とします。これは古典計算によるシミュレーションで、量子ハードウェアは
   使いません。
+- **OS のクリップボード連携の範囲**: Windows と、X11 が使える Linux(XWayland を含む)だけです。
+  macOS と Android にはありません(Android はファイルの「追加」と「ダウンロード」を使います)。
+  実物の Nautilus / エクスプローラーを操作する試験はしていません。確認したのは、Windows では
+  PowerShell の `Set-Clipboard -Path` / `Get-Clipboard -Format FileDropList`(エクスプローラーと同じ形式)との
+  往復、Linux では仮想 X 画面上での往復と、Chromium が Bada Files の置いたファイルをペーストとして
+  受け取れることです。ほかのマシンのファイルをクリップボードだけで運ぶことはできません(上の節)。
+  カットして OS 側に渡したファイルは、OS 側でペーストされるまで元の場所に残ります。
 - **ファイルシステム形式は「規則の再現」です**: 本物の ext4 / NTFS / HFS+ / APFS / FAT32 の
   ディスクイメージを作ったりフォーマットしたりはしません。ファイルの実体はサーバの
   1つのフォルダにあり、各形式の命名規則・属性・時刻精度・制限を Bada の規則で再現し、

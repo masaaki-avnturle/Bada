@@ -100,7 +100,7 @@ Version: {ver}
 Section: utils
 Priority: optional
 Architecture: all
-Depends: python3 (>= 3.10), python3-tk
+Depends: python3 (>= 3.10), python3-tk, libx11-6
 Recommends: xdg-utils
 Installed-Size: {size // 1024 + 64}
 Maintainer: Bada Files maintainers <badafiles@users.noreply.github.com>

@@ -18,11 +18,12 @@ import json
 import mimetypes
 import os
 import shutil
+import tempfile
 import urllib.parse
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import bridge, exchange, ui
+from . import bridge, exchange, osclip, ui
 from .store import FileStore, StoreError
 
 MAX_JSON = 1 << 20
@@ -99,6 +100,49 @@ class Handler(BaseHTTPRequestHandler):
                 return True
         return False
 
+    def _local(self) -> bool:
+        """The browser runs on this machine — only then may a request touch
+        the machine's own clipboard (and, through it, files outside the
+        drive)."""
+        return self.client_address[0] in ("127.0.0.1", "::1",
+                                          "::ffff:127.0.0.1")
+
+    def _osclip(self, route: str, body: dict):
+        s = self.store
+        if not self._local() or not osclip.backend():
+            raise StoreError("the OS clipboard is only available in Bada "
+                             "Files running on this computer")
+        if route == "/api/osclip":
+            got = osclip.read()
+            if not got:
+                return {"files": 0}
+            own = all(s.inside(p) or p.startswith(self.server.clip_dir + os.sep)
+                      for p in got["paths"])
+            return {"files": len(got["paths"]), "mode": got["mode"],
+                    "own": own, "names": [os.path.basename(p.rstrip("/\\"))
+                                          for p in got["paths"][:5]]}
+        if route == "/api/osclip/copy":
+            mode = body.get("mode", "copy")
+            shutil.rmtree(self.server.clip_dir, ignore_errors=True)
+            paths, staged = s.host_paths(list(body["paths"]),
+                                         self.server.clip_dir)
+            if staged and mode == "cut":
+                mode = "copy"       # a staged copy cannot stand for a move
+            osclip.write(paths, mode)
+            return {"count": len(paths), "mode": mode, "staged": staged}
+        if route == "/api/osclip/paste":
+            got = osclip.read()
+            if not got:
+                return {"files": 0}
+            if all(s.inside(p) or p.startswith(self.server.clip_dir + os.sep)
+                   for p in got["paths"]):
+                return {"files": len(got["paths"]), "own": True}
+            out = s.import_host(got["paths"], body.get("dest", ""),
+                                move=got["mode"] == "cut")
+            out["files"] = len(got["paths"])
+            return out
+        raise StoreError("unknown clipboard request")
+
     def _client_os(self) -> str:
         return client_os(self.headers.get("User-Agent", ""))
 
@@ -149,10 +193,13 @@ class Handler(BaseHTTPRequestHandler):
             if route in ("/", "/index.html"):
                 return self._send(200, ui.page().encode("utf-8"),
                                   "text/html; charset=utf-8")
+            if route == "/api/osclip":
+                return self._json(self._osclip(route, {}))
             if route == "/api/meta":
                 return self._json({
                     "client_os": self._client_os(),
                     "host_os": self.store.host_os,
+                    "osclip": osclip.backend() if self._local() else "",
                     "oses": bridge.os_catalog(),
                     "fields": bridge.fields(),
                     "layouts": bridge.layouts(),
@@ -281,6 +328,8 @@ class Handler(BaseHTTPRequestHandler):
                 s.set_fields(body["path"], str(body.get("tags", "")),
                              str(body.get("memo", "")))
                 return self._json({"ok": True})
+            if route.startswith("/api/osclip/"):
+                return self._json(self._osclip(route, body))
             if route == "/api/attr":
                 return self._json(s.set_attr(body["path"], body["key"],
                                              body.get("value")))
@@ -327,6 +376,9 @@ def make_server(root: str, host: str = "127.0.0.1", port: int = 8765,
     srv.pin_hash = hashlib.sha256(pin.encode()).hexdigest() if pin else ""
     srv.max_upload = max_upload
     srv.quiet = quiet
+    # where copies made for the OS clipboard wait to be pasted
+    srv.clip_dir = os.path.join(tempfile.gettempdir(),
+                                f"badafiles-clip-{os.getpid()}-{port}")
     return srv
 
 

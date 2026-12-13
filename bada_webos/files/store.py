@@ -788,6 +788,129 @@ class FileStore:
             return {"pasted": done, "skipped": skipped, "converted": stats,
                     "fs": dst_fs}
 
+    # -- the OS file manager's clipboard (Explorer, Nautilus) -----------------
+    def inside(self, host_path: str) -> bool:
+        """True when a host path lies in this drive."""
+        real = os.path.realpath(host_path)
+        return real == self.root or real.startswith(self.root + os.sep)
+
+    def import_host(self, hosts: list, dest: str, move: bool = False) -> dict:
+        """Paste files the OS file manager copied (or cut) into ``dest``.
+
+        Names are revised by the destination's rules exactly as for a paste
+        inside the drive; ``move`` removes each original once it is copied.
+        """
+        with self._lock:
+            d = self.norm(dest)
+            if not os.path.isdir(self.abs(d)):
+                raise StoreError("the destination is not a folder")
+            done, skipped = [], []
+            stats = {"renamed": 0, "restored": 0}
+            dst_fs = self.fs_of(self.join(d, "x"))
+            for h in hosts:
+                src = os.path.abspath(h)
+                name = os.path.basename(src.rstrip("/\\")) or "untitled"
+                isdir = os.path.isdir(src)
+                if not os.path.exists(src):
+                    skipped.append({"path": name, "why": "no longer exists"})
+                    continue
+                if self.inside(src) or self.root.startswith(
+                        os.path.realpath(src) + os.sep):
+                    skipped.append({"path": name, "why":
+                                    "it is part of this drive"})
+                    continue
+                if not isdir and not os.path.isfile(src):
+                    skipped.append({"path": name, "why":
+                                    "not a file or a folder"})
+                    continue
+                try:
+                    big = self._tree_max(src)
+                    free, carry = self._place(d, name, "", isdir, big)
+                    new = self.join(d, free)
+                    if isdir:
+                        shutil.copytree(src, self.abs(new), symlinks=True)
+                    else:
+                        shutil.copy2(src, self.abs(new))
+                except StoreError as e:
+                    skipped.append({"path": name, "why": str(e)})
+                    continue
+                except OSError as e:
+                    skipped.append({"path": name,
+                                    "why": e.strerror or str(e)})
+                    continue
+                if free != name and carry:
+                    stats["renamed"] += 1
+                self._set_meta(new, orig=carry)
+                if isdir:
+                    self._conform(new, stats)
+                done.append(new)
+                if move:
+                    try:
+                        shutil.rmtree(src) if isdir else os.remove(src)
+                    except OSError as e:
+                        skipped.append({"path": name, "why":
+                                        "copied, but the original could not "
+                                        "be removed: "
+                                        + (e.strerror or str(e))})
+            self._save()
+            return {"pasted": done, "skipped": skipped, "converted": stats,
+                    "fs": dst_fs, "moved": bool(move)}
+
+    def _host_plain(self, p: str) -> bool:
+        """True when a host path can be handed to the OS as it is stored."""
+        if not self.STRICT_HOST:
+            return True
+        if self._l(os.path.basename(p)) != os.path.basename(p):
+            return False
+        if os.path.isdir(p) and not os.path.islink(p):
+            for _d, dirs, files in os.walk(p):
+                if any(self._l(n) != n for n in dirs + files):
+                    return False
+        return True
+
+    def host_paths(self, paths: list, stage_dir: str) -> tuple:
+        """Host paths of drive items, for the OS clipboard.
+
+        Returns ``(paths, staged)``.  An item whose stored name is not the
+        name the host shows (a cloud volume on a strict host) is copied to
+        ``stage_dir`` under names the host accepts; ``staged`` counts them.
+        """
+        with self._lock:
+            out, staged, taken = [], 0, []
+            for v in paths:
+                v = self.norm(v)
+                p = self.abs(v)
+                if not v or not os.path.lexists(p):
+                    raise StoreError(f"{v or '/'}: no longer exists")
+                if self._host_plain(p):
+                    out.append(p)
+                    continue
+                os.makedirs(stage_dir, exist_ok=True)
+                name = bridge.paste_name(taken, bridge.revise_name(
+                    v.rsplit("/", 1)[-1], self.host_os), False)
+                taken.append(name)
+                dst = os.path.join(stage_dir, name)
+                if os.path.isdir(p) and not os.path.islink(p):
+                    os.mkdir(dst)
+                    used: dict = {}
+                    for rel, src, _x, isdir in self._plain_tree(p):
+                        par = os.path.join(dst, *[used[rel[:i + 1]]
+                                                  for i in range(len(rel) - 1)])
+                        sib = used.setdefault(("names",) + rel[:-1], [])
+                        n = bridge.paste_name(sib, bridge.revise_name(
+                            rel[-1], self.host_os), False)
+                        sib.append(n)
+                        used[rel] = n
+                        if isdir:
+                            os.mkdir(os.path.join(par, n))
+                        elif os.path.isfile(src):
+                            shutil.copy2(src, os.path.join(par, n))
+                else:
+                    shutil.copy2(p, dst)
+                out.append(dst)
+                staged += 1
+            return out, staged
+
     def trash(self, paths: list) -> int:
         with self._lock:
             tdir = os.path.join(self.root, TRASH)

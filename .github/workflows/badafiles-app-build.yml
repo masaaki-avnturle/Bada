@@ -46,7 +46,10 @@ jobs:
 
       - name: Test (identification, Reviser, filesystems, joins, server)
         working-directory: bada_webos
-        run: python3 -m unittest tests.test_files -v
+        # under a virtual X display, so the OS-clipboard round trip runs too
+        run: |
+          command -v xvfb-run > /dev/null || { sudo apt-get update -q || true; sudo apt-get install -y xvfb; }
+          xvfb-run -a python3 -m unittest tests.test_files -v
 
       - name: Build the package
         working-directory: bada_webos
@@ -105,6 +108,16 @@ jobs:
             curl -fs http://127.0.0.1:8766/ | grep -q "Bada Files"
             sleep 2
             xwininfo -root -tree | grep "Bada Files"
+            # copy & paste with the OS file manager: a file "copied in Nautilus"
+            # (put on the X clipboard) is pasted into the Android volume, and a
+            # file copied in Bada Files arrives on the X clipboard
+            clip=$(dpkg -L badafiles | grep "/osclip.py$")
+            mkdir -p "$HOME/outside" && echo hello > "$HOME/outside/from nautilus?.txt"
+            python3 -c "import sys; sys.path.insert(0, sys.argv[1]); import osclip; osclip.write([sys.argv[2]], \"copy\")" "$(dirname "$clip")" "$HOME/outside/from nautilus?.txt"
+            curl -fs http://127.0.0.1:8766/api/meta | grep -q "\"osclip\": *\"x11\""
+            curl -fs -X POST -H "X-Bada-Files: 1" -d "{\"dest\": \"Cloud/Android-FAT32\"}" http://127.0.0.1:8766/api/osclip/paste | tee /dev/stderr | grep -q "from nautilus_.txt"
+            curl -fs -X POST -H "X-Bada-Files: 1" -d "{\"mode\": \"copy\", \"paths\": [\"Cloud/Android-FAT32/from nautilus_.txt\"]}" http://127.0.0.1:8766/api/osclip/copy
+            python3 "$clip" | tee /dev/stderr | grep -q "Android-FAT32/from nautilus_.txt"
             kill $app
           '
 
@@ -161,6 +174,24 @@ jobs:
           if ($c -notmatch "Linux-ext4") { throw "cloud volumes missing" }
           $c = (Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:8791/").Content
           if ($c -notmatch "Bada Files") { throw "UI page missing" }
+          # copy & paste with Explorer: PowerShell puts a real file-drop list on the
+          # clipboard (what Explorer's Copy does); the app pastes it into the Linux
+          # volume. Then a file copied in the app is read back as a file-drop list.
+          $meta = (Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:8791/api/meta").Content | ConvertFrom-Json
+          if ($meta.osclip -ne "windows") { throw "OS clipboard backend is '$($meta.osclip)'" }
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\outside" | Out-Null
+          Set-Content -Path "$env:RUNNER_TEMP\outside\from explorer.txt" -Value "hello"
+          Set-Clipboard -Path "$env:RUNNER_TEMP\outside\from explorer.txt"
+          $h = @{ "X-Bada-Files" = "1" }
+          $r = (Invoke-WebRequest -UseBasicParsing -Method Post -Headers $h -Body '{"dest": "Cloud/Linux-ext4"}' "http://127.0.0.1:8791/api/osclip/paste").Content
+          Write-Host "paste from Explorer: $r"
+          if ($r -notmatch "Cloud/Linux-ext4/from explorer.txt") { throw "paste from the OS clipboard failed" }
+          $r = (Invoke-WebRequest -UseBasicParsing -Method Post -Headers $h -Body '{"mode": "copy", "paths": ["Cloud/Linux-ext4/from explorer.txt", "Cloud/Linux-ext4/report:final?.txt"]}' "http://127.0.0.1:8791/api/osclip/copy").Content
+          Write-Host "copy to Explorer: $r"
+          $drop = Get-Clipboard -Format FileDropList
+          Write-Host "clipboard file list: $($drop -join ' | ')"
+          if (-not ($drop | Where-Object { $_.Name -eq "from explorer.txt" })) { throw "the file did not reach the OS clipboard" }
+          if (-not ($drop | Where-Object { $_.Name -eq "report_final_.txt" })) { throw "the staged name did not reach the OS clipboard" }
           Start-Sleep -Seconds 2
           $app.Refresh()
           Write-Host "control window title: '$($app.MainWindowTitle)'"

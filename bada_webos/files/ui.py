@@ -132,6 +132,7 @@ table.t td.num{text-align:right;font-variant-numeric:tabular-nums}
   <span class="sp"></span>
   <button class="btn" id="selmode">選択</button>
   <button class="btn" id="paste">ペースト</button>
+  <button class="btn" id="ospaste" style="display:none" title="エクスプローラーや Nautilus などでコピー / カットしたファイルを、このフォルダへペースト (Ctrl+V)">OS からペースト</button>
   <button class="btn" id="newfolder">新規フォルダ</button>
   <button class="btn pri" id="add">＋ 追加</button>
   <button class="btn hide-s" id="csv" title="FileMaker が読める形式で対象レコードを書き出す・読み込む">FileMaker 連携</button>
@@ -230,6 +231,7 @@ function renderBar(){
   $('#showall').style.display=found?'':'none';
   const w=f!==null&&S.mode==='browse';
   $('#paste').style.display=w&&S.clip?'':'none';$('#paste').textContent=S.clip?`ペースト (${S.clip.paths.length})`:'ペースト';
+  $('#ospaste').style.display=w&&S.meta&&S.meta.osclip?'':'none';
   $('#newfolder').style.display=w?'':'none';$('#add').style.display=w?'':'none';
   $('#emptytrash').style.display=S.scope==='trash'?'':'none';
   $('#selmode').classList.toggle('pri',S.selMode);$('#selmode').textContent=S.selMode?`完了 (${S.sel.size})`:'選択';
@@ -330,7 +332,20 @@ function performFind(){
 
 /* ---------- actions ---------- */
 function selected(){return S.recs.filter(r=>S.sel.has(r.path))}
-function setClip(mode,recs){if(!recs.length)return;S.clip={mode,paths:recs.map(r=>r.path)};sessionStorage.setItem('badaclip',JSON.stringify(S.clip));toast(`${recs.length} 項目を${mode==='cut'?'カット':'コピー'}しました。移動先のフォルダで「ペースト」`);render()}
+function setClip(mode,recs){if(!recs.length)return;S.clip={mode,paths:recs.map(r=>r.path)};sessionStorage.setItem('badaclip',JSON.stringify(S.clip));toast(`${recs.length} 項目を${mode==='cut'?'カット':'コピー'}しました。移動先のフォルダで「ペースト」`);render();osCopy(mode,S.clip.paths)}
+// OS のファイルマネージャー (エクスプローラー / Nautilus など) のクリップボードとつなぐ。このコンピューターで動く Bada Files だけ。
+const FM=()=>S.meta.host_os==='windows'?'エクスプローラー':S.meta.host_os==='linux'?'Nautilus などのファイルマネージャー':'OS のファイルマネージャー';
+async function osCopy(mode,paths){if(SNAP||!S.meta||!S.meta.osclip)return;
+  try{const r=await fetch('/api/osclip/copy',{method:'POST',headers:{'Content-Type':'application/json','X-Bada-Files':'1'},body:JSON.stringify({mode,paths})});if(!r.ok)return;const j=await r.json();
+    toast(`${j.count} 項目を${j.mode==='cut'?'カット':'コピー'}しました。ここでも${FM()}でもペーストできます`+(mode==='cut'&&j.mode==='copy'?'（この形式の名前は OS がそのまま持てないため、OS 側へはコピーとして渡します）':j.staged?'（OS が持てない名前は変換して渡します）':''),5200)}catch(e){}}
+async function osPaste(dest,quiet){if(SNAP||!S.meta||!S.meta.osclip)return false;
+  let r;try{r=await api('/api/osclip/paste',{dest})}catch(e){return true}
+  if(!r.files){if(!quiet)toast(`${FM()}でファイルをコピーまたはカットしてから、もう一度ペーストしてください`,4200);return false}
+  if(r.own){if(S.clip){await paste(dest);return true}if(!quiet)toast('Bada Files の中のファイルです。「ペースト」を使ってください');return false}
+  let m=`${FM()}から ${r.pasted.length} 項目を${r.moved?'移動':'コピー'}しました`;const cv=r.converted||{},tf=r.fs&&S.meta.fss.find(f=>f.id===r.fs);
+  if(tf)m+=`（${tf.label} 形式に変換`+(cv.renamed?`・名前を変換 ${cv.renamed}`:'')+'）';else if(cv.renamed)m+=`（名前を変換 ${cv.renamed}）`;
+  if(r.skipped.length)m+=` ／ ${r.skipped.length} 項目はできませんでした: ${r.skipped[0].path} — ${r.skipped[0].why}`;
+  toast(m,r.skipped.length?7000:4200);load();return true}
 async function paste(dest){
   if(!S.clip)return;const r=await api('/api/paste',{mode:S.clip.mode,paths:S.clip.paths,dest});
   let m=`${r.pasted.length} 項目をペーストしました`;const cv=r.converted||{},tf=r.fs&&S.meta.fss.find(f=>f.id===r.fs);
@@ -429,7 +444,7 @@ function stepped(){const r=S.recs[S.cur];if(r&&S.layout!=='form'){S.sel=new Set(
 $('#showall').onclick=()=>{S.find=[];S.quick='';$('#q').value='';load()};
 $('#sort').onchange=()=>{const v=$('#sort').value;S.sort=v?[[v.split(':')[0],v.endsWith(':1')]]:[];load()};
 $('#selmode').onclick=()=>{S.selMode=!S.selMode;if(S.selMode&&S.layout==='form')S.layout='icons';render()};
-$('#paste').onclick=()=>paste(folderOf());
+$('#paste').onclick=()=>paste(folderOf());$('#ospaste').onclick=()=>osPaste(folderOf());
 $('#newfolder').onclick=async()=>{const n=await ask('新規フォルダ','名称未設定フォルダ','作成');if(n){const x=await api('/api/mkdir',{path:folderOf(),name:n});load(x.path)}};
 $('#add').onclick=()=>$('#file').click();$('#file').onchange=()=>{upload([...$('#file').files]);$('#file').value=''};
 $('#csv').onclick=exportSheet;
@@ -439,12 +454,15 @@ const V=$('#view');
 V.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();V.classList.add('drop')}});
 V.addEventListener('dragleave',()=>V.classList.remove('drop'));
 V.addEventListener('drop',e=>{e.preventDefault();V.classList.remove('drop');if(e.dataTransfer.files.length)upload([...e.dataTransfer.files])});
+document.addEventListener('paste',e=>{if(e.target.matches('input,textarea,select'))return;const fl=e.clipboardData&&e.clipboardData.files;
+  if(fl&&fl.length&&folderOf()!==null&&S.mode==='browse'){e.preventDefault();upload([...fl])}});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){$('#menu').style.display='none';$('#modal').style.display='none';if(S.mode==='find'){S.mode='browse';render()}return}
   if(e.target.matches('input,textarea,select'))return;
   const mod=e.metaKey||e.ctrlKey,sel=selected(),k=e.key.toLowerCase();
   if(mod&&k==='x'&&sel.length){e.preventDefault();setClip('cut',sel)}
   else if(mod&&k==='c'&&sel.length){e.preventDefault();setClip('copy',sel)}
+  else if(mod&&k==='v'&&folderOf()!==null&&S.meta&&S.meta.osclip){e.preventDefault();osPaste(folderOf(),!!S.clip).then(ok=>{if(!ok&&S.clip)paste(folderOf())})}
   else if(mod&&k==='v'&&S.clip&&folderOf()!==null){e.preventDefault();paste(folderOf())}
   else if(mod&&k==='a'&&S.layout!=='form'){e.preventDefault();S.recs.forEach(r=>S.sel.add(r.path));render()}
   else if(mod&&k==='f'){e.preventDefault();$('#mode [data-m=find]').click()}
