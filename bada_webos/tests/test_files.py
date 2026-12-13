@@ -651,6 +651,8 @@ class TestOsClipboard(unittest.TestCase):
     def out(self, *rel):
         return os.path.join(self.ext, *rel)
 
+    @unittest.skipIf(os.name == "nt", "the X11 forms carry POSIX paths; "
+                     "Windows uses CF_HDROP (the round-trip test below)")
     def test_text_forms_of_the_file_managers(self):
         paths = [self.out("plain.txt"), self.out("日本語 の名前.txt")]
         offers = osclip.encode_targets(paths, "cut")
