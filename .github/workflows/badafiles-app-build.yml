@@ -181,17 +181,19 @@ jobs:
           if ($meta.osclip -ne "windows") { throw "OS clipboard backend is '$($meta.osclip)'" }
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\outside" | Out-Null
           Set-Content -Path "$env:RUNNER_TEMP\outside\from explorer.txt" -Value "hello"
-          Set-Clipboard -Path "$env:RUNNER_TEMP\outside\from explorer.txt"
+          # -Path / -Format FileDropList exist only in Windows PowerShell 5.1, not in pwsh 7
+          powershell.exe -NoProfile -STA -Command "Set-Clipboard -Path '$env:RUNNER_TEMP\outside\from explorer.txt'"
+          if ($LASTEXITCODE -ne 0) { throw "could not put a file on the clipboard" }
           $h = @{ "X-Bada-Files" = "1" }
           $r = (Invoke-WebRequest -UseBasicParsing -Method Post -Headers $h -Body '{"dest": "Cloud/Linux-ext4"}' "http://127.0.0.1:8791/api/osclip/paste").Content
           Write-Host "paste from Explorer: $r"
           if ($r -notmatch "Cloud/Linux-ext4/from explorer.txt") { throw "paste from the OS clipboard failed" }
           $r = (Invoke-WebRequest -UseBasicParsing -Method Post -Headers $h -Body '{"mode": "copy", "paths": ["Cloud/Linux-ext4/from explorer.txt", "Cloud/Linux-ext4/report:final?.txt"]}' "http://127.0.0.1:8791/api/osclip/copy").Content
           Write-Host "copy to Explorer: $r"
-          $drop = Get-Clipboard -Format FileDropList
+          $drop = @(powershell.exe -NoProfile -STA -Command "Get-Clipboard -Format FileDropList | ForEach-Object { `$_.FullName }")
           Write-Host "clipboard file list: $($drop -join ' | ')"
-          if (-not ($drop | Where-Object { $_.Name -eq "from explorer.txt" })) { throw "the file did not reach the OS clipboard" }
-          if (-not ($drop | Where-Object { $_.Name -eq "report_final_.txt" })) { throw "the staged name did not reach the OS clipboard" }
+          if (-not ($drop | Where-Object { $_ -like "*\from explorer.txt" })) { throw "the file did not reach the OS clipboard" }
+          if (-not ($drop | Where-Object { $_ -like "*\report_final_.txt" })) { throw "the staged name did not reach the OS clipboard" }
           Start-Sleep -Seconds 2
           $app.Refresh()
           Write-Host "control window title: '$($app.MainWindowTitle)'"
