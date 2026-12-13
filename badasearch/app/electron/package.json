@@ -1,0 +1,36 @@
+{
+  "name": "badasearch",
+  "productName": "BadaSearch",
+  "version": "1.0.0",
+  "description": "BadaSearch — offline full-text search engine over the Bada and tuplenetwork repositories (papers, TeX, source code): BM25 ranking with kana/kanji bigram indexing, bundled index",
+  "author": "Masaaki Yamaguchi",
+  "license": "MIT",
+  "homepage": "https://github.com/masaaki-avnturle/Bada",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64",
+    "dist:linux": "electron-builder --linux --x64"
+  },
+  "devDependencies": { "electron": "^31.0.0", "electron-builder": "^24.13.3" },
+  "build": {
+    "appId": "io.github.masaaki_avnturle.badasearch",
+    "productName": "BadaSearch",
+    "publish": null,
+    "files": ["main.js", "package.json"],
+    "extraResources": [{ "from": "../www", "to": "www" }],
+    "directories": { "output": "dist" },
+    "win": {
+      "target": ["nsis", "portable"],
+      "artifactName": "BadaSearch-${version}-${arch}.${ext}"
+    },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
+    "portable": { "artifactName": "BadaSearch-${version}-portable.${ext}" },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Utility",
+      "artifactName": "BadaSearch-${version}-${arch}.${ext}",
+      "maintainer": "masaaki-avnturle"
+    }
+  }
+}

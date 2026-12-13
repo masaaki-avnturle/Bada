@@ -1,0 +1,25 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Cordova config for the Android APK of BadaSearch.
+     ワークフロー (badasearch.yml) が cordova プロジェクトを作成し、
+     この config.xml と ../www (検索ページ + 索引) を差し込みます。
+     cordova-android 12 は www を https://localhost/ として配信するので、
+     検索ページは索引 (index/*.json) を fetch でそのまま読めます。 -->
+<widget id="io.github.masaaki_avnturle.badasearch" version="1.0.0"
+        xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0">
+  <name>BadaSearch</name>
+  <description>BadaSearch — Bada / tuplenetwork の論文 PDF・TeX・ソースコードを横断する全文検索エンジン (BM25 + かな漢字 2-gram)。索引を同梱しているのでオフラインで検索できます</description>
+  <author href="https://github.com/masaaki-avnturle/Bada">Masaaki Yamaguchi</author>
+  <content src="index.html" />
+  <!-- 検索語の周辺を表示するための本文取得 (GitHub) -->
+  <access origin="*" />
+  <!-- 検索結果のリンクは端末のブラウザで開く -->
+  <allow-intent href="http://*/*" />
+  <allow-intent href="https://*/*" />
+  <preference name="BackgroundColor" value="0xff04060a" />
+  <preference name="android-minSdkVersion" value="24" />
+  <preference name="AndroidWindowSplashScreenBackgroundColor" value="#04060a" />
+  <preference name="Orientation" value="default" />
+  <platform name="android">
+    <preference name="AndroidXEnabled" value="true" />
+  </platform>
+</widget>

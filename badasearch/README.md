@@ -14,11 +14,23 @@ python3 -m unittest badasearch/test_badasearch.py   # テスト
 
 ## ダウンロード
 
-GitHub の **Actions → BadaSearch (downloadable bundle)** の実行結果から、
-エンジン・検索ページ・最新の索引をまとめた一式（Artifacts）をダウンロードできます。
-展開して `python3 badasearch.py serve` を実行すれば、リポジトリを clone しなくても検索できます
-（検索結果のリンクは GitHub / 公開サイトを開きます）。
-手動実行（Run workflow）でタグ名を入れると、同じ zip を GitHub Release にも添付します。
+GitHub の **Actions → BadaSearch (bundle + Android APK + Windows EXE + Ubuntu)** の
+実行結果（Artifacts）から、次の 4 つをダウンロードできます。
+
+| Artifact | 中身 | 使い方 |
+|:--|:--|:--|
+| `badasearch-android` | `badasearch-debug.apk` | Android にインストール（提供元不明のアプリを許可） |
+| `badasearch-windows` | `BadaSearch-1.0.0-x64.exe`（インストーラ）と `…-portable.exe` | 実行してインストール。ポータブル版はそのまま起動 |
+| `badasearch-linux` | `BadaSearch-1.0.0-amd64.deb` と `…-x86_64.AppImage` | `sudo apt install ./BadaSearch-1.0.0-amd64.deb` |
+| `badasearch-bada` | エンジン・検索ページ・索引の一式 | 展開して `python3 badasearch.py serve`（Python 3 のみ必要） |
+
+アプリには Bada と tuplenetwork の両方の索引を同梱しているので、オフラインで横断検索できます
+（検索結果のリンクは GitHub / 公開サイトをブラウザで開きます）。
+アプリのラッパーは [`app/`](app/) にあります（Android は Cordova、Windows / Ubuntu は Electron）。
+手動実行（Run workflow）でタグ名を入れると、同じファイルを GitHub Release にも添付します。
+
+APK はデバッグ署名、EXE はコード署名なしです。Windows では初回起動時に SmartScreen の
+警告が出るので「詳細情報 → 実行」を選んでください。
 
 ## 検索の書き方
 

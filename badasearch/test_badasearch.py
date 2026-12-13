@@ -112,10 +112,14 @@ class EngineTest(unittest.TestCase):
             shutil.copy(os.path.join(HERE, name), src)
         shutil.copytree(self.out, os.path.join(src, "index"))
         with open(os.path.join(src, "config.json"), "w") as f:
-            json.dump({"name": "t", "repo": "o/r"}, f)
-        dest, zpath = bs.package(os.path.join(self.tmp, "dist"), src)
+            json.dump({"name": "t", "repo": "o/r",
+                       "remotes": [{"name": "other", "index": "https://example.invalid/index/"}]}, f)
+        dest, zpath = bs.package(os.path.join(self.tmp, "dist"), src, extra={"other": self.out})
         with open(os.path.join(dest, "config.json")) as f:
-            self.assertTrue(json.load(f)["standalone"])
+            cfg = json.load(f)
+        self.assertTrue(cfg["standalone"])
+        self.assertEqual(cfg["remotes"], [{"name": "other", "index": "index-other/"}])
+        self.assertTrue(os.path.exists(os.path.join(dest, "index-other", "meta.json")))
         import zipfile
         names = zipfile.ZipFile(zpath).namelist()
         self.assertIn("badasearch/index/meta.json", names)
