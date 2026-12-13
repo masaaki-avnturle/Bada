@@ -69,12 +69,16 @@ trap cleanup EXIT
 # ---- 2. chroot 内セットアップ用ファイルを配置 -------------------------------
 mkdir -p "$CHROOT/opt/bada"
 # 単一 HTML アプリ (Bada VM Pro / Laevateinn / ZoneBrowser 等) を同梱
-for d in bada_vm_pro laevateinn; do
+for d in bada_gui_gpt bada_vm_pro laevateinn; do
   if [ -f "$REPO_ROOT/$d/index.html" ]; then
     mkdir -p "$CHROOT/opt/bada/$d"
     cp "$REPO_ROOT/$d/index.html" "$CHROOT/opt/bada/$d/index.html"
   fi
 done
+# Asgard: apps.json の全 Bada アプリをリポジトリ相対パスのまま /opt/bada へ集め、
+# それぞれの .desktop (分類 X-Bada) を生成する。Bifröst の「Asgard OS」画面から開ける。
+python3 "$REPO_ROOT/bada_gui_gpt/tools/bundle_apps.py" "$CHROOT/opt/bada" \
+  --desktop "$CHROOT/usr/share/applications"
 [ -f "$REPO_ROOT/bada_gui_ide/dist/zone-browser.html" ] && \
   cp "$REPO_ROOT/bada_gui_ide/dist/zone-browser.html" "$CHROOT/opt/bada/zone-browser.html" || true
 
@@ -89,6 +93,8 @@ install -Dm644 "$HERE/config/apt/bada.list.tmpl" "$CHROOT/tmp/bada.list.tmpl"
 install -Dm644 "$HERE/config/xsessions/w9wm.desktop" "$CHROOT/usr/share/xsessions/w9wm.desktop"
 install -Dm755 "$HERE/config/w9wm-session.sh" "$CHROOT/usr/local/bin/w9wm-session"
 install -Dm755 "$HERE/config/bada-launcher.sh" "$CHROOT/usr/local/bin/bada-launcher"
+install -Dm755 "$HERE/config/bifrost-bridge.py" "$CHROOT/usr/local/bin/bifrost-bridge"
+install -Dm644 "$HERE/config/applications/bifrost-zone.desktop" "$CHROOT/usr/share/applications/bifrost-zone.desktop"
 install -Dm755 "$HERE/config/install-badaos.sh"        "$CHROOT/usr/local/bin/install-badaos"
 install -Dm755 "$HERE/config/install-badaos-simple.sh" "$CHROOT/usr/local/bin/install-badaos-simple"
 install -Dm755 "$HERE/config/badaos-partition.sh"      "$CHROOT/usr/local/bin/badaos-partition"
