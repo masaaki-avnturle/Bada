@@ -39,13 +39,13 @@
 
 #### 📱💻 ネイティブ アプリ (APK / Windows / Ubuntu)
 
-| プラットフォーム | ファイル |
+| プラットフォーム | ダウンロード |
 |:---|:---|
-| **Android** (APK) | `bada-chat-debug.apk` |
-| **Windows 10 / 11** | `BadaChat-*-x64.exe` (NSIS インストーラ / ポータブル) |
-| **Ubuntu** | `BadaChat-*-x86_64.AppImage` / `BadaChat-*-amd64.deb` |
+| **Android** (APK) | [`bada-chat-debug.apk`](https://github.com/masaaki-avnturle/Bada/releases/download/badachat-latest/bada-chat-debug.apk) |
+| **Windows 10 / 11** | [`BadaChat-Setup-x64.exe`](https://github.com/masaaki-avnturle/Bada/releases/download/badachat-latest/BadaChat-Setup-x64.exe)（インストーラ）/ [`BadaChat-portable.exe`](https://github.com/masaaki-avnturle/Bada/releases/download/badachat-latest/BadaChat-portable.exe)（インストール不要） |
+| **Ubuntu** | [`BadaChat-amd64.deb`](https://github.com/masaaki-avnturle/Bada/releases/download/badachat-latest/BadaChat-amd64.deb) / [`BadaChat-x86_64.AppImage`](https://github.com/masaaki-avnturle/Bada/releases/download/badachat-latest/BadaChat-x86_64.AppImage) |
 
-ビルドは [`badachat-app-build.yml`](.github/workflows/badachat-app-build.yml) が実行します(Actions の実行結果の **Artifacts** からダウンロード / `badachat-v*` タグで Release へ添付)。使い方・サーバ版との違いは [`bada_chat_app/`](bada_chat_app/) を参照。
+ビルドは [`badachat-app-build.yml`](.github/workflows/badachat-app-build.yml) が実行し、ビルドのたびに [Releases の `badachat-latest`](https://github.com/masaaki-avnturle/Bada/releases/tag/badachat-latest) へ公開します(上のリンクはその直接ダウンロード)。使い方・サーバ版との違いは [`bada_chat_app/`](bada_chat_app/) を参照。
 
 ---
 

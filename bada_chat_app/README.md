@@ -15,17 +15,20 @@ Bada 処理系の JavaScript 移植（`src/bada-lang.js`）と `bada-chat` ホ�
 ### ネイティブ アプリ
 
 GitHub Actions の **「Bada chat app build」**（[`badachat-app-build.yml`](../.github/workflows/badachat-app-build.yml)）が
-ビルドします。実行結果ページ下部の **Artifacts** からダウンロードできます。
+ビルドのたびに [Releases の `badachat-latest`](https://github.com/masaaki-avnturle/Bada/releases/tag/badachat-latest) へ公開します。
+下のリンクから直接ダウンロードできます（ログイン不要）。
 
-| プラットフォーム | アーティファクト | ファイル |
-|:---|:---|:---|
-| **Android** (APK) | `badachat-android` | `bada-chat-debug.apk` |
-| **Windows 10 / 11** | `badachat-windows` | `BadaChat-*-x64.exe`（NSIS インストーラ）/ `BadaChat-*-portable.exe` |
-| **Ubuntu** | `badachat-linux` | `BadaChat-*-x86_64.AppImage` / `BadaChat-*-amd64.deb` |
+| プラットフォーム | ダウンロード |
+|:---|:---|
+| **Android** (APK) | [`bada-chat-debug.apk`](https://github.com/masaaki-avnturle/Bada/releases/download/badachat-latest/bada-chat-debug.apk) |
+| **Windows 10 / 11** | [`BadaChat-Setup-x64.exe`](https://github.com/masaaki-avnturle/Bada/releases/download/badachat-latest/BadaChat-Setup-x64.exe)（インストーラ）/ [`BadaChat-portable.exe`](https://github.com/masaaki-avnturle/Bada/releases/download/badachat-latest/BadaChat-portable.exe)（インストール不要） |
+| **Ubuntu** | [`BadaChat-amd64.deb`](https://github.com/masaaki-avnturle/Bada/releases/download/badachat-latest/BadaChat-amd64.deb) / [`BadaChat-x86_64.AppImage`](https://github.com/masaaki-avnturle/Bada/releases/download/badachat-latest/BadaChat-x86_64.AppImage) |
 
-`badachat-v*` タグを push するか、手動実行で `release_tag` を指定すると、同じファイルが
-[Releases](https://github.com/masaaki-avnturle/Bada/releases) にも添付されます。
-APK はデバッグ署名です（「提供元不明のアプリ」を許可してインストール）。
+APK はデバッグ署名です（「提供元不明のアプリ」を許可してインストール）。Windows の EXE は
+コード署名が無いので、SmartScreen の警告が出たら「詳細情報 → 実行」で起動します。
+deb は `sudo apt install ./BadaChat-amd64.deb`、AppImage は `chmod +x` して実行します。
+同じファイルは各実行ページの **Artifacts** にも残ります。`badachat-v*` タグを push すると、
+その名前の版つきリリースになります。
 
 ## できること
 
