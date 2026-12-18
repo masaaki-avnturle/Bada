@@ -243,13 +243,69 @@
       (rv.conditions.length ? "\n## 条件\n\n" + rv.conditions.map(function (s) { return "- " + s.name + ": " + s.remark; }).join("\n") + "\n" : "") +
       (rv.returned.length ? "\n## 差し戻しの理由\n\n" + rv.returned.map(function (s) { return "- " + s.name + ": " + s.remark; }).join("\n") + "\n" : "");
   }
+  /* 条件と差し戻しへの対応。役職ごとに「だれが・何をする・どう確かめる」を決めてある。
+   * change があるものは、企画の数値を変えて試算できる (試算は link.js が行う): {team: 人数} / {split: 機能の名前} / {deadline: 週} */
+  var REDO = "直した議題で、会議をやり直す";
+  var ACTIONS = {
+    planner: function (s, c) { return ["プランナー", "アプリに入っていない要望を、利用者に伝える。要望を、作れる型の言葉 (/mostik で一覧) に書き直すか、小さく分けて、もう一度会議にかける", "成果物の README.md と、証明書の app_kind (cannot・fallback) に書いてあること"]; },
+    engineer: function () { return ["エンジニア", "検査に通らなかった点を直して、アプリを作り直す", "検算 G8 (アプリ本体) が合うこと"]; },
+    programmer: function (s, c) {
+      if (s.stamp === BACK) return ["プログラマー", "技法集の見本のうち、検算に合格しないものを直す", "council/techniques.md の検算が、すべて「合格」になること"];
+      if (c.council && c.council.codeBad) return ["エンジニア", "構文エラーのあった見本は、そのまま使わない (アプリ本体は、別に構文と試運転を検査してある)", "council/discussion.md の「構文の検査」"];
+      return ["プログラマー", "Claude との会議 (API キー) を使うと、エンジニア役が要望に合わせた技法を出す。使わないなら、基本の技法だけで作ったことを利用者に伝える", "council/techniques.md"];
+    },
+    designer: function () { return ["デザイナー", "index.html の head に、画面の幅に合わせる指定 (viewport) を足す", "スマートフォンの幅で開いて、文字が小さくならないこと"]; },
+    qa: function (s) { return s.stamp === BACK ? ["品質保証", "合わなかった式や動作を直して、アプリを作り直す", "audit/logic.bada の検算が、すべて合うこと"] : ["品質保証", "アプリを開いて、初版の機能を 1 つずつ動かして確かめる (自動では検算できない)", "確かめた結果を、利用者が記録する"]; },
+    sales: function () { return ["営業", "対象の利用者と、成果の指標を、議題に書く。" + REDO, "企画に、対象と指標が入ること"]; },
+    support: function () { return ["サポート", "使い方の説明 (README.md) を成果物に足す", "成果物に README.md があること"]; },
+    legal: function (s) { return s.stamp === BACK ? ["エンジニア", "アプリから、外部の資源の読み込みと通信を取り除く", "検算 G8 (アプリ本体) が合うこと"] : ["法務", "成果物をほかの人に配る前に、参考文献ごとに、配ってよいかを確かめる。配れない文献は、参考文献から外して作り直す", "証明書の references (文献の名前とハッシュ) と、成果物の中の文献のファイル"]; },
+    hr: function (s, c) { return ["人事", "担当を 2 人以上にする", "企画の体制が 2 人以上になること", { team: 2 }]; },
+    pr: function () { return ["広報", "アプリに名前 (title) を付ける", "index.html の title"]; },
+    security: function () { return ["情報セキュリティ", "送った内容 (要望・企画・参考文献の抜粋) が、外に出してよいものかを、利用者が確かめる。出したくないときは、Claude との会議を使わずに作る (その場合は、どこにも送らない)", "council/discussion.md (送った発言の記録)"]; },
+    chief: function () { return ["主任", "最重要の機能を 1 つ決めて、議題に書く。" + REDO, "企画に、最重要の機能があること"]; },
+    subsection: function (s, c) { var big = c.plan.features.slice().sort(function (a, b) { return b.weeks - a.weeks; })[0]; return ["係長", "いちばん大きい機能を、2 つに分けて割り当てる", "1 つの機能が、工数の 50% を超えないこと", big ? { split: big.name } : null]; },
+    deputy: function () { return ["次長", "試験の期間を、全体の 10% 以上にする", "日程の「試験」の週数"]; },
+    department: function (s, c) { return ["部長", "人を増やすか、機能を次期に回して、1 人あたり 4 件以下にする", "機能の数 ÷ 人数 が 4 以下になること", { team: Math.ceil(c.plan.features.length / 4) }]; },
+    division: function (s, c) { return ["本部長", "対応環境ごとに、確かめる担当を決める (人を 3 人にする案を、下で試算する)", "環境ごとの担当が決まっていること", { team: 3 }]; },
+    cto: function (s, c) { return c.council && c.council.ok ? ["執行役員 (技術担当)", "縮小版で省いた働きを、次期の計画に入れる", "council/discussion.md の仕様と、出来たアプリを見比べる"] : ["執行役員 (技術担当)", "要望を小さく分けて、もう一度 Claude との会議にかける。入らなかった要望を、利用者に伝える", "証明書の council (app_made_by_council)"]; },
+    cfo: function () { return ["執行役員 (財務担当)", "Claude の API の利用料を、Anthropic の管理画面で確かめる (BadaMostik からは、金額が分からない)", "管理画面の利用の記録"]; },
+    managing: function (s, c) { return s.stamp === BACK ? ["常務取締役", "期限に間に合うように、人を増やすか、機能を次期に回す", "検算 G6 (期限) が合うこと", { deadline: c.deadline }] : ["常務取締役", "期限を議題に書く (例: 「10 週間で」)。書かないときは、見積りの週数を期限として扱う", "証明書の検算 G6 (期限)"]; },
+    vice: function () { return ["副社長", "リスクと、その手当てを挙げる", "企画にリスクが入ること"]; },
+    outside: function () { return ["社外取締役", "作らなかったもの・使えなかったものを、利用者に説明する", "論文と証明書に、そのことが書いてあること"]; },
+    auditor: function () { return ["監査役", "合わなかった検算の項目を直して、成果物を作り直す", "audit/audit.md が、すべて「一致」になること"]; },
+    chairman: function () { return ["会長", "何のために作るのか (価値) を、議題に書く。" + REDO, "企画に、価値が入ること"]; }
+  };
+  // 稟議の結果 rv と、そのときの材料 ctx → [{id, role, stamp, issue, owner, action, confirm, change}] (社長と「保留」は入らない)
+  function followups(rv, ctx) {
+    return rv.stamps.filter(function (s) { return s.id !== "president" && (s.stamp === COND || s.stamp === BACK); }).map(function (s) {
+      var a; try { a = ACTIONS[s.id] ? ACTIONS[s.id](s, ctx) : null; } catch (e) { a = null; }
+      if (!a) a = s.stamp === BACK ? [s.name, "検算の合わない数値を直す。" + REDO, "検算が、すべて合うこと"] : [s.name, "条件を満たす: " + s.remark, "条件を満たしたことを、利用者が確かめる"];
+      return { id: s.id, role: s.name, stamp: s.stamp, issue: s.remark, owner: a[0], action: a[1], confirm: a[2], change: a[3] || null, whatif: null };
+    });
+  }
+  function cell(t) { return String(t).replace(/\|/g, "／").replace(/\n/g, " "); }
+  // 成果物に入れる対応表
+  function actionsMd(items, request, plan) {
+    var tried = items.filter(function (x) { return x.whatif; });
+    return "# 対応表 (稟議の条件と差し戻しへの対応)\n\n件名: " + plan.agenda + "\n\n要望: " + String(request || "").trim() + "\n\n" +
+      (items.length ? "稟議 (`council/ringi.md`) で付いた、条件付き承認と差し戻し " + items.length + " 件への対応です。" : "稟議 (`council/ringi.md`) では、条件付き承認も差し戻しも付きませんでした。対応することはありません。") +
+      "対応は、役職ごとに前もって決めてある文面です (人や言語モデルが考えたものではありません)。**済んだかどうかは、利用者が確かめて、下の欄に印を付けてください。** BadaMostik は、対応が済んだかどうかを確かめていません。\n" +
+      (items.length ? "\n| 済 | 役職 | 判定 | 指摘 | 担当 | すること | 確かめ方 |\n|---|---|---|---|---|---|---|\n" + items.map(function (x) { return "| ☐ | " + x.role + " | " + x.stamp + " | " + cell(x.issue) + " | " + x.owner + " | " + cell(x.action) + " | " + cell(x.confirm) + " |"; }).join("\n") + "\n" : "") +
+      (tried.length ? "\n## 改訂案の試算と再審議\n\n企画の数値を変えると解ける指摘について、変えた企画で見積りを計算し直し (検算 G1〜G7 が合うことを確かめた)、同じ規則でもう一度稟議を回した結果です。**試算であって、成果物の企画・見積り・アプリは変えていません。** 採るときは、議題を書き直して会議をやり直してください。\n\n" +
+        tried.map(function (x) { var w = x.whatif; return "### " + x.role + ": " + w.title + "\n\n- 変えること: " + w.change + "\n- 見積り: " + w.before + " → " + w.after + "\n- 再審議: " + w.result + "\n" + (w.note ? "- 注意: " + w.note + "\n" : ""); }).join("\n") : "");
+  }
+  // 会議に出す発言
+  function actionsTurn(items) {
+    if (!items.length) return null;
+    return { role: "company", name: "対応表 (稟議)", label: "条件と差し戻しへの対応", text: items.map(function (x) { return "【" + x.role + "】" + x.stamp + " → 担当: " + x.owner + " / " + x.action + (x.whatif ? "\n　試算: " + x.whatif.change + " → " + x.whatif.after + "。再審議: " + x.whatif.result : ""); }).join("\n") + "\n(対応は、役職ごとに決めてある文面です。済んだかどうかは、利用者が確かめてください。試算は、成果物を変えていません。)" };
+  }
   // Claude との会議で、Claude が務める役職の名前 (層ごと)
   function cast() {
     var rs = roles(), pick = function (ids) { return rs.filter(function (r) { return ids.indexOf(r.tier) >= 0; }).map(function (r) { return { name: r.name, view: r.view }; }); };
     return { dept: pick(["staff", "office", "manager"]).filter(function (r) { return ["プランナー代表", "エンジニア代表"].indexOf(r.name) < 0; }), board: pick(["board"]) };
   }
 
-  var api = { ROLES: ROLES, TIERS: TIERS, OK: OK, COND: COND, BACK: BACK, HOLD: HOLD, roles: roles, add: add, remove: remove, clearCustom: clearCustom, review: review, turns: turns, block: block, ringi: ringi, cast: cast };
+  var api = { ROLES: ROLES, TIERS: TIERS, OK: OK, COND: COND, BACK: BACK, HOLD: HOLD, roles: roles, add: add, remove: remove, clearCustom: clearCustom, review: review, turns: turns, block: block, ringi: ringi, cast: cast, followups: followups, actionsMd: actionsMd, actionsTurn: actionsTurn };
   global.BadaMostikCompany = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -440,7 +440,7 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
       Co.TIERS.map(t => t.name + Co.roles().filter(r => r.tier === t.id).length).join() === "社員代表7,専門の部門5,管理職6,経営層10" && Co.roles().every(r => r.view),
       "企業の役職 28: 社員代表 7 (プランナー・エンジニア・プログラマーの代表など)・専門の部門 5・管理職 6 (主任〜本部長)・経営層 10 (執行役員〜専務・副社長・監査役・会長・社長)。稟議は下から上へ回る", roleNames.join());
     ok(preRv.review.phase === "事前の審議" && stampOf("senior").stamp === "承認" && /期間: 合計 ÷ 2 人 = 36\/5 \(= 7\.2\) 週間/.test(stampOf("senior").remark) && stampOf("department").stamp === "承認" && /1 人あたりの機能は 3 件 \(6 件 ÷ 2 人\)/.test(stampOf("department").remark) && stampOf("deputy").remark === "試験の期間は 1.1 週間で、全体 7.2 週間の 15%" && stampOf("managing").stamp === "条件付き承認" && stampOf("auditor").stamp === "保留" && stampOf("engineer").stamp === "保留" &&
-      preRv.review.decision === "条件付き承認" && preRv.review.counts.back === 0 && preRv.review.counts.hold === 11 && preRv.turns.map(t => t.name + "|" + t.label).join() === "社員代表 (稟議)|事前の審議,専門の部門 (稟議)|事前の審議,管理職 (稟議)|事前の審議,経営層 (稟議)|事前の審議" && /【専務取締役】承認 — 実装工数/.test(preRv.turns[3].text) && /人や言語モデルの判断ではありません/.test(preRv.turns[3].text) && /【部長】承認/.test(preRv.block),
+      preRv.review.decision === "条件付き承認" && preRv.review.counts.back === 0 && preRv.review.counts.hold === 11 && preRv.turns.map(t => t.name + "|" + t.label).join() === "社員代表 (稟議)|事前の審議,専門の部門 (稟議)|事前の審議,管理職 (稟議)|事前の審議,経営層 (稟議)|事前の審議,対応表 (稟議)|条件と差し戻しへの対応" && /【専務取締役】承認 — 実装工数/.test(preRv.turns[3].text) && /人や言語モデルの判断ではありません/.test(preRv.turns[3].text) && /【部長】承認/.test(preRv.block),
       "製作の前の審議: 役職ごとの規則を企画の数値に当てはめる (専務は見積りと期間の検算、部長は 1 人あたりの機能、次長は試験の割合、常務は期限)。アプリを見る役職は「保留」。層ごとに 1 つの発言になる", preRv.review.decision + " " + JSON.stringify(preRv.review.counts));
     const dComp = L.deliverables(mc, null, { checkScript }), ringiMd = dComp.files["council/ringi.md"], certComp = JSON.parse(dComp.files["audit/certificate.json"]), dno = L.deliverables(mc, null, { checkScript, company: false });
     ok(dComp.company.decision === "条件付き承認" && dComp.company.counts.ok === 26 && dComp.company.counts.cond === 1 && dComp.company.counts.hold === 0 && dComp.company.conditions.join() === "常務取締役" && /^# 稟議書\n\n件名: 家計の支出/.test(ringiMd) && /\*\*決裁: 条件付き承認\*\*/.test(ringiMd) && /\| 監査役 \| 検算と封印が成り立っているか \| 承認 \| BadaGPT の検算 10 項目がすべて合い/.test(ringiMd) && /\| エンジニア代表 \|[^\n]*\| 承認 \|/.test(ringiMd) && /実際の会社の決裁の代わりにはなりません/.test(ringiMd) &&
@@ -688,6 +688,48 @@ if (!loadErr) {
   })()`, sb);
   ok(res.sha === d.sha256 && /一致。封印を確認/.test(res.note) && /未知事前エンジン/.test(res.note), "配布版で作った成果物は、Node で作ったものと同じ ZIP");
   ok(res.docs > 2000 && /1\.64493/.test(res.calc), "配布版で BadaClaude の頭脳が起動して答える (文書 " + res.docs + " 件)");
+}
+
+console.log("稟議の条件と差し戻しへの対応 (対応表と、改訂案の試算)");
+{
+  const Co = L.company, mtA = hold("Windows と Linux とスマホ向けの通販アプリを 6 週間で"), dA = L.deliverables(mtA, null, { checkScript }), inpA = L.inputs(mtA);
+  const acts = dA.company.actions, hon = acts.filter(x => x.role === "本部長")[0], md = dA.files["council/actions.md"];
+  ok(acts.length === dA.company.conditions.length + dA.company.returned.length && acts.every(x => x.owner && x.action && x.confirm && x.issue), "条件付き承認と差し戻しの 1 件ごとに、担当・すること・確かめ方が付く", JSON.stringify(acts));
+  ok(hon && hon.whatif && hon.whatif.resolved && /2 人から 3 人/.test(hon.whatif.change) && /本部長 は「条件付き承認」→「承認」/.test(hon.whatif.result) && /判定が悪くなる役職は無い/.test(hon.whatif.result), "人数で解ける指摘 (本部長) は、改訂案を試算して再審議し、解けることを示す", JSON.stringify(hon));
+  ok(/^# 対応表/.test(md) && /\| ☐ \| 本部長 \| 条件付き承認 \|/.test(md) && /## 改訂案の試算と再審議/.test(md) && /成果物の企画・見積り・アプリは変えていません/.test(md) && /確かめていません/.test(md), "対応表 council/actions.md が成果物に入り、試算であることと、済んだかを確かめていないことを書く", md.slice(0, 500));
+  ok(dA.plan.team === 2 && JSON.stringify(dA.plan) === JSON.stringify(inpA.plan) && dA.audit.ok, "試算しても、成果物の企画と検算は変わらない");
+  ok(dA.certificate.company.followups.length === acts.length && dA.certificate.company.followups.every(f => f.done === null) && dA.certificate.files["council/actions.md"] && L.verifyKit(dA.files).ok && /council\/actions\.md/.test(dA.files["paper/paper.md"]), "対応は証明書と論文に記録され (済みは null)、対応表も封印の対象になる");
+  ok(dA.company.turns.some(t => t.name === "対応表 (稟議)" && /試算: 人数を 2 人から 3 人/.test(t.text)), "会議の発言に、対応表が出る");
+  const p3 = L.amendPlan(inpA.plan, { team: 3 }), au3 = L.gptAudit(p3, null).checks;
+  ok(p3.team === 3 && p3.estimate.person_weeks === inpA.plan.estimate.person_weeks && p3.total_weeks < inpA.plan.total_weeks && au3.every(c => c.ok) && inpA.plan.team === 2, "改訂案: 人数を増やすと、見積りと日程を計算し直し、検算 G1〜G7 に合う (元の企画は変えない)", au3.filter(c => !c.ok).map(c => c.id + ":" + c.detail).join());
+  const big = inpA.plan.features.slice().sort((x, y) => y.weeks - x.weeks)[0], ps = L.amendPlan(inpA.plan, { split: big.name });
+  ok(ps.features.length === inpA.plan.features.length + 1 && ps.features.some(f => f.name === big.name + " (前半)") && Math.abs(ps.features.reduce((n, f) => n + f.weeks, 0) - inpA.plan.features.reduce((n, f) => n + f.weeks, 0)) < 1e-9 && L.gptAudit(ps, null).checks.every(c => c.ok), "改訂案: 機能を 2 つに分けても、工数の合計は変わらず、検算に合う");
+  ok(L.amendPlan(inpA.plan, { team: 2 }) === null && L.amendPlan(inpA.plan, { team: 13 }) === null && L.amendPlan(inpA.plan, { split: "無い機能" }) === null, "作れない改訂案 (人数が増えない・13 人以上・無い機能) は出さない");
+  // 規則ごとの試算: 1 人の体制 (人事)、かたより (係長)、1 人あたりの機能 (部長)、期限 (常務)
+  const one = L.amendPlan(Object.assign(JSON.parse(JSON.stringify(inpA.plan)), { team: 1, platforms: ["Web"] }), { team: 2 });
+  const ctxOf = (plan, deadline) => ({ plan, deadline, checks: L.gptAudit(plan, deadline).checks });
+  // 1 人の企画は、2 人の企画から人数だけ変えて、見積りを計算し直したもの (amendPlan は増やす向きだけなので、式で作る)
+  const p1 = (() => { const p = JSON.parse(JSON.stringify(one)); p.team = 1; const ex = L.gptAudit(p, null).exact, r1 = f => Number((f.n * 20n + f.d) / (2n * f.d)) / 10; p.estimate = Object.assign({}, p.estimate, { team: 1, calendar_weeks: r1(ex.calendar_weeks), phases: p.estimate.phases.map((ph, i) => [ph[0], r1(ex.phases[i])]) }); p.total_weeks = p.estimate.calendar_weeks; let e = 0; p.milestones = p.milestones.map((m, i) => { const w = r1(ex.phases[i]); e = Math.round((e + w) * 10) / 10; return Object.assign({}, m, { weeks: w, end_week: i === p.milestones.length - 1 ? p.total_weeks : Math.min(e, p.total_weeks) }); }); return p; })();
+  ok(L.gptAudit(p1, null).checks.every(c => c.ok), "(準備) 1 人の企画が検算に合う", L.gptAudit(p1, null).checks.filter(c => !c.ok).map(c => c.id + ":" + c.detail).join());
+  let c1 = ctxOf(p1, null), rv1 = Co.review(c1), a1 = L.companyActions(rv1, c1), hr = a1.filter(x => x.id === "hr")[0];
+  ok(hr && hr.whatif && hr.whatif.resolved && /1 人から 2 人/.test(hr.whatif.change), "人事 (担当が 1 人) → 2 人にする案で解ける", JSON.stringify(hr));
+  const pb = JSON.parse(JSON.stringify(p1)); pb.features = [Object.assign({}, pb.features[0], { weeks: 6 }), Object.assign({}, pb.features[1], { weeks: 1 })];
+  const pbig = (() => { const q = L.amendPlan(Object.assign(JSON.parse(JSON.stringify(pb)), { team: 1 }), { team: 2 }); return q; })();
+  let c2 = ctxOf(pbig, null), rv2 = Co.review(c2), a2 = L.companyActions(rv2, c2), sub = a2.filter(x => x.id === "subsection")[0];
+  ok(sub && sub.whatif && sub.whatif.resolved && /前半と後半/.test(sub.whatif.change) && /アプリも作り直す/.test(sub.whatif.note), "係長 (1 つの機能が 50% を超える) → 2 つに分ける案で解ける", JSON.stringify(sub || a2));
+  const pm = JSON.parse(JSON.stringify(pbig)); pm.features = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => ({ name: "機能" + i, weeks: 1, priority: i < 3 ? 1 : 2 }));
+  const pmany = L.amendPlan(Object.assign(pm, { team: 1 }), { team: 2 });
+  let c3 = ctxOf(pmany, null), rv3 = Co.review(c3), a3 = L.companyActions(rv3, c3), dep = a3.filter(x => x.id === "department")[0];
+  ok(dep && dep.whatif && dep.whatif.resolved && /2 人から 3 人/.test(dep.whatif.change), "部長 (1 人あたり 4 件を超える) → 機能の数 ÷ 4 を切り上げた人数にする案で解ける", JSON.stringify(dep || a3));
+  const dl = Math.round(pmany.total_weeks * 0.6 * 10) / 10;
+  let c4 = ctxOf(pmany, dl), rv4 = Co.review(c4), a4 = L.companyActions(rv4, c4), man = a4.filter(x => x.id === "managing")[0];
+  ok(rv4.decision === "差し戻し" && man && man.stamp === "差し戻し" && man.whatif && man.whatif.resolved && man.whatif.plan.total_weeks <= dl && /いちばん少ない人数/.test(man.whatif.change) && /差し戻し 1 → 0 件/.test(man.whatif.result), "常務取締役 (期限を守れない差し戻し) → 期限に間に合う、いちばん少ない人数の案で解ける", JSON.stringify(man && Object.assign({}, man.whatif, { plan: null })));
+  const none = Co.followups({ stamps: [{ id: "sales", name: "営業代表", stamp: "承認", remark: "x" }, { id: "x1", name: "顧問", stamp: "保留", remark: "y" }, { id: "president", name: "社長", stamp: "条件付き承認", remark: "z" }] }, {});
+  ok(none.length === 0 && /対応することはありません/.test(Co.actionsMd([], "要望", { agenda: "件" })) && Co.actionsTurn([]) === null, "承認・保留・社長の決裁には、対応を付けない (無ければ、無いと書く)");
+  const gen = Co.followups({ stamps: [{ id: "x1", name: "顧問", stamp: "条件付き承認", remark: "長い目で見る" }, { id: "accounting", name: "経理", stamp: "差し戻し", remark: "検算が合わない" }] }, { plan: inpA.plan });
+  ok(gen.length === 2 && /条件を満たす: 長い目で見る/.test(gen[0].action) && /会議をやり直す/.test(gen[1].action), "規則の無い役職の条件と、検算の差し戻しにも、対応が付く", JSON.stringify(gen));
+  const talk = L.companyTalk(mtA);
+  ok(talk.turns[talk.turns.length - 1].name === "対応表 (稟議)" && /【条件と差し戻しへの対応の案】/.test(talk.block), "製作の前の審議にも対応表が出て、Claude に渡す文章に入る");
 }
 
 councilTests().then(() => { console.log("\n" + pass + " passed, " + fail + " failed"); process.exit(fail ? 1 : 0); }, e => { console.error(e); process.exit(1); });

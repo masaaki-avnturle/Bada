@@ -33,7 +33,7 @@
   var K = req("BadaMostik", "../../bada_meeting/src/mostik.js");
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
   var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js"), Council = req("BadaMostikCouncil", "./council.js"), Tech = req("BadaMostikTechniques", "./techniques.js"), Family = req("BadaMostikFamily", "./family.js"), Company = req("BadaMostikCompany", "./company.js");
-  var VERSION = "2.15.0", BRAID = [1, 1, 1];
+  var VERSION = "2.16.0", BRAID = [1, 1, 1];
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)
   var PLATFORM_STEP = "0.35", PHASES = [["要件定義", "0.15"], ["設計", "0.15"], ["実装", "1"], ["試験", "0.25"], ["公開準備", "0.05"]];
 
@@ -442,24 +442,69 @@
   }
   /* 企業の役職ごとの審議 (稟議)。company.js の規則に渡す材料を集める */
   function techSummary(t) { return t ? { found: t.found, names: t.matches.map(function (m) { return m.name; }), checked: t.matches.every(function (m) { return m.checked; }) } : null; }
+  // 分数を、小数 1 桁の数に丸める (四捨五入)
+  function round1(a) { return Number((a.n * 20n + a.d) / (2n * a.d)) / 10; }
+  /* 企画の数値を変えた改訂案を作り、見積りと日程を計算し直す。change = {team} | {split: 機能の名前} → 企画 (元の企画は変えない)。作れなければ null */
+  function amendPlan(plan, change) {
+    try {
+      var p = JSON.parse(JSON.stringify(plan));
+      if (change.team) { if (!(change.team > p.team) || change.team > 12) return null; p.team = change.team; }
+      if (change.split) {
+        var i = -1; p.features.forEach(function (f, k) { if (f.name === change.split) i = k; }); if (i < 0) return null;
+        var f = p.features[i], a = Math.round(f.weeks * 5) / 10, b = Math.round((f.weeks - a) * 10) / 10; if (!(a > 0 && b > 0)) return null;
+        p.features.splice(i, 1, Object.assign({}, f, { name: f.name + " (前半)", weeks: a }), Object.assign({}, f, { name: f.name + " (後半)", weeks: b }));
+      }
+      var ex = gptAudit(p, null).exact; if (!ex) return null;
+      p.estimate = Object.assign({}, p.estimate, { impl: round1(ex.impl), person_weeks: round1(ex.person_weeks), team: p.team, calendar_weeks: round1(ex.calendar_weeks), phases: PHASES.map(function (ph, k) { return [ph[0], round1(ex.phases[k])]; }) });
+      p.total_weeks = p.estimate.calendar_weeks;
+      var end = 0, old = plan.milestones || [];
+      p.milestones = PHASES.map(function (ph, k) { var w = round1(ex.phases[k]); end = Math.round((end + w) * 10) / 10; return Object.assign({}, old[k] || {}, { phase: ph[0], weeks: w, end_week: k === PHASES.length - 1 ? p.total_weeks : Math.min(end, p.total_weeks) }); });
+      return p;
+    } catch (e) { return null; }
+  }
+  /* 条件と差し戻しへの対応。数値で解けるものは、改訂案を試算して、同じ規則で再審議する (成果物は変えない)
+   * → [{id, role, stamp, issue, owner, action, confirm, whatif: {title, change, before, after, result, note, resolved, plan} | null}] */
+  function companyActions(rv, ctx) {
+    var items = Company.followups(rv, ctx), RANK = {}; RANK[Company.OK] = 0; RANK[Company.HOLD] = 1; RANK[Company.COND] = 2; RANK[Company.BACK] = 3;
+    var sumOf = function (p) { return p.team + " 人・合計 " + p.estimate.person_weeks + " 人週・" + p.total_weeks + " 週間"; };
+    items.forEach(function (x) {
+      var ch = x.change, p2 = null, what = ""; delete x.change; if (!ch) return;
+      if (ch.deadline != null) { for (var t = ctx.plan.team + 1; t <= 12 && !p2; t++) { var q = amendPlan(ctx.plan, { team: t }); if (q && q.total_weeks <= ch.deadline) p2 = q; } if (p2) what = "人数を " + ctx.plan.team + " 人から " + p2.team + " 人にする (期限 " + ch.deadline + " 週間に間に合う、いちばん少ない人数)"; }
+      else if (ch.team) { p2 = amendPlan(ctx.plan, { team: ch.team }); what = "人数を " + ctx.plan.team + " 人から " + ch.team + " 人にする"; }
+      else if (ch.split) { p2 = amendPlan(ctx.plan, { split: ch.split }); what = "「" + ch.split + "」を、前半と後半の 2 つの機能に分ける"; }
+      if (!p2) return;
+      var au = gptAudit(p2, ctx.deadline == null ? null : ctx.deadline).checks; if (au.some(function (c) { return !c.ok; })) return;      // 計算し直した見積りが検算に合わなければ、出さない
+      var ids = au.map(function (c) { return c.id; }), checks = (ctx.checks || []).filter(function (c) { return ids.indexOf(c.id) < 0; }).concat(au);
+      var rv2 = Company.review(Object.assign({}, ctx, { plan: p2, checks: checks })), now = rv2.stamps.filter(function (s) { return s.id === x.id; })[0];
+      var worse = rv2.stamps.filter(function (s) { var o = rv.stamps.filter(function (y) { return y.id === s.id; })[0]; return s.id !== "president" && o && RANK[s.stamp] > RANK[o.stamp]; });
+      var resolved = !!now && now.stamp === Company.OK;
+      x.whatif = { title: resolved ? "この案で、指摘は解ける" : "この案では、指摘は解けない", change: what, before: sumOf(ctx.plan), after: sumOf(p2), resolved: resolved, plan: p2,
+        result: (now ? x.role + " は「" + x.stamp + "」→「" + now.stamp + "」" : "") + "。全体は、条件付き承認 " + rv.counts.cond + " → " + rv2.counts.cond + " 件・差し戻し " + rv.counts.back + " → " + rv2.counts.back + " 件" + (worse.length ? "。代わりに、判定が悪くなる役職: " + worse.map(function (s) { return s.name + " (" + s.stamp + ": " + s.remark + ")"; }).join(" / ") : "。判定が悪くなる役職は無い"),
+        note: ch.split ? "機能の名前が変わるので、採るときはアプリも作り直す (出来ているアプリは、元の名前のまま)" : "この見積りの式では、合計の人週は人数で変わらず、期間は人数に反比例して縮む。人を増やしたときの引き継ぎや相談の手間は、式に入っていない" };
+    });
+    return items;
+  }
   // 製作の前: 企画の数値と見積りの検算だけで審議する (アプリを見る役職は「保留」になる) → {review, turns, block, cast}
   function companyTalk(meeting, council) {
     var inp = inputs(meeting); if (!inp) return null;
-    var rv = Company.review({ plan: inp.plan, deadline: inp.deadline, checks: gptAudit(inp.plan, inp.deadline).checks, refs: REFS.length, tech: techSummary(Tech.discuss(requestOf(meeting))), council: council ? { used: true } : null });
-    return { review: rv, turns: Company.turns(rv), block: Company.block(rv), cast: Company.cast() };
+    var ctx = { plan: inp.plan, deadline: inp.deadline, checks: gptAudit(inp.plan, inp.deadline).checks, refs: REFS.length, tech: techSummary(Tech.discuss(requestOf(meeting))), council: council ? { used: true } : null };
+    var rv = Company.review(ctx), acts = companyActions(rv, ctx), at = Company.actionsTurn(acts);
+    return { review: rv, actions: acts, turns: Company.turns(rv).concat(at ? [at] : []), block: Company.block(rv) + (at ? "\n\n【条件と差し戻しへの対応の案】\n" + at.text : ""), cast: Company.cast() };
   }
   // 製作のあと: 検算の結果と、出来たアプリで決裁する
   function companyFinal(meeting, rep, files, made, appSource, cn, tech, refs) {
     var kind = made && made.ok ? { name: made.kind.name, cannot: (made.kind.cannot || []).map(function (x) { return x.word || x; }), fallback: !!made.kind.fallback }
       : made ? { name: "Mostik の雛形", cannot: [], fallback: true } : { name: cn && cn.ok ? "Claude との会議で作ったもの" : "生成 AI が作ったもの", cannot: [], fallback: false };
-    return Company.review({ plan: rep.plan, deadline: rep.deadline, checks: rep.checks, audit: { ok: rep.ok, agree: rep.agree, prior: rep.prior.ok, failed: rep.failed },
+    var ctx = { plan: rep.plan, deadline: rep.deadline, checks: rep.checks, audit: { ok: rep.ok, agree: rep.agree, prior: rep.prior.ok, failed: rep.failed },
       logic: rep.logic ? { ok: rep.logic.ok, cases: rep.logic.cases.length, laws: rep.logic.laws.length, behaviors: rep.logic.behaviors.length } : null,
       kind: kind, html: files["index.html"], files: Object.keys(files), refs: refs.length, tech: techSummary(tech), packages: (rep.packages || []).length,
-      council: cn ? { used: true, ok: cn.ok === true, reduced: cn.reduced === true, model: cn.model, codeBad: cn.code ? cn.code.bad : 0 } : null });
+      council: cn ? { used: true, ok: cn.ok === true, reduced: cn.reduced === true, model: cn.model, codeBad: cn.code ? cn.code.bad : 0 } : null };
+    var rv = Company.review(ctx); rv.actions = companyActions(rv, ctx); return rv;
   }
   function companySection(rv) {
     return "\n## 役職ごとの審議と決裁 (稟議)\n\n企画と出来たアプリを、企業の役職 " + rv.stamps.length + " の順 (社員代表 → 専門の部門 → 管理職 → 経営層) に回した。役職ごとに決めてある規則を、企画の数値・検算の結果・出来たアプリに当てはめて、承認 / 条件付き承認 / 差し戻し を出したものである (人や言語モデルの判断ではない)。" +
-      "結果は、承認 " + rv.counts.ok + " 件・条件付き承認 " + rv.counts.cond + " 件・差し戻し " + rv.counts.back + " 件・保留 " + rv.counts.hold + " 件で、社長の決裁は「" + rv.decision + "」である。全文は `council/ringi.md` にある。\n\n" +
+      "結果は、承認 " + rv.counts.ok + " 件・条件付き承認 " + rv.counts.cond + " 件・差し戻し " + rv.counts.back + " 件・保留 " + rv.counts.hold + " 件で、社長の決裁は「" + rv.decision + "」である。全文は `council/ringi.md` にある。" +
+      (rv.actions && rv.actions.length ? "条件付き承認と差し戻し " + rv.actions.length + " 件には、それぞれ対応 (担当・すること・確かめ方) を付けて、`council/actions.md` に対応表としてまとめた" + (rv.actions.some(function (x) { return x.whatif; }) ? "。企画の数値を変えると解ける指摘 " + rv.actions.filter(function (x) { return x.whatif; }).length + " 件は、改訂案の見積りを計算し直し、同じ規則で再審議した結果も載せた (試算であり、成果物は変えていない)" : "") + "。対応が済んだかどうかは、確かめていない。" : "") + "\n\n" +
       rv.stamps.filter(function (s) { return s.stamp !== Company.OK; }).map(function (s) { return "- **" + s.name + "** (" + s.stamp + "): " + s.remark; }).join("\n") + "\n";
   }
   // 会議に出す技法 (同梱の技法集から、要望の言葉に合うもの) → {matches, found, turns, block, md}
@@ -565,7 +610,7 @@
     if (info.parts.length > 1) lines.push("要望の " + info.parts.length + " つを 1 つにまとめました: " + info.parts.join("、") + " (アプリの上のボタンで切り替えます)");
     if (info.fallback) lines.push("要望から、作るアプリを読み取れませんでした。汎用の「" + info.parts.join("") + "」の型になっています。作れる型は /mostik 型、説明の読み取りは /mostik 読む <説明> で確かめられます。どんな要望でも作るには、生成 AI (F10) の設定が要ります。");
     if (d.council) lines.push(d.council.ok ? "Claude (" + d.council.model + ") が、プランナー・企画・エンジニアの役で要望を分析し、アイデアを出し合って、エンジニア役がこのアプリを作りました。発言の全文は、成果物の council/discussion.md にあります。" : "Claude との会議はしましたが、Claude が作ったアプリは使えませんでした (" + d.council.error + ")。同梱のエンジン (BadaClaude) が作ったアプリです。");
-    if (d.company) lines.push("役職ごとの審議 (" + d.company.roles + " の役職): 社長の決裁は「" + d.company.decision + "」。承認 " + d.company.counts.ok + " 件" + (d.company.conditions.length ? "・条件付き " + d.company.conditions.length + " 件 (" + d.company.conditions.join("、") + ")" : "") + (d.company.returned.length ? "・差し戻し " + d.company.returned.length + " 件 (" + d.company.returned.join("、") + ")" : "") + "。稟議書は、成果物の council/ringi.md にあります。");
+    if (d.company) lines.push("役職ごとの審議 (" + d.company.roles + " の役職): 社長の決裁は「" + d.company.decision + "」。承認 " + d.company.counts.ok + " 件" + (d.company.conditions.length ? "・条件付き " + d.company.conditions.length + " 件 (" + d.company.conditions.join("、") + ")" : "") + (d.company.returned.length ? "・差し戻し " + d.company.returned.length + " 件 (" + d.company.returned.join("、") + ")" : "") + "。稟議書は、成果物の council/ringi.md にあります。" + (d.company.actions.length ? "条件と差し戻し " + d.company.actions.length + " 件への対応 (担当・すること・確かめ方" + (d.company.actions.some(function (x) { return x.whatif; }) ? "・改訂案の試算" : "") + ") は council/actions.md にあります (済んだかどうかは、ご自分で確かめてください)。" : ""));
     if (info.refs && info.library) lines.push("参考文献 " + info.refs + " 件の文章を、アプリの「資料」の画面に入れました (言葉で探す・回数を数える・文献の式に数を入れて計算する)。");
     if (info.fromRefs) lines.push("要望の言葉からは、アプリの型を読み取れませんでした。参考文献の中身を使う「資料」のアプリにしてあります。要望に書かれた働きそのものは、入っていません。");
     if (info.cannot.length) lines.push("作れなかった部分: " + info.cannot.map(function (x) { return "「" + x.word + "」(" + x.why + ")"; }).join("、"));
@@ -909,7 +954,7 @@
     var tech = opts && opts.tech === false ? null : Tech.discuss(requestOf(meeting));          // ソースコードの技法 (同梱の技法集から)
     if (tech) { files["council/techniques.md"] = tech.md; files["paper/paper.md"] += techSection(tech); }
     var comp = opts && opts.company === false ? null : companyFinal(meeting, rep, files, made, appSource, cn, tech, refs);      // 役職ごとの審議と決裁
-    if (comp) { files["council/ringi.md"] = Company.ringi(comp, requestOf(meeting), rep.plan); files["paper/paper.md"] += companySection(comp); }
+    if (comp) { files["council/ringi.md"] = Company.ringi(comp, requestOf(meeting), rep.plan); files["council/actions.md"] = Company.actionsMd(comp.actions, requestOf(meeting), rep.plan); files["paper/paper.md"] += companySection(comp); }
     if (cn) { files["council/discussion.md"] = Council.minutes(cn, requestOf(meeting)); files["paper/paper.md"] += councilSection(cn); }
     var paperSeal = sealText(files["paper/paper.md"]), hashes = {};
     Object.keys(files).sort().forEach(function (n) { hashes[n] = E.hex(E.sha256(files[n])); });
@@ -919,7 +964,8 @@
         laws: rep.logic.laws.map(function (r) { return { id: r.id, claim: r.claim, status: r.status, ok: r.ok }; }), behaviors: rep.logic.behaviors } : null,
       references: refs.length ? refs.map(function (r, i) { return { name: r.name, kind: r.kind, chars: r.chars, sha256: r.sha256, hints: r.hints, file: refFile(r, i) }; }) : null,
       report: rp ? { title: rp.title, chars: rp.chars, sha256: rp.sha256, how: rp.how, hints: rp.hints.map(function (h) { return { id: h.id, name: h.name, count: h.count, quotes: h.quotes }; }), agenda: rp.agenda } : null,
-      company: comp ? { decision: comp.decision, counts: comp.counts, stamps: comp.stamps.map(function (s) { return { id: s.id, role: s.name, stamp: s.stamp }; }), file: "council/ringi.md" } : null,
+      company: comp ? { decision: comp.decision, counts: comp.counts, stamps: comp.stamps.map(function (s) { return { id: s.id, role: s.name, stamp: s.stamp }; }), file: "council/ringi.md",
+        followups: comp.actions.map(function (x) { return { role: x.role, stamp: x.stamp, owner: x.owner, action: x.action, done: null, trial: x.whatif ? { change: x.whatif.change, before: x.whatif.before, after: x.whatif.after, resolved: x.whatif.resolved } : null }; }), followups_file: "council/actions.md" } : null,
       engines: Family.MEMBERS.map(function (m) { return { id: m.id, name: m.name, from: m.from }; }),
       techniques: tech ? tech.matches.map(function (m) { return { id: m.id, name: m.name, matched: m.words, checked: m.checked }; }) : null,
       council: cn ? { model: cn.model, app_made_by_council: cn.ok === true, turns: cn.turns.map(function (t) { return { role: t.role, label: t.label, chars: t.text.length }; }), log: cn.report, claims: (cn.claims || []).map(function (x) { return { claim: x.claim, status: x.status, by: x.by || "" }; }), reduced: cn.reduced === true, code_samples: cn.code || null, file: "council/discussion.md" } : null,
@@ -931,7 +977,7 @@
     files["audit/certificate.json"] = JSON.stringify(cert, null, 2) + "\n";
     var z = K.zip(files);
     return { plan: d.plan, name: d.name, source: d.source, files: files, packages: pk, zip: z, sha256: E.hex(E.sha256(z)), audit: rep, certificate: cert, council: cn ? { model: cn.model, ok: cn.ok === true, turns: cn.turns.length, error: cn.error || "" } : null,
-      company: comp ? { decision: comp.decision, counts: comp.counts, roles: comp.stamps.length, conditions: comp.conditions.map(function (s) { return s.name; }), returned: comp.returned.map(function (s) { return s.name; }), turns: Company.turns(comp) } : null };
+      company: comp ? { decision: comp.decision, counts: comp.counts, roles: comp.stamps.length, conditions: comp.conditions.map(function (s) { return s.name; }), returned: comp.returned.map(function (s) { return s.name; }), actions: comp.actions.map(function (x) { var y = Object.assign({}, x); if (y.whatif) { y.whatif = Object.assign({}, y.whatif); delete y.whatif.plan; } return y; }), turns: Company.turns(comp).concat(Company.actionsTurn(comp.actions) ? [Company.actionsTurn(comp.actions)] : []) } : null };
   }
   // 受け取った成果物 (files) を確かめる: 証明書の封印 (BadaGPT)・論文の封印 (BadaClaude)・各ファイルのハッシュ
   function verifyKit(files) {
@@ -1104,7 +1150,7 @@
         } }]).concat(Family.plugins({ refs: function () { return REFS.map(function (r) { return { name: r.name, kind: r.kind, text: bare(r.text) }; }); }, tech: Tech }));
   }
 
-  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, refAdd: refAdd, refList: refList, refRemove: refRemove, refClear: refClear, refsReport: refsReport, refsUI: refsUI, requestOf: requestOf, companyTalk: companyTalk, company: Company, refHits: refHits, family: Family.MEMBERS, techTalk: techTalk, judgeClaims: judgeClaims, foresee: foresee, foresightAdd: foresightAdd, foresightRemove: foresightRemove, foresightList: foresightList, refTexts: refTexts, agendaFrom: agendaFrom, takeForced: takeForced, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
+  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, refAdd: refAdd, refList: refList, refRemove: refRemove, refClear: refClear, refsReport: refsReport, refsUI: refsUI, requestOf: requestOf, companyTalk: companyTalk, companyActions: companyActions, amendPlan: amendPlan, company: Company, refHits: refHits, family: Family.MEMBERS, techTalk: techTalk, judgeClaims: judgeClaims, foresee: foresee, foresightAdd: foresightAdd, foresightRemove: foresightRemove, foresightList: foresightList, refTexts: refTexts, agendaFrom: agendaFrom, takeForced: takeForced, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
     priorClaims: priorClaims, priorJudge: priorJudge, sealText: sealText, sealCert: sealCert, claudeCheckSeal: claudeCheckSeal, crossCheck: crossCheck, summary: summary, auditMd: auditMd, deliverables: deliverables, verifyKit: verifyKit, kitNote: kitNote,
     downloads: downloads, askGpt: askGpt, askClaude: askClaude, bootClaude: bootClaude, plugins: plugins };
   if (typeof module !== "undefined" && module.exports) module.exports = global.BadaMostikLink;
