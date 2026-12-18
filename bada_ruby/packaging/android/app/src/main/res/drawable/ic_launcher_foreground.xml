@@ -1,0 +1,25 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- quantum orbit ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#4A80D0"
+        android:strokeWidth="3"
+        android:pathData="M30,54 a24,24 0 1,1 48,0 a24,24 0 1,1 -48,0 z" />
+    <!-- outer orbit (tilted, drawn as a second ring) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#40B8C0"
+        android:strokeWidth="2.5"
+        android:pathData="M24,54 a30,16 0 1,1 60,0 a30,16 0 1,1 -60,0 z" />
+    <!-- electrons -->
+    <path android:fillColor="#40B8C0" android:pathData="M82,54 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 z" />
+    <path android:fillColor="#C8A44A" android:pathData="M54,30 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 z" />
+    <!-- qubit nucleus -->
+    <path
+        android:fillColor="#C8A44A"
+        android:pathData="M54,54 m-9,0 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0 z" />
+</vector>

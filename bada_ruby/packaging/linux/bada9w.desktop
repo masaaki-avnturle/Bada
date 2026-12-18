@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Bada 9W
+GenericName=Quantum OS Simulator
+Comment=Bada 9W quantum operating-system simulator — control panel
+Exec=bada9w-desktop
+Icon=bada9w
+Terminal=true
+Categories=Development;Science;Education;System;
+Keywords=bada;quantum;os;simulator;qpu;reviser;

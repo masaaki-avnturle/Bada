@@ -1,0 +1,62 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<title>Bada 9W — Control Panel</title><style>
+  :root{--bg:#070b16;--card:#0f1627;--line:#23314f;--ink:#dce6ff;--dim:#7d8db5;--acc:#4a80d0;--gold:#c8a44a;--q:#40b8c0}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.5 ui-monospace,Menlo,Consolas,monospace}
+  header{padding:14px 20px;background:linear-gradient(90deg,#0a1024,#111b36);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+  h1{margin:0;font-size:19px;color:#fff}h1 small{color:var(--q);font-size:12px;margin-left:10px;font-weight:400}
+  .stat{color:var(--dim)}.stat b{color:var(--gold)}
+  .notice{margin:10px 20px;padding:8px 12px;background:#15233f;border-left:3px solid var(--acc);border-radius:4px}
+  .output{margin:10px 20px;background:#0a1120;border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+  .output pre{white-space:pre-wrap;color:#bfe3ff;max-height:240px;overflow:auto}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;padding:16px 20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .card.wide{grid-column:1/-1}
+  h2{margin:0 0 10px;font-size:14px;color:#fff;border-bottom:1px solid var(--line);padding-bottom:6px}
+  h2 small,small{color:var(--dim);font-weight:400}
+  h3{margin:0 0 6px;font-size:13px;color:var(--q);text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
+  .devgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+  .dev{background:#0a1120;border:1px solid var(--line);border-radius:8px;padding:10px}
+  .dev.off{opacity:.5}
+  .tele{display:flex;flex-wrap:wrap;gap:4px 10px;margin-bottom:8px;color:var(--dim);font-size:12px}
+  .tele b{color:var(--ink)}
+  form.inline{display:inline-block;margin:2px 3px 0 0}
+  button{background:#16233f;color:var(--ink);border:1px solid var(--acc);border-radius:5px;padding:4px 8px;cursor:pointer;font:inherit}
+  button:hover{background:var(--acc);color:#fff}
+  button.pw{padding:1px 8px;border-color:var(--gold);color:var(--gold)}
+  input,select,textarea{background:#060a14;color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:4px 6px;font:inherit}
+  textarea{width:100%;margin-bottom:6px}
+  .approw{display:flex;align-items:center;gap:8px;margin:5px 0;flex-wrap:wrap}
+  .approw input{flex:1;min-width:120px}
+  table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:3px 6px;border-bottom:1px solid #16213a}th{color:var(--dim)}
+  pre{background:#060a14;border:1px solid var(--line);border-radius:6px;padding:8px;white-space:pre-wrap;max-height:200px;overflow:auto;margin:0 0 8px}
+  footer{padding:14px 20px;color:var(--dim);border-top:1px solid var(--line);text-align:center}
+</style>
+</head>
+<body><div style="background:#15233f;color:#dce6ff;padding:8px 20px;border-bottom:1px solid #23314f;font:12px ui-monospace,monospace">📴 Offline dashboard snapshot — open the menu and choose <b>Connect to server</b> to drive a live Bada 9W instance (run <code>bada os web</code> on your PC).</div>
+<header>
+  <h1>🛰 Bada 9W<small>quantum OS simulator · not a WebOS</small></h1>
+  <div class="stat">uptime <b>0</b> ticks ·
+    procs <b>0</b> ·
+    apps <b>7</b> ·
+    ext <b>0</b></div>
+</header>
+
+
+<div class="grid">
+  <section class='card wide'><h2>⚙ Hardware Control Panel</h2><div class='devgrid'><div class='dev on'><h3>cpu <form method='post' action='/power/cpu' class='inline'><input type='hidden' name='on' value='0'><button class='pw'>ON</button></form></h3><div class='tele'><span>powered=<b>true</b></span><span>cores=<b>4</b></span><span>clock_ghz=<b>3.2</b></span><span>cycles=<b>0</b></span></div><form method='post' action='/op/cpu/set_clock' class='inline'><input name='ghz' value='4' size='4'><button>clock GHz</button></form></div><div class='dev on'><h3>memory <form method='post' action='/power/memory' class='inline'><input type='hidden' name='on' value='0'><button class='pw'>ON</button></form></h3><div class='tele'><span>powered=<b>true</b></span><span>capacity=<b>65536</b></span><span>used=<b>0</b></span><span>free=<b>65536</b></span><span>procs=<b>0</b></span></div></div><div class='dev on'><h3>qpu <form method='post' action='/power/qpu' class='inline'><input type='hidden' name='on' value='0'><button class='pw'>ON</button></form></h3><div class='tele'><span>powered=<b>true</b></span><span>qubits=<b>2</b></span><span>shots=<b>0</b></span><span>states=<b>4</b></span><span>peak_state=<b>00</b></span><span>peak_prob=<b>0.5</b></span></div><form method='post' action='/op/qpu/reset' class='inline'><button>reset</button></form><form method='post' action='/op/qpu/h' class='inline'><input type='hidden' name='target' value='0'><button>H q0</button></form><form method='post' action='/op/qpu/x' class='inline'><input type='hidden' name='target' value='0'><button>X q0</button></form><form method='post' action='/op/qpu/cnot' class='inline'><input type='hidden' name='control' value='0'><input type='hidden' name='target' value='1'><button>CNOT 0→1</button></form><form method='post' action='/op/qpu/measure' class='inline'><button>measure</button></form><form method='post' action='/op/qpu/sample' class='inline'><input type='hidden' name='trials' value='1000'><button>sample×1000</button></form><form method='post' action='/op/qpu/set_qubits' class='inline'><input name='n' value='2' size='4'><button>set qubits</button></form></div><div class='dev on'><h3>disk <form method='post' action='/power/disk' class='inline'><input type='hidden' name='on' value='0'><button class='pw'>ON</button></form></h3><div class='tele'><span>powered=<b>true</b></span><span>files=<b>1</b></span><span>kind=<b>Ω::DATABASE (Akashic)</b></span></div><form method='post' action='/op/disk/format' class='inline'><button>format</button></form></div><div class='dev on'><h3>display <form method='post' action='/power/display' class='inline'><input type='hidden' name='on' value='0'><button class='pw'>ON</button></form></h3><div class='tele'><span>powered=<b>true</b></span><span>cols=<b>80</b></span><span>rows=<b>24</b></span><span>lines=<b>2</b></span></div><form method='post' action='/op/display/clear' class='inline'><button>clear</button></form></div><div class='dev on'><h3>gravity_drive <form method='post' action='/power/gravity_drive' class='inline'><input type='hidden' name='on' value='0'><button class='pw'>ON</button></form></h3><div class='tele'><span>powered=<b>true</b></span><span>anti_g=<b>12.0</b></span><span>net_accel=<b>-2.193</b></span><span>altitude=<b>13.16</b></span><span>velocity=<b>6.58</b></span><span>airborne=<b>true</b></span></div><form method='post' action='/op/gravity_drive/engage' class='inline'><input name='thrust' value='12' size='4'><button>engage</button></form><form method='post' action='/op/gravity_drive/step' class='inline'><button>step</button></form><form method='post' action='/op/gravity_drive/cut' class='inline'><button>cut</button></form></div><div class='dev on'><h3>network <form method='post' action='/power/network' class='inline'><input type='hidden' name='on' value='0'><button class='pw'>ON</button></form></h3><div class='tele'><span>powered=<b>true</b></span><span>host=<b>127.0.0.1</b></span><span>port=<b>3000</b></span><span>online=<b>false</b></span><span>requests=<b>0</b></span></div></div></div></section>
+  <section class='card'><h2>📦 Applications <small>(all Code apps unified)</small></h2><form method='post' action='/app/xi' class='approw'><b>xi</b> <small>Ξ entropy &amp; manifold meter</small><input name='input' placeholder='input…'><button>run</button></form><form method='post' action='/app/bada' class='approw'><b>bada</b> <small>Bada language interpreter</small><input name='input' placeholder='input…'><button>run</button></form><form method='post' action='/app/omega' class='approw'><b>omega</b> <small>OmegaChat (ChatGPT 分派)</small><input name='input' placeholder='input…'><button>run</button></form><form method='post' action='/app/neural' class='approw'><b>neural</b> <small>Neural LLM (pure-Ruby backprop)</small><input name='input' placeholder='input…'><button>run</button></form><form method='post' action='/app/info' class='approw'><b>info</b> <small>InfoEngine (geometry → information)</small><input name='input' placeholder='input…'><button>run</button></form><form method='post' action='/app/penrose' class='approw'><b>penrose</b> <small>Penrose diagram studio</small><input name='input' placeholder='input…'><button>run</button></form><form method='post' action='/app/web' class='approw'><b>web</b> <small>Bada::Web blog (Rails-equivalent)</small><input name='input' placeholder='input…'><button>run</button></form></section>
+  <section class='card'><h2>🧮 Process Monitor</h2><table><tr><th>pid</th><th>app</th><th>state</th><th>cyc</th></tr><tr><td colspan=4><i>no processes</i></td></tr></table><form method='post' action='/tick' class='inline'><input name='n' value='1' size='3'><button>tick scheduler</button></form></section>
+  <section class='card'><h2>🔧 Reviser <small>Bada → Ruby / Python / JS</small></h2>
+<form method='post' action='/transpile'>
+  <textarea name='source' rows='4' placeholder='set g = 2.5&#10;g <- &quot;manifold&quot;&#10;print g'></textarea>
+  <select name='lang'><option>ruby</option><option>python</option><option>javascript</option></select>
+  <button>transpile</button>
+</form></section>
+
+  <section class='card'><h2>💾 Akashic Disk <small>Ω::DATABASE</small></h2><table><tr><td>run:xi:1797610173.2196338</td><td>Ξ=0.0657</td></tr></table></section>
+  <section class='card'><h2>📜 Kernel Log</h2><pre>[t0] Quantum OS started!</pre><form method='post' action='/shell' class='inline'><input name='line' placeholder='shell command… (help)' size='28'><button>exec</button></form></section>
+</div>
+<footer>Bada 9W · hardware control panel + Reviser extension engine ·
+  served through Bada::Web (Rails-equivalent) · Ω::DATABASE disk</footer>
+</body></html>

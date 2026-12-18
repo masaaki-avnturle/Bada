@@ -1,0 +1,4 @@
+// Bada 9W — Android WebView client for the quantum-OS control panel.
+plugins {
+    id 'com.android.application' version '8.5.2' apply false
+}

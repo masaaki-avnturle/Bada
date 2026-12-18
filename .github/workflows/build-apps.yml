@@ -1,0 +1,118 @@
+name: Build apps (APK / Windows / Linux)
+
+# Builds downloadable Bada 9W application packages for Android (.apk),
+# Windows 10/11 (self-contained .zip) and Linux/Ubuntu (.deb + .tar.gz).
+#
+# Download them from the run's "Artifacts" section (Actions tab). Pushing a
+# tag like `v1.0.0` additionally publishes them on a GitHub Release.
+
+on:
+  workflow_dispatch: {}
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # ---------------------------------------------------------------- Linux ----
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+      - name: Resolve version
+        id: v
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then V="${GITHUB_REF_NAME#v}"; else V="$(ruby -e "require './bada_ruby/lib/bada/version'; print Bada::VERSION")-${GITHUB_SHA::7}"; fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: Build .deb and .tar.gz
+        run: bash bada_ruby/packaging/linux/build-deb.sh "${{ steps.v.outputs.version }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bada9w-linux
+          path: bada_ruby/dist/*
+          if-no-files-found: error
+
+  # -------------------------------------------------------------- Windows ----
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+      - name: Resolve version
+        id: v
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then V="${GITHUB_REF_NAME#v}"; else V="$(ruby -e "require './bada_ruby/lib/bada/version'; print Bada::VERSION")-${GITHUB_SHA::7}"; fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: Build self-contained zip
+        shell: pwsh
+        run: bada_ruby/packaging/windows/build.ps1 -Version "${{ steps.v.outputs.version }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bada9w-windows
+          path: bada_ruby/dist/*.zip
+          if-no-files-found: error
+
+  # -------------------------------------------------------------- Android ----
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+      - name: Resolve version
+        id: v
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then V="${GITHUB_REF_NAME#v}"; else V="$(ruby -e "require './bada_ruby/lib/bada/version'; print Bada::VERSION")-${GITHUB_SHA::7}"; fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: Render the offline dashboard asset
+        run: ruby bada_ruby/packaging/android/gen-asset.rb bada_ruby/packaging/android/app/src/main/assets/desktop.html
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install SDK packages
+        run: sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+      - name: Build debug APK
+        working-directory: bada_ruby/packaging/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+      - name: Collect APK
+        run: |
+          mkdir -p bada_ruby/dist
+          cp bada_ruby/packaging/android/app/build/outputs/apk/debug/app-debug.apk \
+             "bada_ruby/dist/bada9w-${{ steps.v.outputs.version }}-android.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bada9w-android
+          path: bada_ruby/dist/*.apk
+          if-no-files-found: error
+
+  # --------------------------------------------- Release (tags only) ---------
+  release:
+    needs: [linux, windows, android]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/**/*
+          generate_release_notes: true

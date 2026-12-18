@@ -360,6 +360,26 @@ Bada::Web::Server.new(app, port: 9000).start
 Ξ 不変量つき）、量子スケジューラ、割り込み、ライブ・リビジョン、クロス言語トランスパイル、
 全アプリの合体を、1 枚のコントロールパネルから操作できます。
 
+### ダウンロード可能なアプリ（APK / Windows / Linux）
+
+Bada 9W は **GitHub Actions** で **Android（APK）・Windows 10/11・Linux（Ubuntu）**
+向けのインストール可能なアプリにパッケージされ、Actions の run からダウンロードできます。
+
+- **Actions** タブ → **"Build apps (APK / Windows / Linux)"** → **Run workflow**、
+  または最新 run の **Artifacts** から取得：
+  - `bada9w-android`（`.apk`）／`bada9w-windows`（自己完結 `.zip`、Ruby 同梱）／
+    `bada9w-linux`（`.deb` と `.tar.gz`）
+- タグ（例 `v1.0.0`）を push すると **GitHub Release** にも全パッケージを添付します。
+
+| OS | インストール | 起動 |
+|:--|:--|:--|
+| Android | `.apk` を導入 | オフラインでダッシュボード表示。メニュー → **Connect to server** でライブ操作 |
+| Windows 10/11 | `.zip` を解凍（自己完結） | **`Bada 9W.cmd`** をダブルクリック |
+| Ubuntu 22.04+ | `sudo apt install ./bada9w_*.deb` | メニューの **Bada 9W**、または `bada9w-desktop` |
+
+詳細は [`packaging/README.md`](packaging/README.md)。ワークフロー定義は
+[`.github/workflows/build-apps.yml`](../.github/workflows/build-apps.yml)。
+
 ## モジュール構成
 
 ```
