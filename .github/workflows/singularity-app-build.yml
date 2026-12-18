@@ -1,0 +1,202 @@
+name: Bada Singularity app build (Android APK + Windows EXE + Ubuntu)
+
+# bada_singularity/ の「Bada Singularity」— 量子プログラミング言語 Bada と
+# 擬似量子シミュレータ、量子暗号の総決算。
+#   シミュレータ = 複素状態ベクトル (最大 12 量子ビット)
+#   量子 Bada    = def / for / if / assert と量子暗号の文を持つ方言
+#   量子暗号     = BB84 / E91 (CHSH) / ワンタイムパッド / Jones 封緘
+#   総決算       = リポジトリ内の全アプリを量子核 (量子 Bada) で表し assert で検算
+#   特異点       = 自分の解をマクロとして取り込む有界の自己改良ループ
+#   Bada XP ∞    = Bada XP を土台にした GPT (ローカル分派 + 任意の LLM 接続)
+# これを
+#   - Android 向け APK
+#   - Windows 10/11 向け EXE (NSIS インストーラ + ポータブル)
+#   - Ubuntu 向け AppImage / deb
+# としてビルドします。アプリ本体は bada_singularity/index.html の自己完結 HTML で
+# (src/ から tools/build.js が生成)、これをそのまま www として各ラッパーに同梱します。
+# Actions アーティファクト、および (singularity-v* タグ / release_tag 指定時)
+# GitHub Release に添付します。
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'GitHub Release に添付するタグ名 (例: singularity-v1.0.0)。空欄なら Actions アーティファクトのみ。'
+        required: false
+        default: ''
+  push:
+    tags:
+      - 'singularity-v*'
+    # アプリ本体が変わったら自動でビルドし、Actions のアーティファクトに置く
+    branches:
+      - main
+      - 'claude/**'
+    paths:
+      - 'bada_singularity/**'
+      - '.github/workflows/singularity-app-build.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  test-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Self-check app HTML (built from src + inline JS syntax)
+        run: |
+          set -e
+          node bada_singularity/tools/build.js --check
+          node -e '
+            const fs = require("fs");
+            const m = fs.readFileSync("bada_singularity/index.html", "utf8").match(/<script>([\s\S]*)<\/script>/);
+            if (!m) { console.error("no inline <script> found"); process.exit(1); }
+            fs.writeFileSync("/tmp/singularity.js", m[1]);
+          '
+          node --check /tmp/singularity.js
+          echo "Bada Singularity self-check OK"
+      - name: Engine tests (simulator / language / crypto / app kernels / self-improvement / Bada XP chat / LLM loop)
+        run: node bada_singularity/tools/engine-test.js
+
+  android-apk:
+    runs-on: ubuntu-latest
+    needs: test-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # setup-android の既定インストール対象 'tools' は SDK リポジトリから
+      # 廃止済みで、そのままだと "Failed to find package 'tools'" で落ちる。
+      # packages を空にして既定の導入を止め、必要な物は次のステップで明示的に入れる。
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+      - name: Install Android SDK packages (+ accept licenses)
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+      # ランナー標準の Gradle 9 は cordova-android 12 と非互換のため 7.6.4 を明示。
+      - name: Pin Gradle 7.6.4 (cordova-android 12 requires Gradle 7.x)
+        run: |
+          curl -sSL https://services.gradle.org/distributions/gradle-7.6.4-bin.zip -o "$HOME/gradle.zip"
+          unzip -q "$HOME/gradle.zip" -d "$HOME/gradle-dist"
+          echo "$HOME/gradle-dist/gradle-7.6.4/bin" >> "$GITHUB_PATH"
+          echo "CORDOVA_ANDROID_GRADLE_DISTRIBUTION_URL=https://services.gradle.org/distributions/gradle-7.6.4-bin.zip" >> "$GITHUB_ENV"
+      - name: Prepare www (self-contained app)
+        run: |
+          mkdir -p bada_singularity/app/www
+          cp bada_singularity/index.html bada_singularity/app/www/index.html
+      - name: Build debug APK (Cordova, pinned versions)
+        run: |
+          set -e
+          gradle --version
+          npm install -g cordova@12.0.0
+          APP="bada_singularity/app"
+          cordova create cordova-build io.github.masaaki_avnturle.badasingularity BadaSingularity
+          rm -rf cordova-build/www
+          cp -r "$APP/www" cordova-build/www
+          cp "$APP/cordova/config.xml" cordova-build/config.xml
+          # Maven Central が 429 (Too Many Requests) を返すことがあるので、
+          # Google のミラーを先に引き、それでも落ちたら間を置いてやり直す。
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/central-mirror.gradle" <<'GRADLE'
+          allprojects {
+            buildscript { repositories { maven { url "https://maven-central.storage-download.googleapis.com/maven2/" } } }
+            repositories { maven { url "https://maven-central.storage-download.googleapis.com/maven2/" } }
+          }
+          GRADLE
+          cd cordova-build
+          cordova platform add android@12.0.1
+          for i in 1 2 3 4; do
+            if cordova build android --verbose; then break; fi
+            if [ "$i" = 4 ]; then exit 1; fi
+            echo "build failed (attempt $i) — retrying in $((i*60))s"; sleep $((i*60))
+          done
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp cordova-build/platforms/android/app/build/outputs/apk/debug/*.apk out/bada-singularity-debug.apk
+          ls -la out
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: singularity-android
+          path: out/*.apk
+      - name: Attach APK to Release
+        if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          files: out/*.apk
+
+  windows-exe:
+    runs-on: windows-latest
+    needs: test-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Prepare www (self-contained app)
+        shell: bash
+        run: |
+          mkdir -p bada_singularity/app/www
+          cp bada_singularity/index.html bada_singularity/app/www/index.html
+      - name: Build Windows EXE (Electron)
+        working-directory: bada_singularity/app/electron
+        run: |
+          npm install
+          npm run dist
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: singularity-windows
+          path: bada_singularity/app/electron/dist/*.exe
+      - name: Attach EXE to Release
+        if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          files: bada_singularity/app/electron/dist/*.exe
+
+  linux-app:
+    runs-on: ubuntu-latest
+    needs: test-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Prepare www (self-contained app)
+        run: |
+          mkdir -p bada_singularity/app/www
+          cp bada_singularity/index.html bada_singularity/app/www/index.html
+      - name: Build Ubuntu AppImage + deb (Electron)
+        working-directory: bada_singularity/app/electron
+        run: |
+          npm install
+          npm run dist:linux
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: singularity-linux
+          path: |
+            bada_singularity/app/electron/dist/*.AppImage
+            bada_singularity/app/electron/dist/*.deb
+      - name: Attach Linux builds to Release
+        if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          files: |
+            bada_singularity/app/electron/dist/*.AppImage
+            bada_singularity/app/electron/dist/*.deb

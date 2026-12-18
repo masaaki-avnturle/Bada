@@ -1,6 +1,6 @@
 # 🌈 Bada GUI GPT — コードネーム「Bifröst」(ビフレスト / 虹の橋)
 
-**ウルトラネットワークの zone:// プロトコルの上に、Bada chat・Bada FileMaker・BadaMostik(20 種類の BadaGPT 関係システム + Bada XP)・音声認識・Ω-Telepathy・位相量子回路・隠喩関係を一本に結合し、これまでの Bada アプリ 42 本すべてを開けるシェルにした GUI アプリ。**
+**ウルトラネットワークの zone:// プロトコルの上に、Bada chat・Bada FileMaker・BadaMostik(20 種類の BadaGPT 関係システム + Bada XP)・音声認識・Ω-Telepathy・位相量子回路・隠喩関係を一本に結合し、これまでの Bada アプリ 43 本すべてを開けるシェルにした GUI アプリ。**
 
 これまでの Bada アプリは北欧神話の名(Laevateinn、Mimir)を持っています。離れた世界を一本で結ぶ今回のアプリには、神々の国へ架かる虹の橋 **Bifröst** の名を付けました。橋を渡った先、すべての館が並ぶ神々の国の名を取って、全アプリを結合した OS は **Asgard**(アースガルズ)、OS と橋をつなぐローカルブリッジは世界樹 **Yggdrasil** です。
 
@@ -32,7 +32,7 @@
 | 🧠 **Ω-Telepathy** | 熱エネルギー流体シミュレーションによる思考入力(後述) |
 | 🪢 **位相量子回路** | 組みひも → Yang–Baxter ゲートの量子回路、Jones 多項式の厳密計算 |
 | 🪞 **隠喩** | 各アプリの「A は B である」。喩えの言葉でも対応するシステムに届く |
-| 🏛 **Asgard OS** | これまでの Bada アプリ 42 本を、画面内のタスクとして並べて開く。Bada w9wm OS 上では Ubuntu アプリの一覧・起動・ファイル受け渡しとシステム状態も |
+| 🏛 **Asgard OS** | これまでの Bada アプリ 43 本を、画面内のタスクとして並べて開く。Bada w9wm OS 上では Ubuntu アプリの一覧・起動・ファイル受け渡しとシステム状態も |
 | 📜 **台帳** | publish / fetch / 検証拒否 / 更新を刻む追記専用の台帳 |
 
 入力は 3 通り: キーボード、🎙 **音声**(Web Speech API + 合い言葉のレーベンシュタイン照合:「ひらけバダ」「ファイルメーカー」「送信」など)、🧠 **Ω-Telepathy**。
@@ -134,7 +134,7 @@ API キーは Bada XP 本体の localStorage にあり、Bifröst は読みも�
 
 ## 🏛 Asgard OS — 全 Bada アプリを結合した OS
 
-**Bifröst がシェル**になり、[`apps.json`](apps.json) に載せた **Bada アプリ 42 本**(集大成 4・ネットワークと暗号 5・AI アシスタント 4・開発 3・ホログラムと方程式映像 13・Ω シリーズ 13)を 1 か所から開きます。
+**Bifröst がシェル**になり、[`apps.json`](apps.json) に載せた **Bada アプリ 43 本**(集大成 5・ネットワークと暗号 5・AI アシスタント 4・開発 3・ホログラムと方程式映像 13・Ω シリーズ 13)を 1 か所から開きます。
 
 - **開く** — アプリを画面内のタスクとして起動。上のタスクバーで切り替え、複数を同時に開いたままにできる
 - **別ウィンドウ** — OS 上ではブリッジ経由で独立ウィンドウ、それ以外では新しいタブ
@@ -142,11 +142,11 @@ API キーは Bada XP 本体の localStorage にあり、Bifröst は読みも�
 
 [`badaos-iso/`](../badaos-iso/) の起動 ISO(Ubuntu 22.04 + w9wm)では:
 
-- 42 本すべてを `/opt/bada` に同梱し、各アプリの `.desktop` も生成。ログインすると **Bifröst が自動起動**
+- 43 本すべてを `/opt/bada` に同梱し、各アプリの `.desktop` も生成。ログインすると **Bifröst が自動起動**
 - **Yggdrasil ブリッジ**([`bifrost-bridge.py`](../badaos-iso/config/bifrost-bridge.py))— 127.0.0.1 専用・トークン必須。インストール済みの **Ubuntu アプリ(`.desktop`)を全て一覧**してクリックで起動、FileMaker の変換結果を `~/Bifrost/` に保存して既定アプリで開く、ホスト名・カーネル・メモリ・ディスク・IP の表示
 - **`zone://` スキームハンドラ** — OS 上で `zone://chat.or.jp/<部屋>` を開くと Bifröst のその部屋が開く
 
-APK・EXE・AppImage には 42 本を `apps/` として同梱します。`index.html` を 1 枚だけダウンロードした場合は、他のアプリが手元に無いので「リポジトリ」のリンクから取得してください。カメラを使うアプリ(Spatial Hologram・透過ホログラフィーなど)は、画面内ではカメラが許可されないことがあるので「別ウィンドウ」で開いてください。Ω-Apriori Injector Studio はプラグインを fetch で読むため、`file://` で開いたときはプラグイン読み込みが働きません(APK では動く構成です。未確認)。
+APK・EXE・AppImage には 43 本を `apps/` として同梱します。`index.html` を 1 枚だけダウンロードした場合は、他のアプリが手元に無いので「リポジトリ」のリンクから取得してください。カメラを使うアプリ(Spatial Hologram・透過ホログラフィーなど)は、画面内ではカメラが許可されないことがあるので「別ウィンドウ」で開いてください。Ω-Apriori Injector Studio はプラグインを fetch で読むため、`file://` で開いたときはプラグイン読み込みが働きません(APK では動く構成です。未確認)。
 
 ここで言う OS は、Ubuntu のカーネルと w9wm の上に載る**シェルと同梱アプリ一式**です。カーネルやウィンドウマネージャを新しく書いたものではありません。
 
@@ -161,7 +161,7 @@ node bada_gui_gpt/tools/build.js          # src/ + apps.json → index.html
 node bada_gui_gpt/tools/build.js --check  # index.html が src/ と一致するか
 node bada_gui_gpt/tools/engine-test.js    # エンジンのテスト (149 件)
 python3 badaos-iso/config/bifrost-bridge.py --self-test
-python3 bada_gui_gpt/tools/bundle_apps.py <出力先>   # 42 本を 1 か所に集める
+python3 bada_gui_gpt/tools/bundle_apps.py <出力先>   # 43 本を 1 か所に集める
 ```
 
 | ファイル | 内容 |

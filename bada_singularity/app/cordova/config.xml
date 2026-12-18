@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Cordova config for the Android APK of Bada Singularity.
+     ワークフロー (singularity-app-build.yml) が cordova プロジェクトを作成し、
+     この config.xml と ../www (自己完結アプリ = bada_singularity/index.html) を差し込みます。
+     既定ではネットワークを使わず、すべて端末内で完結します。利用者が API キーを登録して
+     LLM 接続を有効にしたときだけ api.anthropic.com に接続します。 -->
+<widget id="io.github.masaaki_avnturle.badasingularity" version="1.0.0"
+        xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0">
+  <name>BadaSingularity</name>
+  <description>Bada Singularity — 量子プログラミング言語 Bada と擬似量子シミュレータ、量子暗号 (BB84 / E91 / ワンタイムパッド / Jones 封緘) の総決算。リポジトリ内の全アプリを量子 Bada の「量子核」で表して検算し、自分の解をマクロとして取り込む有界の自己改良ループ (特異点エンジン) を備える。主画面は Bada XP を土台にした GPT「Bada XP ∞」</description>
+  <author href="https://github.com/masaaki-avnturle/Bada">Masaaki Yamaguchi</author>
+  <content src="index.html" />
+  <access origin="https://api.anthropic.com" />
+  <allow-intent href="http://*/*" />
+  <allow-intent href="https://*/*" />
+  <preference name="BackgroundColor" value="0xff0b0b0b" />
+  <preference name="android-minSdkVersion" value="24" />
+  <preference name="AndroidWindowSplashScreenBackgroundColor" value="#0b0b0b" />
+  <preference name="Orientation" value="default" />
+  <platform name="android">
+    <preference name="AndroidXEnabled" value="true" />
+  </platform>
+</widget>

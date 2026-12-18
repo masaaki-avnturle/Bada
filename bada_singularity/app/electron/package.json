@@ -1,0 +1,61 @@
+{
+  "name": "bada-singularity",
+  "productName": "BadaSingularity",
+  "version": "1.0.0",
+  "description": "Bada Singularity — the grand total of the Bada quantum language and its pseudo-quantum simulator: a state-vector simulator, a quantum Bada interpreter, quantum cryptography (BB84, E91, one-time pad, Jones seal), a verified quantum kernel for every app in the repository, and a bounded self-improving circuit synthesizer. Self-contained HTML app.",
+  "author": "Masaaki Yamaguchi",
+  "license": "MIT",
+  "homepage": "https://github.com/masaaki-avnturle/Bada",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64",
+    "dist:linux": "electron-builder --linux --x64"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "io.github.masaaki_avnturle.badasingularity",
+    "productName": "BadaSingularity",
+    "publish": null,
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../www",
+        "to": "www"
+      }
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "artifactName": "BadaSingularity-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "portable": {
+      "artifactName": "BadaSingularity-${version}-portable.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Science",
+      "artifactName": "BadaSingularity-${version}-${arch}.${ext}",
+      "maintainer": "masaaki-avnturle"
+    }
+  }
+}

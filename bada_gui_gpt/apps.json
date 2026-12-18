@@ -32,6 +32,14 @@
   "desc": "ChatGPT の技を伝授する稽古アプリ"
  },
  {
+  "id": "bada_singularity",
+  "path": "bada_singularity/index.html",
+  "icon": "∞",
+  "name": "Bada Singularity",
+  "group": "集大成",
+  "desc": "量子 Bada・擬似量子シミュレータ・量子暗号の総決算と Bada XP ∞"
+ },
+ {
   "id": "zone_browser",
   "path": "bada_gui_ide/dist/zone-browser.html",
   "icon": "🌐",
