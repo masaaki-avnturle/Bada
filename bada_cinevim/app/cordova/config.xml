@@ -1,0 +1,31 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Cordova config — Bada CineVim の Android APK 用。
+     ワークフロー (cinevim-app-build.yml) が cordova プロジェクトを生成し、
+     この config.xml と ../www (自己完結アプリ = bada_cinevim/index.html) を差し込みます。
+
+     ・ハンド認識のためインカメラを使用 (映像は端末内で処理し送信は一切しない)
+     ・カメラが無い/許可されない端末でも「ポインタ (タッチ) モード」で同じ操作ができるため
+       android.hardware.camera は required="false" -->
+<widget id="io.github.masaaki_avnturle.cinevim" version="1.0.0"
+        xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0"
+        xmlns:android="http://schemas.android.com/apk/res/android">
+  <name>Bada CineVim</name>
+  <description>Bada CineVim — ソースコード・PDF・動画・インターネット番組の録画を、どれも同じ一本のリールに載せ、空中で手をかき分けるだけで前後左右に早送り・巻き戻しして目的のコード / 頁 / 場面へ掘り当てる卓。任意の言語の色分けとシンボル目次を備えた Vim 風エディタ、外部ライブラリを使わない自前解析の PDF ビューア、場面検出、番組録画を内蔵。カメラ映像も読み込んだ文書も端末内でのみ処理され、外部送信は一切ありません。</description>
+  <author email="masaaki.tabu4@gmail.com" href="https://github.com/masaaki-avnturle/Bada">Masaaki Yamaguchi</author>
+  <content src="index.html" />
+  <allow-intent href="http://*/*" />
+  <allow-intent href="https://*/*" />
+  <preference name="BackgroundColor" value="0xff04060b" />
+  <preference name="android-minSdkVersion" value="24" />
+  <preference name="AndroidWindowSplashScreenBackgroundColor" value="#04060b" />
+  <preference name="Orientation" value="default" />
+  <platform name="android">
+    <preference name="AndroidXEnabled" value="true" />
+    <preference name="KeepRunning" value="true" />
+    <config-file target="AndroidManifest.xml" parent="/manifest">
+      <uses-permission android:name="android.permission.CAMERA" />
+      <uses-feature android:name="android.hardware.camera" android:required="false" />
+      <uses-feature android:name="android.hardware.camera.front" android:required="false" />
+    </config-file>
+  </platform>
+</widget>
