@@ -1,0 +1,35 @@
+# tomography.bada — 未知の状態を、未知事前分布 (最大エントロピー) から測定で絞り込む
+#
+# 後置の規則: 「レジスタ observed」で 1 回観測して結果を返す
+
+@reviser : grammar {
+  rule "observed" postfix [ observed ] => Sample(_1)
+}
+
+def prepare || {
+  r := qubit(2)
+  H(r, 0) ; CNOT(r, 0, 1)             # Bell 状態: |01> と |10> は出ない
+  return r
+}
+
+kets := ["00", "01", "10", "11"]
+counts := [0, 0, 0, 0]
+shot := 0
+while (shot < 40) {
+  outcome := prepare() observed
+  i := 0
+  while (i < 4) {
+    if (kets[i] == outcome) { counts[i] = counts[i] + 1 }
+    i = i + 1
+  }
+  shot = shot + 1
+}
+
+prior := unknown_prior(4)
+post := update(prior, counts)
+print("回数      =", counts)
+print("事前 H    =", entropy(prior))
+print("事後 H    =", entropy(post))
+print("事後分布  =", post)
+n := ["tomography", counts] >> len(ledger())      # >> は左を台帳に刻んでから右を返す
+print("台帳に刻んだ事実の数 =", n)

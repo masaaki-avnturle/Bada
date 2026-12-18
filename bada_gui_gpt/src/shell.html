@@ -138,9 +138,10 @@ svg text{fill:var(--text);font:11px var(--mono)}
   <nav role="tablist" aria-label="機能" id="nav">
     <button role="tab" data-v="chat">💬 Bada chat</button>
     <button role="tab" data-v="fm">📁 FileMaker</button>
-    <button role="tab" data-v="mostik">🧩 BadaMostik 20+XP</button>
+    <button role="tab" data-v="mostik">🧩 BadaMostik 22</button>
     <button role="tab" data-v="omega">🧠 Ω-Telepathy</button>
     <button role="tab" data-v="topo">🪢 位相量子回路</button>
+    <button role="tab" data-v="sing">🌀 特異点</button>
     <button role="tab" data-v="metaphor">🪞 隠喩</button>
     <button role="tab" data-v="os">🏛 Asgard OS</button>
     <button role="tab" data-v="ledger">📜 台帳</button>
@@ -256,6 +257,34 @@ svg text{fill:var(--text);font:11px var(--mono)}
       <div class="panel"><div class="row"><input id="mt-in" style="flex:1" placeholder="喩えで話す (例: 泉を覗いて / 結び目で封じて / 海に波を立てて)" aria-label="喩え"><button id="mt-go" class="primary">読み解く</button></div><div id="mt-out" style="margin-top:10px"></div></div>
       <div class="panel"><div class="row"><select id="mt-a" aria-label="システム A"></select><span>を</span><select id="mt-b" aria-label="システム B"></select><span>の喩えで読む</span><button id="mt-mix">合成</button></div><div id="mt-mixed" style="margin-top:10px"></div></div>
       <div class="panel"><div class="tbl" id="mt-table"></div></div>
+    </section>
+
+    <!-- ───────── Bada XP GPT ───────── -->
+    <section class="view" id="v-sing" role="tabpanel">
+      <h2>🌀 Bada XP GPT — 量子 Bada・リバイザ・シンギュラリティ</h2>
+      <p class="lead">量子プログラミング言語 Bada の処理系 (インタプリタとコンパイラ) と、文法を自分で書き足すリバイザ、その言語を書く小さな GPT です。下の「シンギュラリティ」は、GPT が書いたプログラムからリバイザが新しい語を作り、その語で GPT が学び直す輪を回します。量子計算は状態ベクトルのシミュレーション (10 量子ビットまで) で、実機は使いません。</p>
+      <div class="panel">
+        <h3>量子 Bada</h3>
+        <textarea id="sg-src" rows="9" style="width:100%;margin-top:8px" spellcheck="false" aria-label="Bada のソース"></textarea>
+        <div class="row" style="margin-top:8px"><button id="sg-run" class="primary">実行</button><button id="sg-emit">バイトコードと OpenQASM 3</button><span id="sg-cert" class="chip"></span></div>
+        <pre class="code" id="sg-out" style="margin-top:8px"></pre>
+      </div>
+      <div class="panel">
+        <h3>シンギュラリティ</h3>
+        <p class="muted" style="margin:6px 0 10px">1 語が展開する量子命令の数 (増幅率) が、検証の地平線を超えると、GPT の書くプログラムを処理系が最後まで実行して確かめられなくなります。「暴走させる」は止めるまで世代を進めます。暴走係数を 0 にすると、深い語を選ぶ偏りが無くなります。</p>
+        <div class="row">
+          <button id="sg-step">1 世代</button><button id="sg-go" class="primary">暴走させる</button><button id="sg-stop" disabled>止める</button><button id="sg-reset">最初から</button>
+          <label>暴走係数 β <input id="sg-drive" type="number" min="0" max="2" step="0.25" value="1" style="width:76px"></label>
+          <label>地平線 <input id="sg-fuel" type="number" min="16" max="65536" step="16" value="512" style="width:92px"></label>
+          <span id="sg-state" class="chip"></span>
+        </div>
+        <div id="sg-chart" style="margin-top:12px"></div>
+        <div class="tbl" id="sg-table" style="margin-top:12px"></div>
+        <h3 style="margin-top:14px">GPT が最後に書いたプログラム</h3>
+        <pre class="code" id="sg-sample" style="margin-top:8px"></pre>
+        <h3 style="margin-top:14px">リバイザの文法台帳 (新しい順)</h3>
+        <pre class="code" id="sg-rules" style="margin-top:8px"></pre>
+      </div>
     </section>
 
     <!-- ───────── Asgard OS ───────── -->

@@ -1,0 +1,21 @@
+# ghz.bada — リバイザが文法に語を足し、その語で GHZ 状態を作る
+#
+#   node bada_gui_gpt/tools/xpgpt.js run   bada_gui_gpt/examples/ghz.bada    (インタプリタ)
+#   node bada_gui_gpt/tools/xpgpt.js build bada_gui_gpt/examples/ghz.bada    (コンパイル → VM)
+#   node bada_gui_gpt/tools/xpgpt.js emit  bada_gui_gpt/examples/ghz.bada    (バイトコードと OpenQASM 3)
+
+@reviser : grammar {
+  rule "bell" stmt [ bell expr ] => { H(_1, 0) ; CNOT(_1, 0, 1) }
+  rule "ghz"  stmt [ ghz expr ]  => { bell _1 ; CNOT(_1, 1, 2) }      # 語は語から作れる
+}
+
+r := qubit(3)
+ghz r
+p := Measure(r)                       # 測定 = |ψ|² を台帳に刻む
+print("P(000..111) =", p)
+print("禁止された基底 (確信ゼロ) =", zeros_of(p))
+
+# 位相ゲートは確率を変えない (定理 2) し、ゼロを生き返らせない (定理 1)
+T(r, 0) ; S(r, 1) ; Rz(r, 2, 0.7)
+q := Measure(r)
+print("位相ゲートの後もゼロは同じ =", zeros_of(q))

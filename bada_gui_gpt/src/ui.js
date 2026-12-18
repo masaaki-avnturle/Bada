@@ -66,6 +66,7 @@ function show(v) {
   if (v === "ledger") renderLedger();
   if (v === "os") osConnect();
   if (v === "omega") omegaMath();
+  if (v === "sing") sgRender();
 }
 $("nav").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) show(b.dataset.v); });
 function chips() {
@@ -610,6 +611,52 @@ $("lg-clear").addEventListener("click", function () {
   try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
   location.reload();
 });
+
+/* ---------- Bada XP GPT: 量子 Bada と シンギュラリティ ---------- */
+var XG = B.xpgpt, sgTimer = 0;
+function sgOpts() {
+  var d = parseFloat($("sg-drive").value), f = parseInt($("sg-fuel").value, 10);
+  return { drive: isFinite(d) ? Math.max(0, Math.min(2, d)) : 1, gateFuel: isFinite(f) ? Math.max(16, Math.min(65536, f)) : 512 };
+}
+function sgRunSource(emit) {
+  var c = XG.certify($("sg-src").value, { seed: 7 }), out = $("sg-out"), chip = $("sg-cert");
+  chip.textContent = c.same ? "インタプリタ = コンパイル版 ✓" : "インタプリタとコンパイル版が不一致";
+  chip.className = "chip " + (c.same ? "good" : "bad");
+  if (!c.run.ok) { out.textContent = "エラー (" + c.run.kind + "): " + c.run.error; return; }
+  if (emit) { out.textContent = XG.disassemble(c.build.program) + "\n\n// ---- OpenQASM 3 ----\n" + XG.toQasm(c.build.rt); return; }
+  out.textContent = (c.run.out.length ? c.run.out.join("\n") : "(出力なし)") + "\n\n# 台帳 (" + c.run.ledger.length + " 件)  量子命令 " + c.run.usedGates + "\n" +
+    c.run.ledger.map(function (f) { return f[0] + "  " + f.slice(1).map(XG.fmt).join("  "); }).join("\n");
+}
+function sgRender() {
+  var u = XG.universe(false, sgOpts()), s = u.summary(), hist = u.history, state = $("sg-state");
+  state.textContent = s.gens ? "第 " + s.gens + " 世代 — " + s.state : "まだ始めていません";
+  state.className = "chip " + (s.horizonGen ? "bad" : s.runaway ? "warn" : "");
+  clear($("sg-chart"));
+  if (hist.length) {
+    $("sg-chart").appendChild(h("p", { class: "muted", style: "margin:0 0 6px", text: "増幅率の log₂ (1 語が展開する量子命令数。地平線は log₂ " + u.gateFuel + " = " + Math.log2(u.gateFuel).toFixed(1) + ")" }));
+    $("sg-chart").appendChild(bars(hist.slice(-16).map(function (r) { return { label: "第 " + r.gen + " 世代" + (r.past ? " ✦" : ""), value: Math.round(r.ampLog2 * 10) / 10 }; })));
+  }
+  clear($("sg-table"));
+  if (hist.length) $("sg-table").appendChild(table(["世代", "損失", "語彙", "規則", "検証済", "地平線の先", "却下", "新しい語", "増幅率"],
+    hist.slice(-12).reverse().map(function (r) { return [r.gen + (r.past ? " ✦" : ""), isFinite(r.loss) ? r.loss.toFixed(3) : "—", r.vocab, r.rules, r.verified + "/" + r.samples, r.horizon, r.rejected + r.incomplete, r.word || "—", r.ampText]; })));
+  var last = hist[hist.length - 1];
+  $("sg-sample").textContent = last && last.sample ? last.sample : "(まだありません)";
+  $("sg-rules").textContent = u.prelude ? u.prelude.trim().split("\n").slice(-40).reverse().join("\n") : "(まだ空です)";
+}
+function sgStop() { clearTimeout(sgTimer); sgTimer = 0; $("sg-go").disabled = false; $("sg-stop").disabled = true; }
+function sgTick() {
+  var u = XG.universe(false, sgOpts());
+  u.drive = sgOpts().drive;
+  u.step(); sgRender();
+  if (sgTimer) sgTimer = setTimeout(sgTick, 40);              /* 画面を描く間を空けて、止めるまで続ける */
+}
+$("sg-src").value = XG.example;
+$("sg-run").addEventListener("click", function () { sgRunSource(false); });
+$("sg-emit").addEventListener("click", function () { sgRunSource(true); });
+$("sg-step").addEventListener("click", function () { if (!sgTimer) { var u = XG.universe(false, sgOpts()); u.drive = sgOpts().drive; u.step(); sgRender(); } });
+$("sg-go").addEventListener("click", function () { if (sgTimer) return; $("sg-go").disabled = true; $("sg-stop").disabled = false; sgTimer = setTimeout(sgTick, 0); });
+$("sg-stop").addEventListener("click", sgStop);
+$("sg-reset").addEventListener("click", function () { sgStop(); XG.universe(true, sgOpts()); sgRender(); toast("最初の状態に戻しました"); });
 
 /* ---------- 起動 ---------- */
 load();

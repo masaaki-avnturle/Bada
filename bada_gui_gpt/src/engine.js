@@ -1558,6 +1558,7 @@ function routeScores(text) {
     if (low.indexOf("@" + s.id) >= 0 || low.indexOf(s.name.toLowerCase()) >= 0) score += 20;
     s.kw.forEach(function (k) { if (low.indexOf(k.toLowerCase()) >= 0) score += 5; });
     s.metaphor.vehicle.forEach(function (v) { if (low.indexOf(v) >= 0) score += 2; });      /* 隠喩は弱い手がかり */
+    if (s.boost) score += s.boost(String(text));                                           /* システムが自分で判断する手がかり (ソースコードの形など) */
     if (s.id === "asgard" && /を\s*(?:開いて|開く|開け|起動)|launch/i.test(low)) score += 30;              /* 「〜を開いて」はアプリ名より優先 */
     return { sys: s, score: score, i: i };
   }).sort(function (a, b) { return b.score - a.score || a.i - b.i; });
@@ -1604,7 +1605,7 @@ function metaphorCompose(a, b) {
            from: A.metaphor.vehicle[0], to: C.metaphor.vehicle[0] };
 }
 B.metaphor = { interpret: metaphorInterpret, compose: metaphorCompose,
-  self: { vehicle: "虹の橋", tenor: "Bada GUI GPT (全システムの結合)", ground: "離れた世界 (チャット・ファイル・20 システムと Bada XP・声・思考) を一本の橋で結ぶ" } };
+  self: { vehicle: "虹の橋", tenor: "Bada GUI GPT (全システムの結合)", ground: "離れた世界 (チャット・ファイル・20 システムと Bada XP と Bada XP GPT・声・思考) を一本の橋で結ぶ" } };
 
 /* ====================================================================
  * 6. 音声認識 — 合い言葉の照合 (認識そのものはブラウザーの Web Speech API)

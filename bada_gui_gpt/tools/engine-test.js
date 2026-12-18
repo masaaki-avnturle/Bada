@@ -12,6 +12,8 @@
  *   6. Ω-Telepathy  熱流体シミュレーションでの復号と位相検証
  *   7. 位相量子回路 Yang–Baxter 方程式・ユニタリ性・組みひも回路
  *   8. Asgard       全 Bada アプリの一覧 (apps.json) の整合
+ *   9. Bada XP      鍵なし中核の結合と、本家との数値の一致
+ *  10. Bada XP GPT  量子 Bada (リバイザ・インタプリタ・コンパイラ) / GPT の逆伝播 / シンギュラリティ
  */
 "use strict";
 const fs = require("fs");
@@ -112,7 +114,7 @@ section("2. Bada FileMaker");
 section("3. BadaMostik — 20 システム + Bada XP");
 {
   const net = new B.zone.Net(B.mostik.peers), ctx = { net, rng: B.makeRng(1) };
-  ok(B.mostik.systems.length === 21 && B.mostik.systems[20].id === "xp", "システムは 20 種類 + Bada XP");
+  ok(B.mostik.systems.length === 22 && B.mostik.systems[20].id === "xp" && B.mostik.systems[21].id === "xpgpt", "システムは 20 種類 + Bada XP + Bada XP GPT");
   ok(B.mostik.systems.every((s) => s.metaphor.vehicle.length && s.metaphor.tenor && s.metaphor.ground), "全システムに隠喩がある");
   for (const s of B.mostik.systems) {
     const o = B.mostik.ask(s.example, ctx);
@@ -262,6 +264,135 @@ section("9. Bada XP — 鍵なし中核の結合");
   ok(["2+3*4", "Γ(7)/5!", "sqrt(2)^2", "beta(2,3)", "-2^2", "hypot(3,4)%3"].every((e) => Math.abs(O.mathEval(e) - X.mathEval(e)) < 1e-12), "本家と一致: 計算機");
   ok(O.summarize(long, 3) === X.summarize(long, 3) && JSON.stringify(O.keywords(long)) === JSON.stringify(X.keywords(long)), "本家と一致: 要約・キーワード");
   ok(samples.every((t) => O.basalSelect(t) === X.basalSelect(t) && O.proveAbout(t).claim === X.proveAbout(t).claim && O.proveAbout(t).verdict === X.proveAbout(t).verdict && O.localEquation(t) === X.equation(t)), "本家と一致: 基底核選択・命題・方程式");
+}
+
+section("10. Bada XP GPT — 量子 Bada・リバイザ・GPT・シンギュラリティ");
+{
+  const X = B.xpgpt, near = (a, b, e) => Math.abs(a - b) < (e || 1e-9);
+  const read = (f) => fs.readFileSync(path.join(__dirname, "..", "examples", f), "utf8");
+
+  /* --- 字句と構文 --- */
+  eq(X.lex("x := 1.5 >> y # c\n@reviser <- '=>'").map((t) => t.lx), ["x", ":=", "1.5", ">>", "y", "@reviser", "<-", "=>"], "字句解析 (演算子・コメント・@reviser・文字列)");
+  ok(X.prefixStatus(X.lex("r := qubit ( 3"), new X.Grammar()) === "incomplete" && X.prefixStatus(X.lex("r := qubit ( 3 )"), new X.Grammar()) === "complete" &&
+     X.prefixStatus(X.lex("r := ) 3"), new X.Grammar()) === "invalid", "接頭辞の判定: 途中 / 完結 / あり得ない");
+
+  /* --- リバイザ: 文法の拡張 --- */
+  const before = X.run("bell r");
+  ok(!before.ok && before.kind === "runtime", "リバイザの前では bell は語ではない (ただの未定義の名前)");
+  const late = X.run("r := qubit(2)\nbell r\n@reviser : grammar { rule \"bell\" stmt [ bell expr ] => { H(_1, 0) ; CNOT(_1, 0, 1) } }");
+  ok(!late.ok, "規則は、その @reviser より後ろの入力にだけ効く");
+  const g = X.certify(read("ghz.bada"));
+  ok(g.same && g.run.ok, "ghz.bada: インタプリタとコンパイル版が同じ出力・同じ台帳の跡");
+  eq(g.run.ledger.slice(0, 2).map((f) => f.slice(0, 4)), [["rule", "bell", "stmt", ["bell", "expr"]], ["rule", "ghz", "stmt", ["ghz", "expr"]]], "規則は台帳の事実として刻まれる");
+  const p = g.run.ledger[2][2];
+  ok(near(p[0], 0.5) && near(p[7], 0.5) && p.slice(1, 7).every((x) => x === 0), "語から作った語 ghz が GHZ 状態を作る");
+  eq(g.run.out[1], g.run.out[2].replace("位相ゲートの後もゼロは同じ", "禁止された基底 (確信ゼロ)"), "位相ゲートは確信ゼロを生き返らせない (定理 1)");
+  ok(near(g.run.ledger[3][2].reduce((a, b) => a + b, 0), 1, 1e-12) && g.run.ledger[3][2].every((x, i) => near(x, p[i], 1e-12)), "位相ゲートは確率を変えない (定理 2)");
+  const shadow = X.run('@reviser : grammar { rule "a" stmt [ flip expr ] => X(_1, 0) }\n@reviser : grammar { rule "b" stmt [ flip expr ] => X(_1, 1) }\nr := qubit(2)\nflip r\nprint(Measure(r))');
+  ok(shadow.out[0] === "[0, 1, 0, 0]" && shadow.ledger.filter((f) => f[0] === "rule").length === 2, "後から刻んだ規則が優先される。古い規則も台帳に残る");
+  const forms = X.certify('@reviser : grammar {\n rule "sup" expr [ superpose ( expr ) ] => H(qubit(_1))\n rule "m" postfix [ measured ] => Measure(_1)\n rule "j" stmt [ Journal ] => _1 >> nil\n}\nprint(superpose(1) measured)\nJournal "boot"');
+  ok(forms.same && forms.run.out[0] === "[0.5, 0.5]" && forms.run.ledger[3][0] === "measure" && forms.run.ledger[4] === "boot", "3 つの拡張点 (expr / postfix / stmt) と、穴を書かない略記");
+
+  /* --- 言語とエンジンの組み込み --- */
+  const lang = X.certify("def fib |n| { if n < 2 { return n } return fib(n - 1) + fib(n - 2) }\nxs := []\nfor i in [1, 2, 3, 4, 5, 6] { xs <- fib(i) }\nprint(xs, len(xs))\n" +
+    "a := softmax([1, 2, 3, 0])\nq := cognitive_system(a, [[a, [0.1, 0.2, 0.3, 0.4]]], [1.0])\nprint(maxdiff() < 0.000000000001, zeros_of([0.5, 0, 0.5]))\n" +
+    "z := [1, 2] >> 5\ni := 0\nwhile (i < 3 && true) { i = i + 1 }\nprint(i, \"x\" + 1, 7 % 4, -2 * 3, z, star ~ 3)\nxs[0] = 9\nprint(xs[0], !false || nil)");
+  ok(lang.same && lang.run.ok, "関数・再帰・for・while・配列・台帳への >> がどちらの経路でも同じ");
+  eq(lang.run.out, ["[1, 1, 2, 3, 5, 8] 6", "true [1]", "3 x1 3 -6 5 true", "9 true"], "言語の出力");
+  eq(lang.run.ledger, [[1, 2]], ">> は左を台帳に刻む");
+  const tomo = X.certify(read("tomography.bada"));
+  ok(tomo.same && tomo.run.ok && /^回数 += \[\d+, 0, 0, \d+\]$/.test(tomo.run.out[0]), "tomography.bada: Bell 状態から |01> と |10> は一度も出ない");
+  const hPre = parseFloat(tomo.run.out[1].split("=")[1]), hPost = parseFloat(tomo.run.out[2].split("=")[1]);
+  ok(near(hPre, Math.log(4), 1e-4) && hPost < hPre, "未知事前分布は最大エントロピーから始まり、測定で下がる");
+  ok(JSON.stringify(X.run("r := qubit(1)\nH(r)\nxs := []\ni := 0\nwhile i < 12 { r = qubit(1) ; H(r) ; xs <- Sample(r) ; i = i + 1 }\nprint(xs)", { rng: B.makeRng(1) }).out) !==
+     JSON.stringify(X.run("r := qubit(1)\nH(r)\nxs := []\ni := 0\nwhile i < 12 { r = qubit(1) ; H(r) ; xs <- Sample(r) ; i = i + 1 }\nprint(xs)", { rng: B.makeRng(2) }).out), "Sample は乱数の種で変わる");
+  const up = X.run("print(update([0.5, 0, 0.5], [1, 9, 3]))");
+  ok(up.out[0] === "[0.35714, 0, 0.64286]", "update は事前のゼロを 0 のまま保つ (証拠が 9 あっても)");
+  for (const [src, kind] of [["x = 1", "runtime"], ["r := qubit(2)\nCNOT(r, 0, 0)", "runtime"], ["r := qubit(11)", "runtime"], ["r := qubit(2)\nX(r, 1, 1)", "runtime"],
+    ["while true { }", "fuel"], ["def f |n| { return f(n + 1) }\nf(0)", "fuel"], ["x := (1 +", "syntax"], ["x := 'abc", "lex"]]) {
+    const c = X.certify(src);
+    ok(c.same && !c.run.ok && c.run.kind === kind, "エラーの種類が両経路で同じ: " + JSON.stringify(src) + " → " + kind + "  got " + c.run.kind + "/" + c.build.kind);
+  }
+  const bell = X.run("r := qubit(2)\nH(r, 0)\nCNOT(r, 0, 1)\nRz(r, 1, 0.5)\nMeasure(r)", { mode: "build" });
+  ok(X.toQasm(bell.rt) === 'OPENQASM 3.0;\ninclude "stdgates.inc";\nqubit[2] r0;\nh r0[0];\ncx r0[0], r0[1];\nrz(0.5) r0[1];\nbit[2] c0;\nc0 = measure r0;', "OpenQASM 3 の出力");
+  ok(/EXT @bell#\d+ 1/.test(X.disassemble(g.build.program)) && /^rule @ghz#\d+ \|_1\|:/m.test(X.disassemble(g.build.program)), "コンパイラは規則の表示を 1 回だけ翻訳して呼び出す");
+  const deep = X.certify('@reviser : grammar {\n rule "a" stmt [ a expr ] => { X(_1, 0) ; X(_1, 0) }\n rule "b" stmt [ b expr ] => { a _1 ; a _1 }\n rule "c" stmt [ c expr ] => { b _1 ; b _1 }\n}\nr := qubit(1)\nc r\nc r', { gateFuel: 12 });
+  ok(deep.same && !deep.run.ok && deep.run.kind === "fuel" && deep.run.usedGates === 13 && deep.build.usedGates === 13, "検証の地平線: 量子命令が上限を超えたら、両経路とも同じ所で止まる");
+
+  /* --- 位相コア --- */
+  const a = X.softmax([2, -Infinity, 0.5, -Infinity, 1]), cg = X.cognitive(a, [[a, [0.3, 1.1, -2, 0.7, 3]], [[0.25, 0.25, 0.25, 0.25, 0], [1, 2, 3, 4, 5]]], [1, 0.7]);
+  ok(cg.maxdiff < 1e-15 && cg.q[1] === 0 && cg.q[3] === 0 && near(cg.q.reduce((x, y) => x + y, 0), 1, 1e-12), "位相コア: |ψ|² = a (誤差 " + cg.maxdiff.toExponential(1) + ")、確信ゼロは 0 のまま");
+
+  /* --- GPT: 逆伝播を数値微分と照合 --- */
+  const gpt = new X.Gpt(["<bos>", "<eos>", "a", "b", "c", "d"], { d: 6, hidden: 8, ctx: 5, rng: B.makeRng(5) });
+  const ids = [0, 2, 3, 2, 4], tg = [2, 3, 2, 4, 1];
+  gpt.params().forEach((M) => M.g.fill(0));
+  gpt.loss(ids, tg, true);
+  let worst = 0, checked = 0;
+  gpt.params().forEach((M) => {
+    for (let i = 0; i < M.w.length; i += Math.max(1, Math.floor(M.w.length / 7))) {
+      const w0 = M.w[i], h = 1e-5;
+      M.w[i] = w0 + h; const lp = gpt.loss(ids, tg, false);
+      M.w[i] = w0 - h; const lm = gpt.loss(ids, tg, false);
+      M.w[i] = w0;
+      worst = Math.max(worst, Math.abs((lp - lm) / (2 * h) - M.g[i])); checked++;
+    }
+  });
+  ok(worst < 1e-6 && checked > 60, "Transformer の逆伝播が数値微分と一致 (最大のずれ " + worst.toExponential(1) + "、" + checked + " か所)");
+  gpt.params().forEach((M) => M.g.fill(0));
+  const toy = [["<bos>", "a", "b", "a", "b", "a", "b", "<eos>"], ["<bos>", "c", "d", "c", "d", "<eos>"]];
+  const l0 = gpt.evaluate(toy); gpt.train(toy, 300, 0.02); const l1 = gpt.evaluate(toy);
+  ok(near(l0, Math.log(6), 0.2) && l1 < l0 / 2, "学習前の損失は ≈ log V (未知の事前分布)、学習で下がる: " + l0.toFixed(2) + " → " + l1.toFixed(2));
+  const n0 = gpt.count(), ixNew = gpt.addToken("e");
+  ok(ixNew === 6 && gpt.count() === n0 + 6 + 6 + 1 && near(gpt.evaluate(toy), l1, 0.15), "語彙を足しても、学習済みの重みはそのまま");
+
+  /* --- GPT: 文法に縛られた生成 --- */
+  const U = new X.Singularity({ seed: 7 });
+  ok(near(U.loss0, Math.log(X.baseVocab.length), 0.05), "シンギュラリティの出発点: 損失 ≈ log(語彙)");
+  let allParse = true, zeroBroken = 0, masked = 0, maxdiff = 0;
+  for (let k = 0; k < 6; k++) {
+    const out = U.gpt.generate(U.grammar, { maxLen: 40, rng: B.makeRng(100 + k) });      /* 未学習の GPT でも */
+    if (out.complete && X.prefixStatus(X.lex(out.tokens.join(" ")), U.grammar) !== "complete") allParse = false;
+    zeroBroken += out.zeroBroken; masked += out.masked; maxdiff = Math.max(maxdiff, out.maxdiff);
+  }
+  ok(allParse && masked > 500 && zeroBroken === 0 && maxdiff < 1e-12, "未学習でも文法マスクで構文は必ず通る。落とした " + masked + " 個のゼロは位相コアの後も 0");
+
+  /* --- シンギュラリティ --- */
+  const rows = U.run(18), S = U.summary();
+  ok(rows.every((r, i) => i === 0 || r.amp >= rows[i - 1].amp) && rows.every((r) => r.zeroBroken === 0 && r.maxdiff < 1e-12), "増幅率は減らない。毎世代、確信ゼロは保たれる");
+  ok(S.horizonGen !== null && S.horizonGen <= 18 && S.amp > 512n, "暴走係数 1: 増幅率が検証の地平線 (512) を超える — 第 " + S.horizonGen + " 世代、最終 " + S.ampText);
+  ok(S.doubling >= 8, "語が語から作られ、増幅率が 2 倍になった世代が 8 以上 (" + S.doubling + ")");
+  ok(S.loss < S.loss0 / 2 && S.vocab === X.baseVocab.length + S.rules && S.rules === U.grammar.rules.length, "GPT の損失は半分以下に、語彙は規則の数だけ増える");
+  const pre = rows.filter((r) => !r.past), post = rows.filter((r) => r.past);
+  ok(pre.some((r) => r.verified > 0) && post.length >= 2 && post[post.length - 1].verified === 0 && post[post.length - 1].horizon > 0, "地平線の先では、GPT の書くプログラムを検証しきれない (検証済 0)");
+  eq(U.ledger.filter((f) => f[0] === "singularity").length, 1, "特異点は台帳に 1 度だけ刻まれる");
+  const w = U.order[U.order.length - 1], body = U.words[w].body;
+  ok(U.words[w].amp === U.amp(body[0]) + U.amp(body[1]) && U.expand(w, 8).length === 8, "語の増幅率 = 構成する 2 つの命令の増幅率の和");
+  const early = U.order.find((n) => U.words[n].amp <= 16n && U.words[n].body.some((b) => b.word));
+  const ec = X.certify(U.prelude + "r := qubit(3)\n" + early + " r\nprint(norm(r))", { gateFuel: 4096 });
+  ok(!!early && ec.same && ec.run.ok && ec.run.usedGates === Number(U.words[early].amp) && near(parseFloat(ec.run.out[0]), 1, 1e-9), "リバイザが刻んだ文法は普通の Bada として再実行でき、展開数は増幅率と一致");
+  ok(U.prelude.trim().split("\n").length === S.rules && U.prelude.trim().split("\n").every((l) => /^@reviser : grammar \{ rule "w\d+" stmt \[ w\d+ expr \] => \{ .+ ; .+ \} \}$/.test(l)), "文法は追記のみ (1 世代 1 行)");
+  const calm = new X.Singularity({ seed: 7, drive: 0 });
+  calm.run(12);
+  ok(calm.summary().horizonGen === null && calm.summary().amp < 64n, "暴走係数 0: 12 世代では地平線に届かない (増幅率 " + calm.summary().ampText + ")");
+  const twin = new X.Singularity({ seed: 7 }); twin.run(3);
+  eq(twin.history.map((r) => r.ampText + ":" + r.word), rows.slice(0, 3).map((r) => r.ampText + ":" + r.word), "同じ種なら同じ歴史 (決定的)");
+
+  /* --- BadaMostik から --- */
+  const ctx = { net: new B.zone.Net(B.mostik.peers), rng: B.makeRng(1) };
+  const run = B.mostik.ask("r := qubit(2)\nH(r, 0)\nCNOT(r, 0, 1)\nprint(Measure(r))", ctx);
+  ok(run.sys === "xpgpt" && run.xpgpt.mode === "run" && /一致 ✓/.test(run.text) && /\[0\.5, 0, 0, 0\.5\]/.test(run.text) && run.gui.type === "table", "chat から Bada のソース → 両経路で実行");
+  ok(B.mostik.ask("qubit 2\nH 0\nCNOT 0 1", ctx).sys === "quantum", "従来の量子 Bada 実行系 (行ごとの命令) はそのまま");
+  const em = B.mostik.ask("@xpgpt emit r := qubit(1)\nH(r)\nMeasure(r)", ctx);
+  ok(em.xpgpt.mode === "emit" && /OPENQASM 3\.0/.test(em.gui.text) && /CALL H 1/.test(em.gui.text), "emit → バイトコードと OpenQASM 3");
+  const sg = B.mostik.ask("シンギュラリティ 2", ctx), sg2 = B.mostik.ask("シンギュラリティ リセット 1", ctx);
+  ok(sg.sys === "xpgpt" && sg.xpgpt.rows.length === 2 && sg.gui.type === "table" && sg2.xpgpt.summary.gens === 1, "chat から世代を進める / リセット");
+  const gen = B.mostik.ask("@xpgpt 生成", ctx);
+  ok(gen.xpgpt.mode === "generate" && gen.xpgpt.gen.zeroBroken === 0 && /^r := qubit \( 3 \)/.test(gen.xpgpt.gen.tokens.join(" ")), "chat から GPT に 1 本書かせる");
+  ok(B.mostik.ask("@xpgpt 文法", ctx).gui.rows.length === 1 && B.mostik.ask("Bada XP GPT 使い方", ctx).xpgpt.mode === "help", "文法台帳の表示とヘルプ");
+  ok(B.mostik.ask("12 の階乗を計算して", ctx).sys === "xp" && B.mostik.ask("Bada XP で要約 a。b。", ctx).sys === "xp", "Bada XP への振り分けは変わらない");
+  ok(B.metaphor.interpret("ウロボロスを回して")[0].sys === "xpgpt", "隠喩「ウロボロス」→ Bada XP GPT");
+  ok(!/\beval\s*\(|new Function|fetch\s*\(|XMLHttpRequest|localStorage/.test(fs.readFileSync(path.join(__dirname, "..", "src", "xpgpt.js"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "")), "xpgpt.js は eval もネットワークも保存領域も使わない");
 }
 
 console.log("\n" + (fail ? "FAILED" : "ALL PASS") + " — " + pass + " passed, " + fail + " failed");
