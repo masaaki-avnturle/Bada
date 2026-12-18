@@ -51,6 +51,7 @@ jobs:
             const src = fs.readFileSync("airshuttle_goggle/index.html", "utf8");
             const m = src.match(/<script>([\s\S]*)<\/script>/);
             if (!m) { console.error("no inline <script> found"); process.exit(1); }
+            let markers = 0;
             fs.writeFileSync("/tmp/airshuttle.js", m[1]);
             for (const marker of ["function rgbToYCbCr", "function isSkinPixel",
                                   "function segmentHand", "function labelBlobs",
@@ -68,18 +69,32 @@ jobs:
                                   "function blurAlpha", "function containRect",
                                   "function coverageSpans", "function isVideoFile",
                                   "function scanSegment", "function adaptScanRate",
-                                  "function ladderSpacing", "function pickFrameSource"]) {
+                                  "function ladderSpacing", "function pickFrameSource",
+                                  "function coarseRate", "function coarseDetents",
+                                  "function axisDominance", "function coarseJumpSeconds",
+                                  "function axisLabel", "function pickRecorderMime",
+                                  "function recordingName", "function parseClock",
+                                  "function nextOccurrence", "function recorderPhase",
+                                  "function chaseBlobParts", "function desktopCaptureConstraints",
+                                  "function canCaptureScreen", "function recorderBitrate",
+                                  "function frameSignature", "function sigDistance",
+                                  "function cutScores", "function detectScenes",
+                                  "function sceneIndexAt", "function rankScenes",
+                                  "function wallPick", "function pageRange",
+                                  "function isImageFile"]) {
               if (!m[1].includes(marker)) { console.error("missing: " + marker); process.exit(1); }
+              markers++;
             }
             // 完全オフライン (依存ゼロ) の保証: 外部スクリプト/スタイルを含まないこと
             if (/<script[^>]+src=/i.test(src) || /<link[^>]+href=/i.test(src)) {
               console.error("app must stay self-contained (no external script/stylesheet)");
               process.exit(1);
             }
+            console.log("self-check OK (" + markers + " markers)");
           '
           node --check /tmp/airshuttle.js
           echo "AirShuttle self-check OK"
-      - name: Engine tests (hand recognition / shuttle law / transport / smooth playback pipeline)
+      - name: Engine tests (hand recognition / shuttle law / 4-way transport / smooth playback / recording / scene finding)
         run: |
           set -e
           node airshuttle_goggle/tools/engine-test.js

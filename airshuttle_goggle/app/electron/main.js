@@ -7,9 +7,11 @@
  *
  * ・ハンド認識に Web カメラを使うため、file:// のページに対して
  *   media パーミッションを明示的に許可します (映像は端末内処理のみ・送信なし)
- * ・外部 URL への遷移は一切許可しません (完全オフラインアプリ)
+ * ・外部 URL への遷移は一切許可しません (ページは常に file://)
+ * ・番組録画のために desktopCapturer を仲介します。レンダラーには
+ *   「取り込める画面 / ウィンドウの一覧」だけを渡し、選択はユーザーが行います。
  */
-const { app, BrowserWindow, session, shell } = require("electron");
+const { app, BrowserWindow, session, shell, ipcMain, desktopCapturer } = require("electron");
 const path = require("path");
 
 function indexPath() {
@@ -18,6 +20,19 @@ function indexPath() {
     : path.join(__dirname, "..", "www", "index.html");
 }
 
+// 番組録画: 取り込める画面 / ウィンドウの一覧 (サムネイル付き) を返す。
+ipcMain.handle("capture-sources", async () => {
+  const list = await desktopCapturer.getSources({
+    types: ["screen", "window"],
+    thumbnailSize: { width: 320, height: 180 }
+  });
+  return list.map((s) => ({
+    id: s.id,
+    name: s.name,
+    thumb: s.thumbnail && !s.thumbnail.isEmpty() ? s.thumbnail.toDataURL() : null
+  }));
+});
+
 function createWindow() {
   // カメラ (media) のみ許可。それ以外の権限要求はすべて拒否する。
   session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => {
@@ -25,6 +40,19 @@ function createWindow() {
   });
   if (session.defaultSession.setPermissionCheckHandler) {
     session.defaultSession.setPermissionCheckHandler((wc, permission) => permission === "media");
+  }
+  // getDisplayMedia() が直接呼ばれたときは主画面を渡す
+  // (通常はレンダラー側のピッカーから desktopCapturer 経由で取り込みます)。
+  if (session.defaultSession.setDisplayMediaRequestHandler) {
+    session.defaultSession.setDisplayMediaRequestHandler((req, callback) => {
+      desktopCapturer.getSources({ types: ["screen"] }).then((sources) => {
+        if (!sources.length) { callback({}); return; }
+        // ループバック音声は Windows のみ対応
+        callback(process.platform === "win32"
+          ? { video: sources[0], audio: "loopback" }
+          : { video: sources[0] });
+      }).catch(() => callback({}));
+    });
   }
 
   const win = new BrowserWindow({

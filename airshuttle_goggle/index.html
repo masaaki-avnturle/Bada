@@ -96,9 +96,32 @@
   .btn:disabled { opacity: .45; cursor: not-allowed; }
   label.file { display: inline-block; }
   label.file input { display: none; }
-  input.url { flex: 1 1 220px; min-width: 160px; background: var(--panel2);
+  input.url, select.url, input.num { flex: 1 1 220px; min-width: 160px; background: var(--panel2);
     border: 1px solid var(--line); color: var(--text); border-radius: 9px;
     padding: 8px 10px; font-size: .84rem; }
+  input.num { flex: 0 0 96px; }
+  select.url { flex: 0 0 auto; }
+  .picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 10px; margin-top: 12px; }
+  .picker .src { background: var(--panel2); border: 1px solid var(--line); border-radius: 9px;
+    padding: 6px; cursor: pointer; text-align: left; color: var(--text); font-size: .76rem; }
+  .picker .src:hover { border-color: var(--cyan); }
+  .picker .src img { width: 100%; border-radius: 5px; display: block; background: #000; }
+  .picker .src span { display: block; margin-top: 5px; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; }
+  .scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px; margin-top: 10px; }
+  .scenes .sc { background: var(--panel2); border: 1px solid var(--line); border-radius: 9px;
+    padding: 6px; cursor: pointer; text-align: left; color: var(--text); }
+  .scenes .sc:hover { border-color: var(--cyan); }
+  .scenes .sc.cur { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber) inset; }
+  .scenes .sc canvas { width: 100%; display: block; border-radius: 5px; background: #000; }
+  .scenes .sc .cap { margin-top: 5px; font-family: Consolas, monospace; font-size: .74rem;
+    color: var(--cyan); display: flex; justify-content: space-between; gap: 6px; }
+  .scenes .sc .cap em { color: var(--dim); font-style: normal; }
+  table.t.lib th { width: auto; color: var(--text); }
+  table.t.lib td.act { font-family: inherit; }
+  table.t.lib td.act .btn { padding: 4px 9px; font-size: .76rem; }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
   .seg button { background: var(--panel2); color: var(--dim); border: 0; padding: 8px 13px;
     font-size: .84rem; cursor: pointer; }
@@ -130,12 +153,15 @@
 <body>
 <header>
   <h1><span class="k">エアシャトル</span>・ゴーグル <span class="k">—</span> AirShuttle Goggle</h1>
-  <p class="sub">好きな動画を放り込んで、空中で手を<strong>かき分ける</strong>だけで巻き戻し・早送り。<br>
-    フレームキャッシュ駆動で、巻き戻しも高速送りも<strong>なめらか</strong>。映像は端末内だけで処理します。</p>
+  <p class="sub">インターネットテレビの番組を録って、空中で手を<strong>かき分ける</strong>だけで
+    <strong>前後左右</strong>に巻き戻し・早送り。<br>
+    全編の場面を割り出して<strong>目的の場面を手で掘り当てられます</strong>。映像は端末内だけで処理します。</p>
 </header>
 
 <nav id="tabs">
   <button data-pane="scrub" class="on">🎞 スクラブ卓</button>
+  <button data-pane="scene">🎯 場面を探す</button>
+  <button data-pane="rec">📡 番組録画</button>
   <button data-pane="cal">✋ ハンド較正</button>
   <button data-pane="tele">📊 テレメトリ</button>
   <button data-pane="about">📖 原理と使い方</button>
@@ -150,7 +176,7 @@
     <canvas id="hud"></canvas>
     <div class="vig"></div>
     <div id="touchpad"></div>
-    <div id="drop">⬇ ここに動画ファイルをドロップ</div>
+    <div id="drop">⬇ 動画をドロップ (画像なら「似た場面を探す」)</div>
   </div>
 
   <canvas id="strip" class="strip"></canvas>
@@ -162,6 +188,7 @@
     <div class="ro"><div class="lbl">GESTURE</div><div class="val green" id="ro-ges">IDLE</div></div>
     <div class="ro"><div class="lbl">ENGINE</div><div class="val dim" id="ro-eng">—</div></div>
     <div class="ro"><div class="lbl">FRAME CACHE</div><div class="val dim" id="ro-cache">0 枚</div></div>
+    <div class="ro"><div class="lbl">REC</div><div class="val dim" id="ro-rec">待機</div></div>
   </div>
 
   <div class="bar">
@@ -181,10 +208,101 @@
     <button class="btn" id="btn-url">🔗 URL から読み込む</button>
     <button class="btn" id="btn-scan">⚡ 先読みスキャン</button>
   </div>
-  <p class="note" id="msg">動画ファイルを<strong>ドラッグ＆ドロップ</strong>するか「🎬 動画を開く」で選んでください
-    (URL 貼り付けも可)。画面中央が中立位置です — 手を<strong>左へかき分ける</strong>と巻き戻し、
-    <strong>右へかき分ける</strong>と早送り。素早く払うと<strong>フリック跳躍</strong>、手を握ると<strong>ホールド</strong>。
-    手を上げるほど高速、下げるほど微調整になります。</p>
+  <p class="note" id="msg">動画を<strong>ドラッグ＆ドロップ</strong>するか「🎬 動画を開く」で選んでください
+    (URL 貼り付けや「📡 番組録画」で取った番組もそのまま乗ります)。
+    画面中央が中立位置 — 手を<strong>左←左</strong>で巻き戻し、<strong>右→右</strong>で早送り、
+    <strong>上↑</strong>で分単位の粗送り、<strong>下↓</strong>で分単位の粗戻し。
+    素早く払えば<strong>フリック跳躍</strong> (上下は章飛ばし)、手を握れば<strong>ホールド</strong>。</p>
+</section>
+
+<!-- ================= 場面を探す ================= -->
+<section class="pane" id="pane-scene">
+  <div class="card">
+    <h3>🎯 目的の場面を探す</h3>
+    <p class="note">先読みで復号した全編のコマから <strong>場面の切れ目</strong> を自動で割り出します。
+      「🧿 場面ウォール」を開くと、ゴーグルに場面が敷き詰められ、
+      <strong>手をかざして選び・握って決める</strong>だけでその場面へ飛びます。
+      さらに、いま映っているコマや <strong>持ち込んだ画像</strong> に似た場面を、
+      輝度格子とヒストグラムの距離で順位付けして探せます。</p>
+    <div class="bar">
+      <button class="btn cy" id="btn-scenes">🔎 場面を割り出す</button>
+      <button class="btn" id="btn-wall">🧿 場面ウォール (W)</button>
+      <button class="btn am" id="btn-similar">🎯 いまの場面に似た所</button>
+      <button class="btn" id="btn-sorder">並び: 時刻順</button>
+      <label class="file btn">🖼 参照画像で探す<input type="file" id="qimg" accept="image/*"></label>
+    </div>
+    <div class="bar">
+      <div class="slider" style="max-width:320px"><span class="nm">場面の感度 (小さいほど細かく切る)</span>
+        <input type="range" id="p-cut" min="0.06" max="0.40" step="0.02" value="0.18"><span class="v" id="v-cut">0.18</span></div>
+      <div class="slider" style="max-width:320px"><span class="nm">最短の場面長 (秒)</span>
+        <input type="range" id="p-minsc" min="1" max="20" step="0.5" value="2.5"><span class="v" id="v-minsc">2.5</span></div>
+    </div>
+    <p class="note" id="s-msg">動画を読み込むと先読みが始まり、全編が揃ったところで自動的に場面を割り出します。</p>
+    <div class="scenes" id="scenes"></div>
+  </div>
+</section>
+
+<!-- ================= 番組録画 ================= -->
+<section class="pane" id="pane-rec">
+  <div class="row2">
+    <div class="card">
+      <h3>📡 録画ソース</h3>
+      <p class="note">ブラウザや専用アプリで流れている<strong>インターネットテレビの番組</strong>を、
+        そのウィンドウごと取り込んで録画します。録れた番組はそのままスクラブ卓に乗り、
+        手で前後左右に巻き戻し・早送りできます。映像は端末の中だけで処理され、どこにも送信されません。</p>
+      <div class="bar">
+        <div class="seg" id="seg-rsrc">
+          <button data-rsrc="screen" class="on">🖥 画面 / ウィンドウ</button>
+          <button data-rsrc="url">🌐 ストリーム URL</button>
+        </div>
+        <select class="url" id="rq">
+          <option value="low">画質: 節約 (1.2 Mbps)</option>
+          <option value="mid" selected>画質: 標準 (3.5 Mbps)</option>
+          <option value="high">画質: 高 (8 Mbps)</option>
+        </select>
+      </div>
+      <div class="bar">
+        <input class="url" id="rurl" type="url" placeholder="番組のストリーム URL (mp4 / webm の直リンク)">
+        <input class="url" id="rname" type="text" placeholder="番組名 (ファイル名に使います)">
+      </div>
+      <div class="bar">
+        <button class="btn cy" id="btn-rec">⏺ 録画開始</button>
+        <button class="btn" id="btn-rstop" disabled>⏹ 停止</button>
+        <button class="btn am" id="btn-chase" disabled>⏱ 追っかけ再生</button>
+        <button class="btn on" id="btn-rauto">録画後に開く: ON</button>
+      </div>
+      <div class="picker" id="picker"></div>
+    </div>
+
+    <div class="card">
+      <h3>⏰ 予約録画</h3>
+      <p class="note">開始時刻と長さを決めておくと、その時刻に自動で録画を始め、指定の分数で止めます。
+        画面取り込みの場合は、先に一度だけ取り込み元を選んでおいてください (アプリは開いたままに)。</p>
+      <div class="bar">
+        <span class="note" style="margin:0">開始</span>
+        <input class="num" id="rsched" type="time">
+        <span class="note" style="margin:0">長さ</span>
+        <input class="num" id="rlen" type="number" min="1" max="720" step="1" value="30">
+        <span class="note" style="margin:0">分</span>
+      </div>
+      <div class="bar">
+        <button class="btn cy" id="btn-sched">⏰ 予約する</button>
+        <button class="btn" id="btn-unsched" disabled>取消</button>
+      </div>
+      <div class="readout" style="margin-top:12px">
+        <div class="ro"><div class="lbl">REC STATE</div><div class="val dim" id="r-state">待機</div></div>
+        <div class="ro"><div class="lbl">ELAPSED</div><div class="val" id="r-elapsed">00:00:00</div></div>
+        <div class="ro"><div class="lbl">SIZE</div><div class="val dim" id="r-size">0 B</div></div>
+        <div class="ro"><div class="lbl">SCHEDULE</div><div class="val dim" id="r-sched">—</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h3>🗄 録画ライブラリ</h3>
+    <p class="note" id="r-msg">まだ録画はありません。</p>
+    <table class="t lib" id="lib"><tbody></tbody></table>
+  </div>
 </section>
 
 <!-- ================= ハンド較正 ================= -->
@@ -221,6 +339,9 @@
       <div class="slider"><span class="nm">動き必須しきい値 (背景の肌色を除去)</span>
         <input type="range" id="p-motion" min="0" max="60" step="2" value="14"><span class="v" id="v-motion">14</span></div>
       <div class="bar">
+        <div class="slider"><span class="nm">粗送りの上限 (秒/秒) — 上下のかき分けで飛ばす速さ</span>
+        <input type="range" id="p-cmax" min="60" max="600" step="30" value="300"><span class="v" id="v-cmax">300</span></div>
+        <button class="btn on" id="p-two">前後左右 2 軸: ON</button>
         <button class="btn" id="p-detent">デテント: OFF</button>
         <button class="btn" id="p-mirror">鏡像: ON</button>
         <button class="btn" id="p-reset">既定値に戻す</button>
@@ -270,23 +391,72 @@
     <h3>1. 何をするアプリか</h3>
     ゴーグル型コンピュータの HUD 風画面で<strong>任意の実写動画</strong>を再生し、
     Web カメラに写った<strong>手の動き</strong>だけで時間軸を操作します。
-    動画は<strong>ドラッグ＆ドロップ</strong>・ファイル選択・URL 貼り付けのいずれでも投入でき、
-    端末外には一切送信されません。マウス・タッチにも同じエンジンが割り当たっているので、
-    カメラが無い環境でも同じ操作感で使えます。
+    動画は<strong>ドラッグ＆ドロップ</strong>・ファイル選択・URL 貼り付けに加え、
+    <strong>インターネットテレビの番組をその場で録画</strong>して投入できます。
+    さらに、録った映像から<strong>場面の切れ目を自動で割り出し</strong>、
+    ゴーグル上の「場面ウォール」を手でかき分けて<strong>目的の場面を掘り当てられます</strong>。
+    映像はすべて端末内で処理され、外部には送信されません。マウス・タッチにも
+    同じエンジンが割り当たっているので、カメラが無い環境でも同じ操作感で使えます。
 
     <h3>2. ジェスチャ仕様</h3>
     <ul>
-      <li><strong>かき分け (シャトル)</strong> — 画面中央が中立。手を左右へずらすと、変位に応じた速度で
+      <li><strong>左右 = かき分け (精密シャトル)</strong> — 画面中央が中立。手を左右へずらすと、変位に応じた速度で
         巻き戻し / 早送り。速度は <code>r = ±R·((|dx|−dz)/(span−dz))^γ</code> の連続値で、
         さらに<strong>スルーレート制限</strong> <code>|dr/dt| ≤ a</code> を通すため、手がぶれても映像は滑らかに加減速します。</li>
-      <li><strong>高さ = 精度</strong> — 手を上げるほど最大速度に近づき、下げるほど微速。
-        <code>scale(y) = lo + (hi−lo)·(1−y)</code>。コマ単位の追い込みは手を下げて行います。</li>
-      <li><strong>フリック (跳躍)</strong> — 素早く払うと窓内ピーク速度に応じて
-        <code>clamp(k·v^1.3, 2s, 120s)</code> 秒だけ一気に飛びます。</li>
+      <li><strong>上下 = 粗送り (前後左右の「前後」)</strong> — 手を上げると<strong>分単位で先へ</strong>、
+        下げると<strong>分単位で前へ</strong>。左右と同じベき乗カーブを、最大 5 分/秒 のレンジで使います
+        (デテントは 2 / 5 / 15 / 30 秒・1 / 2 / 5 分 毎秒)。所在は右端の縦ゲージに出ます。</li>
+      <li><strong>軸の切り替え</strong> — 手は斜めにも動くので、変位の大きい方の軸を
+        <strong>ヒステリシス付きでラッチ</strong>します (他方が 1.4 倍以上勝つまで乗り換えない)。
+        左右にかき分けながら少し上下しても、意図しない粗送りにはなりません。</li>
+      <li><strong>フリック (跳躍)</strong> — 素早く払うと窓内ピーク速度に応じて一気に飛びます。
+        左右の払いは <code>clamp(k·v^1.3, 2s, 120s)</code> 秒、
+        <strong>上下の払いは章飛ばし相当</strong>の <code>clamp(90·v^1.3, 30s, 900s)</code> 秒。</li>
+      <li><strong>1 軸モード (従来の操作)</strong> — 「前後左右 2 軸」を OFF にすると、上下は粗送りではなく
+        <strong>速度の精度</strong>に戻ります (<code>scale(y) = lo + (hi−lo)·(1−y)</code>)。</li>
       <li><strong>ホールド</strong> — 手を握ると即停止。手が画面外に出た場合も安全側で停止します。</li>
     </ul>
 
-    <h3>3. なめらかさの仕組み (映像パイプライン)</h3>
+    <h3>3. 番組録画 (インターネットテレビのタイムシフト)</h3>
+    「📡 番組録画」タブで、流れている番組をそのまま取り込みます。
+    <ul>
+      <li><strong>画面 / ウィンドウ</strong> — ブラウザや専用アプリが映しているウィンドウを選んで録画します。
+        Windows / Linux 版は Electron の <code>desktopCapturer</code> から一覧を出し、
+        ブラウザ版は <code>getDisplayMedia()</code> の選択画面を使います
+        (音声のループバックは Windows とタブ共有のときのみ)。</li>
+      <li><strong>ストリーム URL</strong> — mp4 / webm の直リンクを入れると、アプリ内の
+        <code>&lt;video&gt;</code> で再生しながら <code>captureStream()</code> を録ります。
+        画面取り込みが使えない Android 版はこちらを使います。</li>
+      <li><strong>予約録画</strong> — 開始時刻と分数を決めると、その時刻に自動で始めて自動で止めます
+        (過ぎた時刻は翌日扱い)。</li>
+      <li><strong>追っかけ再生</strong> — 録画は 1 秒ごとに区切って持っているので、
+        録りながら<strong>先頭から現在までを連結した「途中までのファイル」</strong>を作って
+        スクラブ卓に渡せます (このため録画形式は WebM を優先します — mp4 は
+        <code>moov</code> が末尾に来るため録りかけを再生できません)。</li>
+      <li><strong>保存</strong> — 録画ライブラリから <code>TV_日時_番組名.webm</code> として書き出せます。</li>
+    </ul>
+    <p class="note" style="margin:6px 0 0">録画はご自身の端末内で完結します。
+      配信の利用規約や著作権の範囲内 (私的複製など) でお使いください。
+      DRM で保護された映像は取り込めず、黒画面になります (保護の回避は行いません)。</p>
+
+    <h3>4. 目的の場面を掘り当てる</h3>
+    「🎯 場面を探す」タブ。先読みで復号した全編のコマから、場面を自動で切り出します。
+    <ul>
+      <li><strong>コマの署名</strong> — 各コマを <strong>8×8 の輝度格子 + 16 ビンの輝度ヒストグラム</strong>
+        に落とします。格子は「どこが明るいか」という配置情報を、ヒストグラムは全体の調子を捕えます。</li>
+      <li><strong>カット検出</strong> — 連続する署名の距離が
+        <code>max(絶対値, 平均 + 2.2×標準偏差)</code> を越えたところを切れ目とみなします。
+        暗い番組でも明るい番組でも成立させるための適応しきい値で、
+        「最短の場面長」より短い刻みは抜きます (CM の連打やフラッシュで刻みすぎない)。</li>
+      <li><strong>場面ウォール</strong> — ゴーグルに場面が 4×3 で敷き詰められ、
+        <strong>手をかざすと指先のコマが押し退けられて選択が動き、握るとその場面へ飛びます</strong>。
+        左右に払えばページ送り。選んでいる間は時軸を止めておきます。</li>
+      <li><strong>類似場面検索</strong> — 「いまの場面に似た所」を押すと、いま映っているコマの署名との
+        距離順に場面を並べ替えます (同じセット、同じカメラ割りの所が上位に来ます)。
+        <strong>探している場面の画像をドロップ</strong>すれば、それを参照にして同じ順位付けを行います。</li>
+    </ul>
+
+    <h3>5. なめらかさの仕組み (映像パイプライン)</h3>
     <code>&lt;video&gt;</code> の <code>currentTime</code> を毎フレーム書き換える素朴なシーク駆動は、
     圧縮動画では直前のキーフレームからの復号が間に合わず、巻き戻し・高速送りで必ずカクつきます。本アプリは:
     <ul>
@@ -304,7 +474,7 @@
         <code>playbackRate</code> による通常再生に自動で切り替えます (このとき音声も再生)。</li>
     </ul>
 
-    <h3>4. ハンド認識パイプライン (すべて端末内)</h3>
+    <h3>6. ハンド認識パイプライン (すべて端末内)</h3>
     <ul>
       <li><strong>肌色抽出</strong> — RGB を YCbCr に変換し <code>77 ≤ Cb ≤ 133</code>、<code>133 ≤ Cr ≤ 177</code>、
         かつ彩度のある画素のみ採用 (無彩色の壁・紙を除外)。</li>
@@ -315,15 +485,17 @@
         静止時のふるえを消しつつ素早い払いには遅れない。</li>
     </ul>
 
-    <h3>5. キーボード操作</h3>
+    <h3>7. キーボード操作</h3>
     <code>Space</code> 再生/停止、<code>←→</code> コマ送り (Shift で 10 秒)、<code>J/K/L</code>、
-    <code>Home/End</code>、<code>M</code> 消音切替。ポインタモードでは Shift を押しながらのドラッグが「握り」です。
+    <code>Home/End</code>、<code>M</code> 消音切替、<code>W</code> 場面ウォールの開閉。
+    ウォールを開いている間は <code>←↑→↓</code> で選択、<code>Enter</code> で決定、<code>Esc</code> で閉じます。
+    ポインタモードでは Shift を押しながらのドラッグが「握り」です。
 
-    <h3>6. プライバシー</h3>
-    カメラ映像・動画ファイルはいずれも端末のメモリ内でのみ処理され、ネットワーク送信・保存は行いません。
+    <h3>8. プライバシー</h3>
+    カメラ映像・動画ファイル・録画した番組はいずれも端末のメモリ内でのみ処理され、ネットワーク送信は行いません。
     アプリは外部 CDN も参照しない単一 HTML です (完全オフライン動作)。
 
-    <h3>7. 権利表記</h3>
+    <h3>9. 権利表記</h3>
     本アプリは、ゴーグル型端末で映像を手で操作するという<strong>演出に着想を得た独自実装</strong>であり、
     特定のアニメ作品・登場人物・権利者とは一切関係がなく、作品の素材も一切含みません。
     再生される映像は利用者自身が選んだファイルです。
@@ -543,6 +715,7 @@ function shuttleRate(dx, cfg){
  * ========================================================================== */
 function detectSwipe(samples, cfg){
   cfg = cfg || {};
+  var key       = cfg.axis === "y" ? "y" : "x";   /* 左右 = x / 上下 = y */
   var winMs     = cfg.windowMs    == null ? 260 : cfg.windowMs;
   var minTravel = cfg.minTravel   == null ? 0.20 : cfg.minTravel;
   var minSpeed  = cfg.minSpeed    == null ? 1.6 : cfg.minSpeed;
@@ -555,14 +728,14 @@ function detectSwipe(samples, cfg){
     win.unshift(samples[i]);
   }
   if (win.length < 3) return null;
-  var travel = last.x - win[0].x;
+  var travel = (last[key] || 0) - (win[0][key] || 0);
   if (Math.abs(travel) < minTravel) return null;
   var dir = travel > 0 ? 1 : -1;
   var peak = 0, agree = 0, steps = 0;
   for (var k = 1; k < win.length; k++){
     var dt = (win[k].t - win[k - 1].t) / 1000;
     if (!(dt > 0)) continue;
-    var v = (win[k].x - win[k - 1].x) / dt;
+    var v = ((win[k][key] || 0) - (win[k - 1][key] || 0)) / dt;
     if (Math.abs(v) > Math.abs(peak)) peak = v;
     steps++;
     if (v * dir > 0) agree++;
@@ -570,7 +743,7 @@ function detectSwipe(samples, cfg){
   if (!steps) return null;
   if (agree / steps < minRatio) return null;
   if (Math.abs(peak) < minSpeed) return null;
-  return { dir: dir, travel: travel, speed: Math.abs(peak), samples: win.length };
+  return { axis: key, dir: dir, travel: travel, speed: Math.abs(peak), samples: win.length };
 }
 
 /* フリックの跳躍量 (秒)。ピーク速度のべき乗を上下限で締める。 */
@@ -598,27 +771,53 @@ function advanceTime(t, rate, dt, duration, loop){
 /* 状態 st = {time, rate, hold} と入力 input = {present, x, y, pose, swipe} から
    次のトランスポート状態を決める。副作用なし = テスト可能な操作仕様そのもの。 */
 function nextTransport(st, input, dt, cfg){
-  st = st || { time: 0, rate: 0, hold: false };
+  st = st || { time: 0, rate: 0, hold: false, axis: "none" };
   cfg = cfg || {};
-  var anchor = cfg.anchor == null ? 0.5 : cfg.anchor;
-  var out = { time: st.time || 0, rate: 0, hold: false, jump: 0, event: "idle" };
+  var anchor  = cfg.anchor  == null ? 0.5 : cfg.anchor;
+  var anchorY = cfg.anchorY == null ? 0.5 : cfg.anchorY;
+  var dz      = cfg.deadzone == null ? 0.07 : cfg.deadzone;
+  var two     = cfg.twoAxis !== false;            /* 既定で前後左右の 2 軸 */
+  var out = { time: st.time || 0, rate: 0, hold: false, jump: 0, event: "idle",
+              axis: "none", coarse: false };
 
   if (!input || !input.present){
     out.event = "lost";                       // 手を見失ったら安全側で停止
   } else if (input.pose === "grab"){
     out.hold = true; out.event = "hold";       // 握り = ホールド
   } else {
+    var dx = (input.x == null ? anchor : input.x) - anchor;
+    var dy = (input.y == null ? anchorY : input.y) - anchorY;   /* 画面座標: 下が + */
+    /* 左右 / 上下 どちらの軸で操作中か (2 軸モードのときだけ上下を使う) */
+    var axis = two ? axisDominance(dx, dy, cfg, st.axis) : (Math.abs(dx) > dz ? "x" : "none");
+    out.axis = axis;
+
+    /* フリック (払い) は検出された軸の向きへ跳ぶ。上払い = 先へ。 */
     if (input.swipe){
-      out.jump = input.swipe.dir * flickJumpSeconds(input.swipe.speed, cfg);
+      if (two && input.swipe.axis === "y"){
+        out.jump = -input.swipe.dir * coarseJumpSeconds(input.swipe.speed, cfg);
+        out.coarse = true;
+      } else {
+        out.jump = input.swipe.dir * flickJumpSeconds(input.swipe.speed, cfg);
+      }
       out.event = "flick";
     }
-    var scale = cfg.useVertical === false ? 1 : precisionScale(input.y, cfg.precision);
-    var sub = {
-      deadzone: cfg.deadzone, gamma: cfg.gamma, span: cfg.span, detent: cfg.detent,
-      maxRate: (cfg.maxRate == null ? 16 : cfg.maxRate) * scale
-    };
-    out.rate = shuttleRate(input.x - anchor, sub);
-    if (out.event !== "flick") out.event = out.rate === 0 ? "neutral" : "shuttle";
+
+    if (axis === "y"){
+      /* 上下 = 粗送り (分単位)。上げる (dy<0) と先へ、下げると前へ。 */
+      out.rate = coarseRate(-dy, {
+        deadzone: cfg.deadzone, deadzoneY: cfg.deadzoneY, gamma: cfg.gamma,
+        spanY: cfg.spanY, detent: cfg.detent, coarseMax: cfg.coarseMax
+      });
+      if (out.rate) out.coarse = true;
+    } else {
+      /* 左右 = 精密シャトル。1 軸モードでは手の高さが精度スケールになる。 */
+      var scale = (!two && cfg.useVertical !== false) ? precisionScale(input.y, cfg.precision) : 1;
+      out.rate = shuttleRate(dx, {
+        deadzone: cfg.deadzone, gamma: cfg.gamma, span: cfg.span, detent: cfg.detent,
+        maxRate: (cfg.maxRate == null ? 16 : cfg.maxRate) * scale
+      });
+    }
+    if (out.event !== "flick") out.event = out.rate === 0 ? "neutral" : (out.coarse ? "coarse" : "shuttle");
   }
   out.time = advanceTime((st.time || 0) + out.jump, out.rate, dt, cfg.duration, !!cfg.loop);
   return out;
@@ -646,9 +845,13 @@ function formatTimecode(sec, fps){
   return (neg ? "-" : "") + pad2(Math.floor(total / 3600)) + ":" +
          pad2(Math.floor(total / 60) % 60) + ":" + pad2(total % 60) + ":" + pad2(fr);
 }
-function rateLabel(rate, hold){
+function rateLabel(rate, hold, coarse){
   if (hold) return "⏸ HOLD";
   if (!rate) return "⏸ STOP";
+  if (coarse){
+    return (rate < 0 ? "⏪⏪ −" : "⏩⏩ +") +
+           (Math.abs(rate) / 60).toFixed(Math.abs(rate) < 60 ? 2 : 1) + " 分/秒";
+  }
   var x = Math.abs(rate) >= 1 ? Math.abs(rate).toFixed(1) : Math.abs(rate).toFixed(2);
   return (rate < 0 ? "⏪ ×" : "⏩ ×") + x;
 }
@@ -709,6 +912,315 @@ function demoSceneState(t, duration){
   };
 }
 
+
+/* ==========================================================================
+ *  6.5 前後左右 (2 軸) トランスポート — 上下の手さばきで粗送り
+ *
+ *  左右 = コマ単位の精密シャトル (巻き戻し / 早送り)
+ *  上下 = 分単位の粗送り (上げれば先へ、下げれば前へ)。上下フリックは章飛ばし。
+ *  手は斜めにも動くので、どちらの軸で操作しているかはヒステリシス付きの
+ *  ラッチで決め、わずかな揺れで軸が入れ替わらないようにする。
+ * ========================================================================== */
+
+/* 粗送りのデテント (秒/秒)。60 = 1 分/秒。 */
+function coarseDetents(){ return [0, 2, 5, 15, 30, 60, 120, 300]; }
+
+function snapCoarse(r, max){
+  var d = coarseDetents(), best = 0, bestErr = Infinity;
+  for (var i = 0; i < d.length; i++){
+    if (max != null && d[i] > max) continue;
+    var e = Math.abs(d[i] - r);
+    if (e < bestErr){ bestErr = e; best = d[i]; }
+  }
+  return best;
+}
+
+/* 縦変位 du (上向きを + とした -1..1) を粗送り速度 (秒/秒) へ。
+   左右のシャトル則と同じべき乗カーブを、分単位のレンジで使う。 */
+function coarseRate(du, cfg){
+  cfg = cfg || {};
+  var dz    = cfg.deadzoneY == null ? (cfg.deadzone == null ? 0.07 : cfg.deadzone) : cfg.deadzoneY;
+  var max   = cfg.coarseMax == null ? 300 : cfg.coarseMax;
+  var gamma = cfg.gamma     == null ? 2.2 : cfg.gamma;
+  var span  = cfg.spanY     == null ? 0.34 : cfg.spanY;
+  var a = Math.abs(du);
+  if (!(a > dz)) return 0;
+  var u = clamp((a - dz) / Math.max(1e-6, span - dz), 0, 1);
+  var r = max * Math.pow(u, gamma);
+  if (cfg.detent !== false) r = snapCoarse(r, max);
+  return du < 0 ? -r : r;
+}
+
+/* どちらの軸で操作中か。cur は前フレームの軸 (ラッチ)。 */
+function axisDominance(dx, dy, cfg, cur){
+  cfg = cfg || {};
+  var dz  = cfg.deadzone  == null ? 0.07 : cfg.deadzone;
+  var dzy = cfg.deadzoneY == null ? dz : cfg.deadzoneY;
+  var h   = cfg.axisHyst  == null ? 1.4 : cfg.axisHyst;
+  var ax = Math.abs(dx || 0), ay = Math.abs(dy || 0);
+  var okX = ax > dz, okY = ay > dzy;
+  if (!okX && !okY) return "none";
+  if (okX && !okY) return "x";
+  if (okY && !okX) return "y";
+  if (cur === "x") return ay > ax * h ? "y" : "x";
+  if (cur === "y") return ax > ay * h ? "x" : "y";
+  return ay > ax ? "y" : "x";
+}
+
+/* 上下フリックの跳躍量 (秒) — 章飛ばし相当の大きな跳躍。 */
+function coarseJumpSeconds(speed, cfg){
+  cfg = cfg || {};
+  var k  = cfg.coarseGain == null ? 90 : cfg.coarseGain;
+  var lo = cfg.coarseJumpMin == null ? 30 : cfg.coarseJumpMin;
+  var hi = cfg.coarseJumpMax == null ? 900 : cfg.coarseJumpMax;
+  return clamp(k * Math.pow(Math.max(0, speed || 0), 1.3), lo, hi);
+}
+
+/* HUD 用の方位名 (前後左右)。 */
+function axisLabel(axis, dx, dy){
+  if (axis === "y") return (dy || 0) < 0 ? "SKIP \u25b2" : "BACK \u25bc";
+  if (axis === "x") return (dx || 0) < 0 ? "\u25c0 REW" : "FF \u25b6";
+  return "NEUTRAL";
+}
+
+/* ==========================================================================
+ *  6.6 番組録画 (インターネットテレビのタイムシフト) — 純ロジック
+ *
+ *  画面 / ウィンドウ (getDisplayMedia・Electron の desktopCapturer) か、
+ *  ストリーム URL を内部の <video> に流して captureStream() したものを
+ *  MediaRecorder で録る。録り終えた (あるいは録りかけの) blob は
+ *  そのままスクラブ卓に流し込み、手で巻き戻し・早送りできる。
+ * ========================================================================== */
+
+/* MediaRecorder に投げる候補。追っかけ再生のため WebM を優先する
+   (WebM は先頭から連結すれば録りかけでも再生できるが、mp4 は moov が
+   末尾に来るため完結するまで再生できない)。 */
+function recorderMimeCandidates(){
+  return ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus",
+          "video/webm;codecs=h264,opus", "video/webm",
+          "video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4"];
+}
+function pickRecorderMime(supported, list){
+  list = list || recorderMimeCandidates();
+  if (typeof supported !== "function") return "";
+  for (var i = 0; i < list.length; i++){
+    try { if (supported(list[i])) return list[i]; } catch (e) {}
+  }
+  return "";
+}
+function mimeExt(mime){
+  mime = String(mime || "");
+  if (mime.indexOf("mp4") >= 0) return "mp4";
+  if (mime.indexOf("matroska") >= 0) return "mkv";
+  return "webm";
+}
+/* 録画ファイル名 TV_20261218-2130_<番組名>.webm */
+function recordingName(d, label, mime){
+  d = d || new Date();
+  var stamp = d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) +
+              "-" + pad2(d.getHours()) + pad2(d.getMinutes());
+  var base = String(label == null ? "" : label).replace(/[\\\/:*?"<>|\s]+/g, "_")
+                                               .replace(/^_+|_+$/g, "").slice(0, 40);
+  return "TV_" + stamp + (base ? "_" + base : "") + "." + mimeExt(mime);
+}
+/* "21:05" → {h:21, m:5}。不正なら null。 */
+function parseClock(s){
+  var m = /^(\d{1,2}):(\d{2})$/.exec(String(s == null ? "" : s).trim());
+  if (!m) return null;
+  var h = +m[1], mi = +m[2];
+  if (h > 23 || mi > 59) return null;
+  return { h: h, m: mi };
+}
+/* 次に その時刻 が来る瞬間 (今日の分が過ぎていれば翌日)。 */
+function nextOccurrence(now, h, m){
+  var base = (now instanceof Date) ? now.getTime() : (now || 0);
+  var d = new Date(base);
+  d.setHours(h, m, 0, 0);
+  var t = d.getTime();
+  if (t <= base) t += 86400000;
+  return t;
+}
+/* 予約録画のいま。idle / waiting / recording / done。 */
+function recorderPhase(now, startAt, endAt){
+  if (!startAt) return "idle";
+  if (now < startAt) return "waiting";
+  if (endAt && now >= endAt) return "done";
+  return "recording";
+}
+function formatBytes(n){
+  n = Math.max(0, n || 0);
+  if (n < 1024) return Math.round(n) + " B";
+  var u = ["KB", "MB", "GB", "TB"], i = -1;
+  do { n /= 1024; i++; } while (n >= 1024 && i < u.length - 1);
+  return n.toFixed(n < 10 ? 1 : 0) + " " + u[i];
+}
+function formatSpan(sec){
+  sec = Math.max(0, Math.floor(sec || 0));
+  return pad2(Math.floor(sec / 3600)) + ":" + pad2(Math.floor(sec / 60) % 60) + ":" + pad2(sec % 60);
+}
+function canCaptureScreen(nav){
+  return !!(nav && nav.mediaDevices && typeof nav.mediaDevices.getDisplayMedia === "function");
+}
+/* Electron (desktopCapturer) 用の getUserMedia 制約。 */
+function desktopCaptureConstraints(id, cfg){
+  cfg = cfg || {};
+  var v = { mandatory: { chromeMediaSource: "desktop", chromeMediaSourceId: id,
+                         maxWidth: cfg.maxWidth || 1920, maxHeight: cfg.maxHeight || 1080,
+                         maxFrameRate: cfg.fps || 30 } };
+  return { audio: cfg.audio === false ? false : { mandatory: { chromeMediaSource: "desktop" } },
+           video: v };
+}
+/* 追っかけ再生用: 先頭から現在までのチャンクを連結して “途中までのファイル” にする。 */
+function chaseBlobParts(chunks, mime){
+  if (!chunks || !chunks.length) return null;
+  if (String(mime || "").indexOf("mp4") >= 0) return null;
+  return chunks.slice(0);
+}
+/* 録画ビットレート (映像) の目安。 */
+function recorderBitrate(quality){
+  var t = { low: 1200000, mid: 3500000, high: 8000000 };
+  return t[quality] == null ? t.mid : t[quality];
+}
+
+/* ==========================================================================
+ *  6.7 目的の場面を割り出す — カット検出と類似場面検索
+ *
+ *  ラダー (全編を 0.5 秒間隔で復号した粗キャッシュ) の各コマから
+ *  8×8 の輝度格子 + 16 ビンの輝度ヒストグラムを取り (= 署名)、
+ *  連続する署名の距離が跨んだところを場面の切れ目とみなす。
+ *  同じ署名を使えば「いまの場面に似たところ」も順位付けできる —
+ *  これがゴーグルの「場面ウォール」を手でかき分けて目的のコマを
+ *  掘り当てる仕組み。
+ * ========================================================================== */
+
+/* 1 コマの署名。px = RGBA (ImageData.data)。 */
+function frameSignature(px, w, h, cells){
+  cells = cells || 8;
+  var n = cells * cells, i;
+  var g = new Array(n), cnt = new Array(n), hist = new Array(16);
+  for (i = 0; i < n; i++){ g[i] = 0; cnt[i] = 0; }
+  for (i = 0; i < 16; i++) hist[i] = 0;
+  if (!px || !(w > 0) || !(h > 0)) return { g: g, hist: hist, n: 0 };
+  var total = 0;
+  for (var y = 0; y < h; y++){
+    var cy = Math.min(cells - 1, Math.floor(y * cells / h)) * cells;
+    for (var x = 0; x < w; x++){
+      var o = (y * w + x) * 4;
+      var lum = px[o] * 0.299 + px[o + 1] * 0.587 + px[o + 2] * 0.114;
+      var ci = cy + Math.min(cells - 1, Math.floor(x * cells / w));
+      g[ci] += lum; cnt[ci]++;
+      hist[Math.min(15, Math.floor(lum / 16))]++;
+      total++;
+    }
+  }
+  for (i = 0; i < n; i++) g[i] = cnt[i] ? g[i] / cnt[i] : 0;
+  if (total) for (i = 0; i < 16; i++) hist[i] /= total;
+  return { g: g, hist: hist, n: total };
+}
+
+/* 署名間の距離 (0 = 同じ、1 = 全く別)。格子差 + ヒストグラム差の加重和。 */
+function sigDistance(a, b){
+  if (!a || !b || !a.g || !b.g || a.g.length !== b.g.length) return 1;
+  var i, s = 0;
+  for (i = 0; i < a.g.length; i++) s += Math.abs(a.g[i] - b.g[i]);
+  var dg = s / (a.g.length * 255);
+  var hs = 0, hn = Math.min(a.hist.length, b.hist.length);
+  for (i = 0; i < hn; i++) hs += Math.abs(a.hist[i] - b.hist[i]);
+  var dh = hn ? hs / 2 : 1;
+  return clamp(dg * 0.6 + dh * 0.4, 0, 1);
+}
+
+/* 連続する署名間の距離列 (先頭は 0)。 */
+function cutScores(sigs){
+  var out = [];
+  if (!sigs || !sigs.length) return out;
+  out.push(0);
+  for (var i = 1; i < sigs.length; i++) out.push(sigDistance(sigs[i - 1], sigs[i]));
+  return out;
+}
+
+/* 距離列から場面を切り出す。しきい値は
+   max(絶対値, 平均 + k×標準偏差) — 暗い番組でも明るい番組でも成立させる。
+   minSceneSec より短い切れ目は無視 (CM の連打やフラッシュで刻みすぎないため)。 */
+function detectScenes(scores, times, cfg){
+  cfg = cfg || {};
+  var abs    = cfg.absThreshold == null ? 0.18 : cfg.absThreshold;
+  var k      = cfg.k            == null ? 2.2  : cfg.k;
+  var minSec = cfg.minSceneSec  == null ? 2.5  : cfg.minSceneSec;
+  var n = scores ? scores.length : 0;
+  if (!n || !times || times.length < n) return [];
+  var i, sum = 0;
+  for (i = 1; i < n; i++) sum += scores[i];
+  var mean = n > 1 ? sum / (n - 1) : 0, va = 0;
+  for (i = 1; i < n; i++) va += (scores[i] - mean) * (scores[i] - mean);
+  var sd = n > 2 ? Math.sqrt(va / (n - 1)) : 0;
+  var thr = Math.max(abs, mean + k * sd);
+  var cuts = [0];
+  for (i = 1; i < n; i++){
+    if (scores[i] >= thr && (times[i] - times[cuts[cuts.length - 1]]) >= minSec) cuts.push(i);
+  }
+  var span = (times.length > 1 ? (times[1] - times[0]) : 0.5) || 0.5;
+  var end = cfg.duration > 0 ? cfg.duration : (times[n - 1] + span);
+  var out = [];
+  for (var j = 0; j < cuts.length; j++){
+    var a = cuts[j], b = (j + 1 < cuts.length) ? cuts[j + 1] : -1;
+    out.push({ i: j, frame: a, from: times[a], to: b >= 0 ? times[b] : end,
+               score: scores[a] || 0, dist: null });
+  }
+  return out;
+}
+
+/* 時刻 t を含む場面の番号 (無ければ -1)。 */
+function sceneIndexAt(scenes, t){
+  if (!scenes || !scenes.length) return -1;
+  for (var i = scenes.length - 1; i >= 0; i--) if (t >= scenes[i].from) return i;
+  return 0;
+}
+
+/* 参照署名 q に似ている順に並べ替える (元配列は壊さない)。 */
+function rankScenes(scenes, q, limit){
+  if (!scenes || !scenes.length || !q) return [];
+  var out = scenes.map(function(sc){
+    var c = {}; for (var kk in sc) if (sc.hasOwnProperty(kk)) c[kk] = sc[kk];
+    c.dist = sigDistance(sc.sig, q);
+    return c;
+  });
+  out.sort(function(a, b){ return a.dist - b.dist; });
+  return (limit > 0) ? out.slice(0, limit) : out;
+}
+
+/* 場面数に合わせたウォールの格子。少なければ大きく敷く (指しやすさ優先)。 */
+function wallGrid(n){
+  if (!(n > 1)) return { cols: 1, rows: 1 };
+  if (n <= 2) return { cols: 2, rows: 1 };
+  if (n <= 4) return { cols: 2, rows: 2 };
+  if (n <= 6) return { cols: 3, rows: 2 };
+  if (n <= 9) return { cols: 3, rows: 3 };
+  return { cols: 4, rows: 3 };
+}
+
+/* 場面ウォール: 手の位置 (0..1) がどのセルを指しているか。 */
+function wallPick(x, y, cols, rows, count){
+  cols = cols || 1; rows = rows || 1;
+  if (!(count > 0)) return -1;
+  var cx = Math.floor(clamp(x, 0, 0.9999) * cols);
+  var cy = Math.floor(clamp(y, 0, 0.9999) * rows);
+  var idx = cy * cols + cx;
+  return idx < count ? idx : -1;
+}
+/* ページ page に載る範囲。 */
+function pageRange(page, perPage, n){
+  perPage = Math.max(1, perPage || 1);
+  var pages = Math.max(1, Math.ceil((n || 0) / perPage));
+  var pg = clamp(page || 0, 0, pages - 1);
+  var from = pg * perPage;
+  return { page: pg, pages: pages, from: from, to: Math.min(n || 0, from + perPage) };
+}
+/* 画像ファイル (参照コマのドロップ) の判定。 */
+function isImageFile(name, type){
+  if (type && /^image\//i.test(type)) return true;
+  return /\.(png|jpe?g|webp|gif|bmp)$/i.test(name || "");
+}
 
 /* ==========================================================================
  *  7. なめらか再生エンジン (v2) — フレームキャッシュ駆動の映像パイプライン
@@ -936,7 +1448,11 @@ var ST = {
   samples: [], trail: [], tele: [], lastMask: null, maskDims: [0, 0],
   motion: 0, procFps: 0, lastEvent: "idle", tier: "", scanTier: "",
   hits: 0, misses: 0, seeks: 0,
+  axis: "none", coarse: false, durationHint: 0,
   cfg: { deadzone: 0.07, maxRate: 16, gamma: 2.2, span: 0.45, flickGain: 6,
+         twoAxis: true, coarseMax: 300, spanY: 0.34, axisHyst: 1.4, coarseGain: 90,
+         cutThreshold: 0.18, minSceneSec: 2.5,
+         coarseAccel: 420,
          beta: 0.35, motionThreshold: 14, detent: false, mirror: true,
          accel: 22, cacheFps: 15, cacheRadiusSec: 20, cacheWidth: 320,
          blend: true, blur: true, prefetchSec: 6, scanRate: 3, scanRateLadder: 8,
@@ -952,6 +1468,19 @@ var EL = {}, camVideo = null, camStream = null, work = null, workCtx = null,
     scanCheckAt = 0, scanCheckTime = 0, lastMaintainAt = 0, seekStartedAt = 0;
 var STRIP_CELLS = 26;
 
+/* 場面データ (ラダーのコマごとの署名 → カット検出 → 場面リスト / ウォール) */
+var SCN = { sigs: {}, list: [], view: [], built: false, dirty: false, order: "time",
+            query: null, queryName: "", open: false, armed: false, page: 0,
+            sel: -1, cols: 4, rows: 3, lastBuildAt: 0 };
+
+function sceneView(){ return SCN.order === "similar" && SCN.view.length ? SCN.view : SCN.list; }
+function scenePerPage(){ return SCN.cols * SCN.rows; }
+/* 場面数に応じてウォールの格子を合わせる (選択と描画で必ず同じ値を使う)。 */
+function syncWallGrid(){
+  var g = wallGrid(Math.min(sceneView().length, 12));
+  SCN.cols = g.cols; SCN.rows = g.rows;
+}
+
 function $(id){ return document.getElementById(id); }
 
 function init(){
@@ -962,7 +1491,12 @@ function init(){
    "t-peak", "t-travel", "t-flicks", "t-lost", "t-hit", "t-seeks", "seg-input",
    "p-dz", "p-max", "p-gamma", "p-flick", "p-beta", "p-motion",
    "p-detent", "p-mirror", "p-reset",
-   "p-accel", "p-cfps", "p-crad", "p-cw", "p-blend", "p-blur"].forEach(function(id){ EL[id] = $(id); });
+   "p-accel", "p-cfps", "p-crad", "p-cw", "p-blend", "p-blur",
+   "p-two", "p-cmax", "ro-rec", "p-cut", "p-minsc",
+   "scenes", "s-msg", "qimg", "btn-scenes", "btn-wall", "btn-similar", "btn-sorder",
+   "seg-rsrc", "rq", "rurl", "rname", "rsched", "rlen", "picker", "lib", "r-msg",
+   "btn-rec", "btn-rstop", "btn-chase", "btn-rauto", "btn-sched", "btn-unsched",
+   "r-state", "r-elapsed", "r-size", "r-sched"].forEach(function(id){ EL[id] = $(id); });
 
   frames = new Map(); ladder = new Map();
   filtX = oneEuroFilter({ minCutoff: 1.0, beta: ST.cfg.beta });
@@ -972,6 +1506,7 @@ function init(){
   stageCtx = EL.stage.getContext("2d");
 
   bindTabs(); bindControls(); bindDrop(); bindPointer(); bindKeys(); bindSliders(); bindVideo();
+  bindRecorder(); bindScenes();
   resizeCanvases();
   window.addEventListener("resize", resizeCanvases);
   requestAnimationFrame(tick);
@@ -1070,7 +1605,13 @@ function bindDrop(){
     if (dt.files && dt.files.length){
       var f = dt.files[0];
       if (isVideoFile(f.name, f.type)) loadVideoFile(f);
-      else setMsg("「" + f.name + "」は動画として認識できませんでした。mp4 / webm / mov などを入れてください。", true);
+      else if (isImageFile(f.name, f.type)){
+        /* 参照コマを投げ込まれた = 「この場面を探せ」 */
+        loadQueryImage(f);
+        gotoPane("scene");
+        setMsg("🖼 参照画像「" + escapeHTML(f.name) + "」に似た場面を探しています …", false);
+      }
+      else setMsg("「" + escapeHTML(f.name) + "」は動画として認識できませんでした。mp4 / webm / mov などを入れてください。", true);
       return;
     }
     var u = dt.getData && dt.getData("text/uri-list") || (dt.getData && dt.getData("text"));
@@ -1096,11 +1637,16 @@ function loadVideoURL(u){
   attachSource(u, u.replace(/^.*\//, "") || u);
 }
 
-function attachSource(url, label){
+function attachSource(url, label, hint){
   stopScan("switch");
   clearCache();
   thumbs = [];
   ST.source = "file"; ST.time = 0; ST.rate = 0; ST.rateTarget = 0;
+  ST.durationHint = hint > 0 ? hint : 0;
+  SCN.sigs = {}; SCN.list = []; SCN.view = []; SCN.built = false; SCN.dirty = false;
+  SCN.query = null; SCN.order = "time"; SCN.page = 0; SCN.sel = -1;
+  closeWall(); syncOrderBtn(); renderScenes();
+  sceneMsg("読み込み中 — 先読みが全編を走査したところで、場面を自動で割り出します。");
   ST.duration = 0; ST.scanning = false; ST.tainted = false; ST.hits = 0; ST.misses = 0; ST.seeks = 0;
   EL["btn-scan"].classList.remove("on");
   var v = EL.src;
@@ -1114,7 +1660,9 @@ function attachSource(url, label){
 function bindVideo(){
   var v = EL.src;
   v.addEventListener("loadedmetadata", function(){
-    ST.duration = v.duration && isFinite(v.duration) ? v.duration : 0;
+    /* 録りかけの WebM は duration を持たない (Infinity) ため、録画経過時間で補う */
+    ST.duration = (v.duration && isFinite(v.duration) && v.duration > 0)
+                ? v.duration : (ST.durationHint > 0 ? ST.durationHint : 0);
     ST.time = 0;
     try { v.currentTime = 0; } catch (e) {}
     setMsg("読み込み完了 (" + formatTimecode(ST.duration, ST.fps) +
@@ -1164,8 +1712,14 @@ function captureLadder(t){
   try {
     var cv = document.createElement("canvas");
     cv.width = w; cv.height = h;
-    cv.getContext("2d").drawImage(v, 0, 0, w, h);
+    var cc = cv.getContext("2d", { willReadFrequently: true });
+    cc.drawImage(v, 0, 0, w, h);
     ladder.set(k, { bmp: cv, w: w, h: h });
+    /* 場面割り出し用の署名 (8×8 輝度格子 + ヒストグラム) をここで採る */
+    if (!SCN.sigs[k]){
+      SCN.sigs[k] = frameSignature(cc.getImageData(0, 0, w, h).data, w, h, 8);
+      SCN.dirty = true;
+    }
   } catch (e) { noteTaint(e); }
 }
 
@@ -1281,6 +1835,13 @@ function serviceSeeks(t, rate){
    見えないので、スキャン中もユーザーには再生ヘッドのコマが静止して見える。 */
 function scanWindow(){
   return windowKeysFor(ST.time, ST.cfg.cacheRadiusSec, ST.cfg.cacheFps, ST.duration);
+}
+/* ラダー (全編を粗く走査) だけの被覆率。場面の割り出しはこれが揃えば始められる
+   (細キャッシュの満たんるを待つ必要は無い)。 */
+function ladderProgress(){
+  if (!(ST.duration > 0)) return 0;
+  var lfps = ladderFps();
+  return windowCoverage(0, frameKey(ST.duration, lfps), ladderHas);
 }
 function scanProgress(){
   var w = scanWindow();
@@ -1456,6 +2017,15 @@ function bindPointer(){
     return { x: clamp((e.clientX - r.left) / r.width, 0, 1), y: clamp((e.clientY - r.top) / r.height, 0, 1) };
   }
   pad.addEventListener("pointerdown", function(e){
+    var q = pos(e);
+    if (SCN.open){                       /* ウォールを開いている間はクリックで決定 */
+      var wl = sceneView(), wp = pageRange(SCN.page, scenePerPage(), wl.length);
+      syncWallGrid();
+      var pk = wallPick(q.x, q.y, SCN.cols, SCN.rows, wp.to - wp.from);
+      if (pk >= 0){ SCN.sel = wp.from + pk; wallCommit(); }
+      e.preventDefault();
+      return;
+    }
     pad.setPointerCapture(e.pointerId);
     var p = pos(e);
     ST.pointer.active = true; ST.pointer.x = p.x; ST.pointer.y = p.y;
@@ -1488,6 +2058,19 @@ function bindKeys(){
   document.addEventListener("keydown", function(e){
     if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
     var d = ST.duration || 0;
+    if (e.key === "w" || e.key === "W"){ toggleWall(); e.preventDefault(); return; }
+    if (SCN.open){
+      var wl = sceneView(), wp = pageRange(SCN.page, scenePerPage(), wl.length);
+      if (e.key === "Escape"){ closeWall(); return; }
+      if (e.key === "Enter"){ wallCommit(); return; }
+      if (e.key.indexOf("Arrow") === 0){
+        var step = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1
+                 : e.key === "ArrowUp" ? -SCN.cols : SCN.cols;
+        SCN.sel = clamp((SCN.sel < 0 ? wp.from : SCN.sel) + step, 0, Math.max(0, wl.length - 1));
+        SCN.page = Math.floor(SCN.sel / scenePerPage());
+        e.preventDefault(); return;
+      }
+    }
     if (e.key === " "){ ST.playing = !ST.playing; EL["btn-play"].classList.toggle("on", ST.playing); e.preventDefault(); }
     else if (e.key === "ArrowLeft")  seekTo(currentTime() - (e.shiftKey ? 10 : 1 / ST.fps));
     else if (e.key === "ArrowRight") seekTo(currentTime() + (e.shiftKey ? 10 : 1 / ST.fps));
@@ -1516,11 +2099,21 @@ function bindSliders(){
   wire("p-beta", "v-beta", "beta", function(v){ return v.toFixed(2); },
        function(v){ filtX.setBeta(v); filtY.setBeta(v); });
   wire("p-motion", "v-motion", "motionThreshold", function(v){ return String(v); });
+  wire("p-cmax", "v-cmax", "coarseMax", function(v){ return String(v); });
   wire("p-accel", "v-accel", "accel", function(v){ return String(v); });
   wire("p-cfps", "v-cfps", "cacheFps", function(v){ return String(v); }, function(){ clearCache(); });
   wire("p-crad", "v-crad", "cacheRadiusSec", function(v){ return String(v); });
   wire("p-cw", "v-cw", "cacheWidth", function(v){ return String(v); }, function(){ clearCache(); });
 
+  EL["p-two"].addEventListener("click", function(){
+    ST.cfg.twoAxis = !ST.cfg.twoAxis;
+    EL["p-two"].textContent = "前後左右 2 軸: " + (ST.cfg.twoAxis ? "ON" : "OFF");
+    EL["p-two"].classList.toggle("on", ST.cfg.twoAxis);
+    ST.axis = "none";
+    setMsg(ST.cfg.twoAxis
+      ? "2 軸モード: 左右で巻き戻し・早送り、<strong>上下で分単位の粗送り</strong>。"
+      : "1 軸モード: 左右だけで操作し、手の高さは<strong>速度の精度</strong>になります。", false);
+  });
   EL["p-detent"].addEventListener("click", function(){
     ST.cfg.detent = !ST.cfg.detent;
     EL["p-detent"].textContent = "デテント: " + (ST.cfg.detent ? "ON" : "OFF");
@@ -1603,6 +2196,674 @@ function readHandFromCamera(dt){
   return hand;
 }
 
+/* ==========================================================================
+ *  番組録画 (アプリ層) — 画面 / ウィンドウ または ストリーム URL を
+ *  MediaRecorder で録り、そのままスクラブ卓へ渡す。
+ * ========================================================================== */
+var REC = {
+  src: "screen", state: "idle", mime: "", rec: null, stream: null, vid: null,
+  chunks: [], bytes: 0, startedAt: 0, label: "", autoload: true, lib: [],
+  schedStart: 0, schedEnd: 0, timer: 0, srcId: null, srcName: "", chaseURL: null
+};
+
+function escapeHTML(t){
+  return String(t == null ? "" : t).replace(/[&<>"']/g, function(c){
+    return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+  });
+}
+function gotoPane(name){
+  var b = document.querySelector('#tabs button[data-pane="' + name + '"]');
+  if (b) b.click();
+}
+function recMsg(html, warn){
+  if (!EL["r-msg"]) return;
+  EL["r-msg"].innerHTML = html;
+  EL["r-msg"].classList.toggle("warn", !!warn);
+}
+function recDesktopAPI(){
+  var A = window.airshuttle;
+  return (A && typeof A.sources === "function") ? A : null;
+}
+
+function bindRecorder(){
+  var segs = EL["seg-rsrc"].querySelectorAll("button");
+  for (var i = 0; i < segs.length; i++){
+    (function(b){
+      b.addEventListener("click", function(){
+        for (var j = 0; j < segs.length; j++) segs[j].classList.remove("on");
+        b.classList.add("on");
+        REC.src = b.getAttribute("data-rsrc");
+        REC.srcId = null; EL.picker.innerHTML = "";
+      });
+    })(segs[i]);
+  }
+  EL["btn-rec"].addEventListener("click", recStart);
+  EL["btn-rstop"].addEventListener("click", function(){ recStop("user"); });
+  EL["btn-chase"].addEventListener("click", recChase);
+  EL["btn-rauto"].addEventListener("click", function(){
+    REC.autoload = !REC.autoload;
+    EL["btn-rauto"].textContent = "録画後に開く: " + (REC.autoload ? "ON" : "OFF");
+    EL["btn-rauto"].classList.toggle("on", REC.autoload);
+  });
+  EL["btn-sched"].addEventListener("click", recSchedule);
+  EL["btn-unsched"].addEventListener("click", function(){ recUnschedule(true); });
+
+  EL.lib.addEventListener("click", function(e){
+    var b = e.target;
+    while (b && b !== EL.lib && !(b.getAttribute && b.getAttribute("data-act"))) b = b.parentNode;
+    if (!b || b === EL.lib) return;
+    var i = parseInt(b.getAttribute("data-i"), 10);
+    var act = b.getAttribute("data-act");
+    if (act === "load") recLoad(i);
+    else if (act === "save") recSave(i);
+    else if (act === "del") recDelete(i);
+  });
+
+  if (!window.MediaRecorder){
+    recMsg("この環境は MediaRecorder に対応していないため録画できません。", true);
+    EL["btn-rec"].disabled = true;
+  } else if (!recDesktopAPI() && !canCaptureScreen(navigator)){
+    REC.src = "url";
+    var sg = EL["seg-rsrc"].querySelectorAll("button");
+    for (var k = 0; k < sg.length; k++) sg[k].classList.toggle("on", sg[k].getAttribute("data-rsrc") === "url");
+    recMsg("この端末では<strong>画面の取り込み</strong>を使えません (Android など)。" +
+           "番組の<strong>ストリーム URL</strong> を入れて録画してください。", true);
+  }
+  REC.timer = setInterval(recSchedTick, 1000);
+  recUpdate();
+}
+
+/* ---------- 取り込み元 ---------- */
+
+/* Electron: desktopCapturer の一覧から選ばせる (テレビを映しているウィンドウ) */
+function recShowPicker(){
+  var A = recDesktopAPI();
+  return A.sources().then(function(list){
+    return new Promise(function(resolve, reject){
+      var box = EL.picker;
+      box.innerHTML = "";
+      if (!list || !list.length){ reject(new Error("取り込める画面が見つかりません")); return; }
+      recMsg("取り込む<strong>画面 / ウィンドウ</strong>を選んでください (番組を映しているもの)。");
+      list.forEach(function(sc){
+        var b = document.createElement("button");
+        b.className = "src";
+        if (sc.thumb){ var im = document.createElement("img"); im.src = sc.thumb; b.appendChild(im); }
+        var sp = document.createElement("span");
+        sp.textContent = sc.name || "(無題)";          /* ウィンドウ名はそのまま文字列として扱う */
+        b.appendChild(sp);
+        b.addEventListener("click", function(){
+          REC.srcId = sc.id; REC.srcName = sc.name || "";
+          box.innerHTML = "";
+          resolve(sc.id);
+        });
+        box.appendChild(b);
+      });
+    });
+  });
+}
+
+function recDesktopStream(id){
+  return navigator.mediaDevices.getUserMedia(desktopCaptureConstraints(id, { fps: 30 }))
+    .catch(function(){   /* ループバック音声が取れない OS では映像のみ */
+      return navigator.mediaDevices.getUserMedia(desktopCaptureConstraints(id, { fps: 30, audio: false }));
+    });
+}
+
+function recScreenStream(){
+  var A = recDesktopAPI();
+  if (A){
+    if (REC.srcId) return recDesktopStream(REC.srcId);
+    return recShowPicker().then(recDesktopStream);
+  }
+  if (!canCaptureScreen(navigator)){
+    return Promise.reject(new Error("この環境では画面の取り込みに対応していません"));
+  }
+  return navigator.mediaDevices.getDisplayMedia({
+    video: { frameRate: 30 }, audio: true
+  }).catch(function(e){
+    if (e && e.name === "NotAllowedError") throw e;        /* ユーザーが取消した */
+    return navigator.mediaDevices.getDisplayMedia({ video: true });
+  });
+}
+
+/* ストリーム URL: 内部の <video> で再生し、captureStream() を録る */
+function recUrlStream(u){
+  if (!/^(https?:|file:|blob:)/i.test(u || "")){
+    return Promise.reject(new Error("番組のストリーム URL を入力してください"));
+  }
+  return new Promise(function(resolve, reject){
+    var v = REC.vid;
+    if (!v){
+      v = document.createElement("video");
+      v.setAttribute("playsinline", ""); v.style.display = "none";
+      document.body.appendChild(v);
+      REC.vid = v;
+    }
+    var settled = false;
+    function fail(msg){ if (!settled){ settled = true; reject(new Error(msg)); } }
+    v.crossOrigin = "anonymous";
+    v.onerror = function(){
+      fail("この URL を再生できません (コーデック未対応、または CORS 許可の無い配信)");
+    };
+    v.oncanplay = function(){
+      if (settled) return;
+      var go = function(){
+        try {
+          var st = v.captureStream ? v.captureStream()
+                 : (v.mozCaptureStream ? v.mozCaptureStream() : null);
+          if (!st || !st.getVideoTracks().length){ fail("この配信は取り込めませんでした"); return; }
+          settled = true; resolve(st);
+        } catch (e){ fail("この配信は保護されているため録画できません"); }
+      };
+      var pr = v.play();
+      if (pr && pr.then) pr.then(go, go); else go();
+    };
+    v.src = u;
+    v.load();
+    setTimeout(function(){ fail("ストリームに接続できませんでした (タイムアウト)"); }, 20000);
+  });
+}
+
+/* ---------- 録画本体 ---------- */
+function recStart(){
+  if (REC.state === "recording" || REC.state === "starting") return;
+  if (!window.MediaRecorder){ recMsg("この環境は録画に対応していません。", true); return; }
+  REC.state = "starting"; recUpdate();
+  recMsg("取り込み元を準備しています …");
+  var label = (EL.rname.value || "").trim();
+  var pr = (REC.src === "url") ? recUrlStream((EL.rurl.value || "").trim()) : recScreenStream();
+  pr.then(function(stream){ recBegin(stream, label); }, function(err){
+    REC.state = "idle"; recUpdate();
+    var name = (err && err.name) || "";
+    recMsg("録画を開始できませんでした: " +
+      escapeHTML(name === "NotAllowedError" ? "取り込みが許可されませんでした"
+                                            : (err && err.message ? err.message : String(err))), true);
+  });
+}
+
+function recBegin(stream, label){
+  var mime = pickRecorderMime(function(m){ return MediaRecorder.isTypeSupported(m); });
+  var opt = { videoBitsPerSecond: recorderBitrate(EL.rq.value) };
+  if (mime) opt.mimeType = mime;
+  var mr;
+  try { mr = new MediaRecorder(stream, opt); }
+  catch (e){
+    try { mr = new MediaRecorder(stream); }
+    catch (e2){
+      REC.state = "idle"; recUpdate();
+      recMsg("この映像を録画できませんでした。", true);
+      try { stream.getTracks().forEach(function(t){ t.stop(); }); } catch (e3) {}
+      return;
+    }
+  }
+  REC.rec = mr; REC.stream = stream; REC.chunks = []; REC.bytes = 0;
+  REC.mime = mr.mimeType || mime || "video/webm";
+  REC.startedAt = Date.now();
+  REC.label = label || REC.srcName || "番組";
+  REC.state = "recording";
+  mr.ondataavailable = function(e){
+    if (e.data && e.data.size){ REC.chunks.push(e.data); REC.bytes += e.data.size; }
+  };
+  mr.onstop = recFinish;
+  mr.onerror = function(){ recMsg("録画中にエラーが起きました。", true); recStop("error"); };
+  var vt = stream.getVideoTracks()[0];
+  if (vt) vt.addEventListener("ended", function(){ recStop("source"); });   /* 「共有を停止」 */
+  mr.start(1000);        /* 1 秒ごとに区切る → 録りながら追っかけ再生できる */
+  recUpdate();
+  recMsg("⏺ 録画中: <strong>" + escapeHTML(REC.label) + "</strong> — " +
+         "録りながら「⏱ 追っかけ再生」で途中までを手でさかのぼれます。");
+}
+
+function recStop(why){
+  if (REC.rec && REC.state === "recording"){
+    REC.state = "stopping"; recUpdate();
+    try { REC.rec.stop(); } catch (e){ recFinish(); }
+  } else {
+    recRelease(); REC.state = "idle"; recUpdate();
+  }
+}
+
+function recRelease(){
+  if (REC.stream){
+    try { REC.stream.getTracks().forEach(function(t){ t.stop(); }); } catch (e) {}
+    REC.stream = null;
+  }
+  if (REC.vid){
+    try { REC.vid.pause(); REC.vid.removeAttribute("src"); REC.vid.load(); } catch (e) {}
+  }
+}
+
+function recFinish(){
+  var blob = REC.chunks.length ? new Blob(REC.chunks, { type: REC.mime }) : null;
+  var secs = REC.startedAt ? (Date.now() - REC.startedAt) / 1000 : 0;
+  recRelease();
+  REC.rec = null; REC.state = "idle";
+  if (blob && blob.size){
+    var item = { name: recordingName(new Date(REC.startedAt), REC.label, REC.mime),
+                 blob: blob, size: blob.size, secs: secs, url: null };
+    REC.lib.unshift(item);
+    recRenderLib();
+    recMsg("録画完了: <strong>" + escapeHTML(item.name) + "</strong> (" +
+           formatSpan(secs) + " / " + formatBytes(item.size) + ")。" +
+           "「▶ スクラブ卓へ」で手に渡せます。");
+    if (REC.autoload) recLoad(0);
+  } else {
+    recMsg("録画データが空でした (取り込み元が映像を出していない可能性があります)。", true);
+  }
+  REC.chunks = []; REC.bytes = 0; REC.startedAt = 0;
+  recUpdate();
+}
+
+/* 録りかけをそのままスクラブ卓へ (追っかけ再生) */
+function recChase(){
+  var parts = chaseBlobParts(REC.chunks, REC.mime);
+  if (!parts){
+    recMsg("この形式 (mp4) は録画を停めるまで再生できません。", true);
+    return;
+  }
+  var blob = new Blob(parts, { type: REC.mime });
+  if (REC.chaseURL) URL.revokeObjectURL(REC.chaseURL);
+  REC.chaseURL = URL.createObjectURL(blob);
+  var secs = (Date.now() - REC.startedAt) / 1000;
+  attachSource(REC.chaseURL, REC.label + " (追っかけ)", secs);
+  gotoPane("scrub");
+}
+
+/* ---------- ライブラリ ---------- */
+function recRenderLib(){
+  var tb = EL.lib.querySelector("tbody");
+  tb.innerHTML = "";
+  if (!REC.lib.length) return;
+  var head = document.createElement("tr");
+  ["番組", "長さ", "容量", ""].forEach(function(h){
+    var th = document.createElement("th"); th.textContent = h; head.appendChild(th);
+  });
+  tb.appendChild(head);
+  REC.lib.forEach(function(it, i){
+    var tr = document.createElement("tr");
+    var td1 = document.createElement("td"); td1.textContent = it.name; tr.appendChild(td1);
+    var td2 = document.createElement("td"); td2.textContent = formatSpan(it.secs); tr.appendChild(td2);
+    var td3 = document.createElement("td"); td3.textContent = formatBytes(it.size); tr.appendChild(td3);
+    var td4 = document.createElement("td"); td4.className = "act";
+    [["load", "▶ スクラブ卓へ", "btn cy"], ["save", "⬇ 保存", "btn"],
+     ["del", "✕", "btn"]].forEach(function(a){
+      var b = document.createElement("button");
+      b.className = a[2]; b.textContent = a[1];
+      b.setAttribute("data-act", a[0]); b.setAttribute("data-i", String(i));
+      td4.appendChild(b);
+    });
+    tr.appendChild(td4);
+    tb.appendChild(tr);
+  });
+}
+
+function recLoad(i){
+  var it = REC.lib[i];
+  if (!it) return;
+  if (!it.url) it.url = URL.createObjectURL(it.blob);
+  attachSource(it.url, it.name, it.secs);
+  gotoPane("scrub");
+}
+function recSave(i){
+  var it = REC.lib[i];
+  if (!it) return;
+  var url = URL.createObjectURL(it.blob);
+  var a = document.createElement("a");
+  a.href = url; a.download = it.name;
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){
+    try { document.body.removeChild(a); } catch (e) {}
+    URL.revokeObjectURL(url);
+  }, 8000);
+  recMsg("保存しました: <strong>" + escapeHTML(it.name) + "</strong>");
+}
+function recDelete(i){
+  var it = REC.lib[i];
+  if (!it) return;
+  if (it.url) URL.revokeObjectURL(it.url);
+  REC.lib.splice(i, 1);
+  recRenderLib();
+  recMsg(REC.lib.length ? "削除しました。" : "まだ録画はありません。");
+}
+
+/* ---------- 予約録画 ---------- */
+function recSchedule(){
+  var c = parseClock(EL.rsched.value);
+  if (!c){ recMsg("開始時刻を <strong>HH:MM</strong> で入力してください。", true); return; }
+  var len = clamp(parseFloat(EL.rlen.value) || 30, 1, 720);
+  REC.schedStart = nextOccurrence(new Date(), c.h, c.m);
+  REC.schedEnd = REC.schedStart + len * 60000;
+  EL["btn-unsched"].disabled = false;
+  var d = new Date(REC.schedStart);
+  recMsg("⏰ 予約しました: " + pad2(d.getMonth() + 1) + "/" + pad2(d.getDate()) + " " +
+         pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + " から " + len + " 分。" +
+         (REC.src === "screen" && recDesktopAPI() && !REC.srcId
+           ? "<strong>取り込み元を先に選んでおいてください</strong> (録画開始を一度押して選択。停止しても記憶されます)。"
+           : ""));
+  recUpdate();
+}
+function recUnschedule(byUser){
+  REC.schedStart = 0; REC.schedEnd = 0;
+  EL["btn-unsched"].disabled = true;
+  EL["r-sched"].textContent = "—";
+  if (byUser) recMsg("予約を取り消しました。");
+  recUpdate();
+}
+function recSchedTick(){
+  var now = Date.now();
+  if (REC.schedStart){
+    var ph = recorderPhase(now, REC.schedStart, REC.schedEnd);
+    if (ph === "waiting"){
+      EL["r-sched"].textContent = "開始まで " + formatSpan((REC.schedStart - now) / 1000);
+    } else if (ph === "recording"){
+      EL["r-sched"].textContent = "残り " + formatSpan((REC.schedEnd - now) / 1000);
+      if (REC.state === "idle") recStart();
+    } else {
+      if (REC.state === "recording" || REC.state === "starting") recStop("schedule");
+      REC.schedStart = 0; REC.schedEnd = 0;
+      EL["btn-unsched"].disabled = true;
+      EL["r-sched"].textContent = "予約録画 完了";
+    }
+  }
+  recUpdate();
+}
+
+function recUpdate(){
+  var rec = REC.state === "recording";
+  EL["btn-rec"].disabled = rec || REC.state === "starting" || !window.MediaRecorder;
+  EL["btn-rstop"].disabled = !(rec || REC.state === "starting");
+  EL["btn-chase"].disabled = !(rec && REC.chunks.length);
+  var secs = (rec && REC.startedAt) ? (Date.now() - REC.startedAt) / 1000 : 0;
+  var label = rec ? "⏺ 録画中"
+            : (REC.state === "starting" ? "準備中"
+            : (REC.schedStart ? "予約待ち" : "待機"));
+  EL["r-state"].textContent = label;
+  EL["r-state"].className = "val " + (rec ? "rose" : (REC.schedStart ? "amber" : "dim"));
+  EL["r-elapsed"].textContent = formatSpan(secs);
+  EL["r-size"].textContent = formatBytes(REC.bytes);
+  if (EL["ro-rec"]){
+    EL["ro-rec"].textContent = rec ? "⏺ " + formatSpan(secs)
+                            : (REC.schedStart ? "⏰ 予約中" : "待機");
+    EL["ro-rec"].className = "val " + (rec ? "rose" : (REC.schedStart ? "amber" : "dim"));
+  }
+}
+
+/* ==========================================================================
+ *  目的の場面を探す (アプリ層) — 場面リストと「場面ウォール」
+ * ========================================================================== */
+function sceneMsg(html, warn){
+  if (!EL["s-msg"]) return;
+  EL["s-msg"].innerHTML = html;
+  EL["s-msg"].classList.toggle("warn", !!warn);
+}
+
+function bindScenes(){
+  EL["btn-scenes"].addEventListener("click", function(){ buildScenes(false); });
+  EL["btn-wall"].addEventListener("click", toggleWall);
+  EL["btn-similar"].addEventListener("click", function(){
+    var q = currentSignature();
+    if (!q){ sceneMsg("いまのコマの署名がまだありません。先読みを待ってからもう一度。", true); return; }
+    SCN.queryName = "いまの場面 " + formatTimecode(currentTime(), ST.fps);
+    applyQuery(q);
+  });
+  EL["btn-sorder"].addEventListener("click", function(){
+    SCN.order = SCN.order === "time" ? "similar" : "time";
+    if (SCN.order === "similar" && !SCN.view.length){
+      var q = currentSignature();
+      if (q){ SCN.queryName = "いまの場面"; SCN.view = rankScenes(SCN.list, q, 0); }
+    }
+    syncOrderBtn();
+    SCN.page = 0;
+    renderScenes();
+  });
+  EL.qimg.addEventListener("change", function(e){
+    var f = e.target.files && e.target.files[0];
+    if (f) loadQueryImage(f);
+    e.target.value = "";
+  });
+  function wireS(id, vid, key, fmt){
+    EL[id].addEventListener("input", function(){
+      var v = parseFloat(EL[id].value);
+      ST.cfg[key] = v;
+      $(vid).textContent = fmt(v);
+      if (SCN.list.length || Object.keys(SCN.sigs).length) buildScenes(false);
+    });
+  }
+  wireS("p-cut", "v-cut", "cutThreshold", function(v){ return v.toFixed(2); });
+  wireS("p-minsc", "v-minsc", "minSceneSec", function(v){ return v.toFixed(1); });
+}
+
+function syncOrderBtn(){
+  var sim = SCN.order === "similar";
+  EL["btn-sorder"].textContent = "並び: " + (sim ? "類似順" : "時刻順");
+  EL["btn-sorder"].classList.toggle("on", sim);
+}
+
+/* ラダーの署名から場面を割り出す。 */
+function buildScenes(auto){
+  SCN.lastBuildAt = nowMs();
+  var lfps = ladderFps();
+  var keys = Object.keys(SCN.sigs).map(Number).sort(function(a, b){ return a - b; });
+  if (!lfps || !(ST.duration > 0) || keys.length < 4){
+    SCN.list = []; SCN.view = []; SCN.built = false; SCN.dirty = false;
+    renderScenes();
+    if (!auto) sceneMsg("先読みのコマがまだ足りません。「⚡ 先読みスキャン」が進むまで待ってください。", true);
+    return;
+  }
+  var sigs = [], times = [], i;
+  for (i = 0; i < keys.length; i++){ sigs.push(SCN.sigs[keys[i]]); times.push(keyTime(keys[i], lfps)); }
+  var scores = cutScores(sigs);
+  var list = detectScenes(scores, times, {
+    absThreshold: ST.cfg.cutThreshold, minSceneSec: ST.cfg.minSceneSec, duration: ST.duration
+  });
+  for (i = 0; i < list.length; i++){
+    list[i].sig = sigs[list[i].frame];
+    list[i].key = keys[list[i].frame];
+  }
+  SCN.list = list; SCN.built = true; SCN.dirty = false;
+  SCN.view = SCN.query ? rankScenes(list, SCN.query, 0) : [];
+  if (SCN.order === "similar" && !SCN.view.length) SCN.order = "time";
+  SCN.page = 0; SCN.sel = -1;
+  syncOrderBtn();
+  renderScenes();
+  var cov = Math.round(keys.length * (1 / lfps) / Math.max(1e-6, ST.duration) * 100);
+  sceneMsg("<strong>" + list.length + " 場面</strong>を割り出しました " +
+           "(全編の " + clamp(cov, 0, 100) + "% を走査 / " + keys.length + " コマ)。" +
+           "コマを押すとその場面へ飛びます。「🧿 場面ウォール」なら手で選べます。");
+}
+
+/* 類似検索をかける。 */
+function applyQuery(q){
+  SCN.query = q;
+  if (!SCN.list.length) buildScenes(true);
+  SCN.view = rankScenes(SCN.list, q, 0);
+  SCN.order = "similar"; SCN.page = 0;
+  syncOrderBtn();
+  renderScenes();
+  if (SCN.view.length){
+    sceneMsg("<strong>" + escapeHTML(SCN.queryName) + "</strong> に近い順に並べました。" +
+             "最も近いのは " + formatTimecode(SCN.view[0].from, ST.fps) +
+             " (距離 " + SCN.view[0].dist.toFixed(3) + ")。");
+  } else {
+    sceneMsg("比べる場面がありません。先に「🔎 場面を割り出す」を押してください。", true);
+  }
+}
+
+/* いま映っているコマに一番近い署名。 */
+function currentSignature(){
+  var lfps = ladderFps();
+  if (!lfps) return null;
+  var k = nearestCachedKey(function(kk){ return !!SCN.sigs[kk]; },
+                           frameKey(currentTime(), lfps), 8);
+  return k === null ? null : SCN.sigs[k];
+}
+
+/* 参照画像 (探している場面のスクショ) から署名を作り、それで探す。 */
+function loadQueryImage(f){
+  if (!isImageFile(f.name, f.type)){
+    sceneMsg("画像ファイル (png / jpeg / webp) を指定してください。", true);
+    return;
+  }
+  var url = URL.createObjectURL(f);
+  var im = new Image();
+  im.onload = function(){
+    var w = 192, h = Math.max(1, Math.round(im.height * (w / Math.max(1, im.width))));
+    var cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    var cc = cv.getContext("2d", { willReadFrequently: true });
+    cc.drawImage(im, 0, 0, w, h);
+    SCN.queryName = f.name;
+    applyQuery(frameSignature(cc.getImageData(0, 0, w, h).data, w, h, 8));
+    URL.revokeObjectURL(url);
+  };
+  im.onerror = function(){
+    sceneMsg("この画像を読み込めませんでした。", true);
+    URL.revokeObjectURL(url);
+  };
+  im.src = url;
+}
+
+/* 場面一覧 (DOM) — コマはラダーから転写する。 */
+function renderScenes(){
+  var box = EL.scenes;
+  if (!box) return;
+  box.innerHTML = "";
+  var list = sceneView();
+  var cur = sceneIndexAt(SCN.list, currentTime());
+  for (var i = 0; i < list.length; i++){
+    (function(sc, idx){
+      var b = document.createElement("button");
+      b.className = "sc" + (SCN.order === "time" && idx === cur ? " cur" : "");
+      var f = ladder.get(sc.key);
+      var cv = document.createElement("canvas");
+      cv.width = 160; cv.height = 90;
+      var cc = cv.getContext("2d");
+      if (f && f.bmp){
+        var r = containRect(f.w, f.h, 160, 90);
+        cc.drawImage(f.bmp, r.x, r.y, r.w, r.h);
+      } else { cc.fillStyle = "#0e1626"; cc.fillRect(0, 0, 160, 90); }
+      b.appendChild(cv);
+      var cap = document.createElement("div");
+      cap.className = "cap";
+      var t1 = document.createElement("span");
+      t1.textContent = formatTimecode(sc.from, ST.fps).slice(0, 8);
+      var t2 = document.createElement("em");
+      t2.textContent = sc.dist != null ? "距離 " + sc.dist.toFixed(2)
+                                       : Math.round(Math.max(0, sc.to - sc.from)) + "s";
+      cap.appendChild(t1); cap.appendChild(t2);
+      b.appendChild(cap);
+      b.addEventListener("click", function(){
+        seekTo(sc.from + 0.04);
+        SCN.sel = idx;
+        gotoPane("scrub");
+      });
+      box.appendChild(b);
+    })(list[i], i);
+  }
+}
+
+/* ---------- 場面ウォール (ゴーグル上の選択面) ---------- */
+function toggleWall(){
+  if (SCN.open){ closeWall(); return; }
+  if (!SCN.list.length) buildScenes(true);
+  if (!SCN.list.length){
+    setMsg("場面がまだ割り出せていません — 「⚡ 先読みスキャン」が進むまで待ってください。", true);
+    return;
+  }
+  SCN.open = true; SCN.armed = false;
+  syncWallGrid();
+  var list = sceneView();
+  SCN.sel = clamp(sceneIndexAt(list === SCN.list ? SCN.list : list, currentTime()), 0, list.length - 1);
+  SCN.page = Math.floor(Math.max(0, SCN.sel) / scenePerPage());
+  EL["btn-wall"].classList.add("on");
+  setMsg("🧿 <strong>場面ウォール</strong> — 手をかざして場面を選び、" +
+         "<strong>握るとその場面へ飛びます</strong>。左右に払うとページ送り (W キーで閉じる)。", false);
+}
+function closeWall(){
+  SCN.open = false; SCN.armed = false;
+  EL["btn-wall"].classList.remove("on");
+}
+function wallPageBy(d){
+  var list = sceneView();
+  var pr = pageRange(SCN.page + d, scenePerPage(), list.length);
+  SCN.page = pr.page;
+  SCN.sel = clamp(SCN.sel, pr.from, Math.max(pr.from, pr.to - 1));
+}
+function wallCommit(){
+  var list = sceneView();
+  var sc = list[SCN.sel];
+  if (!sc) return;
+  seekTo(sc.from + 0.04);
+  closeWall();
+  setMsg("場面 " + (SCN.sel + 1) + " / " + list.length + " へ飛びました (" +
+         formatTimecode(sc.from, ST.fps) + ")。", false);
+}
+
+/* ウォールを開いている間は、手は「選択」に使い、映像は止めておく。 */
+function handleWall(input){
+  syncWallGrid();
+  var list = sceneView();
+  var pr = pageRange(SCN.page, scenePerPage(), list.length);
+  SCN.page = pr.page;
+  if (input.present){
+    var pick = wallPick(input.x, input.y, SCN.cols, SCN.rows, pr.to - pr.from);
+    if (pick >= 0) SCN.sel = pr.from + pick;
+    if (input.pose !== "grab") SCN.armed = true;
+    else if (SCN.armed){ wallCommit(); return true; }
+  }
+  if (input.swipe && input.swipe.axis === "x") wallPageBy(input.swipe.dir > 0 ? 1 : -1);
+  /* 選んでいる間は時刻を動かさない (= ホールド扱い) */
+  input.swipe = null; input.x = 0.5; input.y = 0.5; input.pose = "grab";
+  return false;
+}
+
+/* ウォールの描画 (HUD の上に重ねる)。 */
+function drawWall(ctx, W, H, u, input){
+  syncWallGrid();
+  var list = sceneView();
+  var pr = pageRange(SCN.page, scenePerPage(), list.length);
+  ctx.fillStyle = "rgba(4,6,11,.82)";
+  ctx.fillRect(0, 0, W, H);
+
+  var hdr = 30 * u, pad = 9 * u;
+  ctx.fillStyle = "rgba(73,224,232,.92)";
+  ctx.font = "bold " + Math.round(14 * u) + "px Consolas, monospace";
+  ctx.textAlign = "left"; ctx.textBaseline = "top";
+  ctx.fillText("場面ウォール  " + (pr.from + 1) + "–" + pr.to + " / " + list.length +
+               (SCN.order === "similar" ? "  (類似順)" : ""), 14 * u, 10 * u);
+  ctx.textAlign = "right";
+  ctx.fillStyle = "rgba(127,147,173,.9)";
+  ctx.fillText("ページ " + (pr.page + 1) + "/" + pr.pages + "   握る = 決定", W - 14 * u, 10 * u);
+  ctx.textAlign = "left";
+
+  var gw = (W - pad * (SCN.cols + 1)) / SCN.cols;
+  var gh = (H - hdr - pad * (SCN.rows + 1)) / SCN.rows;
+  for (var i = pr.from; i < pr.to; i++){
+    var n = i - pr.from, r = Math.floor(n / SCN.cols), c = n % SCN.cols;
+    var x = pad + c * (gw + pad), y = hdr + pad + r * (gh + pad);
+    /* かき分け: 手に近いコマほど左右へ押し退けられる */
+    if (input && input.present) x += partOffset((x + gw / 2) / W, input.x, 10 * u, 0.16);
+    var sc = list[i], f = ladder.get(sc.key);
+    ctx.fillStyle = "#0b1120";
+    ctx.fillRect(x, y, gw, gh);
+    if (f && f.bmp){
+      var rr = containRect(f.w, f.h, gw, gh);
+      ctx.drawImage(f.bmp, x + rr.x, y + rr.y, rr.w, rr.h);
+    }
+    var on = (i === SCN.sel);
+    ctx.strokeStyle = on ? "#e0a23c" : "rgba(73,224,232,.30)";
+    ctx.lineWidth = (on ? 3 : 1) * u;
+    ctx.strokeRect(x, y, gw, gh);
+    ctx.fillStyle = on ? "rgba(224,162,60,.92)" : "rgba(10,14,22,.78)";
+    ctx.fillRect(x, y + gh - 16 * u, gw, 16 * u);
+    ctx.fillStyle = on ? "#04121a" : "rgba(216,230,244,.85)";
+    ctx.font = "bold " + Math.round(10 * u) + "px Consolas, monospace";
+    ctx.fillText(" " + (i + 1) + "  " + formatTimecode(sc.from, ST.fps).slice(0, 8) +
+                 (sc.dist != null ? "  Δ" + sc.dist.toFixed(2) : ""), x + 3 * u, y + gh - 13 * u);
+  }
+  ctx.textBaseline = "alphabetic";
+}
+
 /* ---------- 入力: ポインタ / タッチ ---------- */
 function readHandFromPointer(dt){
   if (!ST.pointer.active){ filtX.reset(); filtY.reset(); return null; }
@@ -1637,7 +2898,10 @@ function tick(ts){
     pushSample(hand, ts);
     input.present = true; input.x = hand.x; input.y = hand.y; input.pose = hand.pose;
     if (hand.pose !== "grab" && ts > flickCooldownUntil){
-      var sw = detectSwipe(ST.samples, {});
+      /* 左右の払いと上下の払いを両方見て、より大きく動いた軸を採る */
+      var swx = detectSwipe(ST.samples, {});
+      var swy = ST.cfg.twoAxis ? detectSwipe(ST.samples, { axis: "y", minTravel: 0.17 }) : null;
+      var sw = (swx && swy) ? (Math.abs(swy.travel) > Math.abs(swx.travel) ? swy : swx) : (swx || swy);
       if (sw){ input.swipe = sw; ST.flicks++; flickCooldownUntil = ts + 420; ST.samples = []; }
     }
   } else {
@@ -1646,21 +2910,35 @@ function tick(ts){
 
   var cfg = {
     deadzone: ST.cfg.deadzone, maxRate: ST.cfg.maxRate, gamma: ST.cfg.gamma, span: ST.cfg.span,
-    detent: ST.cfg.detent, flickGain: ST.cfg.flickGain, duration: ST.duration, loop: false
+    detent: ST.cfg.detent, flickGain: ST.cfg.flickGain, duration: ST.duration, loop: false,
+    twoAxis: ST.cfg.twoAxis, coarseMax: ST.cfg.coarseMax, spanY: ST.cfg.spanY,
+    axisHyst: ST.cfg.axisHyst, coarseGain: ST.cfg.coarseGain
   };
-  var nt = nextTransport({ time: currentTime(), rate: ST.rate, hold: ST.hold }, input, dt, cfg);
+  if (SCN.open && handleWall(input)) return;    /* 場面ウォールで決定した */
+  var nt = nextTransport({ time: currentTime(), rate: ST.rate, hold: ST.hold, axis: ST.axis },
+                         input, dt, cfg);
+  ST.axis = nt.axis; ST.coarse = nt.coarse;
   ST.rateTarget = effectiveRate(nt, ST.playing);
-  /* スルーレート制限で滑らかに加減速。ホールド / ロストは速やかに止める。 */
-  var acc = (nt.hold || nt.event === "lost") ? ST.cfg.accel * 4 : ST.cfg.accel;
+  /* スルーレート制限で滑らかに加減速。ホールド / ロストは速やかに止める。
+     粗送り (分単位) は到達速度が桁違いなので加速度も引き上げる。 */
+  var fast = ST.coarse || Math.abs(ST.rateTarget) > ST.cfg.maxRate ||
+             Math.abs(ST.rate) > ST.cfg.maxRate;   /* 粗送りから戻るときも速く減速させる */
+  var acc = (nt.hold || nt.event === "lost") ? Math.max(ST.cfg.accel * 4, fast ? ST.cfg.coarseAccel : 0)
+          : (fast ? ST.cfg.coarseAccel : ST.cfg.accel);
   ST.rate = slewRate(ST.rate, ST.rateTarget, dt, acc);
   if (Math.abs(ST.rate) < 0.02) ST.rate = 0;
   ST.hold = nt.hold; ST.lastEvent = nt.event;
 
   applyTransport(nt, ST.rate, dt);
   maintainScan(ts, ST.rate);
+  /* ラダーが全編を走査したら場面を割り出す (細キャッシュの先読みは待たない) */
+  if (SCN.dirty && ST.source === "file" && ts - SCN.lastBuildAt > 2500 &&
+      ladderProgress() > 0.9) buildScenes(true);
   evictFrames(ts);
   captureThumb(ts);
   drawHUD(input, nt, ST.rate);
+  if (SCN.open) drawWall(EL.hud.getContext("2d"), EL.hud.width, EL.hud.height,
+                         EL.hud.width / 900, input);
   drawStrip(input, ST.rate);
   updateReadouts(nt, ST.rate);
   if ($("pane-cal").classList.contains("on")) drawMask();
@@ -1746,7 +3024,15 @@ function applyTransport(nt, rate, dt){
     try { v.playbackRate = clamp(plan.playbackRate, 0.0625, 16); } catch (e) {}
     v.muted = ST.muted;
     if (v.paused){ var pr = v.play(); if (pr && pr.catch) pr.catch(function(){}); }
-    ST.time = v.currentTime;
+    /* シークが着地するまでは仮想ヘッドを信じる。こうしないと、粗送りから
+       等速帯を通り抜ける矬間に、デコーダがまだ居る古い位置へ引き戻される。 */
+    if (seeking && nowMs() - seekStartedAt > 500) seeking = false;
+    if (!seeking && Math.abs(v.currentTime - ST.time) < 0.75){
+      ST.time = v.currentTime;
+    } else {
+      ST.time = advanceTime(ST.time, plan.playbackRate, dt, ST.duration, false);
+      if (!seeking) requestSeek(ST.time);
+    }
     if (!drawVideoElement(ctx, W, H)) drawFrameAt(ST.time, ctx, W, H);
     captureFrame(v.currentTime);
     prevMode = "native";
@@ -1843,12 +3129,14 @@ function drawHUD(input, nt, rate){
     ctx.stroke();
   });
 
-  /* 中立帯 (不感帯) と中心軸 */
-  var dz = ST.cfg.deadzone;
+  /* 中立帯 (不感帯) と中心軸 — 2 軸のときは十字 */
+  var dz = ST.cfg.deadzone, two = ST.cfg.twoAxis;
   ctx.fillStyle = "rgba(73,224,232,.07)";
   ctx.fillRect(W * (0.5 - dz), 0, W * dz * 2, H);
+  if (two) ctx.fillRect(0, H * (0.5 - dz), W, H * dz * 2);
   ctx.strokeStyle = "rgba(73,224,232,.35)"; ctx.lineWidth = 1 * u;
   ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.stroke();
+  if (two){ ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke(); }
 
   /* 左右のゾーン表示 */
   ctx.font = "bold " + Math.round(15 * u) + "px Consolas, monospace";
@@ -1859,6 +3147,40 @@ function drawHUD(input, nt, rate){
   ctx.fillStyle = rate > 1 ? "rgba(85,208,138,.95)" : "rgba(85,208,138,.28)";
   ctx.fillText("FF ▶▶", W - 26 * u, 26 * u);
   ctx.textAlign = "left";
+
+  /* 上下の粗送り (前後左右の「前後」) */
+  if (two){
+    var up = ST.coarse && rate > 0, dn = ST.coarse && rate < 0;
+    ctx.textAlign = "center";
+    ctx.fillStyle = up ? "rgba(85,208,138,.95)" : "rgba(85,208,138,.26)";
+    ctx.fillText("▲ 粗送り", W / 2, 26 * u);
+    ctx.textBaseline = "bottom";
+    ctx.fillStyle = dn ? "rgba(224,90,114,.95)" : "rgba(224,90,114,.26)";
+    ctx.fillText("▼ 粗戻し", W / 2, H - 104 * u);
+    ctx.textBaseline = "top";
+    ctx.textAlign = "left";
+
+    /* 右端の縦ゲージ = 粗送りの速度計 (分/秒) */
+    var gx = W - 30 * u, gh = H * 0.30, cmax = Math.max(1, ST.cfg.coarseMax);
+    ctx.strokeStyle = "rgba(73,224,232,.30)"; ctx.lineWidth = 1 * u;
+    ctx.beginPath(); ctx.moveTo(gx, H / 2 - gh); ctx.lineTo(gx, H / 2 + gh); ctx.stroke();
+    var cd = coarseDetents();
+    for (var ci = 0; ci < cd.length; ci++){
+      if (cd[ci] > cmax) continue;
+      var cf = Math.pow(cd[ci] / cmax, 1 / 2.2) * gh;
+      [-1, 1].forEach(function(sg){
+        ctx.beginPath();
+        ctx.moveTo(gx - 5 * u, H / 2 + sg * cf); ctx.lineTo(gx + 5 * u, H / 2 + sg * cf);
+        ctx.stroke();
+      });
+    }
+    if (ST.coarse && rate){
+      var cfr = Math.pow(Math.min(Math.abs(rate), cmax) / cmax, 1 / 2.2) * gh;
+      ctx.strokeStyle = rate < 0 ? "#e05a72" : "#55d08a"; ctx.lineWidth = 5 * u;
+      ctx.beginPath(); ctx.moveTo(gx, H / 2);
+      ctx.lineTo(gx, H / 2 + (rate < 0 ? cfr : -cfr)); ctx.stroke();
+    }
+  }
 
   /* シャトルバー (中央から伸びる速度計 + デテント目盛) */
   var barY = H - 54 * u, half = W * 0.40;
@@ -1873,14 +3195,14 @@ function drawHUD(input, nt, rate){
       ctx.beginPath(); ctx.moveTo(x, barY - 6 * u); ctx.lineTo(x, barY + 6 * u); ctx.stroke();
     });
   }
-  if (rate){
+  if (rate && !ST.coarse){
     var fr = Math.pow(Math.min(Math.abs(rate), maxR) / maxR, 1 / 2.2) * half;
     ctx.strokeStyle = rate < 0 ? "#e05a72" : "#55d08a"; ctx.lineWidth = 5 * u;
     ctx.beginPath(); ctx.moveTo(W / 2, barY); ctx.lineTo(W / 2 + (rate < 0 ? -fr : fr), barY); ctx.stroke();
   }
   ctx.fillStyle = "#d8e6f4"; ctx.font = "bold " + Math.round(17 * u) + "px Consolas, monospace";
   ctx.textAlign = "center"; ctx.textBaseline = "bottom";
-  ctx.fillText(rateLabel(rate, nt.hold), W / 2, barY - 12 * u);
+  ctx.fillText(rateLabel(rate, nt.hold, ST.coarse), W / 2, barY - 12 * u);
 
   /* タイムコード (焼き込み) */
   ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
@@ -1901,7 +3223,9 @@ function drawHUD(input, nt, rate){
   }
   if (input.present){
     var hx = input.x * W, hy = input.y * H;
-    var col = input.pose === "grab" ? "#e0a23c" : (Math.abs(input.x - 0.5) > dz ? (input.x < 0.5 ? "#e05a72" : "#55d08a") : "#49e0e8");
+    var col = input.pose === "grab" ? "#e0a23c"
+            : (nt.axis === "y" ? (input.y > 0.5 ? "#e05a72" : "#55d08a")
+            : (Math.abs(input.x - 0.5) > dz ? (input.x < 0.5 ? "#e05a72" : "#55d08a") : "#49e0e8"));
     ctx.strokeStyle = col; ctx.lineWidth = 2 * u;
     ctx.beginPath(); ctx.arc(hx, hy, 30 * u, 0, Math.PI * 2); ctx.stroke();
     if (input.pose === "grab"){
@@ -1919,7 +3243,20 @@ function drawHUD(input, nt, rate){
     }
     ctx.fillStyle = col; ctx.font = "bold " + Math.round(12 * u) + "px Consolas, monospace";
     ctx.textAlign = "center";
-    ctx.fillText(zoneLabel(input.x, ST.cfg), hx, hy + 52 * u);
+    ctx.fillText(two ? axisLabel(nt.axis, input.x - 0.5, input.y - 0.5)
+                     : zoneLabel(input.x, ST.cfg), hx, hy + 52 * u);
+    ctx.textAlign = "left";
+  }
+
+  /* 録画中の表示 (ゴーグルに焼き込み) */
+  if (typeof REC !== "undefined" && REC.state === "recording"){
+    var rx = W - 34 * u, ry = 30 * u;
+    ctx.fillStyle = (Math.floor(nowMs() / 500) % 2) ? "#e05a72" : "rgba(224,90,114,.35)";
+    ctx.beginPath(); ctx.arc(rx, ry, 7 * u, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(224,90,114,.95)";
+    ctx.font = "bold " + Math.round(12 * u) + "px Consolas, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText("REC", rx - 13 * u, ry - 6 * u);
     ctx.textAlign = "left";
   }
 
@@ -1928,7 +3265,9 @@ function drawHUD(input, nt, rate){
     ctx.fillStyle = "rgba(224,162,60,.92)";
     ctx.font = "bold " + Math.round(30 * u) + "px Consolas, monospace";
     ctx.textAlign = "center";
-    ctx.fillText((nt.jump < 0 ? "⏪ " : "⏩ ") + Math.abs(nt.jump).toFixed(1) + "s FLICK", W / 2, H * 0.30);
+    ctx.fillText((nt.jump < 0 ? "⏪ " : "⏩ ") +
+                 (nt.coarse ? (Math.abs(nt.jump) / 60).toFixed(1) + "分 章飛ばし"
+                            : Math.abs(nt.jump).toFixed(1) + "s FLICK"), W / 2, H * 0.30);
     ctx.textAlign = "left";
   }
 }
@@ -2024,7 +3363,7 @@ function drawStrip(input, rate){
 /* ---------- 読み取り値 ---------- */
 function updateReadouts(nt, rate){
   EL["ro-tc"].textContent = formatTimecode(currentTime(), ST.fps);
-  EL["ro-rate"].textContent = rateLabel(rate, nt.hold);
+  EL["ro-rate"].textContent = rateLabel(rate, nt.hold, ST.coarse);
   EL["ro-rate"].className = "val " + rateClass(rate, nt.hold);
   if (ST.hand){
     EL["ro-hand"].textContent = "x " + ST.hand.x.toFixed(2) + " / y " + ST.hand.y.toFixed(2);
@@ -2033,8 +3372,10 @@ function updateReadouts(nt, rate){
     EL["ro-hand"].textContent = (ST.mode === "hand" && !ST.camOn) ? "— カメラ停止中" : "— 未検出";
     EL["ro-hand"].className = "val dim";
   }
-  var ev = { flick: "FLICK", hold: "HOLD", shuttle: "SHUTTLE", neutral: "NEUTRAL", lost: "LOST", idle: "IDLE" };
-  EL["ro-ges"].textContent = ev[nt.event] || nt.event;
+  var ev = { flick: "FLICK", hold: "HOLD", shuttle: "SHUTTLE", coarse: "COARSE",
+             neutral: "NEUTRAL", lost: "LOST", idle: "IDLE" };
+  EL["ro-ges"].textContent = (ev[nt.event] || nt.event) +
+    (nt.axis === "y" ? " ↕" : (nt.axis === "x" ? " ↔" : ""));
   EL["ro-eng"].textContent = ST.engine + (ST.tainted ? " (CORS)" : "");
   EL["ro-eng"].className = "val " + (/NATIVE/.test(ST.engine) ? "green" : (/CACHE/.test(ST.engine) ? "" : "dim"));
   var n = frames ? frames.size : 0;
@@ -2057,6 +3398,44 @@ function updateReadouts(nt, rate){
   var tot = ST.hits + ST.misses;
   EL["t-hit"].textContent = tot ? Math.round(ST.hits / tot * 100) + "%" : "—";
   EL["t-seeks"].textContent = String(ST.seeks);
+}
+
+/* ---------- ハンド較正: 認識マスクの可視化 ----------
+   背景除去後に「手だと見なされた画素」をそのまま映します。
+   これが欠ける / 味が濃すぎる場合に、動きのしきい値を調節するための計器です。 */
+function drawMask(){
+  var c = EL.mask;
+  if (!c) return;
+  var ctx = c.getContext("2d");
+  var w = ST.maskDims[0], h = ST.maskDims[1];
+  if (!ST.lastMask || !(w > 0) || !(h > 0) || ST.lastMask.length < w * h){
+    ctx.fillStyle = "#05070c"; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = "rgba(127,147,173,.9)";
+    ctx.font = "12px Consolas, monospace";
+    ctx.fillText(ST.mode === "hand" ? "カメラ停止中" : "ポインタモード", 10, 20);
+    return;
+  }
+  if (c.width !== w || c.height !== h){ c.width = w; c.height = h; }
+  var img = ctx.createImageData(w, h), px = img.data;
+  for (var i = 0, o = 0; i < w * h; i++, o += 4){
+    var on = ST.lastMask[i];
+    px[o]     = on ? 73  : 6;
+    px[o + 1] = on ? 224 : 10;
+    px[o + 2] = on ? 232 : 18;
+    px[o + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  /* 手の重心 (マスク側の座標系 = 未鏡像) */
+  if (ST.hand){
+    var mx = (ST.cfg.mirror ? (1 - ST.hand.x) : ST.hand.x) * w, my = ST.hand.y * h;
+    ctx.strokeStyle = ST.pose === "grab" ? "#e0a23c" : "#e05a72";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(mx, my, Math.max(4, ST.hand.size * w * 0.5), 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(mx - 7, my); ctx.lineTo(mx + 7, my);
+    ctx.moveTo(mx, my - 7); ctx.lineTo(mx, my + 7);
+    ctx.stroke();
+  }
 }
 
 /* ---------- テレメトリ ---------- */

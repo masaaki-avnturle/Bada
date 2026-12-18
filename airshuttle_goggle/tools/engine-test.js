@@ -15,6 +15,9 @@
  *   9. なめらか再生エンジン — スルーレート制限 / フレームキャッシュ (キー・最寄り探索・
  *      スライディングウィンドウ・先読み順) / シーク計画 / 中割りブレンド / 再生方式 /
  *      モーションブラー / レターボックス / 被覆率 / 動画ファイル判定
+ *  10. 前後左右 (2 軸) — 粗送り則 / 軸の優越 (ヒステリシス) / 上下フリック
+ *  11. 番組録画 — 対応形式の選択 / 録画名 / 予約時刻 / 追っかけ再生
+ *  12. 目的の場面 — コマの署名 / カット検出 / 類似場面順 / 場面ウォール
  */
 "use strict";
 const fs = require("fs");
@@ -212,20 +215,22 @@ console.log("7. トランスポート状態機械");
   ok(hold.event === "hold" && hold.hold === true && hold.rate === 0, "握り → HOLD (位置に関係なく停止)");
   const neutral = S.nextTransport(base, { present: true, x: 0.5, y: 0.5, pose: "open" }, 0.1, cfg);
   ok(neutral.event === "neutral" && neutral.rate === 0, "中立位置 → NEUTRAL");
-  const ff = S.nextTransport(base, { present: true, x: 0.95, y: 0, pose: "open" }, 0.1, cfg);
-  ok(ff.event === "shuttle" && ff.rate === 16, "右へかき分け + 手を上げる → ×16 早送り");
+  const ff = S.nextTransport(base, { present: true, x: 0.95, y: 0.5, pose: "open" }, 0.1, cfg);
+  ok(ff.event === "shuttle" && ff.rate === 16,
+     "右へいっぱいかき分け → ×16 早送り (2 軸では手の高さに左右されない)");
   near(ff.time, 50 + 16 * 0.1, 1e-9, "時刻が rate·Δt だけ進む");
-  const rew = S.nextTransport(base, { present: true, x: 0.05, y: 0, pose: "open" }, 0.1, cfg);
+  const rew = S.nextTransport(base, { present: true, x: 0.05, y: 0.5, pose: "open" }, 0.1, cfg);
   ok(rew.rate === -16 && rew.time < 50, "左へかき分け → 巻き戻し");
-  const fine = S.nextTransport(base, { present: true, x: 0.95, y: 1, pose: "open" }, 0.1, cfg);
-  ok(fine.rate === 2, "同じ変位でも手を下げると微速 (×16·0.15 → デテント ×2)");
+  const fine = S.nextTransport(base, { present: true, x: 0.95, y: 1, pose: "open" }, 0.1,
+                               { duration: 100, twoAxis: false });
+  ok(fine.rate === 2, "1 軸モードなら同じ変位でも手を下げれば微速 (×16·0.15 → デテント ×2)");
   const flick = S.nextTransport(base, { present: true, x: 0.5, y: 0.5, pose: "open",
                                         swipe: { dir: 1, speed: 3 } }, 0.1, cfg);
   ok(flick.event === "flick" && flick.jump > 0 && flick.time > 50, "フリックで前方へ跳躍");
   const clampEnd = S.nextTransport({ time: 99, rate: 0, hold: false },
-                                   { present: true, x: 0.95, y: 0, pose: "open" }, 1, cfg);
+                                   { present: true, x: 0.95, y: 0.5, pose: "open" }, 1, cfg);
   ok(clampEnd.time === 100, "終端でクランプ (duration を超えない)");
-  ok(S.nextTransport({ time: 1, rate: 0 }, { present: true, x: 0.05, y: 0, pose: "open" }, 1, cfg).time === 0,
+  ok(S.nextTransport({ time: 1, rate: 0 }, { present: true, x: 0.05, y: 0.5, pose: "open" }, 1, cfg).time === 0,
      "先頭でクランプ (負の時刻にならない)");
 
   near(S.advanceTime(10, -4, 0.5, 100, false), 8, 1e-9, "advanceTime: 巻き戻し");
@@ -420,6 +425,259 @@ console.log("9. なめらか再生エンジン (フレームキャッシュ駆�
   ok(S.isVideoFile("scene.webm") === true && S.isVideoFile("a.mkv") === true, "webm / mkv も受け入れ");
   ok(S.isVideoFile("photo.png", "image/png") === false, "画像は拒否");
   ok(S.isVideoFile("", "") === false, "名前も型も無ければ拒否");
+}
+
+// =========================================================================
+// 10. 前後左右 (2 軸) トランスポート
+// =========================================================================
+console.log("10. 前後左右 — 上下のかき分けによる粗送り");
+{
+  const cd = S.coarseDetents();
+  ok(cd[0] === 0 && cd[cd.length - 1] === 300, "粗送りのデテントは 0 から 300 秒/秒 まで");
+  ok(S.snapCoarse(58, 300) === 60, "58 秒/秒 は 1 分/秒 に吸着");
+  ok(S.snapCoarse(400, 120) === 120, "上限を越えるデテントは選ばれない");
+
+  // 上向きを + とした縦変位 → 粗送り速度
+  ok(S.coarseRate(0.05, {}) === 0, "不感帯の中では粗送りしない");
+  ok(S.coarseRate(0.34, { detent: false }) > 290, "最大まで上げれば上限速度 (約 5 分/秒)");
+  ok(S.coarseRate(-0.34, { detent: false }) < -290, "下げれば同じ速さで戻る");
+  ok(S.coarseRate(0.2, { detent: false }) < S.coarseRate(0.3, { detent: false }),
+     "変位が大きいほど速い (単調増加)");
+  ok(S.coarseRate(0.34, { coarseMax: 60, detent: false }) <= 60, "上限を cfg で絞れる");
+  ok(cd.indexOf(Math.abs(S.coarseRate(0.25, {}))) >= 0, "既定ではデテントに吸着する");
+
+  // 軸の優越 (ヒステリシス付きラッチ)
+  ok(S.axisDominance(0.01, 0.01, {}, "none") === "none", "どちらも不感帯なら none");
+  ok(S.axisDominance(0.30, 0.01, {}, "none") === "x", "左右だけ超えていれば x");
+  ok(S.axisDominance(0.01, 0.30, {}, "none") === "y", "上下だけ超えていれば y");
+  ok(S.axisDominance(0.20, 0.22, {}, "x") === "x",
+     "x で操作中は、わずかに y が勝ったくらいでは乗り換えない (ラッチ)");
+  ok(S.axisDominance(0.20, 0.40, {}, "x") === "y", "明らかに y が勝てば乗り換える");
+  ok(S.axisDominance(0.40, 0.20, {}, "y") === "x", "逆向きも同様");
+  ok(S.axisDominance(0.20, 0.30, {}, "none") === "y", "ラッチが無ければ大きい方の軸");
+
+  ok(S.coarseJumpSeconds(0) === 30, "上下フリックの最小跳躍は 30 秒");
+  ok(S.coarseJumpSeconds(99) === 900, "最大は 15 分で頭打ち");
+  ok(S.coarseJumpSeconds(2) > S.coarseJumpSeconds(1), "速く払うほど遠くへ飛ぶ");
+
+  ok(S.axisLabel("y", 0, -0.2).indexOf("SKIP") >= 0, "上は SKIP (先へ)");
+  ok(S.axisLabel("y", 0, 0.2).indexOf("BACK") >= 0, "下は BACK (前へ)");
+  ok(S.axisLabel("x", -0.2, 0).indexOf("REW") >= 0, "左は REW");
+  ok(S.axisLabel("none", 0, 0) === "NEUTRAL", "中立は NEUTRAL");
+
+  // 縦の払い検出
+  const vsw = [];
+  for (let i = 0; i < 8; i++) vsw.push({ t: i * 25, x: 0.5, y: 0.75 - i * 0.045 });
+  const swy = S.detectSwipe(vsw, { axis: "y", minTravel: 0.17 });
+  ok(swy && swy.axis === "y" && swy.dir === -1, "上への払いを y 軸の払いとして検出 (dir = -1)");
+  ok(S.detectSwipe(vsw, {}) === null, "同じ軌跡を x 軸で見れば何も起きない (軸が分離されている)");
+
+  // トランスポート: 上げた手 = 粗送り
+  const up = S.nextTransport({ time: 100, rate: 0, hold: false, axis: "none" },
+                             { present: true, x: 0.5, y: 0.12, pose: "open" }, 0.1,
+                             { duration: 1000, detent: false });
+  ok(up.axis === "y" && up.coarse === true && up.rate > 0, "手を上げると粗送り (先へ)");
+  const dn = S.nextTransport({ time: 500, rate: 0, hold: false, axis: "none" },
+                             { present: true, x: 0.5, y: 0.9, pose: "open" }, 0.1,
+                             { duration: 1000, detent: false });
+  ok(dn.coarse === true && dn.rate < 0, "手を下げると粗戻し");
+  ok(Math.abs(dn.rate) > 16, "粗送りは精密シャトルの上限よりずっと速い");
+  const lr = S.nextTransport({ time: 100, rate: 0, hold: false, axis: "none" },
+                             { present: true, x: 0.95, y: 0.5, pose: "open" }, 0.1,
+                             { duration: 1000, detent: false });
+  ok(lr.axis === "x" && !lr.coarse && lr.rate > 0 && lr.rate <= 16, "左右はこれまで通りの精密シャトル");
+  const held = S.nextTransport({ time: 100, rate: 0, hold: false, axis: "none" },
+                               { present: true, x: 0.5, y: 0.12, pose: "grab" }, 0.1, { duration: 1000 });
+  ok(held.hold === true && held.rate === 0, "握れば上げていても止まる");
+
+  // 上下フリック = 章飛ばし
+  const fy = S.nextTransport({ time: 500, rate: 0, hold: false, axis: "none" },
+    { present: true, x: 0.5, y: 0.5, pose: "open", swipe: { axis: "y", dir: -1, speed: 2, travel: -0.3 } },
+    0.1, { duration: 2000 });
+  ok(fy.event === "flick" && fy.coarse === true && fy.jump > 30, "上への払いは分単位の章飛ばし (先へ)");
+  const fy2 = S.nextTransport({ time: 500, rate: 0, hold: false, axis: "none" },
+    { present: true, x: 0.5, y: 0.5, pose: "open", swipe: { axis: "y", dir: 1, speed: 2, travel: 0.3 } },
+    0.1, { duration: 2000 });
+  ok(fy2.jump < -30, "下への払いは戻る向き");
+  const fx = S.nextTransport({ time: 500, rate: 0, hold: false, axis: "none" },
+    { present: true, x: 0.5, y: 0.5, pose: "open", swipe: { axis: "x", dir: 1, speed: 2, travel: 0.3 } },
+    0.1, { duration: 2000 });
+  ok(fx.event === "flick" && !fx.coarse && fx.jump > 0 && fx.jump < 130,
+     "左右の払いはこれまで通り秒単位のフリック");
+
+  // 1 軸モード (従来動作) は残してある
+  const one = S.nextTransport({ time: 0, rate: 0, hold: false, axis: "none" },
+                              { present: true, x: 0.5, y: 0.12, pose: "open" }, 0.1,
+                              { duration: 1000, twoAxis: false });
+  ok(one.rate === 0 && !one.coarse, "1 軸モードでは手を上げても時刻は動かない");
+  const oneHi = S.nextTransport({ time: 0, rate: 0, hold: false, axis: "none" },
+                                { present: true, x: 0.95, y: 0.05, pose: "open" }, 0.1,
+                                { duration: 1000, twoAxis: false, detent: false });
+  const oneLo = S.nextTransport({ time: 0, rate: 0, hold: false, axis: "none" },
+                                { present: true, x: 0.95, y: 0.95, pose: "open" }, 0.1,
+                                { duration: 1000, twoAxis: false, detent: false });
+  ok(oneHi.rate > oneLo.rate, "1 軸モードでは手の高さが速度の精度スケール (従来通り)");
+
+  ok(S.rateLabel(120, false, true).indexOf("分/秒") >= 0, "粗送りは 分/秒 で読む");
+  ok(S.rateLabel(-120, false, true).indexOf("−") >= 0, "粗戻しは負符号付き");
+  ok(S.rateLabel(8, false, false) === "⏩ ×8.0", "精密シャトルはこれまで通り ×表記");
+}
+
+// =========================================================================
+// 11. 番組録画 (インターネットテレビのタイムシフト)
+// =========================================================================
+console.log("11. 番組録画");
+{
+  const all = () => true;
+  ok(/webm/.test(S.pickRecorderMime(all)), "選べるなら WebM を優先 (録りかけでも追っかけ再生できる)");
+  ok(S.pickRecorderMime((m) => m.indexOf("mp4") >= 0).indexOf("mp4") >= 0,
+     "mp4 しかない環境では mp4 を選ぶ");
+  ok(S.pickRecorderMime(() => false) === "", "何も対応していなければ空 (既定に任せる)");
+  ok(S.pickRecorderMime(null) === "", "判定関数が無ければ空");
+  ok(S.pickRecorderMime(() => { throw new Error("x"); }) === "", "isTypeSupported が例外を投げても落ちない");
+  ok(S.mimeExt("video/webm;codecs=vp9") === "webm" && S.mimeExt("video/mp4") === "mp4" &&
+     S.mimeExt("") === "webm", "拡張子の割り当て");
+
+  const d = new Date(2026, 11, 18, 21, 30, 0);   // 2026-12-18 21:30
+  ok(S.recordingName(d, "ニュース 9", "video/webm") === "TV_20261218-2130_ニュース_9.webm",
+     "録画名は 日時 + 番組名 (空白は _ に)");
+  ok(S.recordingName(d, 'a/b:c*?"<>|', "video/mp4") === "TV_20261218-2130_a_b_c.mp4",
+     "ファイル名に使えない文字は落とす");
+  ok(S.recordingName(d, "", "video/webm") === "TV_20261218-2130.webm", "番組名無しでも成立する");
+
+  ok(S.parseClock("21:05").h === 21 && S.parseClock("21:05").m === 5, "HH:MM を読む");
+  ok(S.parseClock("9:00").h === 9, "1 桁の時も読む");
+  ok(S.parseClock("24:00") === null && S.parseClock("12:60") === null &&
+     S.parseClock("yyy") === null && S.parseClock("") === null, "不正な時刻は null");
+
+  const base = new Date(2026, 11, 18, 20, 0, 0);
+  const t1 = S.nextOccurrence(base, 21, 0);
+  ok(new Date(t1).getHours() === 21 && new Date(t1).getDate() === 18, "まだ来ていない時刻は今日");
+  const t2 = S.nextOccurrence(base, 19, 0);
+  ok(new Date(t2).getDate() === 19, "過ぎた時刻は翌日に回る");
+
+  ok(S.recorderPhase(100, 0, 0) === "idle", "予約が無ければ idle");
+  ok(S.recorderPhase(100, 200, 400) === "waiting", "開始前は waiting");
+  ok(S.recorderPhase(300, 200, 400) === "recording", "期間中は recording");
+  ok(S.recorderPhase(400, 200, 400) === "done", "終了時刻ちょうどで done (指定分数を超えて録らない)");
+
+  ok(S.formatBytes(0) === "0 B" && S.formatBytes(2048) === "2.0 KB" &&
+     S.formatBytes(5 * 1024 * 1024) === "5.0 MB", "容量表記");
+  ok(S.formatSpan(3661) === "01:01:01" && S.formatSpan(-5) === "00:00:00", "経過時間表記");
+
+  ok(S.canCaptureScreen({ mediaDevices: { getDisplayMedia(){} } }) === true, "getDisplayMedia があれば画面録画可");
+  ok(S.canCaptureScreen({ mediaDevices: {} }) === false && S.canCaptureScreen(null) === false,
+     "無ければ不可 (Android など → URL 録画に切り替える)");
+
+  const dc = S.desktopCaptureConstraints("window:7", { fps: 30 });
+  ok(dc.video.mandatory.chromeMediaSourceId === "window:7" &&
+     dc.video.mandatory.chromeMediaSource === "desktop" && dc.video.mandatory.maxFrameRate === 30,
+     "Electron の desktopCapturer 制約を組む");
+  ok(S.desktopCaptureConstraints("screen:0", { audio: false }).audio === false,
+     "音声ループバックの無い OS 向けに映像のみにできる");
+
+  ok(S.chaseBlobParts(["a", "b"], "video/webm").length === 2, "WebM は先頭から連結して追っかけ再生できる");
+  ok(S.chaseBlobParts(["a"], "video/mp4") === null, "mp4 は録りかけを再生できない (moov が末尾)");
+  ok(S.chaseBlobParts([], "video/webm") === null, "まだ何も録っていなければ null");
+  ok(S.recorderBitrate("low") < S.recorderBitrate("mid") &&
+     S.recorderBitrate("mid") < S.recorderBitrate("high") &&
+     S.recorderBitrate("???") === S.recorderBitrate("mid"), "画質のビットレート");
+}
+
+// =========================================================================
+// 12. 目的の場面を探す (カット検出 / 類似場面 / 場面ウォール)
+// =========================================================================
+console.log("12. 目的の場面を探す");
+{
+  // 均一色 / 半分こずの画像を作って署名を検算する
+  function solid(w, h, v){
+    const px = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i++){ px[i*4] = v; px[i*4+1] = v; px[i*4+2] = v; px[i*4+3] = 255; }
+    return px;
+  }
+  function leftRight(w, h, a, b){
+    const px = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){
+      const o = (y * w + x) * 4, v = x < w / 2 ? a : b;
+      px[o] = v; px[o+1] = v; px[o+2] = v; px[o+3] = 255;
+    }
+    return px;
+  }
+  const black = S.frameSignature(solid(32, 32, 0), 32, 32, 8);
+  const white = S.frameSignature(solid(32, 32, 255), 32, 32, 8);
+  ok(black.g.length === 64 && black.hist.length === 16, "署名は 8×8 格子 + 16 ビン");
+  ok(black.g.every((v) => v === 0) && white.g.every((v) => v > 250, "均一色は格子も均一"),
+     "均一色の署名は格子がすべて同じ");
+  ok(Math.abs(black.hist.reduce((a, b) => a + b, 0) - 1) < 1e-6, "ヒストグラムは正規化されている");
+  ok(S.frameSignature(null, 0, 0, 8).n === 0, "空入力でも形を保つ");
+
+  const lr = S.frameSignature(leftRight(32, 32, 0, 255), 32, 32, 8);
+  ok(lr.g[0] < 10 && lr.g[7] > 245, "左半黒 / 右半白が格子に出る (位置情報を持つ)");
+  const rl = S.frameSignature(leftRight(32, 32, 255, 0), 32, 32, 8);
+  ok(S.sigDistance(lr, rl) > 0.3,
+     "ヒストグラムが同じでも左右が逆なら別の場面と見なす");
+
+  ok(S.sigDistance(black, black) === 0, "同じコマの距離は 0");
+  ok(S.sigDistance(black, white) > 0.9, "真っ黒と真っ白はほぼ 1");
+  ok(S.sigDistance(black, null) === 1 && S.sigDistance(null, null) === 1, "片方無ければ最大距離");
+
+  ok(S.cutScores([]).length === 0, "署名が無ければ距離列も空");
+  const cs = S.cutScores([black, black, white]);
+  ok(cs.length === 3 && cs[0] === 0 && cs[1] === 0 && cs[2] > 0.9, "距離列の先頭は 0、変わり目で跨ね上がる");
+
+  // 20 コマ (0.5 秒間隔) のうち t=3.0 と t=7.0 で場面が切り替わる系列
+  const times = [], scores = [];
+  for (let i = 0; i < 20; i++){ times.push(i * 0.5); scores.push(i === 0 ? 0 : 0.02); }
+  scores[6] = 0.5; scores[14] = 0.5;
+  const sc = S.detectScenes(scores, times, { duration: 10 });
+  ok(sc.length === 3, "切れ目 2 か所 → 3 場面");
+  ok(sc[0].from === 0 && sc[1].from === 3 && sc[2].from === 7, "各場面の開始時刻");
+  ok(sc[0].to === 3 && sc[2].to === 10, "場面の終わりは次の切れ目 / 末尾は全体長");
+  const scores2 = scores.slice(); scores2[7] = 0.5;
+  ok(S.detectScenes(scores2, times, { duration: 10, minSceneSec: 2.5 }).length === 3,
+     "0.5 秒後の連打は最短場面長で抜かれる (刻みすぎない)");
+  ok(S.detectScenes(scores2, times, { duration: 10, minSceneSec: 0.4 }).length === 4,
+     "感度を上げれば連打も別場面になる");
+  ok(S.detectScenes(scores, times, { duration: 10, absThreshold: 0.6 }).length === 1,
+     "しきい値を上げれば 1 場面 (切らない)");
+  ok(S.detectScenes([], [], {}).length === 0, "空なら場面なし");
+
+  ok(S.sceneIndexAt(sc, 0) === 0 && S.sceneIndexAt(sc, 4) === 1 && S.sceneIndexAt(sc, 9.9) === 2,
+     "時刻から場面番号を引ける");
+  ok(S.sceneIndexAt([], 5) === -1, "場面が無ければ -1");
+
+  // 類似場面検索
+  const scenes = [{ i: 0, from: 0, sig: black }, { i: 1, from: 5, sig: white },
+                  { i: 2, from: 9, sig: lr }];
+  const rk = S.rankScenes(scenes, white, 0);
+  ok(rk[0].i === 1 && rk[0].dist === 0, "参照と同じ場面が先頭に来る");
+  ok(rk.length === 3 && rk[2].i === 0, "遠いものは後ろへ");
+  ok(S.rankScenes(scenes, white, 2).length === 2, "上位件数を絞れる");
+  ok(scenes[0].dist === undefined, "元の場面配列は壊さない (時刻順と類似順を両方持てる)");
+  ok(S.rankScenes([], white, 0).length === 0 && S.rankScenes(scenes, null, 0).length === 0,
+     "空入力は空返し");
+
+  // 場面ウォール (4×3)
+  ok(S.wallGrid(3).cols === 2 && S.wallGrid(3).rows === 2, "3 場面なら 2×2 で大きく敷く");
+  ok(S.wallGrid(5).cols === 3 && S.wallGrid(20).cols === 4 && S.wallGrid(20).rows === 3,
+     "場面が多ければ 4×3 (12 枚/ページ)");
+  ok(S.wallGrid(1).cols === 1 && S.wallGrid(0).cols === 1, "1 場面以下は 1×1");
+  ok(S.wallPick(0.01, 0.01, 4, 3, 12) === 0, "左上は 0 番");
+  ok(S.wallPick(0.99, 0.01, 4, 3, 12) === 3, "右上は 3 番");
+  ok(S.wallPick(0.01, 0.99, 4, 3, 12) === 8, "左下は 8 番");
+  ok(S.wallPick(0.99, 0.99, 4, 3, 12) === 11, "右下は 11 番");
+  ok(S.wallPick(0.5, 0.5, 4, 3, 12) === 6, "中央付近");
+  ok(S.wallPick(0.99, 0.99, 4, 3, 10) === -1, "コマの無いセルは -1");
+  ok(S.wallPick(0.5, 0.5, 4, 3, 0) === -1, "場面が無ければ -1");
+
+  const pr = S.pageRange(0, 12, 30);
+  ok(pr.pages === 3 && pr.from === 0 && pr.to === 12, "1 ページ目は 0–12");
+  ok(S.pageRange(2, 12, 30).to === 30, "最終ページは端数で止まる");
+  ok(S.pageRange(9, 12, 30).page === 2 && S.pageRange(-3, 12, 30).page === 0, "ページは範囲内に丸める");
+  ok(S.pageRange(0, 12, 0).pages === 1, "0 件でも 1 ページ扱い");
+
+  ok(S.isImageFile("ref.png", "image/png") === true && S.isImageFile("a.JPG", "") === true &&
+     S.isImageFile("movie.mp4", "video/mp4") === false, "参照画像の判定");
 }
 
 console.log("");
