@@ -291,6 +291,75 @@ Rails 同様に、RESTful な 7 ルート（index/show/new/create/edit/update/de
 名前付きパスヘルパー（`posts_path` / `post_path(p)` / `new_post_path` / `edit_post_path(p)`）、
 `before_action`、flash、レイアウトの `<%= yield %>` をすべてサポートします。
 
+## Bada::OS — Bada 9W 量子オペレーティングシステム・シミュレータ
+
+`Bada::OS` は、**Ruby on Rails や WebOS を超える新規性の高いアプリケーション**として、
+**量子コンピュータ用 OS のシミュレータ**を純 Ruby で実装したものです。WebOS では
+ありません——Web は制御盤（コントロールパネル）の表示面にすぎず、本体は
+カーネル・ハードウェア・リバイザ拡張エンジンです。レポートの 3 つの原典に接地しています：
+
+- **`src/os_sys.txt`**（量子 OS カーネル）→ `initQKernel`/`loopQ`、量子スケジューラ、qubit レジスタ・量子ゲート
+- **`src/UFO_OS.om`**（ハードウェア制御）→ 反重力ドライブ `netAccel = g − a`、センサ、ディスプレイ
+- **`src/reviser2.java` / `src/lang_structure.om`**（リバイザ）→ メソッドを上書きせず DB に保存／別言語へ変換
+
+### 9 つのサブシステム（Bada 9W）
+
+| サブシステム | 内容 | ファイル |
+|:--|:--|:--|
+| **QPU** | 純 Ruby の状態ベクトル量子プロセッサ（H/X/Z/CNOT ゲート・測定・Bell もつれ） | `lib/bada/os/qpu.rb` |
+| **Hardware** | 操作可能なコントロールパネル：CPU・QMemory・QPU・Akashic Disk・Display・GravityDrive・Network | `lib/bada/os/hardware.rb` |
+| **Kernel** | プロセス表・量子スケジューラ（round-robin／優先度）・割り込み・システムコール | `lib/bada/os/kernel.rb` |
+| **Reviser** | ライブ・リビジョン（実行中オブジェクトのホットパッチ）＋ Bada→Ruby/Python/JS トランスパイラ＋拡張機能 | `lib/bada/os/reviser.rb` |
+| **Apps** | リポジトリ内の全アプリ（OmegaChat・Neural LLM・InfoEngine・Penrose・Bada言語・Bada::Web）を OS プロセスとして合体 | `lib/bada/os/apps.rb` |
+| **Shell / System** | コマンドシェルと起動ファサード（Bada 9W） | `lib/bada/os/system.rb` |
+| **WebConsole** | Bada::Web で配信するコントロールパネル・デスクトップ | `lib/bada/os/web_console.rb` |
+
+### CLI
+
+```bash
+bin/bada os                       # Bada 9W 対話シェル（help でコマンド一覧）
+bin/bada os web [port]            # ハードウェア・コントロールパネルのデスクトップを起動（:9000）
+bin/bada os bell                  # 単発コマンド：QPU で Bell ペアを生成・測定
+ruby -Ilib examples/os_demo.rb        # プロセス内ツアー（拡張機能のインストールも実演）
+ruby -Ilib examples/os_demo.rb serve  # デスクトップを配信
+```
+
+### ライブラリとして
+
+```ruby
+require "bada"
+
+sys = Bada::OS::System.boot
+sys.shell.exec("op qpu set_qubits n=2")
+sys.shell.exec("op qpu h target=0")
+sys.shell.exec("op qpu cnot control=0 target=1")
+sys.shell.exec("bell")            # => もつれた 00/11 のみ
+
+# リポジトリの全アプリが OS プロセスとして動く：
+sys.run_app("xi",  "global differential manifold")   # Ξ エントロピー計測
+sys.run_app("web", "/")                              # Rails 相当ブログがプロセスとして稼働
+
+# リバイザ：Bada を別言語へ変換（上書きではなく変換）
+puts sys.reviser.revise_to(:python, "set g = 2.5\nprint g")
+
+# リバイザ：実行中デバイスをホットパッチ（ライブ・リビジョン）
+sys.reviser.revise(sys.hardware.cpu, :telemetry) { { overclocked: true } }
+
+# 拡張機能（プラグイン）をリバイザ経由でインストール
+ext = Bada::OS::Extension.new("myplugin") do |system, reviser|
+  reviser.def_method("ping") { "pong" }
+end
+sys.install(ext)
+
+# コントロールパネル・デスクトップを配信
+app = Bada::OS::WebConsole.build(sys)
+Bada::Web::Server.new(app, port: 9000).start
+```
+
+反重力ドライブ（`a > g` で浮上）、Akashic Disk（Ω::DATABASE 上のファイル＝多様体点、
+Ξ 不変量つき）、量子スケジューラ、割り込み、ライブ・リビジョン、クロス言語トランスパイル、
+全アプリの合体を、1 枚のコントロールパネルから操作できます。
+
 ## モジュール構成
 
 ```
@@ -341,6 +410,15 @@ lib/bada/web/application.rb  Application（route→controller→view のディ�
 lib/bada/web/server.rb       純 stdlib の HTTP/1.1 サーバ（socket）
 lib/bada/web/generator.rb    new アプリ + scaffold ジェネレータ
 lib/bada/web/demo.rb         動作するデモブログ（Bada::Web.demo_app）
+
+lib/bada/os.rb               Bada::OS 入口（Bada 9W）
+lib/bada/os/qpu.rb           状態ベクトル量子プロセッサ（ゲート・測定・Bell）
+lib/bada/os/hardware.rb      デバイス群 + 操作可能なコントロールパネル（UFO_OS / os_sys）
+lib/bada/os/kernel.rb        プロセス + 量子スケジューラ + 割り込み + syscall（os_sys loopQ）
+lib/bada/os/reviser.rb       ライブ・リビジョン + トランスパイラ + 拡張機能（reviser2.java）
+lib/bada/os/apps.rb          リポジトリ全エンジンを OS アプリとして合体
+lib/bada/os/system.rb        System ファサード（Bada 9W）+ Shell
+lib/bada/os/web_console.rb   コントロールパネル・デスクトップ（Bada::Web で配信）
 ```
 
 ---

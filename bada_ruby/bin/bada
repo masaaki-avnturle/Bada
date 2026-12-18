@@ -16,6 +16,9 @@
 #   bin/bada web [port]                 serve the Rails-equivalent demo blog (Bada::Web)
 #   bin/bada new <app>                  generate a new Bada::Web application
 #   bin/bada generate scaffold Name f1 f2 ...   scaffold a resource (Bada::Web)
+#   bin/bada os                         Bada 9W quantum OS simulator — shell
+#   bin/bada os web [port]              Bada 9W hardware control-panel desktop
+#   bin/bada os <command...>            run one Bada 9W shell command
 
 Encoding.default_external = Encoding::UTF_8
 Encoding.default_internal = Encoding::UTF_8
@@ -122,11 +125,38 @@ when "generate", "g"
   model  = ARGV.shift or abort("usage: bada generate scaffold <Name> <field...>")
   fields = ARGV.dup
   Bada::Web::Generator.new(Dir.pwd).generate_scaffold(model, fields)
+when "os"
+  # Boot the Bada 9W quantum OS simulator. Sub-commands:
+  #   bada os                 -> interactive shell
+  #   bada os web [port]      -> serve the hardware control-panel desktop
+  #   bada os <command...>    -> run one shell command and print the result
+  sub = ARGV.shift
+  sys = Bada::OS::System.boot
+  case sub
+  when nil, "shell"
+    puts "#{Bada::OS::System::RELEASE} — type 'help', 'exit' to quit."
+    sh = sys.shell
+    loop do
+      print sh.prompt
+      line = $stdin.gets&.strip
+      break if line.nil? || %w[exit quit].include?(line)
+
+      puts sh.exec(line)
+    end
+  when "web"
+    port = (ARGV.shift || 9000).to_i
+    sys.hardware.network.online!
+    app = Bada::OS::WebConsole.build(sys)
+    puts "#{Bada::OS::System::RELEASE} control panel → http://127.0.0.1:#{port}"
+    Bada::Web::Server.new(app, port: port).start
+  else
+    puts sys.shell.exec(([sub] + ARGV).join(" "))
+  end
 when "version", "-v", "--version"
   puts "bada #{Bada::VERSION}"
 else
   warn "unknown command: #{cmd}"
   warn "commands: repl | ask | info | penrose | palette | run | learn | xi | " \
-       "neural | train | web | new | generate | version"
+       "neural | train | web | new | generate | os | version"
   exit 1
 end

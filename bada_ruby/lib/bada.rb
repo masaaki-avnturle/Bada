@@ -28,6 +28,7 @@
 #   Bada::OmegaChat        the ChatGPT branch tying it all together
 #   Bada::NN               from-scratch neural-network LLM (unknown engine)
 #   Bada::Web              Ruby-on-Rails-equivalent MVC web framework (Ω::DATABASE)
+#   Bada::OS               Bada 9W — quantum OS simulator (kernel/hardware/reviser/apps)
 
 require_relative "bada/version"
 require_relative "bada/special"
@@ -47,6 +48,7 @@ require_relative "bada/penrose"
 require_relative "bada/chat"
 require_relative "bada/nn"
 require_relative "bada/web"
+require_relative "bada/os"
 
 module Bada
 end
