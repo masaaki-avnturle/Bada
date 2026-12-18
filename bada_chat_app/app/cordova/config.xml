@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Cordova config for the Android APK of Bada chat.
+     ワークフロー (badachat-app-build.yml) が cordova プロジェクトを作成し、
+     この config.xml と ../www (自己完結アプリ = bada_chat_app/index.html) を差し込みます。
+     アプリはネットワークを一切使わず、履歴と資料は端末内 (IndexedDB) に保存されます。 -->
+<widget id="io.github.masaaki_avnturle.badachat" version="1.0.0"
+        xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0">
+  <name>BadaChat</name>
+  <description>Bada chat — Bada 言語で書かれたチャット。post・push・正規表現の書き換え・削除はすべて書き換え不可の tuple として追記専用の履歴に残り、PDF・ソースコードを保存して参考にでき、チャット自体が zone:// ウルトラネットワークの 1 つのゾーンになります</description>
+  <author href="https://github.com/masaaki-avnturle/Bada">Masaaki Yamaguchi</author>
+  <content src="index.html" />
+  <preference name="BackgroundColor" value="0xfff4f1ea" />
+  <preference name="android-minSdkVersion" value="24" />
+  <preference name="AndroidWindowSplashScreenBackgroundColor" value="#f4f1ea" />
+  <preference name="Orientation" value="default" />
+  <platform name="android">
+    <preference name="AndroidXEnabled" value="true" />
+  </platform>
+</widget>

@@ -69,6 +69,9 @@ bin/bada chat 8080 --dir ~/chat_data --host 0.0.0.0   # ポート番号・保存
 - 「Ω に質問する」にチェックして post すると、保存した資料を参考知識にした OmegaChat 分派の
   返答が push されます。
 
+**アプリ版**（Android APK / Windows 10・11 / Ubuntu、サーバ不要の単一 HTML）は
+[`../bada_chat_app/`](../bada_chat_app/) にあります。同じ `.bada` ソースを JavaScript 移植の処理系で動かします。
+
 ### zone:// — ウルトラネットワークでチャット同士をつなぐ
 
 `bada_gui_ide` の **zone:// プロトコル**（`browser/zone-lib.bada`）を `bada-chat` 亜種へ移植し

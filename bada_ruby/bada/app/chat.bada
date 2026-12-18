@@ -187,9 +187,12 @@ def view_chat(notice)
     "<h2>PDF・ソースコードを保存</h2><form method='post' action='/upload' enctype='multipart/form-data'>" +
     "<div class='row'><input type='text' name='author' placeholder='名前'>" +
     "<input type='file' name='file' multiple required>" +
-    "<input type='text' name='memo' placeholder='メモ（任意）' size='30'><button>保存</button></div></form>" +
-    "<p><small>API から push: <code>curl -X POST --data-binary 'こんにちは' 'http://" + Sys.config("host") + ":" +
-    Sys.config("port") + "/push?author=cli'</code></small></p>"
+    "<input type='text' name='memo' placeholder='メモ（任意）' size='30'><button>保存</button></div></form>"
+  if Sys.config("port") != 0
+    # サーバとして動いているとき（アプリ版はポートを開かない）
+    out = out + "<p><small>API から push: <code>curl -X POST --data-binary 'こんにちは' 'http://" + Sys.config("host") + ":" +
+      Sys.config("port") + "/push?author=cli'</code></small></p>"
+  end
   return page("/", "チャット", out)
 end
 
@@ -284,7 +287,7 @@ def view_file(f)
   end
   out = out + "</div><p><small>コメントで <code>#" + f["id"] + "</code> と書くとこの資料を参照できます。</small></p>"
   if text == nil and is_pdf
-    out = out + "<div class='note'>PDF の本文抽出には pdftotext（poppler-utils）が必要です。原本は保存済みで、上のリンクから開けます。</div>"
+    out = out + "<div class='note'>この環境では PDF の本文を抽出できません（サーバ版は pdftotext が必要です）。原本は保存済みで、上のリンクから開けます。</div>"
   elsif text == nil
     out = out + "<div class='note'>バイナリファイルのため本文は表示できません。原本は保存済みです。</div>"
   else
@@ -644,7 +647,10 @@ def view_zone(url, tamper, notice)
   end
   out = out + "<h3>リング（P2P）</h3><table><tr><th>ピア</th><th>番地</th><th>接続先</th></tr>"
   loop p in Zone.net()
-    let addr = Sys.config("host") + ":" + Sys.config("port") + "（このノード）"
+    let addr = "このノード（アプリ内）"
+    if Sys.config("port") != 0
+      addr = Sys.config("host") + ":" + Sys.config("port") + "（このノード）"
+    end
     if p[0] != me
       addr = Sys.config("peers")[p[0]][0]
     end
@@ -800,5 +806,7 @@ print "Bada chat — tuple " + Ledger.size() + " 件を読み込み（資料 " +
 print "  保存先 : " + Sys.config("dir")
 print "  ゾーン : " + zurl("/") + "  結び目 " + Sys.config("knot") + " → Jones 鍵 " + Zone.jones_key(Sys.config("knot")) +
   "  ピア " + str(keys(Sys.config("peers")))
-print "  起動   : http://" + Sys.config("host") + ":" + Sys.config("port") + "/   (停止: Ctrl-C)"
+if Sys.config("port") != 0
+  print "  起動   : http://" + Sys.config("host") + ":" + Sys.config("port") + "/   (停止: Ctrl-C)"
+end
 Http.serve(Sys.config("port"), route)

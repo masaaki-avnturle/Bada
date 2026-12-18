@@ -1,0 +1,36 @@
+{
+  "name": "bada-chat",
+  "productName": "BadaChat",
+  "version": "1.0.0",
+  "description": "Bada chat — a chat system written in the Bada language. Comments are posted and pushed, rewritten with regular expressions and deleted, but the only memory is an append-only, hash-chained ledger of immutable tuples, so every earlier version stays in the history. PDFs and source code are saved content-addressed for reference, and the chat is a zone of the zone:// ultra network (ring DHT, Jones-polynomial key, AEAD). Self-contained HTML app.",
+  "author": "Masaaki Yamaguchi",
+  "license": "MIT",
+  "homepage": "https://github.com/masaaki-avnturle/Bada",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64",
+    "dist:linux": "electron-builder --linux --x64"
+  },
+  "devDependencies": { "electron": "^31.0.0", "electron-builder": "^24.13.3" },
+  "build": {
+    "appId": "io.github.masaaki_avnturle.badachat",
+    "productName": "BadaChat",
+    "publish": null,
+    "files": ["main.js", "preload.js", "package.json"],
+    "extraResources": [{ "from": "../www", "to": "www" }],
+    "directories": { "output": "dist" },
+    "win": {
+      "target": ["nsis", "portable"],
+      "artifactName": "BadaChat-${version}-${arch}.${ext}"
+    },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
+    "portable": { "artifactName": "BadaChat-${version}-portable.${ext}" },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Network",
+      "artifactName": "BadaChat-${version}-${arch}.${ext}",
+      "maintainer": "masaaki-avnturle"
+    }
+  }
+}
