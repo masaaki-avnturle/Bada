@@ -2,7 +2,7 @@ name: Bada GUI GPT (Bifrost) app build (Android APK + Windows EXE + Ubuntu)
 
 # bada_gui_gpt/ の「Bada GUI GPT」(コードネーム Bifröst) — ウルトラネットワークの
 # zone:// プロトコルで Bada chat・Bada FileMaker・BadaMostik (20 種類の BadaGPT
-# 関係システム)・音声認識・Ω-Telepathy (熱流体シミュレーション)・位相量子回路・
+# 関係システム + Bada XP + Bada XP GPT)・音声認識・Ω-Telepathy (熱流体シミュレーション)・位相量子回路・
 # 隠喩関係を結合したアプリを
 #   - Android 向け APK
 #   - Windows 10/11 向け EXE (NSIS インストーラ + ポータブル)
@@ -26,6 +26,7 @@ on:
     branches:
       - main
       - 'claude/bada-gui-gpt-**'
+      - 'claude/pensive-archimedes-**'   # Bada XP GPT (量子 Bada・リバイザ・シンギュラリティ) を加えたブランチ
     paths:
       - 'bada_gui_gpt/**'
       - 'bada_ruby/mobile/www/**'
