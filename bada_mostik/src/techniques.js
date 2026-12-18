@@ -154,30 +154,33 @@ function convert(v, from, to) { return v * UNITS[from] / UNITS[to]; }`,
   // 見本を実行して、検算が成り立つかを確かめる → true / false
   function verify(t) { try { return new Function(t.code + "\nreturn (" + t.check + ");")() === true; } catch (e) { return false; } }
   // 要望の言葉に合う技法を選ぶ (合う言葉の多い順に max 個まで)。どのアプリにも要る基本の技法 (base) を、あとに足す
+  // 提出されたレポートから覚えた言葉 (evolve.js が入れる)。{技法の id: [言葉]}
+  var LEARNED = {};
+  function setLearned(m) { LEARNED = m && typeof m === "object" ? m : {}; }
   function match(text, max) {
-    var s = String(text || ""), hit = LIST.map(function (t, i) { var ks = t.keys.filter(function (k) { return s.indexOf(k) >= 0; }); return { t: t, i: i, n: ks.length, words: ks }; }).filter(function (r) { return r.n > 0; })
+    var s = String(text || ""), hit = LIST.map(function (t, i) { var ks = t.keys.concat(LEARNED[t.id] || []).filter(function (k) { return s.indexOf(k) >= 0; }); return { t: t, i: i, n: ks.length, words: ks }; }).filter(function (r) { return r.n > 0; })
       .sort(function (a, b) { return b.n - a.n || a.i - b.i; }).slice(0, max || 5);
     var out = hit.map(function (r) { return { t: r.t, words: r.words }; });
     LIST.forEach(function (t) { if (t.base && !out.some(function (r) { return r.t === t; })) out.push({ t: t, words: [] }); });
-    return out.map(function (r) { return { id: r.t.id, name: r.t.name, idea: r.t.idea, how: r.t.how, code: r.t.code, words: r.words, basic: !r.words.length, checked: verify(r.t) }; });
+    return out.map(function (r) { return { id: r.t.id, name: r.t.name, idea: r.t.idea, how: r.t.how, code: r.t.code, words: r.words, learned: r.words.filter(function (w) { return r.t.keys.indexOf(w) < 0; }), basic: !r.words.length, checked: verify(r.t) }; });
   }
   /* 要望から、会議に出す発言と、成果物に入れる文書を作る
    * → { matches, found (要望の言葉に合った個数), turns: [{role, name, label, text}], block (Claude に渡す候補), md } */
   function discuss(request) {
     var ms = match(request, 5), found = ms.filter(function (m) { return !m.basic; }).length, ok = ms.filter(function (m) { return m.checked; });
     var head = found ? "要望の言葉に合う技法が、技法集に " + found + " 個ありました。" : "要望の言葉に合う技法は、技法集にありませんでした。どのアプリにも要る基本の技法だけを挙げます。";
-    var ideas = head + "\n" + ms.map(function (m, i) { return (i + 1) + ". " + m.name + " — " + m.idea + (m.words.length ? " (要望の言葉: " + m.words.join("・") + ")" : " (基本)"); }).join("\n") +
+    var ideas = head + "\n" + ms.map(function (m, i) { return (i + 1) + ". " + m.name + " — " + m.idea + (m.words.length ? " (要望の言葉: " + m.words.join("・") + (m.learned.length ? "。このうち「" + m.learned.join("」「") + "」は、提出されたレポートから覚えた言葉" : "") + ")" : " (基本)"); }).join("\n") +
       "\n(これは、言語モデルの発言ではありません。同梱の技法集 " + LIST.length + " 個から、言葉の一致で選んだものです。)";
     var craft = ms.map(function (m, i) { return (i + 1) + ". " + m.name + "\n仕組み: " + m.how + "\n見本 (" + (m.checked ? "いま実行して、検算に合格" : "検算に合格しなかったので、使わないでください") + "):\n" + m.code; }).join("\n\n");
     var block = ok.map(function (m) { return "● " + m.name + " — " + m.how + "\n" + m.code; }).join("\n\n");
     var md = "# ソースコードの技法 (同梱の技法集から)\n\n要望: " + String(request || "").trim() + "\n\n" + head + " 見本は、会議のときにその場で実行して、付いている検算が成り立つことを確かめたものです。" +
       "同梱のエンジンは言語モデルではないので、要望を読んで新しい技法を考え出したのではなく、技法集 " + LIST.length + " 個から、要望の言葉に合うものを選んでいます。\n\n" +
-      ms.map(function (m) { return "## " + m.name + (m.basic ? " (基本)" : "") + "\n\n- 出来ること: " + m.idea + "\n- 仕組み: " + m.how + (m.words.length ? "\n- 選んだ理由: 要望に「" + m.words.join("」「") + "」がある" : "\n- 選んだ理由: どのアプリにも要る") + "\n- 検算: " + (m.checked ? "合格" : "不合格") + "\n\n```js\n" + m.code + "\n```"; }).join("\n\n") + "\n";
+      ms.map(function (m) { return "## " + m.name + (m.basic ? " (基本)" : "") + "\n\n- 出来ること: " + m.idea + "\n- 仕組み: " + m.how + (m.words.length ? "\n- 選んだ理由: 要望に「" + m.words.join("」「") + "」がある" + (m.learned.length ? " (このうち「" + m.learned.join("」「") + "」は、提出されたレポートから覚えた言葉。自己進化の記録は council/evolution.md)" : "") : "\n- 選んだ理由: どのアプリにも要る") + "\n- 検算: " + (m.checked ? "合格" : "不合格") + "\n\n```js\n" + m.code + "\n```"; }).join("\n\n") + "\n";
     return { matches: ms, found: found, block: block, md: md,
       turns: [{ role: "kikaku", name: "企画 (技法集)", label: "可能性のアイデア", text: ideas }, { role: "engineer", name: "エンジニア (技法集)", label: "ソースコードのテクニック", text: craft }] };
   }
 
-  var api = { LIST: LIST, match: match, verify: verify, discuss: discuss };
+  var api = { LIST: LIST, setLearned: setLearned, match: match, verify: verify, discuss: discuss };
   global.BadaMostikTechniques = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

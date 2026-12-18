@@ -81,7 +81,7 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
   if (shots) await p.screenshot({ path: path.join(shots, "mostik-3-ai.png") });
   await p.keyboard.press("F10");
   const plugs = await p.evaluate(() => BadaMostikApp.plugins.plugins.map(x => x.id));
-  ok(["gpt", "claude", "prior", "mostik", "company", "dojo", "zeta", "gamma", "family"].every(id => plugs.includes(id)), "プラグインの一覧に 9 つある (役職と、結合した道場・ζ-Entropy・Omega-Gamma・一家を含む)", plugs.join());
+  ok(["gpt", "claude", "prior", "mostik", "evolve", "company", "dojo", "zeta", "gamma", "family"].every(id => plugs.includes(id)), "プラグインの一覧に 10 ある (自己進化・役職と、結合した道場・ζ-Entropy・Omega-Gamma・一家を含む)", plugs.join());
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mostik-")), appFile = path.join(tmp, "app.html"); fs.writeFileSync(appFile, kit.app);
   const app = await open({ width: 420, height: 800 }); await app.goto("file://" + appFile);
   await app.fill("#title", "田中様"); await app.click("button.primary");
@@ -471,6 +471,18 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
       "企業の役職: 要望を送ると、製作の前に、社員代表・専門の部門・管理職・経営層の審議が会議に出る。製作のあとに決裁し、稟議書 (council/ringi.md) が成果物に入る (API キー無しで、どこにも送らない)", r4.made.slice(0, 200));
     ok(/^# 対応表/.test(r4.actions) && r4.logs.some(t => /対応表 \(稟議\)条件と差し戻しへの対応[\s\S]*担当: /.test(t)) && /への対応 \(担当・すること・確かめ方[^)]*\) は council\/actions\.md にあります/.test(r4.made),
       "稟議の条件への対応: 会議に対応表の発言が出て、成果物に council/actions.md が入り、結果の案内に出る", r4.actions.slice(0, 300) + " / " + r4.made.slice(0, 600));
+    {
+      const rp = path.join(tmp, "kondate.txt"); fs.writeFileSync(rp, "レポート: 給食の献立づくりについて\n私たちの調理場では、毎週の献立を紙で作っている。\n献立ごとに、材料の分量を人数に合わせて換算する必要がある。\n献立のレシピは 4 人分で書かれているので、120 人分の分量に直すのに時間がかかる。\n栄養士は、献立の分量を単位ごとに換算した表を作っている。\n調理場は朝 6 時に開く。\n");
+      const p6 = await open(); await p6.setInputFiles("#reportfile", rp); await p6.waitForSelector("#reflist li");
+      const note6 = await p6.evaluate(() => document.getElementById("log").textContent), st6 = await p6.evaluate(() => BadaMostikLink.evolve.status());
+      await p6.reload(); await p6.waitForFunction(() => window.BadaMostikLink);
+      const kept6 = await p6.evaluate(() => ({ gen: BadaMostikLink.evolve.status().gen, hit: BadaMostikTechniques.match("献立のアプリ").filter(m => !m.basic).map(m => m.id).join() }));
+      await send(p6, "献立のアプリを作りたい"); await delivered(p6);
+      const r6 = await p6.evaluate(() => { const d = BadaMostikApp.delivery(), logs = Array.from(document.querySelectorAll("#log .msg"), e => e.textContent); return { ok: d.audit.ok, kit: BadaMostikLink.verifyKit(d.files).ok, evo: d.files["council/evolution.md"] || "", made: document.getElementById("madebox").textContent, said: logs.some(t => /企画 \(技法集\)[\s\S]*単位の換算[\s\S]*「献立」は、提出されたレポートから覚えた言葉/.test(t)) }; });
+      ok(/自己進化: 第 1 世代になりました。[\s\S]*「献立」→ 単位の換算/.test(note6) && st6.gen === 1 && kept6.gen === 1 && kept6.hit === "convert" && r6.ok && r6.kit && r6.said && /^# 自己進化の記録/.test(r6.evo) && /自己進化 \(第 1 世代\): 提出されたレポートから覚えた言葉で、技法を選びました \(単位の換算: 献立\)/.test(r6.made),
+        "自己進化: レポートを提出すると「献立」を覚えて第 1 世代になり、開き直しても残る。次の会議で、その言葉から単位の換算の技法が出て、記録 (council/evolution.md) が成果物に入る", JSON.stringify(st6) + " " + JSON.stringify(kept6) + " " + JSON.stringify(Object.assign({}, r6, { evo: r6.evo.slice(0, 150), made: r6.made.slice(0, 500) })) + " " + note6.slice(-400));
+      await p6.close();
+    }
     {
       const p5 = await open(); await send(p5, "Windows と Linux とスマホ向けの通販アプリを作りたい"); await delivered(p5);
       const b5 = await p5.evaluate(() => { const b = document.querySelector('#madebox button[data-role="division"]'), d = BadaMostikApp.delivery(); return { text: b ? b.textContent : "", team: d.plan.team, sha: d.sha256 }; });

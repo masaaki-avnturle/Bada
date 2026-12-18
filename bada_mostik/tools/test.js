@@ -632,7 +632,7 @@ ok(!da.audit.ok && failedIds(da.audit) === "G8" && JSON.parse(da.files["audit/ce
 
 console.log("相談の窓口 (プラグイン)");
 const P = L.plugins(), byId = id => P.filter(p => p.id === id)[0], ctx = { msgs: meetings[0].msgs }, early = { msgs: meetings[0].msgs.slice(0, 3) };
-ok(P.map(p => p.id).join() === "gpt,claude,prior,mostik,company,dojo,zeta,gamma,family" && P.every(p => p.name && p.description && p.onCommand), "9 つのプラグイン: /gpt /claude /prior /mostik /company と、結合した /dojo /zeta /gamma /family");
+ok(P.map(p => p.id).join() === "gpt,claude,prior,mostik,evolve,company,dojo,zeta,gamma,family" && P.every(p => p.name && p.description && p.onCommand), "10 のプラグイン: /gpt /claude /prior /mostik /evolve /company と、結合した /dojo /zeta /gamma /family");
 ok(/BadaGPT につながっています/.test(byId("gpt").onCommand("", ctx)) && /BadaClaude につながっています/.test(byId("claude").onCommand("")), "引数なしで使い方");
 ok(/まだ決定していません/.test(byId("gpt").onCommand("検算", early)) && /7 \/ 7 項目が一致[\s\S]*○ G1 実装工数[\s\S]*weeks := \[/.test(byId("gpt").onCommand("検算", ctx)), "/gpt 検算: 決定の前後");
 ok(/1\.64493406685/.test(byId("gpt").onCommand("ζ(2)", ctx)), "/gpt ζ(2)");
@@ -758,6 +758,55 @@ console.log("改訂案の採用 (成果物を、改訂のあとの数値で作�
   ok(dS1.plan.features.length === 3 && dS1.audit.ok && !dS1.company.conditions.includes("係長") && dS1.files["index.html"].includes(big.name + " (前半)"), "機能を分ける案を採用 → 機能が 3 件になり、アプリ本体も新しい名前で作り直され、検算が合う", dS1.audit.checks.filter(c => !c.ok).map(c => c.id + ":" + c.detail).join() + " " + dS1.company.conditions.join());
   const ext = { html: dS0.files["index.html"], source: "外から渡したアプリ" }, dE = L.deliverables(mS, ext, { checkScript }), dE1 = L.deliverables(mS, ext, { checkScript, adopt: ["subsection"] });
   ok(dE.company.actions.filter(x => x.id === "subsection")[0].whatif.adoptable === false && dE1.sha256 === dE.sha256 && dE1.revision === null, "外から渡されたアプリ本体があるときは、機能を分ける案は採らない (アプリの機能の名前と合わなくなるため)");
+}
+
+console.log("自己進化 (提出されたレポートから、技法に結びつく言葉を覚える)");
+{
+  const Ev = L.evolve, Te = require("../src/techniques.js"), enc = t => new TextEncoder().encode(t);
+  const kondate = "レポート: 給食の献立づくりについて\n私たちの調理場では、毎週の献立を紙で作っている。\n献立ごとに、材料の分量を人数に合わせて換算する必要がある。\n献立のレシピは 4 人分で書かれているので、120 人分の分量に直すのに時間がかかる。\n栄養士は、献立の分量を単位ごとに換算した表を作っている。\n調理場は朝 6 時に開く。\n";
+  Ev.reset(); L.refClear();
+  ok(Ev.status().gen === 0 && Ev.status().words === 0 && Te.match("献立のアプリを作りたい").every(m => m.basic), "(準備) 第 0 世代では、「献立」は技法集のどの言葉にも合わない");
+  const d0 = L.deliverables(hold("チャットのアプリを作りたい"), null, { checkScript });
+  ok(d0.evolution === null && !d0.files["council/evolution.md"] && d0.certificate.evolution === null, "第 0 世代の成果物には、自己進化の記録を入れない (これまでと同じ成果物)");
+  const ra = L.refAdd("kondate.txt", enc(kondate));
+  ok(ra.ok && ra.evolved.changed && ra.evolved.gen === 1 && ra.evolved.added.some(a => a.word === "献立" && a.tech === "convert" && a.seen >= 2) && /自己進化: 第 1 世代になりました。[\s\S]*「献立」→ 単位の換算/.test(ra.note), "レポートを提出すると、技法の言葉 (分量・換算・レシピ) といっしょに出る「献立」を覚えて、第 1 世代になる", JSON.stringify(ra.evolved));
+  ok(!ra.evolved.added.some(a => ["調理場", "分量", "換算"].includes(a.word)) && !ra.evolved.added.some(a => Te.LIST.filter(t => t.id === a.tech)[0].base), "もう知っている言葉・技法と関係の薄い言葉は覚えない。基本の技法には結びつけない", JSON.stringify(ra.evolved.added));
+  const m1 = Te.match("献立のアプリを作りたい").filter(m => !m.basic);
+  ok(m1.length === 1 && m1[0].id === "convert" && m1[0].learned.join() === "献立" && m1[0].checked, "次からは、要望に「献立」があれば、単位の換算の技法 (見本は検算に合格) が出る", JSON.stringify(m1.map(m => [m.id, m.words])));
+  const dis = Te.discuss("献立のアプリを作りたい");
+  ok(/このうち「献立」は、提出されたレポートから覚えた言葉/.test(dis.turns[0].text) && /council\/evolution\.md/.test(dis.md), "会議の発言と技法の文書に、覚えた言葉で選んだことを書く");
+  const again = L.evolveNow();
+  ok(!again.changed && again.gen === 1, "同じレポートでもう一度進化させても、世代は進まない (覚えるものが無い)");
+  const mtE = hold("献立のアプリを作りたい"), dE = L.deliverables(mtE, null, { checkScript }), evm = dE.files["council/evolution.md"];
+  ok(dE.audit.ok && dE.evolution.generation === 1 && dE.evolution.used.length === 1 && /^# 自己進化の記録/.test(evm) && /第 1 世代/.test(evm) && /\| 単位の換算 \| 献立/.test(evm) && /書き換えたり/.test(evm) && /言語モデルの学習でもありません/.test(evm) && /kondate\.txt/.test(evm), "成果物に council/evolution.md が入り、世代・覚えた言葉・もとのレポート・出来ないことを書く", evm.slice(0, 300));
+  ok(dE.certificate.evolution.generation === 1 && dE.certificate.evolution.used_here[0].words.join() === "献立" && dE.certificate.files["council/evolution.md"] && /## 自己進化/.test(dE.files["paper/paper.md"]) && L.verifyKit(dE.files).ok && dE.company.conditions.indexOf("プログラマー代表") < 0, "証明書と論文に記録され、封印も成り立つ。プログラマー代表の条件 (合う技法が無い) も消える", dE.company.conditions.join());
+  // 選択: これまでの要望の結果を変える言葉は、捨てる
+  Ev.reset(); Ev.remember("成績のグラフのアプリ");                                  // 「成績」は集計の言葉、「グラフ」はグラフの言葉 (いまは集計が先に選ばれる)
+  const topBefore = Te.match("成績のグラフのアプリ", 1)[0].id;
+  const drift = Ev.run([{ name: "drift.txt", text: "アプリは折れ線で推移を見せる。\nアプリの棒は月ごとに並ぶ。\nアプリのチャートを印刷する。\n" }]);
+  ok(Te.match("成績のグラフのアプリ", 1)[0].id === topBefore && (drift.rejected.some(x => /変わってしまう/.test(x.why)) || !drift.added.length), "これまでの要望で選ばれていた技法を変えてしまう言葉は、覚えない (選択)", JSON.stringify(drift));
+  // 2 つの技法に同じだけ出る言葉・関係のない文に多く出る言葉
+  Ev.reset();
+  const amb = Ev.run([{ name: "amb.txt", text: "部活の抽選をする。\n部活のくじを引く。\n部活の暗記をする。\n部活の復習をする。\n" }]), weak = Ev.run([{ name: "weak.txt", text: "町内会の抽選を行う。\n町内会のくじを引く。\n町内会は掃除をした。\n町内会は祭りをした。\n町内会は会議をした。\n" }]);
+  ok(!amb.changed && amb.rejected.some(x => x.word === "部活" && /決められない/.test(x.why)) && !weak.changed && weak.rejected.some(x => x.word === "町内会" && /関係のない文/.test(x.why)), "2 つの技法に同じだけ出る言葉と、関係のない文に多く出る言葉は、理由を付けて捨てる", JSON.stringify([amb.rejected, weak.rejected]));
+  // 世代の積み重ねと、戻す
+  Ev.reset(); L.refClear(); L.refAdd("kondate.txt", enc(kondate));
+  const g2 = L.refAdd("bukatsu.txt", enc("レポート: 吹奏楽部の練習について\n吹奏楽部では、メトロノームに合わせてリズムの練習をする。\n吹奏楽部の楽器は、毎日音を合わせる。\n吹奏楽部のメロディの練習は週 3 回である。\n"));
+  ok(g2.evolved.gen === 2 && g2.evolved.added.some(a => a.word === "吹奏楽部" && a.tech === "audio") && Ev.status().learned.convert.includes("献立") && Ev.status().log.length === 2, "別のレポートを提出すると第 2 世代になり、前の世代で覚えた言葉も残る (継承)", JSON.stringify(g2.evolved.added));
+  const un = Ev.undo();
+  ok(un && un.gen === 2 && Ev.status().gen === 1 && !Ev.status().learned.audio && Te.match("吹奏楽部のアプリ").every(m => m.basic) && Te.match("献立のアプリ").some(m => m.id === "convert"), "戻す: 第 2 世代で覚えた言葉だけを忘れて、第 1 世代に戻る");
+  const plug = L.plugins().filter(p => p.id === "evolve")[0];
+  ok(/自己進化: 第 1 世代・覚えた言葉 \d+ 個/.test(plug.onCommand("")) && /単位の換算 ← [^\n]*献立/.test(plug.onCommand("")) && /第 2 世代に|自己進化: 第 2 世代/.test(plug.onCommand("実行")) && /第 2 世代を取り消しました/.test(plug.onCommand("戻す")) && /すべて消しました/.test(plug.onCommand("消す")) && Ev.status().gen === 0 && /戻せる世代がありません/.test(plug.onCommand("戻す")), "/evolve: 世代と覚えた言葉を見る・実行・戻す・消す");
+  // 保存: 端末に残り、開き直しても続きから。壊れた中身でも落ちない
+  const mem = {}, ctx = { localStorage: { getItem: k => k in mem ? mem[k] : null, setItem: (k, v) => { mem[k] = String(v); } } }; ctx.window = ctx; vm.createContext(ctx);
+  const srcs = fs.readFileSync(path.join(__dirname, "..", "src", "techniques.js"), "utf8") + "\n" + fs.readFileSync(path.join(__dirname, "..", "src", "evolve.js"), "utf8");
+  vm.runInContext(srcs, ctx); vm.runInContext("BadaMostikEvolve.run([{ name: 'k', text: " + JSON.stringify(kondate) + " }])", ctx);
+  const ctx2 = { localStorage: ctx.localStorage }; ctx2.window = ctx2; vm.createContext(ctx2); vm.runInContext(srcs, ctx2);
+  const kept = vm.runInContext("JSON.stringify([BadaMostikEvolve.status().gen, BadaMostikTechniques.match('献立のアプリ').filter(function (m) { return !m.basic; }).map(function (m) { return m.id; })])", ctx2);
+  mem["badamostik:evolve"] = "{こわれ"; const ctx3 = { localStorage: ctx.localStorage }; ctx3.window = ctx3; vm.createContext(ctx3); vm.runInContext(srcs, ctx3);
+  mem["badamostik:evolve"] = JSON.stringify({ gen: 3, learned: { nosuch: ["x"], convert: ["ok語", 5, "a"] }, history: [1], log: "x" }); const ctx4 = { localStorage: ctx.localStorage }; ctx4.window = ctx4; vm.createContext(ctx4); vm.runInContext(srcs, ctx4);
+  ok(kept === '[1,["convert"]]' && vm.runInContext("BadaMostikEvolve.status().gen", ctx3) === 0 && vm.runInContext("JSON.stringify(BadaMostikEvolve.status().learned)", ctx4) === '{"convert":["ok語"]}', "覚えた言葉は端末に保存され、開き直しても続きから使える。壊れた保存や、知らない技法・おかしな値は読み捨てる", kept);
+  Ev.reset(); L.refClear();
 }
 
 councilTests().then(() => { console.log("\n" + pass + " passed, " + fail + " failed"); process.exit(fail ? 1 : 0); }, e => { console.error(e); process.exit(1); });

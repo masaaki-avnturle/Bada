@@ -41,6 +41,7 @@ const linkLibs = [gpt("chat.js"), "window.BadaEngine = (function () {\n" + claud
   "var BADA_FAMILY_SRC = " + lit({ dojo: (fs.readFileSync(path.join(root, "..", "bada_gpt_dojo", "index.html"), "utf8").match(/<script>([\s\S]*)<\/script>/) || ["", ""])[1],
     zeta: fs.readFileSync(path.join(root, "vendor", "zeta_engine.js"), "utf8"), responder: fs.readFileSync(path.join(root, "vendor", "zeta_responder.js"), "utf8") }) + ";",
   fs.readFileSync(path.join(root, "src", "techniques.js"), "utf8"),
+  fs.readFileSync(path.join(root, "src", "evolve.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "family.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "company.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "council.js"), "utf8"),

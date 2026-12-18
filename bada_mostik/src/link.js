@@ -32,8 +32,8 @@
   var B = req("BadaEngine", "../../bada_claude/src/engine.js"), Lab = req("BadaLab", "../../bada_claude/src/lab.js");
   var K = req("BadaMostik", "../../bada_meeting/src/mostik.js");
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
-  var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js"), Council = req("BadaMostikCouncil", "./council.js"), Tech = req("BadaMostikTechniques", "./techniques.js"), Family = req("BadaMostikFamily", "./family.js"), Company = req("BadaMostikCompany", "./company.js");
-  var VERSION = "2.17.0", BRAID = [1, 1, 1];
+  var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js"), Council = req("BadaMostikCouncil", "./council.js"), Tech = req("BadaMostikTechniques", "./techniques.js"), Evolve = req("BadaMostikEvolve", "./evolve.js"), Family = req("BadaMostikFamily", "./family.js"), Company = req("BadaMostikCompany", "./company.js");
+  var VERSION = "2.18.0", BRAID = [1, 1, 1];
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)
   var PLATFORM_STEP = "0.35", PHASES = [["要件定義", "0.15"], ["設計", "0.15"], ["実装", "1"], ["試験", "0.25"], ["公開準備", "0.05"]];
 
@@ -352,10 +352,14 @@
     var ref = { name: String(name), kind: kind, text: f.text, chars: r.chars, sha256: r.sha256, title: r.title, hints: r.ok ? (r.hints.length ? r.hints.map(function (h) { return h.name; }) : ["項目: " + r.kind.spec.fields.map(function (x) { return x.name; }).join("、")]) : [], extras: extrasLine(r.extras) };
     REFS = REFS.filter(function (x) { return x.name !== ref.name; }); if (REFS.length >= REF_MAX) return { ok: false, note: "参考文献は " + REF_MAX + " 件までです。使わないものを削除してください。" };
     REFS.push(ref); var saved = refsSave(); refsRender();
-    return { ok: true, ref: ref, note: "「" + name + "」(" + kind + "・" + r.chars + " 文字) を、参考文献に保存しました。発言の欄には入れません。" + (ref.extras ? "\n  数式・図・表: " + ref.extras : "") +
+    var ev = evolveNow();                                  // 自己進化: 提出されたレポートから、技法に結びつく言葉を覚える
+    return { ok: true, ref: ref, evolved: ev, note: "「" + name + "」(" + kind + "・" + r.chars + " 文字) を、参考文献に保存しました。発言の欄には入れません。" + (ref.extras ? "\n  数式・図・表: " + ref.extras : "") +
       "\n  読み取った手がかり: " + (ref.hints.length ? ref.hints.join("、") : "なし (参考文献として論文に載せるだけになります)") +
-      "\n作りたいアプリを発言の欄に書いて「発言する」を押すと、参考文献を添えて会議を始めます。何も書かずに「参考文献から議題を作って会議を始める」を押すと、参考文献から議題を読み取ります。" + (saved ? "" : "\n(この端末の保存の場所に入りきらないため、画面を開き直すと消えます)") };
+      "\n作りたいアプリを発言の欄に書いて「発言する」を押すと、参考文献を添えて会議を始めます。何も書かずに「参考文献から議題を作って会議を始める」を押すと、参考文献から議題を読み取ります。" + (saved ? "" : "\n(この端末の保存の場所に入りきらないため、画面を開き直すと消えます)") + (ev.changed ? "\n" + Evolve.line(ev) : "") };
   }
+  // 自己進化を 1 回行う (いまある参考文献をもとに)
+  function evolveNow() { return Evolve.run(REFS.map(function (r) { return { name: r.name, text: bare(r.text) }; })); }
+  function evolveUsed(tech) { return tech ? tech.matches.filter(function (m) { return m.learned && m.learned.length; }).map(function (m) { return { name: m.name, words: m.learned }; }) : []; }
   // 参考文献から議題を読み取る (手がかりのあるものを合わせる) → {ok, agenda, note, report}
   function refsReport() {
     var reps = REFS.map(function (x) { return readReport(x.text); }), good = reps.filter(function (r) { return r.ok; }), names = REFS.map(function (x) { return "「" + x.name + "」"; }).join("");
@@ -612,6 +616,7 @@
     if (d.council) lines.push(d.council.ok ? "Claude (" + d.council.model + ") が、プランナー・企画・エンジニアの役で要望を分析し、アイデアを出し合って、エンジニア役がこのアプリを作りました。発言の全文は、成果物の council/discussion.md にあります。" : "Claude との会議はしましたが、Claude が作ったアプリは使えませんでした (" + d.council.error + ")。同梱のエンジン (BadaClaude) が作ったアプリです。");
     if (d.company) lines.push("役職ごとの審議 (" + d.company.roles + " の役職): 社長の決裁は「" + d.company.decision + "」。承認 " + d.company.counts.ok + " 件" + (d.company.conditions.length ? "・条件付き " + d.company.conditions.length + " 件 (" + d.company.conditions.join("、") + ")" : "") + (d.company.returned.length ? "・差し戻し " + d.company.returned.length + " 件 (" + d.company.returned.join("、") + ")" : "") + "。稟議書は、成果物の council/ringi.md にあります。" + (d.company.actions.length ? "条件と差し戻し " + d.company.actions.length + " 件への対応 (担当・すること・確かめ方" + (d.company.actions.some(function (x) { return x.whatif; }) ? "・改訂案の試算" : "") + ") は council/actions.md にあります (済んだかどうかは、ご自分で確かめてください)。" : ""));
     if (d.revision) lines.push("稟議の指摘を受けて、改訂案 " + d.revision.length + " 件を採用して作り直しました (" + d.revision.map(function (r) { return r.role + ": " + r.change + " → " + r.after; }).join(" / ") + ")。記録は council/revision.md にあります。会議の発言の文面は、改訂の前のままです。");
+    if (d.evolution && d.evolution.used.length) lines.push("自己進化 (第 " + d.evolution.generation + " 世代): 提出されたレポートから覚えた言葉で、技法を選びました (" + d.evolution.used.map(function (u) { return u.name + ": " + u.words.join("・"); }).join(" / ") + ")。記録は council/evolution.md にあります。");
     if (info.refs && info.library) lines.push("参考文献 " + info.refs + " 件の文章を、アプリの「資料」の画面に入れました (言葉で探す・回数を数える・文献の式に数を入れて計算する)。");
     if (info.fromRefs) lines.push("要望の言葉からは、アプリの型を読み取れませんでした。参考文献の中身を使う「資料」のアプリにしてあります。要望に書かれた働きそのものは、入っていません。");
     if (info.cannot.length) lines.push("作れなかった部分: " + info.cannot.map(function (x) { return "「" + x.word + "」(" + x.why + ")"; }).join("、"));
@@ -959,6 +964,9 @@
     var cn = opts && opts.council && opts.council.turns && opts.council.turns.length ? opts.council : null;
     var tech = opts && opts.tech === false ? null : Tech.discuss(requestOf(meeting));          // ソースコードの技法 (同梱の技法集から)
     if (tech) { files["council/techniques.md"] = tech.md; files["paper/paper.md"] += techSection(tech); }
+    Evolve.remember(requestOf(meeting));
+    var evo = tech && Evolve.status().gen > 0 ? { generation: Evolve.status().gen, words: Evolve.status().words, used: evolveUsed(tech) } : null;      // 自己進化 (世代が進んでいるときだけ記録する)
+    if (evo) { files["council/evolution.md"] = Evolve.md(evo.used); files["paper/paper.md"] += "\n## 自己進化\n\nBadaMostik は、提出されたレポート (参考文献) から、技法集の技法に結びつく言葉を覚える。この成果物を作ったときは第 " + evo.generation + " 世代で、覚えた言葉は " + evo.words + " 個であった。" + (evo.used.length ? "この会議では、覚えた言葉によって選ばれた技法がある (" + evo.used.map(function (u) { return u.name + ": " + u.words.join("・"); }).join(" / ") + ")。" : "この会議では、覚えた言葉は使われなかった。") + "覚えるのは言葉と技法の結びつきだけで、レポートの文を数えて決めている。プログラム自身を書き換えるものでも、言語モデルの学習でもない。記録は `council/evolution.md` にある。\n"; }
     var comp = opts && opts.company === false ? null : companyFinal(meeting, rep, files, made, appSource, cn, tech, refs);      // 役職ごとの審議と決裁
     if (comp) comp.actions.forEach(function (x) { if (x.whatif) x.whatif.adoptable = x.whatif.resolved && !(x.whatif.kind === "split" && external); });
     if (revision) { files["council/revision.md"] = revisionMd(revision, requestOf(meeting), rep, comp, external); files["paper/paper.md"] += revisionSection(revision, rep); }
@@ -975,6 +983,7 @@
       revision: revision ? { adopted: revision.map(function (r) { return { role: r.role, change: r.change, before: r.before, after: r.after }; }), note: "稟議の指摘を受けて、企画の数値を改訂した。会議の発言の文面は、改訂の前のままである。", file: "council/revision.md" } : null,
       company: comp ? { decision: comp.decision, counts: comp.counts, stamps: comp.stamps.map(function (s) { return { id: s.id, role: s.name, stamp: s.stamp }; }), file: "council/ringi.md",
         followups: comp.actions.map(function (x) { return { role: x.role, stamp: x.stamp, owner: x.owner, action: x.action, done: null, trial: x.whatif ? { change: x.whatif.change, before: x.whatif.before, after: x.whatif.after, resolved: x.whatif.resolved } : null }; }), followups_file: "council/actions.md" } : null,
+      evolution: evo ? { generation: evo.generation, learned_words: evo.words, used_here: evo.used, note: "提出されたレポートから、技法に結びつく言葉を覚えたもの。プログラムの書き換えや、言語モデルの学習ではない。", file: "council/evolution.md" } : null,
       engines: Family.MEMBERS.map(function (m) { return { id: m.id, name: m.name, from: m.from }; }),
       techniques: tech ? tech.matches.map(function (m) { return { id: m.id, name: m.name, matched: m.words, checked: m.checked }; }) : null,
       council: cn ? { model: cn.model, app_made_by_council: cn.ok === true, turns: cn.turns.map(function (t) { return { role: t.role, label: t.label, chars: t.text.length }; }), log: cn.report, claims: (cn.claims || []).map(function (x) { return { claim: x.claim, status: x.status, by: x.by || "" }; }), reduced: cn.reduced === true, code_samples: cn.code || null, file: "council/discussion.md" } : null,
@@ -985,7 +994,7 @@
       note: "確かめたのは数値のつじつまである。封印は改変に気づくためのもので、秘密を守るものではない。" });
     files["audit/certificate.json"] = JSON.stringify(cert, null, 2) + "\n";
     var z = K.zip(files);
-    return { plan: d.plan, name: d.name, source: d.source, files: files, packages: pk, zip: z, sha256: E.hex(E.sha256(z)), audit: rep, certificate: cert, council: cn ? { model: cn.model, ok: cn.ok === true, turns: cn.turns.length, error: cn.error || "" } : null, revision: revision,
+    return { plan: d.plan, name: d.name, source: d.source, files: files, packages: pk, zip: z, sha256: E.hex(E.sha256(z)), audit: rep, certificate: cert, council: cn ? { model: cn.model, ok: cn.ok === true, turns: cn.turns.length, error: cn.error || "" } : null, revision: revision, evolution: evo,
       company: comp ? { decision: comp.decision, counts: comp.counts, roles: comp.stamps.length, conditions: comp.conditions.map(function (s) { return s.name; }), returned: comp.returned.map(function (s) { return s.name; }), actions: comp.actions, turns: Company.turns(comp).concat(Company.actionsTurn(comp.actions) ? [Company.actionsTurn(comp.actions)] : []) } : null };
   }
   /* 改訂案の採用。会議の決定 (企画・見積り・日程) の数値を、改訂案のものに置き換えた会議を作る (元の会議は変えない。発言の文面はそのまま) */
@@ -1190,7 +1199,17 @@
           var rep = crossCheck(shim(ctx)); if (!rep) return null;
           return [summary(rep), "", "| 番号 | 項目 | 結果 |", "|:--|:--|:--|"].concat(rep.checks.map(function (c) { return "| " + c.id + " | " + c.title + " | " + (c.ok ? "○ 一致" : "× 不一致") + " |"; })).join("\n");
         } }
-    ].concat([{ id: "company", name: "役職 (稟議)", description: "企業の役職ごとの審議と決裁。/company で役職の一覧、/company 追加 顧問 経営層 長い目で見た助言、/company 削除 顧問",
+    ].concat([{ id: "evolve", name: "自己進化", description: "提出されたレポートから、技法に結びつく言葉を覚える。/evolve で世代と覚えた言葉、/evolve 実行、/evolve 戻す、/evolve 消す",
+        onCommand: function (args) {
+          var t = String(args || "").trim(), names = {}; Tech.LIST.forEach(function (x) { names[x.id] = x.name; });
+          if (/^(実行|run)$/.test(t)) { if (!REFS.length) return "参考文献がありません。📎 参考文献 でレポートを入れると、自動で進化します。"; var r = evolveNow(); return r.changed ? Evolve.line(r) : "新しく覚える言葉は、ありませんでした (世代は第 " + r.gen + " 世代のまま)。" + (r.rejected.length ? "\n捨てた候補: " + r.rejected.slice(0, 6).map(function (x) { return "「" + x.word + "」(" + x.why + ")"; }).join("、") : ""); }
+          if (/^(戻す|undo)$/.test(t)) { var u = Evolve.undo(); return u ? "第 " + u.gen + " 世代を取り消しました (忘れた言葉: " + u.added.map(function (a) { return a.word; }).join("、") + ")。いまは第 " + Evolve.status().gen + " 世代です。" : "戻せる世代がありません。"; }
+          if (/^(消す|reset)$/.test(t)) { Evolve.reset(); return "覚えた言葉と世代の記録を、すべて消しました (第 0 世代)。"; }
+          var st = Evolve.status();
+          return ["自己進化: 第 " + st.gen + " 世代・覚えた言葉 " + st.words + " 個・覚えている要望 " + st.history + " 件", ""].concat(Object.keys(st.learned).map(function (id) { return "  ● " + names[id] + " ← " + st.learned[id].join("、"); }),
+            st.log.slice(-5).map(function (g) { return "  第 " + g.gen + " 世代 (" + g.from.join("、") + "): " + g.added.map(function (a) { return a.word + " → " + a.name; }).join("、"); }),
+            ["", "レポート (参考文献) を入れるたびに、技法の言葉といっしょに出てくる言葉を候補にして、これまでの要望の結果を変えないものだけを覚えます。", "覚えるのは言葉と技法の結びつきだけです。プログラム自身を書き換えたり、新しい技法を考え出したりはしません (言語モデルの学習でもありません)。", "/evolve 実行 (いまの参考文献でもう一度)　/evolve 戻す (1 世代取り消す)　/evolve 消す (すべて忘れる)"]).join("\n");
+        } }, { id: "company", name: "役職 (稟議)", description: "企業の役職ごとの審議と決裁。/company で役職の一覧、/company 追加 顧問 経営層 長い目で見た助言、/company 削除 顧問",
         onCommand: function (args) {
           var t = String(args || "").trim(), m, TN = { "社員代表": "staff", "専門の部門": "office", "専門": "office", "管理職": "manager", "経営層": "board", "役員": "board" };
           if ((m = t.match(/^(?:追加|add)\s+(\S+)(?:\s+(社員代表|専門の部門|専門|管理職|経営層|役員))?(?:\s+([\s\S]+))?$/))) { var r = Company.add({ name: m[1], tier: TN[m[2]] || "manager", view: m[3] || "" }); return r.ok ? "役職「" + r.role.name + "」を足しました (" + Company.TIERS.filter(function (x) { return x.id === r.role.tier; })[0].name + "。視点: " + r.role.view + ")。この役職には判定の規則が無いので、稟議では「保留」になり、Claude との会議でだけ意見を述べます。" : r.error; }
@@ -1201,7 +1220,7 @@
         } }]).concat(Family.plugins({ refs: function () { return REFS.map(function (r) { return { name: r.name, kind: r.kind, text: bare(r.text) }; }); }, tech: Tech }));
   }
 
-  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, refAdd: refAdd, refList: refList, refRemove: refRemove, refClear: refClear, refsReport: refsReport, refsUI: refsUI, requestOf: requestOf, companyTalk: companyTalk, companyActions: companyActions, amendPlan: amendPlan, amendMeeting: amendMeeting, adopt: adopt, company: Company, refHits: refHits, family: Family.MEMBERS, techTalk: techTalk, judgeClaims: judgeClaims, foresee: foresee, foresightAdd: foresightAdd, foresightRemove: foresightRemove, foresightList: foresightList, refTexts: refTexts, agendaFrom: agendaFrom, takeForced: takeForced, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
+  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, refAdd: refAdd, refList: refList, refRemove: refRemove, refClear: refClear, refsReport: refsReport, refsUI: refsUI, requestOf: requestOf, evolve: Evolve, evolveNow: evolveNow, companyTalk: companyTalk, companyActions: companyActions, amendPlan: amendPlan, amendMeeting: amendMeeting, adopt: adopt, company: Company, refHits: refHits, family: Family.MEMBERS, techTalk: techTalk, judgeClaims: judgeClaims, foresee: foresee, foresightAdd: foresightAdd, foresightRemove: foresightRemove, foresightList: foresightList, refTexts: refTexts, agendaFrom: agendaFrom, takeForced: takeForced, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
     priorClaims: priorClaims, priorJudge: priorJudge, sealText: sealText, sealCert: sealCert, claudeCheckSeal: claudeCheckSeal, crossCheck: crossCheck, summary: summary, auditMd: auditMd, deliverables: deliverables, verifyKit: verifyKit, kitNote: kitNote,
     downloads: downloads, askGpt: askGpt, askClaude: askClaude, bootClaude: bootClaude, plugins: plugins };
   if (typeof module !== "undefined" && module.exports) module.exports = global.BadaMostikLink;
