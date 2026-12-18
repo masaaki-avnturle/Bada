@@ -42,6 +42,7 @@ const linkLibs = [gpt("chat.js"), "window.BadaEngine = (function () {\n" + claud
     zeta: fs.readFileSync(path.join(root, "vendor", "zeta_engine.js"), "utf8"), responder: fs.readFileSync(path.join(root, "vendor", "zeta_responder.js"), "utf8") }) + ";",
   fs.readFileSync(path.join(root, "src", "techniques.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "family.js"), "utf8"),
+  fs.readFileSync(path.join(root, "src", "company.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "council.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "link.js"), "utf8")];
 const libs = meetingLibs.concat(linkLibs).join("\n");
@@ -70,16 +71,17 @@ const PATCHES = [
   ["var plan = BadaMostik.planOf(meeting), app = null, list = BadaGenAI.usable(providers());\n      if (list.length) {",
    "var plan = BadaMostik.planOf(meeting), app = null, list = BadaGenAI.usable(providers()), council = null, cl = list.filter(function (x) { return x.kind === \"anthropic\"; })[0];\n" +
    "      var tech = BadaMostikLink.techTalk(meeting); tech.turns.forEach(function (t) { note(t.name, t.label, t.text); });\n" +
+   "      var comp = BadaMostikLink.companyTalk(meeting, cl && $(\"council\").checked); if (comp) comp.turns.forEach(function (t) { note(t.name, t.label, t.text); });\n" +
    "      if (cl && $(\"council\").checked) {\n" +
-   "        $(\"status\").textContent = \"Claude と会議しています (要望を聞く → アイデア → 具現化 → 検討 → まとめ → 製作)…\";\n" +
+   "        $(\"status\").textContent = \"Claude と会議しています (要望を聞く → アイデア → 具現化 → 検討 → 部門の審議 → 経営層の決裁 → まとめ → 製作)…\";\n" +
    "        note(\"Mostik (橋)\", \"Claude との会議\", \"Claude (\" + (cl.model || BadaMostikCouncil.DEFAULT_MODEL) + \") が、プランナー・企画・エンジニアの役を順に務めて、要望を分析し、アイデアを出し合います。未知事前エンジンが、発言の中の式を作る前に判定します。最後にエンジニア役がアプリ本体を作り、検査と試運転に通るまで直します。要望・企画・参考文献の抜粋を api.anthropic.com に送ります。数分かかることがあります。\");\n" +
-   "        council = await BadaMostikCouncil.run({ provider: cl, plan: plan, request: BadaMostikLink.requestOf(meeting), refs: BadaMostikLink.refTexts(), say: function (who, label, text) { note(who, label, text); }, judge: BadaMostikLink.foresee, tech: tech.block, hits: BadaMostikLink.refHits(meeting), checkCode: checkScript, verify: async function (html) { var v = BadaMostik.verifyApp(html, plan, checkScript); if (!v.ok) return v; var t = await BadaMostikCouncil.trialRun(html); return t.ok ? v : { ok: false, problems: t.problems }; } });\n" +
+   "        council = await BadaMostikCouncil.run({ provider: cl, plan: plan, request: BadaMostikLink.requestOf(meeting), refs: BadaMostikLink.refTexts(), say: function (who, label, text) { note(who, label, text); }, judge: BadaMostikLink.foresee, tech: tech.block, hits: BadaMostikLink.refHits(meeting), company: comp ? { block: comp.block, cast: comp.cast } : null, checkCode: checkScript, verify: async function (html) { var v = BadaMostik.verifyApp(html, plan, checkScript); if (!v.ok) return v; var t = await BadaMostikCouncil.trialRun(html); return t.ok ? v : { ok: false, problems: t.problems }; } });\n" +
    "        app = council.app; $(\"aireport\").textContent = council.report.join(\"\\n\") + (app ? \"\" : \"\\n→ \" + council.error);\n" +
    "        if (!council.turns.length) note(\"Mostik (橋)\", \"Claude との会議\", \"Claude と会議できませんでした: \" + council.error + \" 同梱のエンジンで続けます。\");\n" +
    "      }\n      if (!app && list.length && !(council && council.turns.length)) {", 1],
   ["placeholder=\"sk-ant-…\" aria-label=\"Claude の API キー\"></label>\n  </div>",
    "placeholder=\"sk-ant-…\" aria-label=\"Claude の API キー\"></label>\n  </div>\n" +
-   "  <div class=\"row\"><label class=\"note\"><input type=\"checkbox\" id=\"council\" checked> <b>Claude と会議する</b> — キーがあれば、Claude がプランナー (要望を聞く)・企画 (可能性のアイデア)・エンジニア (具現化するテクニック) の役で発言し、全員のアイデアから、エンジニア役がアプリ本体を作ります。要望・企画・参考文献の抜粋 (6 万文字まで) が api.anthropic.com に送られ、未知事前エンジンが発言の中の式を判定し、作ったアプリは検査と試運転に通るまで直します。Claude の API の利用料がかかります (1 回の会議で 6 回、手直しがあれば最大 11 回の呼び出し)。</label></div>", 1],
+   "  <div class=\"row\"><label class=\"note\"><input type=\"checkbox\" id=\"council\" checked> <b>Claude と会議する</b> — キーがあれば、Claude がプランナー (要望を聞く)・企画 (可能性のアイデア)・エンジニア (具現化するテクニック) の役で発言し、全員のアイデアから、エンジニア役がアプリ本体を作ります。要望・企画・参考文献の抜粋 (6 万文字まで) が api.anthropic.com に送られ、未知事前エンジンが発言の中の式を判定し、作ったアプリは検査と試運転に通るまで直します。Claude の API の利用料がかかります (1 回の会議で 8 回、手直しがあれば最大 13 回の呼び出し)。</label></div>", 1],
 
   // 成果物の表示: 封印とハッシュを確かめた結果 (受け取った成果物でも同じ) と、保存ボタン
   // 保存: パッケージ (バイト列) も保存できるように、接続層の save を通す。Android のアプリでは端末に書き込み、場所を表示する

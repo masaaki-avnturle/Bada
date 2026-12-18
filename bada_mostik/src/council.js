@@ -8,6 +8,7 @@
  *   1. プランナー — 要望を聞く: 何を求めているか、言葉になっていない狙い (機知)、決めておくこと
  *   2. 企画       — 可能性のアイデア: 仕組みの案をいくつか出し、端末の中だけで出来る形にする
  *   3. エンジニア — 具現化するテクニック: 案ごとに、データの持ち方・計算の方法・画面の作り方
+ *   (役職があれば) 管理職と社員代表 — 部門の審議、役員会 — 経営層の決裁: Claude が、企業の役職を 1 人ずつ務めて判定と意見を述べる (company.js)
  *   4. プランナー — まとめ: 全員のアイデアから、作るものを 1 つの仕様にする (作れない部分も書く)
  *   (3 のあと) 構文の検査 — エンジニアの見本のコード (```js) の構文を、作る前に検査する
  *   (3 のあと) 企画 — 検討と反論: エンジニアの方法の弱い点、別の方法、検査で出た問題の直し方
@@ -88,7 +89,7 @@
       ask: "エンジニアの方法と見本のコードを検討してください。(a) 要望に対して足りない点・ずれている点、(b) もっと簡単に、または確実に出来る別の方法 (あれば、理由つきで)、(c) 判定や構文の検査で問題が出た箇所の直し方、(d) それでも採るべき案。賛成だけで終わらせず、弱い点を具体的に指摘してください。" },
     { id: "spec", role: "planner", name: "プランナー", label: "まとめ (作るもの)",
       system: "あなたはプランナーです。全員のアイデアを 1 つの仕様にまとめる役です。",
-      ask: "ここまでの全員の発言から、作るアプリの仕様を 1 つにまとめてください。未知事前エンジンが反証した式は使わず、正しい式に直してください。企画の検討で出た指摘を取り入れ、採る技法 (ソースコードのテクニック) を名前で挙げてください。次の見出しで書いてください。\n■ アプリの名前\n■ 画面と操作 (箇条書き)\n■ 働き (計算や処理を、エンジニアの方法のとおりに)\n■ データ (保存するもの)\n■ 要望のうち、作らないもの・作れないもの (理由つき。無ければ「なし」)" }
+      ask: "ここまでの全員の発言から、作るアプリの仕様を 1 つにまとめてください。未知事前エンジンが反証した式は使わず、正しい式に直してください。企画の検討で出た指摘と、部門の審議・経営層の決裁で付いた条件 (あれば) を取り入れ、差し戻された点は直して、採る技法 (ソースコードのテクニック) を名前で挙げてください。次の見出しで書いてください。\n■ アプリの名前\n■ 画面と操作 (箇条書き)\n■ 働き (計算や処理を、エンジニアの方法のとおりに)\n■ データ (保存するもの)\n■ 要望のうち、作らないもの・作れないもの (理由つき。無ければ「なし」)" }
   ];
   var BUILD_SYSTEM = "あなたはエンジニアです。会議でまとまった仕様から、自己完結の HTML アプリを 1 つ作ります。" +
     "条件: (1) <!doctype html> で始まり </html> で終わる 1 つの HTML 文書だけを返す。説明文やコードの囲み (```) は書かない。 (2) 外部の資源 (CDN・画像・フォント・スクリプト) を読み込まず、通信もしない。" +
@@ -107,6 +108,8 @@
   }
   // 発言の中の JavaScript の見本 (```js … ```) を取り出す
   function codeBlocks(text) { var out = [], m, re = /```(?:js|javascript)[^\n]*\n([\s\S]*?)```/gi; while ((m = re.exec(String(text || "")))) if (m[1].trim()) out.push(m[1]); return out.slice(0, 20); }
+  // 発言の中の、役職ごとの判定 (【役職】承認 / 条件付き承認 / 差し戻し) を取り出す
+  function stampsOf(text) { var out = [], m, re = /【([^】\n]{1,40})】\s*(条件付き承認|承認|差し戻し)/g; while ((m = re.exec(String(text || "")))) out.push({ role: m[1].trim(), stamp: m[2] }); return out; }
   function extractHtml(text) { var t = String(text || ""), a = t.search(/<!doctype html>/i), b = t.toLowerCase().lastIndexOf("</html>"); return a >= 0 && b > a ? t.slice(a, b + 7) + "\n" : ""; }
 
   /* 会議をして、アプリを作る。
@@ -114,15 +117,33 @@
    *   o.say(名前, 見出し, 本文) 発言を画面に出す  o.verify(html) → {ok, problems}  o.fetch
    * → {ok, app: {html, source} | null, turns: [{id, role, name, label, text}], report: [..], model, error} */
   async function run(o) {
-    var p = o.provider || {}, model = p.model || DEFAULT_MODEL, say = o.say || function () { }, out = { ok: false, app: null, turns: [], report: [], code: { blocks: 0, bad: 0 }, claims: [], reduced: false, model: model, error: "" };
+    var p = o.provider || {}, model = p.model || DEFAULT_MODEL, say = o.say || function () { }, out = { ok: false, app: null, turns: [], report: [], code: { blocks: 0, bad: 0 }, company: {}, claims: [], reduced: false, model: model, error: "" };
     if (!p.key) { out.error = "Claude の API キーがありません"; return out; }
-    var base = "【利用者の要望】\n" + String(o.request || "").trim() + "\n\n" + planBlock(o.plan) + refBlock(o.refs) + (o.hits ? "\n\n【参考文献のうち、要望の言葉に関連する箇所 (同梱の検索で抜き出したもの)】\n" + o.hits : "") + (o.tech ? "\n\n【同梱の技法集からの候補 (見本は実行して確かめてある。使うかどうかは、会議で決める)】\n" + o.tech : "");
+    var base = "【利用者の要望】\n" + String(o.request || "").trim() + "\n\n" + planBlock(o.plan) + refBlock(o.refs) + (o.company && o.company.block ? "\n\n【役職ごとの事前の判定 (同梱の規則を、企画の数値に当てはめたもの)】\n" + o.company.block : "") + (o.hits ? "\n\n【参考文献のうち、要望の言葉に関連する箇所 (同梱の検索で抜き出したもの)】\n" + o.hits : "") + (o.tech ? "\n\n【同梱の技法集からの候補 (見本は実行して確かめてある。使うかどうかは、会議で決める)】\n" + o.tech : "");
     var talk = function () { return out.turns.length ? "\n\n【ここまでの発言】\n" + out.turns.map(function (t) { return "■ " + t.name + " (" + t.label + ")\n" + t.text; }).join("\n\n") : ""; };
-    for (var i = 0; i < STEPS.length; i++) {
-      var s = STEPS[i], a = await ask(p, COMMON + s.system, base + talk() + "\n\n【あなたへの依頼】\n" + s.ask, { fetch: o.fetch, wait: o.wait, maxTokens: 6000, effort: "medium" });
+    var steps = STEPS.slice();
+    if (o.company && o.company.cast) {                       // 企業の役職: 管理職と社員代表の審議 → 役員会の決裁 を、まとめの前に入れる
+      var cast = o.company.cast, list = function (rs) { return rs.map(function (r) { return "・" + r.name + " (視点: " + r.view + ")"; }).join("\n"); };
+      var form = "役職ごとに、次の形で 1 つずつ書いてください (役職の名前は、上の一覧のとおりに。全員ぶん)。\n【役職の名前】承認 / 条件付き承認 / 差し戻し のどれか — その役職の視点からの意見 (1〜2 文。条件や差し戻しには、何を直せばよいかを具体的に)\n同梱の規則による事前の判定が渡されていれば、その数値を踏まえてください (判定を写すのではなく、その役職なら何を気にするかを書く)。";
+      steps.splice(steps.length - 1, 0,
+        { id: "dept", role: "dept", name: "管理職と社員代表", label: "部門の審議", cast: cast.dept,
+          system: "あなたは、会社の管理職と、各職種の社員代表、専門の部門の担当を、1 人ずつ順に務めます。それぞれの役職の立場と責任から、この企画とエンジニアの方法を審議します。",
+          ask: "次の役職を、順に務めてください。\n" + list(cast.dept) + "\n\n" + form },
+        { id: "board", role: "board", name: "役員会", label: "経営層の決裁", cast: cast.board,
+          system: "あなたは、会社の経営層 (役員会) の全員を、1 人ずつ順に務めます。部門の審議を受けて、経営の立場から、この企画を進めてよいかを決裁します。",
+          ask: "次の役職を、順に務めてください。最後の社長は、全員の判定を受けて決裁します (差し戻しが 1 つでもあれば、直すことを条件にする)。\n" + list(cast.board) + "\n\n" + form });
+    }
+    for (var i = 0; i < steps.length; i++) {
+      var s = steps[i], a = await ask(p, COMMON + s.system, base + talk() + "\n\n【あなたへの依頼】\n" + s.ask, { fetch: o.fetch, wait: o.wait, maxTokens: 6000, effort: "medium" });
       if (!a.ok) { out.error = s.name + " (" + s.label + ") の発言を得られませんでした: " + a.error; out.report.push("× " + s.name + ": " + a.error); return out; }
       var turn = { id: s.id, role: s.role, name: s.name, label: s.label, text: a.text.trim() + (a.truncated ? "\n(発言が長く、途中で切れました)" : "") };
       out.turns.push(turn); out.report.push("○ " + s.name + " — " + s.label); say(s.name + " (Claude)", s.label, turn.text);
+      if (s.cast) {                                          // 役職ごとの判定を数える (書かれなかった役職も記録する)
+        var got = stampsOf(turn.text), miss = s.cast.filter(function (r) { return !got.some(function (g) { return g.role === r.name; }); }).map(function (r) { return r.name; });
+        var n = function (k) { return got.filter(function (g) { return g.stamp === k; }).length; };
+        out.company[s.id] = { stamps: got, missing: miss };
+        out.report.push("○ " + s.name + " — 判定: 承認 " + n("承認") + "・条件付き承認 " + n("条件付き承認") + "・差し戻し " + n("差し戻し") + (miss.length ? "・意見が無かった役職 " + miss.length + " (" + miss.join("、") + ")" : ""));
+      }
       if (s.id === "craft" && o.checkCode) {                 // 見本のコードの構文を、作る前に検査する
         var blocks = codeBlocks(turn.text), bad = blocks.map(function (b, k) { var e = o.checkCode(b); return e ? "見本 " + (k + 1) + ": " + e : ""; }).filter(Boolean);
         out.code = { blocks: blocks.length, bad: bad.length };
@@ -208,7 +229,7 @@
       "\n\n## 製作の経過\n\n" + c.report.map(function (r) { return "- " + r; }).join("\n") + "\n\n" + (c.ok ? "アプリ本体は、この会議のエンジニア役 (Claude) が作りました。" : "アプリ本体は、同梱のエンジン (BadaClaude) が作りました (" + c.error + ")。") + "\n";
   }
 
-  var api = { run: run, ask: ask, trialRun: trialRun, codeBlocks: codeBlocks, REPAIRS: REPAIRS, sseReader: sseReader, extractHtml: extractHtml, minutes: minutes, STEPS: STEPS, DEFAULT_MODEL: DEFAULT_MODEL, REF_MAX: REF_MAX };
+  var api = { run: run, ask: ask, trialRun: trialRun, codeBlocks: codeBlocks, stampsOf: stampsOf, REPAIRS: REPAIRS, sseReader: sseReader, extractHtml: extractHtml, minutes: minutes, STEPS: STEPS, DEFAULT_MODEL: DEFAULT_MODEL, REF_MAX: REF_MAX };
   global.BadaMostikCouncil = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
