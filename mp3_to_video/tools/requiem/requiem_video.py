@@ -91,6 +91,10 @@ def main():
     ap.add_argument("--ending", default="Requiem aeternam dona eis")
     ap.add_argument("--ffmpeg", default=shutil.which("ffmpeg") or "ffmpeg")
     ap.add_argument("--seed", type=int, default=11)
+    ap.add_argument("--lyrics", default=None, help="歌詞 JSON [{t, end, text}] を画面下に表示する")
+    ap.add_argument("--font", default=None, help="歌詞・題名用フォント(日本語なら Noto CJK など)")
+    ap.add_argument("--theme", default="requiem", choices=["requiem", "afterglow"],
+                    help="requiem: 暗い聖堂 / afterglow: 夜から夜明けへ色が移ろう")
     args = ap.parse_args()
     random.seed(args.seed); rng = np.random.default_rng(args.seed)
 
@@ -105,8 +109,14 @@ def main():
 
     # ---- 背景(暗い石壁のグラデーション + ろうそくの灯り)
     y = np.linspace(0, 1, H, dtype=np.float32)[:, None, None]
-    base = (np.array([10, 9, 14], np.float32) * (1 - y) + np.array([26, 20, 22], np.float32) * y)
-    base = np.broadcast_to(base, (H, W, 3)).copy()
+    if args.theme == "afterglow":
+        top0, bot0 = np.array([6, 8, 20], np.float32), np.array([30, 22, 30], np.float32)      # 夜
+        top1, bot1 = np.array([24, 30, 70], np.float32), np.array([120, 70, 50], np.float32)   # 夜明け
+    else:
+        top0, bot0 = np.array([10, 9, 14], np.float32), np.array([26, 20, 22], np.float32)
+        top1, bot1 = top0, bot0
+    base = np.broadcast_to(top0 * (1 - y) + bot0 * y, (H, W, 3)).copy()
+    base_dawn = np.broadcast_to(top1 * (1 - y) + bot1 * y, (H, W, 3)).copy()
     glow_img = radial(W, H, W / 2, H * 1.05, W * 0.62, (120, 66, 22), 2.2)
     glow_top = radial(W, H, W / 2, -H * 0.2, W * 0.55, (22, 26, 48), 2.0)
     vig = vignette(W, H)
@@ -166,9 +176,15 @@ def main():
     glow = {}
 
     # ---- 文字
-    f_title = find_font(["DejaVuSerif.ttf", "DejaVuSerif-Bold.ttf"], int(H * 0.11))
-    f_sub = find_font(["DejaVuSerif-Italic.ttf", "DejaVuSerif.ttf"], int(H * 0.034))
-    f_end = find_font(["DejaVuSerif-Italic.ttf", "DejaVuSerif.ttf"], int(H * 0.045))
+    if args.font:
+        f_title = ImageFont.truetype(args.font, int(H * 0.11)); f_sub = ImageFont.truetype(args.font, int(H * 0.034))
+        f_end = ImageFont.truetype(args.font, int(H * 0.045)); f_lyr = ImageFont.truetype(args.font, int(H * 0.052))
+    else:
+        f_title = find_font(["DejaVuSerif.ttf", "DejaVuSerif-Bold.ttf"], int(H * 0.11))
+        f_sub = find_font(["DejaVuSerif-Italic.ttf", "DejaVuSerif.ttf"], int(H * 0.034))
+        f_end = find_font(["DejaVuSerif-Italic.ttf", "DejaVuSerif.ttf"], int(H * 0.045))
+        f_lyr = find_font(["DejaVuSerif.ttf"], int(H * 0.052))
+    lyrics = json.load(open(args.lyrics)) if args.lyrics else []
 
     def fade(t, a, b, c, d):
         if t < a or t > d: return 0.0
@@ -200,7 +216,11 @@ def main():
         energy = min(1.0, sum(glow.values()) / 6.0)
 
         flick = 0.82 + 0.10 * math.sin(t * 7.3) * math.sin(t * 2.1) + 0.08 * math.sin(t * 13.7 + 1.0) + 0.12 * energy
-        img = base + glow_img * flick + glow_top
+        if args.theme == "afterglow":
+            u = min(1.0, max(0.0, (t - dur * 0.45) / (dur * 0.5))) ** 1.5      # 後半で夜明けへ
+            img = base * (1 - u) + base_dawn * u + glow_img * flick * (1 - 0.5 * u) + glow_top
+        else:
+            img = base + glow_img * flick + glow_top
         # ボケ
         for b in bokeh:
             b["x"] += b["vx"] / fps; b["y"] += b["vy"] / fps
@@ -232,6 +252,11 @@ def main():
         text_center(draw, args.title, f_title, int(H * 0.30), a_t)
         text_center(draw, args.subtitle, f_sub, int(H * 0.46), fade(t, 4.0, 8.0, 24.0, 30.0), (190, 176, 150))
         text_center(draw, args.ending, f_end, int(H * 0.40), fade(t, coda_t + 6, coda_t + 12, dur - 4, dur - 0.5), (200, 186, 158))
+        # 歌詞
+        for ly in lyrics:
+            a = fade(t, ly["t"], ly["t"] + 0.5, ly["end"] - 0.5, ly["end"])
+            if a > 0.01:
+                text_center(draw, ly["text"], f_lyr, kb.y0 - int(H * 0.11), a, (236, 226, 200))
         # 全体のフェード
         g = min(1.0, t / 2.0, max(0.0, (dur - t) / 3.0))
         if g < 1.0:

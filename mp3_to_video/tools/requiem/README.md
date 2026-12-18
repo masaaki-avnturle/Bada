@@ -36,3 +36,21 @@ python3 requiem_video.py --audio requiem.wav --events requiem.wav.events.json \
   音高に応じた定位・コンボリューションの残響・やわらかいリミッタでマスタリング。
 - **requiem_video.py** — 暗い石壁のグラデーション + ろうそくの灯り + ボケ + 舞い上がる灰 + 演奏に合わせて金色に灯る
   88 鍵の鍵盤。写真を渡すとセピア寄りに落として、ゆっくりズーム・パン(ケン・バーンズ)しながらクロスフェードで重ねる。
+
+## 「残光」— レクイエムを核にした歌もの(afterglow_song.py / tablet_roll_video.py)
+
+録音の旋律(レクイエム)を核に、ミニマルなオスティナート・五音音階のテーマ・歌(合成ボーカル)を一つにしたオリジナル曲。
+旋律・歌詞はすべてオリジナルで、声はフォルマント合成の人工ボーカル(母音のみ)。特定の既存曲・歌手は使っていない。
+
+- [`../../requiem/afterglow_tablet.mp4`](../../requiem/afterglow_tablet.mp4) — 動画(「Tablet Sessions」様式のピアノロール、歌詞付き)
+- [`../../requiem/afterglow.mp3`](../../requiem/afterglow.mp3) — 音楽(4 分 39 秒)
+
+```sh
+python3 afterglow_song.py --notes notes/20260920_154001_notes.json --samples piano --out afterglow.wav
+   # → afterglow.wav / .events.json(音符・和音・構成)/ .lyrics.json(歌詞の表示タイミング)
+python3 tablet_roll_video.py --audio afterglow.wav --events afterglow.wav.events.json --lyrics afterglow.wav.lyrics.json \
+    --font-sans NotoSansCJKjp-Regular.otf --font-serif NotoSerifCJKjp-Regular.otf --out afterglow_tablet.mp4 --ffmpeg "$FF"
+   # 日本語フォントは Noto Sans/Serif CJK JP(googlefonts/noto-cjk)などを指定
+```
+
+`requiem_video.py` も `--lyrics` / `--font` / `--theme afterglow`(夜から夜明けへ色が移ろう)に対応した。
