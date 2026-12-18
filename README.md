@@ -179,6 +179,20 @@
 
 ---
 
+## 🪙 ダウンロード — 小槌の家計簿(レシート撮影で自動記帳・複式簿記)
+
+**レシートをスマホ・タブレットのカメラで撮影するだけで、自動でデータ登録される簿記機能付き家計簿。** OCR(端末内実行)がレシートの日付・店名・品目・金額を読み取り、勘定科目を自動判定して複式簿記の仕訳を自動作成。仕訳帳・総勘定元帳・試算表・損益計算書・貸借対照表を備えます。単一 HTML: [`kozuchi_kakeibo/index.html`](kozuchi_kakeibo/index.html)。
+
+**📱 Android APK:** [Actions → Kozuchi Kakeibo app build](https://github.com/masaaki-avnturle/Bada/actions/workflows/kozuchi-app-build.yml) の最新の実行を開き、**Artifacts** の `kozuchi-kakeibo-android` をダウンロード。
+
+## 📚 ダウンロード — bookscope(書籍バーコードスキャン & 蔵書一覧)
+
+**本のバーコード(ISBN)をカメラで読み取るだけで、表紙・内容ごと蔵書に自動登録。** 蔵書が増えると表紙ギャラリー表示に自動切替。使い方は [`bookscope/`](bookscope/) を参照。
+
+**📱 Android APK:** [Actions → bookscope APK build](https://github.com/masaaki-avnturle/Bada/actions/workflows/bookscope-apk-build.yml) の最新の実行を開き、**Artifacts** の `bookscope-apk` をダウンロード。
+
+---
+
 ## ⚔ ダウンロード — Laevateinn(自動走行アシスタントAI「アル」)
 
 自動走行の自動車**レーヴァテイン**とアシスタントAI**アル**。**アルのトランスフォーマーが車両を操縦**します — 知覚 attention を操舵角と加減速の2値に写す制御ヘッドが、その2値だけで車体(自転車近似モデル)を動かし、周囲(16レイセンサへの attention)を検知して自動で回避・減速・停止・再発進。測位は 2 モード — **🌐 Web地図モード**は衛星を使わず、ウェブサイトから受信する地図タイル(AEAD 検証つき)+推測航法+ランドマーク補正で走り、**🛰 人工衛星モード**は 4 機の擬似距離から最小二乗で測位します。A* 経路計画・依存ゼロ・単一 HTML。
