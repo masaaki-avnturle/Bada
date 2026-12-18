@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Bada GUI GPT (Bifröst)
+Name[ja]=Bada GUI GPT (ビフレスト)
+Comment=zone:// ultra-network chat, FileMaker and the 16 BadaGPT systems
+Exec=/usr/local/bin/bada-launcher bada_gui_gpt %u
+Terminal=false
+Categories=Network;Utility;
+MimeType=x-scheme-handler/zone;
