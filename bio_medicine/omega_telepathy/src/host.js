@@ -1,4 +1,4 @@
-/* host.js — Ω-Telepathy のホスト (ブラウザ側の土台)
+/* host.js — BadaMostik のホスト (ブラウザ側の土台)
  *
  * アプリの中身は Bada で書かれている (id が app-bada の text/bada スクリプト)。
  * ここにあるのは、Bada から直接は触れないブラウザの機能への取り次ぎだけで、

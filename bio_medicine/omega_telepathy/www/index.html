@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  Ω-Telepathy — 概念BCI「思考タイピング」シミュレータ (シミュレーション/アート・非医療・非読心)
-  Masaaki Yamaguchi / Bada — bio_medicine/omega_telepathy
+  BadaMostik — 概念BCI「思考タイピング」＋全役職の会議（思念橋）シミュレータ (シミュレーション/アート・非医療・非読心)
+  Masaaki Yamaguchi / Bada — bio_medicine/omega_telepathy（内部の識別子は omega_telepathy のまま）
 
   Neuralink の "Telepathy"(思考でカーソル/入力を操作する脳-コンピュータ・インターフェース)の
   「概念」に着想した、教育/アートのシミュレータ。実際の脳信号は使わず、ドウェル(注視/ホバー)を
@@ -19,7 +19,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
-<title>Ω-Telepathy (概念BCIシミュレータ)</title>
+<title>BadaMostik (概念BCIシミュレータ・思念橋の会議)</title>
 <style>
   :root{--bg:#04060a;--panel:#0a0e16;--panel2:#0d1320;--line:#1b2638;--gold:#c8a44a;--cyan:#40b8c0;--violet:#9060d0;--txt:#e6ecf5;--dim:#8794a8;--good:#48c08a;--mono:Consolas,Menlo,monospace}
   *{box-sizing:border-box}html,body{margin:0;height:100%}
@@ -63,8 +63,8 @@
 </head>
 <body>
 <header>
-  <h1><span class="om">Ω</span>-Telepathy</h1>
-  <div class="sub">概念BCI「思考タイピング」シミュレータ — Yamaguchi Theory / Bada</div>
+  <h1>Bada<span class="om">Mostik</span></h1>
+  <div class="sub">概念BCI「思考タイピング」＋全役職の会議（思念橋）シミュレータ — Yamaguchi Theory / Bada</div>
 </header>
 <div class="disc">
   ⚠ <b>シミュレーション/アート・非医療・非読心</b>:
@@ -74,7 +74,7 @@
 
 <div id="bada-error" class="disc" style="display:none;border-color:#7a2030;background:#1a0408;color:#ff8090"></div>
 <main id="root"><noscript>このアプリは JavaScript（Bada の処理系）が必要です。</noscript></main>
-<footer>Ω-Telepathy · © 2025 Masaaki Yamaguchi · Bada / bio_medicine · シミュレーション/アート・非医療・非読心 · Neuralink社と無関係<br>中身は量子プログラミング言語 Bada で書かれています（処理系: Bada <span id="bada-ver"></span>）</footer>
+<footer>BadaMostik · © 2025 Masaaki Yamaguchi · Bada / bio_medicine · シミュレーション/アート・非医療・非読心 · Neuralink社と無関係<br>中身は量子プログラミング言語 Bada で書かれています（処理系: Bada <span id="bada-ver"></span>）</footer>
 
 <!-- Bada の処理系 (bada_gui_ide/www/bada.js をそのまま収録) -->
 <script id="bada-runtime">
@@ -2121,7 +2121,7 @@
 <!-- アプリ本体: 純 Bada (src/bada/*.bada をつなげたもの) -->
 <script type="text/bada" id="app-bada">
 # ============================================================
-# lib.bada -- Ω-Telepathy の土台 (純 Bada)
+# lib.bada -- BadaMostik の土台 (純 Bada)
 #
 # Bada の処理系には floor / cos / 文字列の整形 / JSON が無いので、
 # ここで Bada 自身で書く。状態は配列の箱 ( X := [値] ) に入れる
@@ -2650,7 +2650,7 @@ def dominant_band(f) {
     return best
 }
 
-# 辞書。 [並び, 種類, 意味]  種類: cmd = 元の辞書の命令 / text = 元の辞書の語 / word = Ω-Telepathy 用に足した語
+# 辞書。 [並び, 種類, 意味]  種類: cmd = 元の辞書の命令 / text = 元の辞書の語 / word = BadaMostik 用に足した語
 LEXICON := [
     ["AI", "cmd", "INSERT"], ["UO", "cmd", "ESCAPE"], ["AE", "cmd", "SAVE"], ["UI", "cmd", "QUIT"], ["OA", "cmd", "RUN"],
     ["IO", "cmd", "UP"], ["UA", "cmd", "DOWN"], ["OI", "cmd", "LEFT"], ["EU", "cmd", "RIGHT"], ["AO", "cmd", "NEWLINE"], ["IU", "cmd", "DELETE"],
@@ -4877,7 +4877,7 @@ def bf_run_agm(agenda) {
 }
 
 # ============================================================
-# app.bada -- Ω-Telepathy 本体 (純 Bada)
+# app.bada -- BadaMostik 本体 (純 Bada・内部IDは omega_telepathy)
 #
 # 画面の組み立て・入力の処理・プラグインの管理を Bada で行う。
 # ホスト (ブラウザ側の小さな土台) は、出来事を dispatch(...) に渡し、
@@ -7025,7 +7025,7 @@ plugin_register("bridge", "🌉 Ω-Bifröst（Ω 思念橋）", "思考入力を
 </script>
 <!-- ホスト: ブラウザの機能への取り次ぎだけ -->
 <script id="bada-host">
-/* host.js — Ω-Telepathy のホスト (ブラウザ側の土台)
+/* host.js — BadaMostik のホスト (ブラウザ側の土台)
  *
  * アプリの中身は Bada で書かれている (id が app-bada の text/bada スクリプト)。
  * ここにあるのは、Bada から直接は触れないブラウザの機能への取り次ぎだけで、

@@ -91,7 +91,7 @@ def dominant_band(f) {
     return best
 }
 
-# 辞書。 [並び, 種類, 意味]  種類: cmd = 元の辞書の命令 / text = 元の辞書の語 / word = Ω-Telepathy 用に足した語
+# 辞書。 [並び, 種類, 意味]  種類: cmd = 元の辞書の命令 / text = 元の辞書の語 / word = BadaMostik 用に足した語
 LEXICON := [
     ["AI", "cmd", "INSERT"], ["UO", "cmd", "ESCAPE"], ["AE", "cmd", "SAVE"], ["UI", "cmd", "QUIT"], ["OA", "cmd", "RUN"],
     ["IO", "cmd", "UP"], ["UA", "cmd", "DOWN"], ["OI", "cmd", "LEFT"], ["EU", "cmd", "RIGHT"], ["AO", "cmd", "NEWLINE"], ["IU", "cmd", "DELETE"],
