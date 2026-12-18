@@ -280,7 +280,14 @@ def main(score='score.json', wav='fuga.wav', out='fuga.mp4'):
                 if e.get('tag') and max(x0, 0) + 6 >= tagx.get(e.get('lane', 0), -1e9):
                     dr.text((max(x0, 0) + 6, yt), '♪ ' + e['tag'], font=f_small, fill=(230, 240, 250) if on else (150, 160, 170))
                     tagx[e.get('lane', 0)] = max(x0, 0) + 6 + dr.textlength('♪ ' + e['tag'], font=f_small) + 12
-        for e in ([] if meta.get('rec_lanes') else recs):
+        if meta.get('rec_tags') and not meta.get('rec_lanes'):     # 録音の帯を、区間ごとの 1 つの名前で描く (meta の rec_tags: [[始まりの秒, 終わりの秒, 名前], ...])。窓ごとに細かく切った録音でも、帯は 1 本、名前は 1 つ
+            for t0_, t1_, tg_ in meta['rec_tags']:
+                x0 = NOW_X + (t0_ - now) * PPS; x1 = NOW_X + (t1_ - now) * PPS
+                if x1 < 0 or x0 > W: continue
+                on = t0_ <= now < t1_
+                dr.rectangle([max(x0, 0), ROLL_Y0 + 2, min(x1, W), ROLL_Y0 + 18], fill=dim(COL.get('TB', (110, 210, 250)), 0.5 if on else 0.25))
+                dr.text((max(x0, 0) + 6, ROLL_Y0 + 2), '♪ ' + tg_, font=f_small, fill=(230, 240, 250) if on else (150, 160, 170))
+        for e in ([] if (meta.get('rec_lanes') or meta.get('rec_tags')) else recs):
             x0 = NOW_X + (e['t'] - now) * PPS; x1 = NOW_X + (e['t'] + e['d'] - now) * PPS
             if x1 < 0 or x0 > W: continue
             on = e['t'] <= now < e['t'] + e['d']
