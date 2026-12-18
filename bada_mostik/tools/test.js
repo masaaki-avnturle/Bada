@@ -732,4 +732,32 @@ console.log("稟議の条件と差し戻しへの対応 (対応表と、改訂�
   ok(talk.turns[talk.turns.length - 1].name === "対応表 (稟議)" && /【条件と差し戻しへの対応の案】/.test(talk.block), "製作の前の審議にも対応表が出て、Claude に渡す文章に入る");
 }
 
+console.log("改訂案の採用 (成果物を、改訂のあとの数値で作り直す)");
+{
+  const mtR = hold("Windows と Linux とスマホ向けの通販アプリを 6 週間で"), before = JSON.stringify(mtR.msgs), d0 = L.deliverables(mtR, null, { checkScript });
+  const hon0 = d0.company.actions.filter(x => x.id === "division")[0];
+  ok(hon0.whatif.adoptable === true && hon0.whatif.kind === "team" && d0.revision === null && !d0.files["council/revision.md"] && d0.certificate.revision === null, "採用していない成果物には、改訂の記録が無い。解ける改訂案は「採用できる」になる");
+  const d1 = L.deliverables(mtR, null, { checkScript, adopt: ["division"] });
+  ok(d1.plan.team === 3 && d1.plan.total_weeks === hon0.whatif.plan.total_weeks && d1.audit.ok && d1.audit.checks.every(c => c.ok) && d1.audit.agree, "本部長の改訂案を採用 → 企画が 3 人になり、検算 (BadaGPT・BadaClaude の計算し直し) がすべて合う", d1.audit.checks.filter(c => !c.ok).map(c => c.id + ":" + c.detail).join());
+  ok(!d1.company.conditions.includes("本部長") && d1.company.counts.cond === d0.company.counts.cond - 1 && /\| 本部長 \|[^\n]*\| 承認 \|/.test(d1.files["council/ringi.md"]), "作り直した稟議では、本部長が承認になり、条件が 1 件減る", JSON.stringify(d1.company.counts));
+  const rv = d1.files["council/revision.md"];
+  ok(/^# 改訂の記録/.test(rv) && /\| 1 \| 本部長 \| 人数を 2 人から 3 人にする \|/.test(rv) && /発言の文面 \(議事録\) は、改訂の前のまま/.test(rv) && /確かめていません/.test(rv) && /## 稟議の指摘を受けた改訂/.test(d1.files["paper/paper.md"]) && d1.certificate.revision.adopted.length === 1 && d1.certificate.files["council/revision.md"] && L.verifyKit(d1.files).ok, "改訂の記録 council/revision.md・論文・証明書に、採用した改訂案が残り、封印も成り立つ", rv.slice(0, 400));
+  ok(JSON.stringify(mtR.msgs) === before && d1.sha256 !== d0.sha256, "元の会議は変えない (作り直した成果物は、別のもの)");
+  ok(/8\.2/.test(d1.files["paper/paper.md"]) && /全体 12\.3 週間・2 人/.test(d0.files["index.html"]) && /全体 8\.2 週間・3 人/.test(d1.files["index.html"]), "論文の数値も、アプリの中の日程 (同梱のエンジンが作ったもの) も、改訂のあとのものになる");
+  const dA2 = L.adopt(["division"]);
+  ok(dA2 && dA2.sha256 === d1.sha256 && L.deliverables(mtR, null, { checkScript }) && L.adopt(["division"]).plan.team === 3, "adopt(): いま出来ている成果物に、あとから改訂案を採用できる (同じ結果になる)");
+  const dAll = L.deliverables(mtR, null, { checkScript, adopt: "all" });
+  ok(dAll.plan.team === 3 && dAll.revision.length === 1, "adopt: \"all\" は、解けて、ほかの役職の判定を悪くしない案を採る", JSON.stringify(dAll.revision));
+  ok(L.deliverables(mtR, null, { checkScript, adopt: ["sales", "無い役職"] }).sha256 === d0.sha256, "改訂案の無い役職を指定しても、何も変えない");
+  // 機能を分ける案: 同梱のエンジンならアプリも作り直す。外から渡されたアプリ本体があるときは採らない
+  const mtS = hold("チャットのアプリを作りたい"), big = lastOf(mtS, ["propose", "revise"]).data.features[0];
+  const pS = L.amendPlan(Object.assign(JSON.parse(JSON.stringify(L.inputs(mtS).plan)), { features: [Object.assign({}, big, { weeks: 6 }), Object.assign({}, L.inputs(mtS).plan.features[1], { weeks: 1 })], team: 1 }), { team: 2 });
+  const mS = L.amendMeeting(mtS, pS), dS0 = L.deliverables(mS, null, { checkScript }), subA = dS0.company.actions.filter(x => x.id === "subsection")[0];
+  ok(dS0.audit.ok && subA && subA.whatif.kind === "split" && subA.whatif.adoptable, "(準備) 1 つの機能にかたよった企画 → 係長に、機能を分ける改訂案が付く", JSON.stringify(dS0.company.actions.map(x => x.id)));
+  const dS1 = L.deliverables(mS, null, { checkScript, adopt: ["subsection"] });
+  ok(dS1.plan.features.length === 3 && dS1.audit.ok && !dS1.company.conditions.includes("係長") && dS1.files["index.html"].includes(big.name + " (前半)"), "機能を分ける案を採用 → 機能が 3 件になり、アプリ本体も新しい名前で作り直され、検算が合う", dS1.audit.checks.filter(c => !c.ok).map(c => c.id + ":" + c.detail).join() + " " + dS1.company.conditions.join());
+  const ext = { html: dS0.files["index.html"], source: "外から渡したアプリ" }, dE = L.deliverables(mS, ext, { checkScript }), dE1 = L.deliverables(mS, ext, { checkScript, adopt: ["subsection"] });
+  ok(dE.company.actions.filter(x => x.id === "subsection")[0].whatif.adoptable === false && dE1.sha256 === dE.sha256 && dE1.revision === null, "外から渡されたアプリ本体があるときは、機能を分ける案は採らない (アプリの機能の名前と合わなくなるため)");
+}
+
 councilTests().then(() => { console.log("\n" + pass + " passed, " + fail + " failed"); process.exit(fail ? 1 : 0); }, e => { console.error(e); process.exit(1); });

@@ -471,6 +471,15 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
       "企業の役職: 要望を送ると、製作の前に、社員代表・専門の部門・管理職・経営層の審議が会議に出る。製作のあとに決裁し、稟議書 (council/ringi.md) が成果物に入る (API キー無しで、どこにも送らない)", r4.made.slice(0, 200));
     ok(/^# 対応表/.test(r4.actions) && r4.logs.some(t => /対応表 \(稟議\)条件と差し戻しへの対応[\s\S]*担当: /.test(t)) && /への対応 \(担当・すること・確かめ方[^)]*\) は council\/actions\.md にあります/.test(r4.made),
       "稟議の条件への対応: 会議に対応表の発言が出て、成果物に council/actions.md が入り、結果の案内に出る", r4.actions.slice(0, 300) + " / " + r4.made.slice(0, 600));
+    {
+      const p5 = await open(); await send(p5, "Windows と Linux とスマホ向けの通販アプリを作りたい"); await delivered(p5);
+      const b5 = await p5.evaluate(() => { const b = document.querySelector('#madebox button[data-role="division"]'), d = BadaMostikApp.delivery(); return { text: b ? b.textContent : "", team: d.plan.team, sha: d.sha256 }; });
+      await p5.click('#madebox button[data-role="division"]'); await p5.waitForFunction(sha => BadaMostikApp.delivery().sha256 !== sha, b5.sha);
+      const a5 = await p5.evaluate(() => { const d = BadaMostikApp.delivery(), logs = Array.from(document.querySelectorAll("#log .msg"), e => e.textContent); return { team: d.plan.team, ok: d.audit.ok, kit: BadaMostikLink.verifyKit(d.files).ok, rev: d.files["council/revision.md"] || "", made: document.getElementById("madebox").textContent, again: !!document.querySelector('#madebox button[data-role="division"]'), said: logs.filter(t => /改訂案 1 件を採用して作り直しました/.test(t)).length }; });
+      ok(/改訂案を採用して作り直す: 本部長 — 人数を 2 人から 3 人にする/.test(b5.text) && b5.team === 2 && a5.team === 3 && a5.ok && a5.kit && /^# 改訂の記録/.test(a5.rev) && /改訂案 1 件を採用して作り直しました/.test(a5.made) && !a5.again && a5.said === 1,
+        "改訂案の採用: 成果物の欄の「改訂案を採用して作り直す」を押すと、3 人の企画で成果物が作り直され、検算と封印が成り立ち、記録 (council/revision.md) が入る", JSON.stringify(b5) + " " + JSON.stringify(Object.assign({}, a5, { rev: a5.rev.slice(0, 200), made: a5.made.slice(0, 400) })));
+      await p5.close();
+    }
     ok(r.logs.some(t => /管理職と社員代表 \(Claude\)部門の審議[\s\S]*【部長】条件付き承認 — 試験を 1 週間ふやす/.test(t)) && r.logs.some(t => /役員会 \(Claude\)経営層の決裁[\s\S]*【社長 \(代表取締役\)】条件付き承認/.test(t)) && /・専務取締役 \(視点: /.test(calls[5].body.messages[0].content) && /【役職ごとの事前の判定/.test(calls[0].body.messages[0].content) && /## 役員会 — 経営層の決裁/.test(r.disc) && /情報セキュリティ \|[^\n]*\| 条件付き承認 \| Claude との会議で/.test(r.ringi),
       "Claude との会議では、Claude が管理職・社員代表と役員会の役職を務めて、判定と意見を述べる。稟議書には、Claude に送ったことが情報セキュリティの条件として残る");
     // 結合した GPT 関係のアプリ: 会議のコマンドとして、実ブラウザーで動く

@@ -291,13 +291,13 @@
       (items.length ? "稟議 (`council/ringi.md`) で付いた、条件付き承認と差し戻し " + items.length + " 件への対応です。" : "稟議 (`council/ringi.md`) では、条件付き承認も差し戻しも付きませんでした。対応することはありません。") +
       "対応は、役職ごとに前もって決めてある文面です (人や言語モデルが考えたものではありません)。**済んだかどうかは、利用者が確かめて、下の欄に印を付けてください。** BadaMostik は、対応が済んだかどうかを確かめていません。\n" +
       (items.length ? "\n| 済 | 役職 | 判定 | 指摘 | 担当 | すること | 確かめ方 |\n|---|---|---|---|---|---|---|\n" + items.map(function (x) { return "| ☐ | " + x.role + " | " + x.stamp + " | " + cell(x.issue) + " | " + x.owner + " | " + cell(x.action) + " | " + cell(x.confirm) + " |"; }).join("\n") + "\n" : "") +
-      (tried.length ? "\n## 改訂案の試算と再審議\n\n企画の数値を変えると解ける指摘について、変えた企画で見積りを計算し直し (検算 G1〜G7 が合うことを確かめた)、同じ規則でもう一度稟議を回した結果です。**試算であって、成果物の企画・見積り・アプリは変えていません。** 採るときは、議題を書き直して会議をやり直してください。\n\n" +
+      (tried.length ? "\n## 改訂案の試算と再審議\n\n企画の数値を変えると解ける指摘について、変えた企画で見積りを計算し直し (検算 G1〜G7 が合うことを確かめた)、同じ規則でもう一度稟議を回した結果です。**試算であって、この成果物の企画・見積り・アプリは変えていません。** 採るときは、成果物の欄の「改訂案を採用して作り直す」のボタンを押すと、改訂のあとの数値で成果物を作り直します (記録は `council/revision.md` に入ります)。\n\n" +
         tried.map(function (x) { var w = x.whatif; return "### " + x.role + ": " + w.title + "\n\n- 変えること: " + w.change + "\n- 見積り: " + w.before + " → " + w.after + "\n- 再審議: " + w.result + "\n" + (w.note ? "- 注意: " + w.note + "\n" : ""); }).join("\n") : "");
   }
   // 会議に出す発言
   function actionsTurn(items) {
     if (!items.length) return null;
-    return { role: "company", name: "対応表 (稟議)", label: "条件と差し戻しへの対応", text: items.map(function (x) { return "【" + x.role + "】" + x.stamp + " → 担当: " + x.owner + " / " + x.action + (x.whatif ? "\n　試算: " + x.whatif.change + " → " + x.whatif.after + "。再審議: " + x.whatif.result : ""); }).join("\n") + "\n(対応は、役職ごとに決めてある文面です。済んだかどうかは、利用者が確かめてください。試算は、成果物を変えていません。)" };
+    return { role: "company", name: "対応表 (稟議)", label: "条件と差し戻しへの対応", text: items.map(function (x) { return "【" + x.role + "】" + x.stamp + " → 担当: " + x.owner + " / " + x.action + (x.whatif ? "\n　試算: " + x.whatif.change + " → " + x.whatif.after + "。再審議: " + x.whatif.result : ""); }).join("\n") + "\n(対応は、役職ごとに決めてある文面です。済んだかどうかは、利用者が確かめてください。試算は、成果物を変えていません。採るときは、成果物の欄の「改訂案を採用して作り直す」を押します。)" };
   }
   // Claude との会議で、Claude が務める役職の名前 (層ごと)
   function cast() {
