@@ -128,6 +128,16 @@ class EngineTest(unittest.TestCase):
                              capture_output=True, text=True, check=True).stdout
         self.assertIn("papers/zeta.md", out)
 
+    def test_rebuild_keeps_date_when_unchanged(self):
+        meta_path = os.path.join(self.out, "meta.json")
+        with open(meta_path, encoding="utf-8") as f:
+            meta = json.load(f)
+        meta["built"] = "2001-01-01"
+        with open(meta_path, "w", encoding="utf-8") as f:
+            json.dump(meta, f, ensure_ascii=False)
+        again = bs.build(os.path.join(self.tmp, "repo"), self.out, {"name": "t", "repo": "o/r"}, quiet=True)
+        self.assertEqual(again["built"], "2001-01-01")
+
     def test_shards_cover_all_terms(self):
         n = 0
         for f in os.listdir(os.path.join(self.out, "p")):

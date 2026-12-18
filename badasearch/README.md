@@ -12,6 +12,15 @@ python3 badasearch/badasearch.py package            # 配布用の zip を dist/
 python3 -m unittest badasearch/test_badasearch.py   # テスト
 ```
 
+## Web 上の検索エンジン
+
+- <https://masaaki-avnturle.github.io/tuplenetwork/badasearch/> — tuplenetwork と Bada を横断検索
+- <https://masaaki-avnturle.github.io/Bada/badasearch/> — 同じ検索を Bada 側から
+
+`?q=検索語` を付けた URL はそのまま共有できます。ブラウザに検索エンジンとして登録する場合は
+`…/badasearch/?q=%s` を指定してください（`opensearch.xml` 対応ブラウザは自動で検出します）。
+索引は `main` への push ごとに Actions（`badasearch-index.yml`）が作り直してコミットします。
+
 ## ダウンロード
 
 GitHub の **Actions → BadaSearch (bundle + Android APK + Windows EXE + Ubuntu)** の
@@ -59,8 +68,8 @@ Python（`badasearch.py`）と JavaScript（`index.html`）の字句解析は同
 
 ## 索引の更新
 
-索引（`index/`）はリポジトリに含めてあります。ファイルを追加・変更したら
-`build` を実行してコミットしてください。日本語 PDF の本文を読むには
+索引（`index/`）はリポジトリに含めてあり、`main` への push ごとに Actions が自動で作り直します。
+手元で更新する場合は `build` を実行してください。日本語 PDF の本文を読むには
 `poppler-utils` と `poppler-data` が必要です
 （`apt install poppler-utils poppler-data`）。無い場合、PDF はファイル名だけで索引されます。
 

@@ -390,6 +390,14 @@ def build(root, out_dir, cfg, quiet=False):
         "terms": n_terms,
         "docs": docs,
     }
+    # 中身が変わっていなければ更新日を据え置く (自動更新で無意味な差分を作らないため)
+    try:
+        with open(os.path.join(out_dir, "meta.json"), encoding="utf-8") as f:
+            old = json.load(f)
+        if dict(old, built="") == dict(json.loads(dump(meta)), built=""):
+            meta["built"] = old["built"]
+    except (OSError, ValueError, KeyError):
+        pass
     with open(os.path.join(tmp, "meta.json"), "w", encoding="utf-8") as f:
         f.write(dump(meta))
     shutil.rmtree(out_dir, ignore_errors=True)

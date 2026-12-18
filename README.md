@@ -442,6 +442,9 @@ class ManifoldOperator {
 
 ## 🔎 BadaSearch — リポジトリ全文検索
 
+**Web で検索する → <https://masaaki-avnturle.github.io/tuplenetwork/badasearch/>**
+（Bada と tuplenetwork を横断。索引は main への push ごとに自動更新）
+
 [`badasearch/`](badasearch/) — 論文 PDF・TeX・ソースコード 2,400 文書を横断する全文検索エンジン
 （BM25 ＋ かな漢字 2-gram、依存なしの静的サイト ＋ CLI）。
 
