@@ -22,12 +22,13 @@
 
 ビルドは [`badaguigpt-app-build.yml`](../.github/workflows/badaguigpt-app-build.yml) が実行します(`badaguigpt-v*` タグで Release へ添付 / `workflow_dispatch` で Actions アーティファクト)。
 
-## 🧭 8 つの画面
+## 🧭 9 つの画面
 
 | 画面 | 内容 |
 |:--|:--|
 | 💬 **Bada chat** | メッセージを 1 通ずつ `zone://chat.or.jp/<部屋>/m/<id>` に封緘して publish。読むたびに **DHT 解決 → Bell 対 QKD → Jones 鍵 AEAD 検証**。右の配線パネルに経路・鍵・タグを表示し、「改ざんテスト」で **409 拒否**を実演。同じ端末の別タブ同士は封緘レコードのまま交換します |
 | 📁 **FileMaker** | OS 間ファイル形式の相互変換(下表)。変換結果はダウンロード、または zone で chat へ送信 |
+| ☁ **クラウド** | Linux (ext4) / Windows (NTFS) / Mac OS X (HFS+) / Apple (APFS) / Android (FAT32) の 5 つのボリュームの間で、ファイルを相互に**コピー / カット & ペースト**。貼り付け先の形式の規則で名前・属性の見え方が変わり、表せない情報(実行権限・リンク先・元の名前・ナノ秒の日時)はクラウドが保持して、戻すと元に戻ります。アップロード / ダウンロード / zone で chat へ送信も(後述) |
 | 🧩 **BadaMostik 20** | 20 種類の BadaGPT 関係システムのハブ。chat の文を BadaGPT パイプライン(トークン化 → 意図解析 → 計画 → 生成 → 検証 → 応答)が振り分け、結果を **GUI 部品**(表・棒・行列・経路図・操作できるフォームなど)で返します |
 | 🧠 **Ω-Telepathy** | 熱エネルギー流体シミュレーションによる思考入力(後述) |
 | 🪢 **位相量子回路** | 組みひも → Yang–Baxter ゲートの量子回路、Jones 多項式の厳密計算 |
@@ -76,6 +77,24 @@
 - **本体はそのまま Asgard に** — 「Bada XP を開いて」または 🏛 Asgard OS の「AI アシスタント」から。バージョン切替・アプリ生成・添付・**本物の LLM 接続**は本体側の機能です。
 
 API キーは Bada XP 本体の localStorage にあり、Bifröst は読みも送りもしません。ハブ側の答えは文の統計量(H・M・N・Ξ)と決定的な規則によるもので、内容を理解した会話ではありません。
+
+## ☁ クラウドフォルダー — 形式のちがうファイルの相互コピー & ペースト
+
+| ボリューム | 形式 | 大小文字 | 使えない文字 | 権限の見え方 | リンク |
+|:--|:--|:--|:--|:--|:--|
+| `Linux-ext4` | ext4 | 区別する | `/` のみ | rwx ビット | 可 |
+| `Windows-NTFS` | NTFS | 区別しない | `<>:"/\|?*`・予約名 | 属性 (R / H) | 可 |
+| `MacOSX-HFS+` | HFS+ | 区別しない | `:` | rwx ビット | 可 |
+| `Apple-APFS` | APFS | 区別しない | `:` | rwx ビット | 可 |
+| `Android-FAT32` | FAT32 | 区別しない | `<>:"/\|?*` | 属性 (R / H) | 不可 |
+
+使い方: ファイルにチェック → **コピー**(または**カット**)→ 別のボリュームを開く → **ペースト**。下の「Bada が決めた変換」に、改名・復元・クラウドが保持した情報が出ます。
+
+- 例: `report:final?.txt` を Linux → Windows へ貼ると `report_final_.txt`、Android → Apple で `report_final?.txt`、Linux へ戻すと元の `report:final?.txt`。
+- 規則は [Bada Files](../bada_webos/files/) と同じ Bada ソース(`bada_webos/apps/files/lib` の `strings / osid / reviser / fsys`)です。`src/cloud.js` に同梱し、ページ内の小さな Bada インタープリタで実行します。Python の Bada VM と 1,890 件の呼び出しで結果が一致することを CI で照合しています(`bada_gpt_dojo/tools/cloud-crosscheck.py bada_gui_gpt/index.html`)。
+- 同梱ライブラリの更新: `python3 bada_gpt_dojo/tools/embed-cloud.py` → `node bada_gui_gpt/tools/build.js`。
+
+限界: ボリュームは実ディスクではなく、この端末のブラウザー保存域(localStorage)にある模型です。保存できるのは合計およそ 2 MB まで(超えると閉じたときに消えます)。フォルダは 1 階層のみ。端末間の同期はしません。
 
 ## 📁 FileMaker — 対応形式(32 形式)
 
@@ -169,6 +188,7 @@ python3 bada_gui_gpt/tools/bundle_apps.py <出力先>   # 42 本を 1 か所に�
 | `src/engine.js` | zone:// / chat / FileMaker / BadaMostik / 隠喩 / 音声 / かな予測 |
 | `src/xp.js` | Bada XP の鍵なし中核(計算機・要約・Ξ・未知事前エンジン) |
 | `src/omega.js` | 数学核(Γ・ζ・Jones)/ Ω-Telepathy / 位相量子回路 |
+| `src/cloud.js` | ☁ クラウドフォルダー(同梱 Bada ライブラリ + その方言のインタープリタ + 5 ボリュームの模型) |
 | `src/ui.js` `src/shell.html` | 画面 |
 | `apps.json` | Asgard に並べる Bada アプリの一覧(ISO と各ラッパーの同梱もこれに従う) |
 | `app/electron` `app/cordova` | デスクトップ / Android ラッパー |

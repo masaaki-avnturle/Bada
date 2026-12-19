@@ -1,0 +1,204 @@
+// strings.bada — string / list helpers for the Bada Files app, in Bada.
+//
+// The Bada VM gives strings indexing, concatenation and comparison only, so
+// everything else (substring, search, split, case folding ...) is written
+// here in the language itself.  Booleans combine arithmetically:
+//   a * b  = and        a + b  = or
+
+def substr(s, a, b) {
+  out <- ""
+  i <- a
+  -> i < b {
+    out <- out + s[i]
+    i <- i + 1
+  }
+  return out
+}
+
+def tail(s, a) { return substr(s, a, len(s)) }
+
+def upper_set() { return "ABCDEFGHIJKLMNOPQRSTUVWXYZ" }
+def lower_set() { return "abcdefghijklmnopqrstuvwxyz" }
+
+def lower_ch(c) {
+  -< (c >= "A") * (c <= "Z") {
+    u <- upper_set()
+    l <- lower_set()
+    i <- 0
+    -> i < 26 {
+      -< u[i] <-> c { return l[i] }
+      i <- i + 1
+    }
+  }
+  return c
+}
+
+def upper_ch(c) {
+  -< (c >= "a") * (c <= "z") {
+    u <- upper_set()
+    l <- lower_set()
+    i <- 0
+    -> i < 26 {
+      -< l[i] <-> c { return u[i] }
+      i <- i + 1
+    }
+  }
+  return c
+}
+
+def lower(s) {
+  out <- ""
+  i <- 0
+  -> i < len(s) {
+    out <- out + lower_ch(s[i])
+    i <- i + 1
+  }
+  return out
+}
+
+def upper(s) {
+  out <- ""
+  i <- 0
+  -> i < len(s) {
+    out <- out + upper_ch(s[i])
+    i <- i + 1
+  }
+  return out
+}
+
+// does `p` occur in `s` at position `at`?
+def match_at(s, p, at) {
+  -< at + len(p) > len(s) { return 0 }
+  i <- 0
+  -> i < len(p) {
+    -< s[at + i] != p[i] { return 0 }
+    i <- i + 1
+  }
+  return 1
+}
+
+def starts_with(s, p) { return match_at(s, p, 0) }
+
+def ends_with(s, p) {
+  -< len(p) > len(s) { return 0 }
+  return match_at(s, p, len(s) - len(p))
+}
+
+// first index of `p` in `s` at or after `from`, or -1
+def index_of(s, p, from) {
+  i <- from
+  -> i + len(p) <= len(s) {
+    -< match_at(s, p, i) { return i }
+    i <- i + 1
+  }
+  return 0 - 1
+}
+
+def contains(s, p) { return index_of(s, p, 0) >= 0 }
+
+def last_index_of(s, p) {
+  i <- len(s) - len(p)
+  -> i >= 0 {
+    -< match_at(s, p, i) { return i }
+    i <- i - 1
+  }
+  return 0 - 1
+}
+
+def member(xs, x) {
+  i <- 0
+  -> i < len(xs) {
+    -< xs[i] <-> x { return 1 }
+    i <- i + 1
+  }
+  return 0
+}
+
+// is the one-character string `c` one of the characters of `set`?
+def char_in(set, c) {
+  i <- 0
+  -> i < len(set) {
+    -< set[i] <-> c { return 1 }
+    i <- i + 1
+  }
+  return 0
+}
+
+def split(s, sep) {
+  out <- []
+  cur <- ""
+  i <- 0
+  -> i < len(s) {
+    -< match_at(s, sep, i) {
+      append(out, cur)
+      cur <- ""
+      i <- i + len(sep)
+    } >- {
+      cur <- cur + s[i]
+      i <- i + 1
+    }
+  }
+  append(out, cur)
+  return out
+}
+
+def join(parts, sep) {
+  out <- ""
+  i <- 0
+  -> i < len(parts) {
+    -< i > 0 { out <- out + sep }
+    out <- out + parts[i]
+    i <- i + 1
+  }
+  return out
+}
+
+def replace_all(s, a, b) { return join(split(s, a), b) }
+
+// The Bada lexer has no "\r" escape, so the carriage return is the one
+// constant the host supplies, as the global CR.
+def cr() { return CR }
+
+def is_space(c) { return (c <-> " ") + (c <-> "\t") + (c <-> CR) + (c <-> "\n") }
+
+def trim_start(s) {
+  i <- 0
+  -> i < len(s) {
+    -< is_space(s[i]) <-> 0 { return i }
+    i <- i + 1
+  }
+  return i
+}
+
+def trim_end(s, a) {
+  b <- len(s)
+  -> b > a {
+    -< is_space(s[b - 1]) <-> 0 { return b }
+    b <- b - 1
+  }
+  return b
+}
+
+def trim(s) {
+  a <- trim_start(s)
+  return substr(s, a, trim_end(s, a))
+}
+
+def is_digit(c) { return (c >= "0") * (c <= "9") }
+
+def is_ident(c) {
+  return (c >= "a") * (c <= "z") + (c >= "A") * (c <= "Z") + is_digit(c) + (c <-> "_")
+}
+
+// Newton square root (floats)
+def fsqrt(x) {
+  -< x <= 0 { return 0.0 }
+  g <- x
+  -< g < 1.0 { g <- 1.0 }
+  i <- 0
+  -> i < 40 {
+    g <- (g + x / g) / 2.0
+    i <- i + 1
+  }
+  return g
+}

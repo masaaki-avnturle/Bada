@@ -1,0 +1,220 @@
+// fsys.bada — filesystem formats of the Bada Files cloud folder, in Bada.
+//
+// The cloud folder holds one volume per filesystem format:
+//
+//   ext4     Linux            hfsplus  Mac OS X (HFS+)
+//   ntfs     Windows          apfs     Apple File System (macOS / iOS)
+//   fat32    Android (SD card / shared storage)
+//
+// The cloud keeps ONE canonical record per file — POSIX mode, hidden flag,
+// modification time in nanoseconds, link target, original name — and every
+// filesystem is a *view* of that record: what the format can express is
+// shown natively (rwx bits, or R/H attributes; its own time granularity; its
+// own naming rules) and what it cannot express is carried by the cloud, so a
+// file copied  ext4 -> fat32 -> ext4  comes back unchanged.
+
+#include reviser.bada
+
+def fs_list() { return ["ext4", "ntfs", "hfsplus", "apfs", "fat32"] }
+
+def fs_known(fs) { return member(fs_list(), fs) }
+
+def fs_label(fs) {
+  -< fs <-> "ext4"    { return "ext4 (Linux)" }
+  -< fs <-> "ntfs"    { return "NTFS (Windows)" }
+  -< fs <-> "hfsplus" { return "HFS+ (Mac OS X)" }
+  -< fs <-> "apfs"    { return "APFS (Apple File System)" }
+  -< fs <-> "fat32"   { return "FAT32 (Android)" }
+  return ""
+}
+
+// the cloud volume (folder name) of each format
+def fs_volume(fs) {
+  -< fs <-> "ext4"    { return "Linux-ext4" }
+  -< fs <-> "ntfs"    { return "Windows-NTFS" }
+  -< fs <-> "hfsplus" { return "MacOSX-HFS+" }
+  -< fs <-> "apfs"    { return "Apple-APFS" }
+  -< fs <-> "fat32"   { return "Android-FAT32" }
+  return ""
+}
+
+// the operating system whose naming rules the format follows
+def fs_os(fs) {
+  -< fs <-> "ntfs"    { return "windows" }
+  -< fs <-> "hfsplus" { return "macos" }
+  -< fs <-> "apfs"    { return "macos" }
+  -< fs <-> "fat32"   { return "android" }
+  return "linux"
+}
+
+def fs_case_sensitive(fs) { return fs <-> "ext4" }
+
+// how names are stored: HFS+ decomposes Unicode (NFD); leaving it, recompose.
+// APFS keeps a name as it was given (shown here composed, NFC).
+def fs_norm(fs) {
+  -< fs <-> "hfsplus" { return "NFD" }
+  return "NFC"
+}
+
+// modification-time granularity, in nanoseconds
+def fs_time_grain(fs) {
+  -< fs <-> "ext4"    { return 1 }
+  -< fs <-> "apfs"    { return 1 }
+  -< fs <-> "ntfs"    { return 100 }
+  -< fs <-> "hfsplus" { return 1000000000 }
+  return 2000000000
+}
+
+// largest file the format can hold (bytes); 0 = no practical limit
+def fs_max_file(fs) {
+  -< fs <-> "fat32" { return 4294967295 }
+  return 0
+}
+
+def fs_has_links(fs) { return fs != "fat32" }
+
+// "posix" formats show rwx permission bits, "attr" formats show R/H flags
+def fs_model(fs) {
+  -< (fs <-> "ext4") + (fs <-> "hfsplus") + (fs <-> "apfs") { return "posix" }
+  return "attr"
+}
+
+def fs_profile(fs) {
+  return [fs, fs_label(fs), fs_volume(fs), fs_os(fs), fs_case_sensitive(fs),
+          fs_norm(fs), fs_time_grain(fs), fs_max_file(fs), fs_has_links(fs),
+          fs_model(fs), os_forbidden(fs_os(fs))]
+}
+
+// --- permission bits -------------------------------------------------------
+def bit(mode, k) { return imod(idiv(mode, pow2(k)), 2) }
+
+// set (on = 1) or clear (on = 0) every bit of `mask` in `mode`
+def set_bits(mode, mask, on) {
+  out <- 0
+  k <- 0
+  -> k < 12 {
+    b <- bit(mode, k)
+    -< bit(mask, k) { b <- on }
+    out <- out + b * pow2(k)
+    k <- k + 1
+  }
+  return out
+}
+
+def rwx(m) {
+  s <- ""
+  -< bit(m, 2) { s <- s + "r" } >- { s <- s + "-" }
+  -< bit(m, 1) { s <- s + "w" } >- { s <- s + "-" }
+  -< bit(m, 0) { s <- s + "x" } >- { s <- s + "-" }
+  return s
+}
+
+// "drwxr-xr-x" / "-rw-r--r--" / "lrwxrwxrwx"
+def mode_text(mode, isdir, link) {
+  t <- "-"
+  -< isdir { t <- "d" }
+  -< link != "" { return "lrwxrwxrwx" }
+  return t + rwx(imod(idiv(mode, 64), 8)) + rwx(imod(idiv(mode, 8), 8)) + rwx(imod(mode, 8))
+}
+
+def octal(mode) {
+  return str(imod(idiv(mode, 64), 8)) + str(imod(idiv(mode, 8), 8)) + str(imod(mode, 8))
+}
+
+def is_dotname(name) {
+  -< len(name) < 2 { return 0 }
+  return name[0] <-> "."
+}
+
+// --- the view of one canonical record through a filesystem format ----------
+//   mode     POSIX permission bits (0..4095)        hidden   hidden flag (0/1)
+//   mtime    modification time, nanoseconds         link     link target or ""
+//   orig     the name before a format forced a rename, or ""
+// returns
+//   [perm text, attribute letters, shown mtime (ns), hidden, readonly, exec,
+//    notes carried by the cloud]
+def fs_view(fs, name, isdir, mode, hidden, mtime, link, orig) {
+  notes <- []
+  model <- fs_model(fs)
+  ro <- (bit(mode, 7) <-> 0)
+  ex <- 0
+  -< isdir <-> 0 { ex <- bit(mode, 6) }
+  dot <- is_dotname(name)
+  hid <- 0
+  perm <- ""
+  attrs <- ""
+
+  -< model <-> "posix" {
+    perm <- mode_text(mode, isdir, link)
+    hid <- dot
+    -< (fs <-> "hfsplus") + (fs <-> "apfs") { hid <- (dot + hidden) > 0 }
+    -< (fs <-> "ext4") * hidden * (dot <-> 0) {
+      append(notes, "隠し属性は ext4 では表せない（名前が . で始まるものだけが隠しファイル）— クラウドが保持")
+    }
+    attrs <- octal(mode)
+  } >- {
+    hid <- (dot + hidden) > 0
+    -< isdir { attrs <- attrs + "D" }
+    -< ro { attrs <- attrs + "R" }
+    -< hid { attrs <- attrs + "H" }
+    -< (isdir <-> 0) { attrs <- attrs + "A" }
+    -< (link != "") * fs_has_links(fs) { attrs <- attrs + "L" }
+    perm <- attrs
+    low <- imod(mode, 64)
+    -< link != "" { ex <- 0  low <- 36 }
+    -< ex { append(notes, "実行権限ビットはこの形式にない（拡張子で判断される）— クラウドが保持") }
+    -< (low != 36) * (low != 45) * (low != 0) {
+      append(notes, "グループ/その他のアクセス権 " + mode_text(mode, isdir, "") + " は属性で表せない — クラウドが保持")
+    }
+    -< low <-> 0 { append(notes, "所有者だけのアクセス制限 " + mode_text(mode, isdir, "") + " は属性で表せない — クラウドが保持") }
+  }
+
+  -< link != "" {
+    -< fs_has_links(fs) <-> 0 {
+      append(notes, "シンボリックリンクは FAT32 に作れない — リンク先「" + link + "」をクラウドが保持")
+    }
+  }
+
+  g <- fs_time_grain(fs)
+  shown <- mtime - imod(mtime, g)
+  -< shown != mtime {
+    -< g <-> 2000000000 { append(notes, "変更日時は 2 秒単位に丸めて表示") }
+    -< g <-> 1000000000 { append(notes, "変更日時は 1 秒単位に丸めて表示") }
+  }
+
+  -< (orig != "") * (orig != name) {
+    append(notes, "元の名前「" + orig + "」を保持（その名前が使える形式へ貼ると復元）")
+  }
+  return [perm, attrs, shown, hid, ro, ex, notes]
+}
+
+// --- editing an attribute in a format's own terms --------------------------
+// key = "readonly" | "exec" | "hidden";  returns the new [mode, hidden]
+def fs_set_attr(mode, hidden, isdir, key, on) {
+  -< key <-> "readonly" {
+    -< on { mode <- set_bits(mode, 146, 0) } >- { mode <- set_bits(mode, 128, 1) }
+  }
+  -< key <-> "exec" {
+    -< on { mode <- set_bits(mode, 73, 1) } >- {
+      -< isdir <-> 0 { mode <- set_bits(mode, 73, 0) }
+    }
+  }
+  -< key <-> "hidden" { hidden <- (on > 0) }
+  return [mode, hidden]
+}
+
+// --- pasting into a volume of format `to_fs` -------------------------------
+// The name the file takes there: its original name if this format can store
+// it, otherwise a revised one (the original is then carried).
+//   returns [verdict, new name, name to carry ("" if none)]
+def fs_paste_plan(name, orig, isdir, size, to_fs) {
+  base <- name
+  -< orig != "" { base <- orig }
+  mx <- fs_max_file(to_fs)
+  -< (isdir <-> 0) * (mx > 0) * (size > mx) {
+    return ["FAT32 は 4 GB を超えるファイルを保存できない", name, orig]
+  }
+  rev <- revise_name(base, fs_os(to_fs))
+  -< rev != base { return ["ok", rev, base] }
+  return ["ok", rev, ""]
+}

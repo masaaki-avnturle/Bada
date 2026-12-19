@@ -30,6 +30,13 @@ on:
       - 'bada_gui_gpt/**'
       - 'bada_ruby/mobile/www/**'
       - '.github/workflows/badaguigpt-app-build.yml'
+  # プルリクエストでもビルドし、Actions のアーティファクトからダウンロードできるようにする
+  pull_request:
+    paths:
+      - 'bada_gui_gpt/**'
+      - 'bada_webos/apps/files/lib/**'
+      - 'bada_gpt_dojo/tools/**'
+      - '.github/workflows/badaguigpt-app-build.yml'
 
 permissions:
   contents: write
@@ -54,8 +61,13 @@ jobs:
           '
           node --check /tmp/bifrost.js
           echo "Bada GUI GPT self-check OK"
-      - name: Engine tests (zone / filemaker / mostik / metaphor / math / telepathy / topology)
+      - name: Engine tests (zone / filemaker / mostik / metaphor / math / telepathy / topology / cloud folder)
         run: node bada_gui_gpt/tools/engine-test.js
+      - name: Cloud folder — embedded Bada libraries are current and agree with the Python VM
+        run: |
+          set -e
+          python3 bada_gpt_dojo/tools/embed-cloud.py --check
+          python3 bada_gpt_dojo/tools/cloud-crosscheck.py bada_gui_gpt/index.html
       - name: App catalogue bundles (apps.json → every entry exists)
         run: python3 bada_gui_gpt/tools/bundle_apps.py "$RUNNER_TEMP/bundle" --desktop "$RUNNER_TEMP/desktop"
       - name: Yggdrasil bridge self-test
@@ -117,6 +129,13 @@ jobs:
           GRADLE
           cd cordova-build
           cordova platform add android@12.0.1
+          # init スクリプトは cordova.gradle など「適用されるスクリプト」自身の buildscript には
+          # 届かない (versioncompare の取得がそこで 429 になる)。プラットフォームの *.gradle に
+          # 書かれた mavenCentral() の前にも同じミラーを差し込む。
+          grep -rl --include='*.gradle' 'mavenCentral()' platforms/android | while read -r f; do
+            sed -i 's#^\( *\)mavenCentral()#\1maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }\n\1mavenCentral()#' "$f"
+          done
+          grep -rn --include='*.gradle' -B1 'mavenCentral()' platforms/android
           for i in 1 2 3 4; do
             if cordova build android --verbose; then break; fi
             if [ "$i" = 4 ]; then exit 1; fi

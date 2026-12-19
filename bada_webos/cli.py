@@ -136,6 +136,45 @@ def cmd_term(args):
     print(t.render_ascii())
 
 
+def cmd_files(args):
+    """Bada Files: serve the sharing app, or identify / convert from the CLI."""
+    from files import bridge
+    from files.store import FileStore
+
+    if args.action == "serve":
+        from files.server import serve
+        serve(os.path.expanduser(args.root), args.host, args.port, args.pin,
+              args.demo)
+        return 0
+    if args.action == "html":
+        from files.snapshot import write_snapshot
+        out = args.paths[0] if args.paths else "generated/files.html"
+        print("wrote", write_snapshot(out))
+        return 0
+    if not args.paths:
+        print(f"usage: cli.py files {args.action} PATH...", file=sys.stderr)
+        return 2
+    for path in args.paths:
+        path = os.path.abspath(path)
+        store = FileStore(os.path.dirname(path))
+        name = os.path.basename(path)
+        if args.action == "identify":
+            r = store.record(name)
+            print(f"{name}: {r['type']} [{r['kind']}]  by {r['how']}  "
+                  f"os={r['os_text']}  eol={r['eol']}")
+            for n in r["notes"]:
+                print("   tolerated:", n)
+        else:
+            if args.to not in bridge.os_list():
+                print("--to must be one of: " + ", ".join(bridge.os_list()),
+                      file=sys.stderr)
+                return 2
+            r = store.convert(name, args.to)
+            print(f"{name} -> {r['path']}" if r["changed"]
+                  else f"{name}: already fine for {args.to}")
+    return 0
+
+
 def cmd_run(args):
     k = QuantumKernel()
     proc = k.run_app_file(os.path.basename(args.file), args.file)
@@ -172,6 +211,19 @@ def build_parser():
     sp.add_argument("--line", action="store_true",
                     help="force line-input editors (no curses)")
     sp.set_defaults(func=cmd_term)
+
+    sp = sub.add_parser("files", help="Bada Files: every-OS file sharing")
+    sp.add_argument("action", nargs="?", default="serve",
+                    choices=["serve", "identify", "convert", "html"])
+    sp.add_argument("paths", nargs="*")
+    sp.add_argument("--root", default="~/BadaFiles")
+    sp.add_argument("--host", default="127.0.0.1")
+    sp.add_argument("--port", type=int, default=8765)
+    sp.add_argument("--pin", default="")
+    sp.add_argument("--to", default="", help="target OS for convert")
+    sp.add_argument("--demo", action="store_true",
+                    help="fill an empty drive with samples from every OS")
+    sp.set_defaults(func=cmd_files)
 
     sp = sub.add_parser("run"); sp.add_argument("file")
     sp.set_defaults(func=cmd_run)

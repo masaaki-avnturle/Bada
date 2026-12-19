@@ -1,0 +1,530 @@
+// osid.bada — every-OS file identification for the Bada Files app, in Bada.
+//
+// A folder in Bada Files is *tolerant*: it accepts a file from any operating
+// system and never rejects one.  A file is identified from three independent
+// witnesses — its content signature (magic bytes), its extension (matched
+// case-insensitively, ignoring trailing dots/spaces) and its text statistics —
+// and anything unusual is recorded as a "tolerated" note instead of an error.
+//
+// The originating OS is held as a superposition over the OS catalogue: each
+// piece of evidence adds weight to an OS, the weights are normalised into
+// amplitudes (sum of squares = 1) and the reported OS is the measurement
+// (largest amplitude).  This is a classical simulation of that picture.
+
+#include strings.bada
+
+// --- the OS catalogue ------------------------------------------------------
+def os_list() {
+  return ["windows", "macos", "linux", "ios", "android", "classicmac", "badaos"]
+}
+
+def os_label(os) {
+  -< os <-> "windows"    { return "Windows" }
+  -< os <-> "macos"      { return "macOS" }
+  -< os <-> "linux"      { return "Linux / Unix" }
+  -< os <-> "ios"        { return "iOS / iPadOS" }
+  -< os <-> "android"    { return "Android" }
+  -< os <-> "classicmac" { return "Classic Mac OS" }
+  -< os <-> "badaos"     { return "BadaOS" }
+  return "全OS共通"
+}
+
+def os_known(os) { return member(os_list(), os) }
+
+// path separator
+def os_sep(os) {
+  -< os <-> "windows"    { return "\\" }
+  -< os <-> "classicmac" { return ":" }
+  return "/"
+}
+
+// line-ending name and its bytes
+def os_eol(os) {
+  -< os <-> "windows"    { return "crlf" }
+  -< os <-> "classicmac" { return "cr" }
+  return "lf"
+}
+
+def eol_bytes(eol) {
+  -< eol <-> "crlf" { return [13, 10] }
+  -< eol <-> "cr"   { return [13] }
+  return [10]
+}
+
+// characters a file name may not contain
+def os_forbidden(os) {
+  -< (os <-> "windows") + (os <-> "android") { return "<>:\"/\\|?*" }
+  -< (os <-> "macos") + (os <-> "ios")       { return ":/" }
+  -< os <-> "classicmac"                     { return ":" }
+  return "/"
+}
+
+def os_case_sensitive(os) {
+  -< (os <-> "linux") + (os <-> "ios") + (os <-> "badaos") { return 1 }
+  return 0
+}
+
+def os_max_name(os) {
+  -< os <-> "classicmac" { return 31 }
+  return 255
+}
+
+def os_home(os) {
+  -< os <-> "windows"    { return "C:\\Users\\" }
+  -< os <-> "macos"      { return "/Users/" }
+  -< os <-> "ios"        { return "/var/mobile/" }
+  -< os <-> "android"    { return "/storage/emulated/0/" }
+  -< os <-> "classicmac" { return "Macintosh HD:Users:" }
+  return "/home/"
+}
+
+// the client OS from an HTTP User-Agent (who is pulling the file)
+def ua_os(ua) {
+  -< contains(ua, "iPhone") + contains(ua, "iPad") + contains(ua, "iPod") { return "ios" }
+  -< contains(ua, "Android")   { return "android" }
+  -< contains(ua, "Windows")   { return "windows" }
+  -< contains(ua, "Macintosh") + contains(ua, "Mac OS X") { return "macos" }
+  -< contains(ua, "BadaOS")    { return "badaos" }
+  return "linux"
+}
+
+// --- names and extensions (tolerant) ---------------------------------------
+// strip the trailing dots / spaces that Windows silently drops
+def name_core(name) {
+  b <- len(name)
+  -> b > 1 {
+    c <- name[b - 1]
+    -< (c <-> ".") + (c <-> " ") { b <- b - 1 } >- { return substr(name, 0, b) }
+  }
+  return substr(name, 0, b)
+}
+
+// extension, lower-cased, without the dot ("" when there is none)
+def ext_of(name) {
+  n <- name_core(name)
+  d <- last_index_of(n, ".")
+  -< d <= 0 { return "" }
+  e <- lower(tail(n, d + 1))
+  -< len(e) > 12 { return "" }
+  -< contains(e, " ") { return "" }
+  return e
+}
+
+def stem_of(name) {
+  n <- name_core(name)
+  d <- last_index_of(n, ".")
+  -< d <= 0 { return n }
+  -< ext_of(name) <-> "" { return n }
+  return substr(n, 0, d)
+}
+
+// --- extension table: [ext, kind, label, os hint] --------------------------
+def ext_table() {
+  return [
+    ["txt","text","Plain text",""], ["md","text","Markdown",""],
+    ["csv","spreadsheet","CSV table",""], ["tsv","spreadsheet","TSV table",""],
+    ["json","code","JSON",""], ["xml","code","XML",""], ["yaml","code","YAML",""],
+    ["yml","code","YAML",""], ["html","code","HTML page",""], ["htm","code","HTML page","windows"],
+    ["css","code","CSS",""], ["js","code","JavaScript",""], ["ts","code","TypeScript",""],
+    ["py","code","Python source",""], ["rb","code","Ruby source",""], ["c","code","C source",""],
+    ["h","code","C header",""], ["cpp","code","C++ source",""], ["java","code","Java source",""],
+    ["swift","code","Swift source","macos"], ["kt","code","Kotlin source","android"],
+    ["bada","code","Bada source","badaos"], ["om","code","Omega source","badaos"],
+    ["tex","code","LaTeX source",""], ["log","text","Log",""], ["ini","text","INI settings","windows"],
+    ["conf","text","Config","linux"], ["rtf","document","Rich text",""],
+    ["pdf","pdf","PDF document",""],
+    ["doc","document","Word document","windows"], ["docx","document","Word document",""],
+    ["xls","spreadsheet","Excel workbook","windows"], ["xlsx","spreadsheet","Excel workbook",""],
+    ["ppt","presentation","PowerPoint","windows"], ["pptx","presentation","PowerPoint",""],
+    ["pages","document","Pages document","macos"], ["numbers","spreadsheet","Numbers sheet","macos"],
+    ["key","presentation","Keynote","macos"], ["odt","document","OpenDocument text","linux"],
+    ["ods","spreadsheet","OpenDocument sheet","linux"], ["odp","presentation","OpenDocument slides","linux"],
+    ["fmp12","database","FileMaker database",""], ["sqlite","database","SQLite database",""],
+    ["db","database","Database",""], ["mdb","database","Access database","windows"],
+    ["png","image","PNG image",""], ["jpg","image","JPEG image",""], ["jpeg","image","JPEG image",""],
+    ["gif","image","GIF image",""], ["bmp","image","Bitmap image","windows"], ["webp","image","WebP image",""],
+    ["tif","image","TIFF image",""], ["tiff","image","TIFF image",""], ["svg","image","SVG image",""],
+    ["heic","image","HEIC photo","ios"], ["heif","image","HEIF photo","ios"],
+    ["ico","image","Windows icon","windows"], ["icns","image","Apple icon","macos"],
+    ["mp3","audio","MP3 audio",""], ["wav","audio","WAVE audio",""], ["flac","audio","FLAC audio",""],
+    ["ogg","audio","Ogg audio","linux"], ["m4a","audio","AAC audio",""], ["aiff","audio","AIFF audio","macos"],
+    ["wma","audio","Windows Media audio","windows"], ["caf","audio","Core Audio","ios"],
+    ["mp4","video","MPEG-4 video",""], ["mov","video","QuickTime movie","macos"], ["m4v","video","MPEG-4 video","macos"],
+    ["avi","video","AVI video","windows"], ["wmv","video","Windows Media video","windows"],
+    ["mkv","video","Matroska video",""], ["webm","video","WebM video",""], ["3gp","video","3GPP video","android"],
+    ["zip","archive","ZIP archive",""], ["gz","archive","gzip archive","linux"], ["tgz","archive","tar+gzip archive","linux"],
+    ["tar","archive","tar archive","linux"], ["bz2","archive","bzip2 archive","linux"], ["xz","archive","xz archive","linux"],
+    ["7z","archive","7-Zip archive","windows"], ["rar","archive","RAR archive","windows"], ["cab","archive","Cabinet","windows"],
+    ["dmg","archive","Disk image","macos"], ["iso","archive","ISO disc image",""], ["sit","archive","StuffIt archive","classicmac"],
+    ["hqx","archive","BinHex","classicmac"],
+    ["exe","executable","Windows program","windows"], ["dll","executable","Windows library","windows"],
+    ["msi","executable","Windows installer","windows"], ["sys","executable","Windows driver","windows"],
+    ["app","executable","macOS application","macos"], ["pkg","executable","macOS installer","macos"],
+    ["dylib","executable","macOS library","macos"], ["so","executable","Shared object","linux"],
+    ["deb","executable","Debian package","linux"], ["rpm","executable","RPM package","linux"],
+    ["appimage","executable","AppImage","linux"], ["apk","executable","Android package","android"],
+    ["aab","executable","Android bundle","android"], ["dex","executable","Dalvik bytecode","android"],
+    ["ipa","executable","iOS app archive","ios"], ["jar","executable","Java archive",""],
+    ["bat","script","Batch script","windows"], ["cmd","script","Batch script","windows"],
+    ["ps1","script","PowerShell script","windows"], ["vbs","script","VBScript","windows"],
+    ["sh","script","Shell script","linux"], ["bash","script","Shell script","linux"],
+    ["zsh","script","Shell script","macos"], ["command","script","Terminal command","macos"],
+    ["scpt","script","AppleScript","macos"], ["applescript","script","AppleScript","macos"],
+    ["lnk","shortcut","Windows shortcut","windows"], ["url","shortcut","Internet shortcut","windows"],
+    ["webloc","shortcut","Web location","macos"], ["desktop","shortcut","Desktop entry","linux"],
+    ["alias","shortcut","Finder alias","macos"],
+    ["plist","metadata","Property list","macos"], ["mobileconfig","metadata","Configuration profile","ios"],
+    ["reg","metadata","Registry entries","windows"], ["nomedia","metadata","Android no-media marker","android"],
+    ["ttf","font","TrueType font",""], ["otf","font","OpenType font",""], ["woff","font","Web font",""]
+  ]
+}
+
+def ext_lookup(ext) {
+  t <- ext_table()
+  i <- 0
+  -> i < len(t) {
+    -< t[i][0] <-> ext { return t[i] }
+    i <- i + 1
+  }
+  return []
+}
+
+// --- content signatures: [bytes, offset, kind, label, os hint] -------------
+def sig_table() {
+  return [
+    [[137,80,78,71,13,10,26,10], 0, "image", "PNG image", ""],
+    [[255,216,255], 0, "image", "JPEG image", ""],
+    [[71,73,70,56], 0, "image", "GIF image", ""],
+    [[37,80,68,70], 0, "pdf", "PDF document", ""],
+    [[80,75,3,4], 0, "archive", "ZIP archive", ""],
+    [[31,139], 0, "archive", "gzip archive", "linux"],
+    [[66,90,104], 0, "archive", "bzip2 archive", "linux"],
+    [[253,55,122,88,90,0], 0, "archive", "xz archive", "linux"],
+    [[55,122,188,175,39,28], 0, "archive", "7-Zip archive", "windows"],
+    [[82,97,114,33,26,7], 0, "archive", "RAR archive", "windows"],
+    [[77,83,67,70], 0, "archive", "Cabinet", "windows"],
+    [[33,60,97,114,99,104,62,10], 0, "executable", "Debian package", "linux"],
+    [[237,171,238,219], 0, "executable", "RPM package", "linux"],
+    [[127,69,76,70], 0, "executable", "ELF program", "linux"],
+    [[207,250,237,254], 0, "executable", "Mach-O program", "macos"],
+    [[206,250,237,254], 0, "executable", "Mach-O program", "macos"],
+    [[254,237,250,207], 0, "executable", "Mach-O program", "macos"],
+    [[254,237,250,206], 0, "executable", "Mach-O program", "macos"],
+    [[202,254,186,190], 0, "executable", "Mach-O universal / Java class", ""],
+    [[100,101,120,10], 0, "executable", "Dalvik bytecode", "android"],
+    [[76,0,0,0,1,20,2,0], 0, "shortcut", "Windows shortcut", "windows"],
+    [[0,5,22,7], 0, "metadata", "AppleDouble resource fork", "macos"],
+    [[0,0,0,1,66,117,100,49], 0, "metadata", "Finder folder settings", "macos"],
+    [[98,112,108,105,115,116], 0, "metadata", "Binary property list", "macos"],
+    [[208,207,17,224], 0, "document", "Microsoft Office (OLE2)", "windows"],
+    [[83,81,76,105,116,101,32,102], 0, "database", "SQLite database", ""],
+    [[79,103,103,83], 0, "audio", "Ogg audio", "linux"],
+    [[73,68,51], 0, "audio", "MP3 audio", ""],
+    [[102,76,97,67], 0, "audio", "FLAC audio", ""],
+    [[70,79,82,77], 0, "audio", "AIFF audio", "macos"],
+    [[73,73,42,0], 0, "image", "TIFF image", ""],
+    [[77,77,0,42], 0, "image", "TIFF image", ""],
+    [[0,0,1,0], 0, "image", "Windows icon", "windows"],
+    [[105,99,110,115], 0, "image", "Apple icon", "macos"],
+    [[123,92,114,116,102], 0, "document", "Rich text", ""],
+    [[0,97,115,109], 0, "executable", "WebAssembly", ""],
+    [[77,90], 0, "executable", "Windows program", "windows"],
+    [[66,77], 0, "image", "Bitmap image", "windows"],
+    [[35,33], 0, "script", "Shell script", ""],
+    [[37,33], 0, "document", "PostScript", ""]
+  ]
+}
+
+def bytes_at(sample, sig, off) {
+  -< off + len(sig) > len(sample) { return 0 }
+  i <- 0
+  -> i < len(sig) {
+    -< sample[off + i] != sig[i] { return 0 }
+    i <- i + 1
+  }
+  return 1
+}
+
+// container families refined by a second signature at offset 8
+def magic_riff(sample) {
+  -< bytes_at(sample, [87,65,86,69], 8) { return ["audio", "WAVE audio", ""] }
+  -< bytes_at(sample, [87,69,66,80], 8) { return ["image", "WebP image", ""] }
+  -< bytes_at(sample, [65,86,73,32], 8) { return ["video", "AVI video", "windows"] }
+  return ["data", "RIFF container", ""]
+}
+
+def magic_ftyp(sample) {
+  -< bytes_at(sample, [104,101,105], 8) { return ["image", "HEIC photo", "ios"] }
+  -< bytes_at(sample, [109,105,102,49], 8) { return ["image", "HEIF photo", "ios"] }
+  -< bytes_at(sample, [113,116,32,32], 8) { return ["video", "QuickTime movie", "macos"] }
+  -< bytes_at(sample, [77,52,65], 8) { return ["audio", "AAC audio", ""] }
+  -< bytes_at(sample, [51,103,112], 8) { return ["video", "3GPP video", "android"] }
+  return ["video", "MPEG-4 video", ""]
+}
+
+// [kind, label, os hint] from the content alone, or [] when unknown
+def magic_of(sample) {
+  -< bytes_at(sample, [82,73,70,70], 0) { return magic_riff(sample) }
+  -< bytes_at(sample, [102,116,121,112], 4) { return magic_ftyp(sample) }
+  t <- sig_table()
+  i <- 0
+  -> i < len(t) {
+    -< bytes_at(sample, t[i][0], t[i][1]) { return [t[i][2], t[i][3], t[i][4]] }
+    i <- i + 1
+  }
+  return []
+}
+
+// --- text statistics -------------------------------------------------------
+// [crlf, bare lf, bare cr, nul bytes, high bytes] over the sample
+def eol_stats(sample) {
+  crlf <- 0
+  lf <- 0
+  crs <- 0
+  nul <- 0
+  high <- 0
+  n <- len(sample)
+  i <- 0
+  -> i < n {
+    b <- sample[i]
+    -< b <-> 13 {
+      nx <- 0 - 1
+      -< i + 1 < n { nx <- sample[i + 1] }
+      -< nx <-> 10 { crlf <- crlf + 1  i <- i + 1 } >- { crs <- crs + 1 }
+    } >- {
+      -< b <-> 10 { lf <- lf + 1 }
+      -< b <-> 0 { nul <- nul + 1 }
+      -< b > 127 { high <- high + 1 }
+    }
+    i <- i + 1
+  }
+  return [crlf, lf, crs, nul, high]
+}
+
+def eol_name(st) {
+  kinds <- (st[0] > 0) + (st[1] > 0) + (st[2] > 0)
+  -< kinds <-> 0 { return "none" }
+  -< kinds > 1 { return "mixed" }
+  -< st[0] > 0 { return "crlf" }
+  -< st[1] > 0 { return "lf" }
+  return "cr"
+}
+
+def bom_of(sample) {
+  -< bytes_at(sample, [239,187,191], 0) { return "utf-8 bom" }
+  -< bytes_at(sample, [255,254], 0) { return "utf-16le" }
+  -< bytes_at(sample, [254,255], 0) { return "utf-16be" }
+  return ""
+}
+
+// --- OS metadata that travels with files ("junk" on any other OS) ----------
+// returns the OS that wrote the entry, or ""
+def junk_os(name) {
+  low <- lower(name)
+  -< (name <-> ".DS_Store") + (name <-> ".localized") + (name <-> "__MACOSX") { return "macos" }
+  -< (name <-> ".fseventsd") + (name <-> ".Spotlight-V100") + (name <-> ".Trashes") { return "macos" }
+  -< (name <-> ".TemporaryItems") + (name <-> ".apdisk") + (name <-> ".VolumeIcon.icns") { return "macos" }
+  -< starts_with(name, "._") { return "macos" }
+  -< (low <-> "thumbs.db") + (low <-> "desktop.ini") + (low <-> "ehthumbs.db") { return "windows" }
+  -< (low <-> "$recycle.bin") + (low <-> "system volume information") { return "windows" }
+  -< ends_with(low, ":zone.identifier") { return "windows" }
+  -< (name <-> ".directory") + starts_with(name, ".Trash-") + (name <-> "lost+found") { return "linux" }
+  -< (name <-> ".nomedia") + (name <-> ".thumbnails") + (name <-> "LOST.DIR") { return "android" }
+  return ""
+}
+
+// --- identification --------------------------------------------------------
+// ZIP is a container: the extension says which document lives inside it
+def zip_refine(ext) {
+  r <- ext_lookup(ext)
+  -< len(r) <-> 0 { return [] }
+  -< member(["docx","xlsx","pptx","pages","numbers","key","odt","ods","odp","apk","aab","ipa","jar"], ext) {
+    return [r[1], r[2], r[3]]
+  }
+  return []
+}
+
+def add_weight(ws, os, w) {
+  l <- os_list()
+  i <- 0
+  -> i < len(l) {
+    -< l[i] <-> os { ws[i] <- ws[i] + w }
+    i <- i + 1
+  }
+  return ws
+}
+
+// identify one directory entry.
+//   name   — the file name exactly as it arrived (never rejected)
+//   sample — the first bytes of the file (list of ints; [] for a folder)
+//   isdir  — 1 for a folder
+// returns
+//   [kind, label, ext, how, notes, os, amplitudes, reasons, eol, is_text, junk,
+//    os_text]
+def inspect(name, sample, isdir) {
+  notes <- []
+  reasons <- []
+  ws <- []
+  i <- 0
+  -> i < len(os_list()) { append(ws, 0.0)  i <- i + 1 }
+
+  ext <- ext_of(name)
+  byext <- ext_lookup(ext)
+  kind <- "data"
+  label <- "Document"
+  how <- "unknown"
+  eol <- "none"
+  is_text <- 0
+
+  // tolerated name anomalies
+  -< name_core(name) != name { append(notes, "名前の末尾にドット/空白（Windows では消える）") }
+  d <- last_index_of(name_core(name), ".")
+  -< d > 0 {
+    raw <- tail(name_core(name), d + 1)
+    -< (raw != ext) * (ext != "") { append(notes, "拡張子 ." + raw + " を ." + ext + " として識別") }
+  }
+  -< len(name) > 31 { append(notes, "31文字超（Classic Mac OS では短縮）") }
+  f <- os_forbidden("windows")
+  bad <- 0
+  i <- 0
+  -> i < len(name) {
+    -< char_in(f, name[i]) { bad <- 1 }
+    i <- i + 1
+  }
+  -< bad {
+    append(notes, "Windows/Android で使えない文字を含む（変換時に置換）")
+    ws <- add_weight(ws, "linux", 1.0)
+    ws <- add_weight(ws, "macos", 1.0)
+    append(reasons, "Unix 系だけが許す文字を名前に使用")
+  }
+
+  junk <- junk_os(name)
+  -< junk != "" {
+    ws <- add_weight(ws, junk, 9.0)
+    append(reasons, os_label(junk) + " のシステムメタデータ")
+    append(notes, os_label(junk) + " 固有のメタデータ — 保管はするが他のOSへは送らない")
+  }
+
+  -< isdir {
+    kind <- "folder"
+    label <- "Folder"
+    how <- "folder"
+    -< ext <-> "app" { label <- "macOS application bundle"  ws <- add_weight(ws, "macos", 6.0)  append(reasons, ".app バンドル") }
+  } >- {
+    m <- magic_of(sample)
+    -< len(m) > 0 {
+      kind <- m[0]
+      label <- m[1]
+      how <- "content"
+      hint <- m[2]
+      -< label <-> "ZIP archive" {
+        z <- zip_refine(ext)
+        -< len(z) > 0 { kind <- z[0]  label <- z[1]  hint <- z[2] }
+      }
+      -< hint != "" {
+        ws <- add_weight(ws, hint, 6.0)
+        append(reasons, "内容のシグネチャ: " + label)
+      }
+      -< len(byext) > 0 {
+        -< byext[1] != kind {
+          -< (label != "Shell script") * (junk <-> "") {
+            append(notes, "名前は ." + ext + "（" + byext[2] + "）だが内容は " + label + " — 内容を優先")
+          }
+        } >- {
+          -< (kind <-> "image") * (byext[2] != label) * (junk <-> "") {
+            append(notes, "名前は ." + ext + "（" + byext[2] + "）だが内容は " + label + " — 内容を優先")
+          } >- {
+            label <- byext[2]
+          }
+        }
+      }
+      -< (ext <-> "") * (junk <-> "") { append(notes, "拡張子なし — 内容から識別") }
+      -< kind <-> "script" { is_text <- 1 }
+    } >- {
+      st <- eol_stats(sample)
+      bom <- bom_of(sample)
+      -< (st[3] <-> 0) + (bom != "") { is_text <- 1 }
+      -< len(sample) <-> 0 { is_text <- 1 }
+      -< len(byext) > 0 {
+        kind <- byext[1]
+        label <- byext[2]
+        how <- "extension"
+        -< is_text <-> 0 {
+          -< (kind <-> "text") + (kind <-> "code") + (kind <-> "script") {
+            append(notes, "テキストの拡張子だが中身はバイナリ — そのまま保管")
+          }
+        }
+      } >- {
+        -< is_text {
+          kind <- "text"
+          label <- "Plain text"
+          how <- "text"
+          -< junk <-> "" {
+            -< ext <-> "" { append(notes, "拡張子なし — テキストとして識別") } >- { append(notes, "未知の拡張子 ." + ext + " — テキストとして識別") }
+          }
+        } >- {
+          -< ext <-> "" { append(notes, "拡張子なし・内容不明 — データとして保管") } >- { append(notes, "未知の拡張子 ." + ext + " — データとして保管") }
+        }
+      }
+      -< bom != "" { append(notes, "文字コードの印: " + bom) }
+    }
+    -< junk != "" {
+      kind <- "metadata"
+      -< how != "content" { label <- os_label(junk) + " system metadata"  how <- "name" }
+    }
+    // the extension's own OS hint
+    -< len(byext) > 0 {
+      -< byext[3] != "" {
+        ws <- add_weight(ws, byext[3], 4.0)
+        append(reasons, "." + ext + " は " + os_label(byext[3]) + " の形式")
+      }
+    }
+    // line endings
+    -< starts_with(bom_of(sample), "utf-16") { eol <- "utf-16" }
+    -< is_text * (eol != "utf-16") {
+      st <- eol_stats(sample)
+      eol <- eol_name(st)
+      -< eol <-> "crlf" { ws <- add_weight(ws, "windows", 2.0)  append(reasons, "改行が CRLF") }
+      -< eol <-> "cr" { ws <- add_weight(ws, "classicmac", 3.0)  append(reasons, "改行が CR") }
+      -< eol <-> "lf" {
+        ws <- add_weight(ws, "linux", 1.0)
+        ws <- add_weight(ws, "macos", 1.0)
+        append(reasons, "改行が LF")
+      }
+      -< eol <-> "mixed" { append(notes, "改行コードが混在（変換時に統一）") }
+    }
+  }
+
+  // weights -> amplitudes -> measurement
+  total <- 0.0
+  i <- 0
+  -> i < len(ws) { total <- total + ws[i]  i <- i + 1 }
+  amps <- []
+  os <- ""
+  os_text <- "全OS共通"
+  best <- 0.0
+  l <- os_list()
+  i <- 0
+  -> i < len(ws) {
+    a <- 0.0
+    -< total > 0 { a <- fsqrt(ws[i] / total) } >- { a <- fsqrt(1.0 / len(ws)) }
+    append(amps, a)
+    -< ws[i] > best { best <- ws[i] }
+    i <- i + 1
+  }
+  // a unique maximum is the measured OS; a tie stays a named superposition
+  -< total > 0 {
+    tops <- []
+    i <- 0
+    -> i < len(ws) {
+      -< ws[i] <-> best { append(tops, l[i]) }
+      i <- i + 1
+    }
+    -< len(tops) <-> 1 { os <- tops[0] }
+    labels <- []
+    i <- 0
+    -> i < len(tops) { append(labels, os_label(tops[i]))  i <- i + 1 }
+    os_text <- join(labels, " / ")
+  }
+  return [kind, label, ext, how, notes, os, amps, reasons, eol, is_text, junk, os_text]
+}

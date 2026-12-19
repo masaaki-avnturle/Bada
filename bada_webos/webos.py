@@ -41,6 +41,7 @@ from terminal import Terminal                                  # noqa: E402
 from qcrypto import QuantumCryptoApp                            # noqa: E402
 from al import AlOS                                             # noqa: E402
 from winport import WinPortApp                                  # noqa: E402
+from files import FilesApp                                      # noqa: E402
 from render.desktop import render_desktop                      # noqa: E402
 
 _APP_DIR = os.path.join(_HERE, "apps")
@@ -65,6 +66,7 @@ class BadaWebOS:
         self.qcrypto = QuantumCryptoApp()
         self.al = AlOS()
         self.winport = WinPortApp()
+        self.files = FilesApp()
 
     # ----------------------------------------------------------------
     def boot(self) -> dict:
@@ -127,6 +129,13 @@ class BadaWebOS:
                                   150, 120, 520, 280)
         self.window_content[w_wp.wid] = self.winport.render_html()
 
+        # 5f. Bada Files — every-OS file identification, Reviser conversion
+        #     between operating systems, cut & paste (logic written in Bada)
+        fl_report = self.files.boot()
+        w_fl = self.wm.new_window("Bada Files — 全OSファイル共有",
+                                  200, 90, 540, 300)
+        self.window_content[w_fl.wid] = self.files.render_html()
+
         # 6. Android 12 app installed + launched onto screen 2
         manifest = AndroidManifest(
             package="com.bada.notes", label="Bada Notes",
@@ -170,6 +179,14 @@ class BadaWebOS:
                 "control_panel": wp_report["control_panel"],
                 "qec_ok": wp_report["qec_ok"],
                 "vm_delivered": wp_report["vm_bridge"]["delivered"],
+            },
+            "files": {
+                "records": fl_report["records"],
+                "identified": fl_report["identified"],
+                "files": fl_report["files"],
+                "tolerated": fl_report["tolerated"],
+                "to_windows": fl_report["to_windows"],
+                "cut_paste_ok": fl_report["cut_paste_ok"],
             },
             "settings": dict(self.panel.settings),
             "cloud_version": self.cloud.version,
@@ -274,4 +291,7 @@ if __name__ == "__main__":
           f"win11_changes={wp['win11_changes']} "
           f"symlinks={wp['control_panel']['symlinks']} "
           f"qec_ok={wp['qec_ok']} vm_delivered={wp['vm_delivered']}")
+    fl = report['files']
+    print(f"  Files: {fl['identified']}/{fl['files']} identified, "
+          f"{fl['tolerated']} tolerated, cut&paste ok={fl['cut_paste_ok']}")
     print(f"  desktop written to {out}")

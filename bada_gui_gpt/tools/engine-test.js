@@ -12,6 +12,7 @@
  *   6. Ω-Telepathy  熱流体シミュレーションでの復号と位相検証
  *   7. 位相量子回路 Yang–Baxter 方程式・ユニタリ性・組みひも回路
  *   8. Asgard       全 Bada アプリの一覧 (apps.json) の整合
+ *  10. クラウド     5 形式のボリューム間のコピー / カット & ペースト (Bada ライブラリをページ内で実行)
  */
 "use strict";
 const fs = require("fs");
@@ -262,6 +263,40 @@ section("9. Bada XP — 鍵なし中核の結合");
   ok(["2+3*4", "Γ(7)/5!", "sqrt(2)^2", "beta(2,3)", "-2^2", "hypot(3,4)%3"].every((e) => Math.abs(O.mathEval(e) - X.mathEval(e)) < 1e-12), "本家と一致: 計算機");
   ok(O.summarize(long, 3) === X.summarize(long, 3) && JSON.stringify(O.keywords(long)) === JSON.stringify(X.keywords(long)), "本家と一致: 要約・キーワード");
   ok(samples.every((t) => O.basalSelect(t) === X.basalSelect(t) && O.proveAbout(t).claim === X.proveAbout(t).claim && O.proveAbout(t).verdict === X.proveAbout(t).verdict && O.localEquation(t) === X.equation(t)), "本家と一致: 基底核選択・命題・方程式");
+}
+
+section("10. クラウドフォルダー — Linux / Windows / Mac OS X / Apple / Android 間のコピー & ペースト");
+{
+  const C = B.cloud;
+  ok(m[1].indexOf("def fs_paste_plan") >= 0, "Bada Files のライブラリ (fsys.bada) がページに同梱されている");
+  ok(C.call("fs_list", []).join() === "ext4,ntfs,hfsplus,apfs,fat32", "5 形式: ext4 / NTFS / HFS+ / APFS / FAT32");
+  ok(C.call("revise_name", ["report:final?.txt", "windows"]) === "report_final_.txt", "revise_name がページ内の Bada インタープリタで動く");
+  C.init(true);
+  const vol = (f) => C.state().vols[f];
+  const names = (f) => vol(f).map((n) => n.name).sort();
+  const ids = (f, list) => vol(f).filter((n) => list.indexOf(n.name) >= 0).map((n) => n.id);
+  const one = (f, name) => vol(f).filter((n) => n.name === name)[0];
+  ok(names("ext4").indexOf("Makefile") >= 0 && names("ext4").indexOf("makefile") >= 0 && names("apfs").indexOf("Photo.HEIC") >= 0, "見本: ext4 は Makefile と makefile を別物として持ち、APFS にも見本がある");
+  const h1 = C.paste("copy", "ext4", ids("ext4", ["report:final?.txt", "Makefile", "makefile", "build.sh", "latest"]), "ntfs");
+  ok(h1.pasted === 5 && h1.renamed === 2, "Linux → Windows: 5 件ペースト、NTFS の規則で 2 件改名");
+  ok(names("ntfs").indexOf("report_final_.txt") >= 0 && names("ntfs").indexOf("makefile 2") >= 0, "NTFS での名前: report_final_.txt / makefile 2");
+  ok(C.view("ntfs", one("ntfs", "build.sh")).notes.join().indexOf("実行権限") >= 0, "NTFS が表せない実行権限はクラウドが保持");
+  C.paste("copy", "ntfs", ids("ntfs", ["report_final_.txt", "Makefile", "makefile 2", "build.sh", "latest"]), "fat32");
+  ok(C.view("fat32", one("fat32", "latest")).notes.join().indexOf("シンボリックリンク") >= 0, "Windows → Android: FAT32 が持てないリンク先はクラウドが保持");
+  C.paste("copy", "fat32", ids("fat32", ["report_final_.txt", "Makefile", "makefile 2", "build.sh", "latest"]), "apfs");
+  ok(names("apfs").indexOf("report_final?.txt") >= 0, "Android → Apple: APFS は ? を戻せるが : は使えない");
+  C.paste("copy", "apfs", ids("apfs", ["deploy.command"]), "hfsplus");
+  ok(names("hfsplus").indexOf("deploy.command") >= 0 && C.view("hfsplus", one("hfsplus", "deploy.command")).perm === "-rwxr-xr-x", "Apple → Mac OS X: 権限ごとコピー");
+  C.state().vols.ext4 = [];
+  const back = C.paste("cut", "apfs", ids("apfs", ["report_final?.txt", "Makefile", "makefile 2", "build.sh", "latest"]), "ext4");
+  ok(back.restored === 2 && names("ext4").join() === "Makefile,build.sh,latest,makefile,report:final?.txt", "Linux → Windows → Android → Apple → Linux で名前が元に戻る");
+  const sh = one("ext4", "build.sh"), lk = one("ext4", "latest");
+  ok(C.view("ext4", sh).perm === "-rwxr-xr-x" && C.view("ext4", lk).perm === "lrwxrwxrwx" && lk.link === "report:final?.txt", "権限とリンク先が一周しても残る");
+  ok(sh.mtime === "1780000000123456789" && C.view("ext4", sh).shown === "1780000000123456789", "ナノ秒の更新日時が残る (FAT32 では 2 秒単位に見えていた)");
+  ok(names("apfs").indexOf("Makefile") < 0, "カットは元のボリュームから取り除く");
+  ok(C.identify(sh).type.length > 0, "種類の識別は Bada の inspect 関数");
+  const up = C.add("ntfs", "CON.txt", "x", {});
+  ok(up.name !== "CON.txt" && C.remove("ntfs", [up.id]) === 1, "Windows の予約名は改名して受け入れ、削除もできる");
 }
 
 console.log("\n" + (fail ? "FAILED" : "ALL PASS") + " — " + pass + " passed, " + fail + " failed");

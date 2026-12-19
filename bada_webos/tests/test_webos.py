@@ -167,7 +167,8 @@ class TestFullBoot(unittest.TestCase):
         self.assertTrue(r["quantum_crypto"]["activated"])
         self.assertTrue(r["al"]["online"])
         self.assertTrue(r["winport"]["qec_ok"])
-        self.assertEqual(len(r["windows"]), 9)
+        self.assertTrue(r["files"]["cut_paste_ok"])
+        self.assertEqual(len(r["windows"]), 10)
         with tempfile.TemporaryDirectory() as d:
             p = os_.save_html(os.path.join(d, "desktop.html"))
             with open(p) as fh:

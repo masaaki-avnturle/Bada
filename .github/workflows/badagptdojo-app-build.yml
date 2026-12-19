@@ -22,6 +22,13 @@ on:
   push:
     tags:
       - 'badagptdojo-v*'
+  # プルリクエストでもビルドし、Actions アーティファクトとして添付する
+  # (Release への添付はタグ / release_tag 指定時だけ)。
+  pull_request:
+    paths:
+      - 'bada_gpt_dojo/**'
+      - 'bada_webos/apps/files/lib/**'
+      - '.github/workflows/badagptdojo-app-build.yml'
 
 permissions:
   contents: write
@@ -47,16 +54,26 @@ jobs:
             for (const marker of ["function badaInterpret", "function transformerPredict",
                                   "function gptPipeline", "function intentDetect",
                                   "function appForge", "function railsScaffold",
-                                  "function lessonCheck", "function dojoProgress"]) {
+                                  "function lessonCheck", "function dojoProgress",
+                                  "function badaFilesCall", "function cloudPaste",
+                                  "function renderCloud"]) {
               if (!m[1].includes(marker)) { console.error("missing: " + marker); process.exit(1); }
             }
           '
           node --check /tmp/dojo.js
           echo "BadaGPT Dojo self-check OK"
-      - name: Engine tests (quantum / tokenizer / transformer / intent / pipeline / forge / lessons)
+      - name: Engine tests (quantum / tokenizer / transformer / intent / pipeline / forge / lessons / cloud folder)
         run: |
           set -e
           node bada_gpt_dojo/tools/engine-test.js
+      # クラウドフォルダーは Bada Files と同じ Bada ライブラリを同梱して実行する。
+      # 同梱が最新であること、ページ内インタープリタの結果が Python の Bada VM と
+      # 一致することを確認する。
+      - name: Cloud folder — embedded Bada libraries are current and agree with the Bada VM
+        run: |
+          set -e
+          python3 bada_gpt_dojo/tools/embed-cloud.py --check
+          python3 bada_gpt_dojo/tools/cloud-crosscheck.py
 
   android-apk:
     runs-on: ubuntu-latest

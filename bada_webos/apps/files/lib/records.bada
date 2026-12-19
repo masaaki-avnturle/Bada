@@ -1,0 +1,251 @@
+// records.bada — the database side of the Bada Files app, in Bada.
+//
+// Modelled on the working method of a desktop database: every file in a
+// folder is a *record*, its properties are *fields*, the same found set can be
+// shown through several *layouts* (icons, list, table, form), and the user
+// switches between Browse mode and Find mode.  This library holds the parts
+// that are pure logic: find requests, sorting and summaries.
+//
+// A record is a list of field values in the order of fields().
+
+#include fsys.bada
+
+def fields() {
+  return ["name", "kind", "type", "os", "ext", "size", "modified", "folder", "tags", "memo"]
+}
+
+def field_index(name) {
+  f <- fields()
+  i <- 0
+  -> i < len(f) {
+    -< f[i] <-> name { return i }
+    i <- i + 1
+  }
+  return 0 - 1
+}
+
+// the layouts a found set can be viewed through
+def layouts() { return ["icons", "list", "table", "form"] }
+
+// --- numbers ---------------------------------------------------------------
+def digit_val(c) {
+  d <- "0123456789"
+  i <- 0
+  -> i < 10 {
+    -< d[i] <-> c { return i }
+    i <- i + 1
+  }
+  return 0 - 1
+}
+
+// "1500", "1.5k", "20M", "2g" -> number;  -1 when it is not a number
+def to_num(s) {
+  t <- lower(trim(s))
+  -< t <-> "" { return 0 - 1 }
+  v <- 0.0
+  frac <- 0.0
+  scale <- 1.0
+  seen <- 0
+  i <- 0
+  -> i < len(t) {
+    c <- t[i]
+    d <- digit_val(c)
+    -< d >= 0 {
+      seen <- 1
+      -< frac > 0 { v <- v + d * frac  frac <- frac / 10.0 } >- { v <- v * 10 + d }
+    } >- {
+      -< (c <-> ".") * (frac <-> 0) { frac <- 0.1 } >- {
+        -< i != len(t) - 1 { return 0 - 1 }
+        -< c <-> "k" { scale <- 1024.0 }
+        -< c <-> "m" { scale <- 1048576.0 }
+        -< c <-> "g" { scale <- 1073741824.0 }
+        -< scale <-> 1.0 { return 0 - 1 }
+      }
+    }
+    i <- i + 1
+  }
+  -< seen <-> 0 { return 0 - 1 }
+  return v * scale
+}
+
+// --- find mode -------------------------------------------------------------
+// three-way comparison of a field value with criterion text:  -1 / 0 / 1
+// numbers compare as numbers, everything else as lower-cased text
+def cmp_value(value, numeric, text) {
+  -< numeric {
+    n <- to_num(text)
+    -< value < n { return 0 - 1 }
+    -< value > n { return 1 }
+    return 0
+  }
+  a <- lower(str(value))
+  b <- lower(trim(text))
+  -< a < b { return 0 - 1 }
+  -< a > b { return 1 }
+  return 0
+}
+
+// does one field value satisfy one criterion?
+//   text       contains (case-insensitive)
+//   ==text     the whole field equals text          =      the field is empty
+//   *          the field is not empty
+//   >x <x >=x <=x     comparison                    a...b  range, inclusive
+def field_match(value, numeric, crit) {
+  c <- trim(crit)
+  -< c <-> "" { return 1 }
+  sv <- str(value)
+  -< c <-> "=" { return sv <-> "" }
+  -< c <-> "*" { return sv != "" }
+  r <- index_of(c, "...", 0)
+  -< r > 0 {
+    lo <- cmp_value(value, numeric, substr(c, 0, r))
+    hi <- cmp_value(value, numeric, tail(c, r + 3))
+    return (lo >= 0) * (hi <= 0)
+  }
+  -< starts_with(c, "==") { return cmp_value(value, numeric, tail(c, 2)) <-> 0 }
+  -< starts_with(c, ">=") { return cmp_value(value, numeric, tail(c, 2)) >= 0 }
+  -< starts_with(c, "<=") { return cmp_value(value, numeric, tail(c, 2)) <= 0 }
+  -< starts_with(c, ">") { return cmp_value(value, numeric, tail(c, 1)) > 0 }
+  -< starts_with(c, "<") { return cmp_value(value, numeric, tail(c, 1)) < 0 }
+  -< numeric { return cmp_value(value, numeric, c) <-> 0 }
+  return contains(lower(sv), lower(c))
+}
+
+// a find request is [omit, [[field, criterion], ...]]; all criteria must hold
+def request_match(rec, req) {
+  cs <- req[1]
+  i <- 0
+  -> i < len(cs) {
+    fi <- field_index(cs[i][0])
+    -< fi >= 0 {
+      numeric <- (cs[i][0] <-> "size")
+      -< field_match(rec[fi], numeric, cs[i][1]) <-> 0 { return 0 }
+    }
+    i <- i + 1
+  }
+  return 1
+}
+
+// perform a find: a record is found when it matches any ordinary request and
+// no "omit" request.  Returns the indices of the found set.
+def perform_find(recs, reqs) {
+  found <- []
+  pos <- 0
+  i <- 0
+  -> i < len(reqs) {
+    -< reqs[i][0] <-> 0 { pos <- pos + 1 }
+    i <- i + 1
+  }
+  r <- 0
+  -> r < len(recs) {
+    hit <- (pos <-> 0)
+    out <- 0
+    i <- 0
+    -> i < len(reqs) {
+      -< request_match(recs[r], reqs[i]) {
+        -< reqs[i][0] { out <- 1 } >- { hit <- 1 }
+      }
+      i <- i + 1
+    }
+    -< hit * (out <-> 0) { append(found, r) }
+    r <- r + 1
+  }
+  return found
+}
+
+// quick find: the text may appear in any field
+def quick_find(recs, text) {
+  found <- []
+  t <- lower(trim(text))
+  r <- 0
+  -> r < len(recs) {
+    hit <- (t <-> "")
+    i <- 0
+    -> (i < len(recs[r])) * (hit <-> 0) {
+      -< contains(lower(str(recs[r][i])), t) { hit <- 1 }
+      i <- i + 1
+    }
+    -< hit { append(found, r) }
+    r <- r + 1
+  }
+  return found
+}
+
+// --- sorting ---------------------------------------------------------------
+// spec = [[field, descending], ...] in priority order
+def rec_less(a, b, spec) {
+  i <- 0
+  -> i < len(spec) {
+    fi <- field_index(spec[i][0])
+    x <- a[fi]
+    y <- b[fi]
+    -< (spec[i][0] != "size") { x <- lower(str(x))  y <- lower(str(y)) }
+    -< x != y {
+      -< spec[i][1] { return x > y }
+      return x < y
+    }
+    i <- i + 1
+  }
+  return 0
+}
+
+def merge_idx(recs, left, right, spec) {
+  out <- []
+  i <- 0
+  j <- 0
+  -> (i < len(left)) * (j < len(right)) {
+    -< rec_less(recs[right[j]], recs[left[i]], spec) {
+      append(out, right[j])
+      j <- j + 1
+    } >- {
+      append(out, left[i])
+      i <- i + 1
+    }
+  }
+  -> i < len(left) { append(out, left[i])  i <- i + 1 }
+  -> j < len(right) { append(out, right[j])  j <- j + 1 }
+  return out
+}
+
+// stable merge sort of an index list
+def sort_idx(recs, idx, spec) {
+  n <- len(idx)
+  -< n <= 1 { return idx }
+  h <- idiv(n, 2)
+  left <- []
+  right <- []
+  i <- 0
+  -> i < n {
+    -< i < h { append(left, idx[i]) } >- { append(right, idx[i]) }
+    i <- i + 1
+  }
+  return merge_idx(recs, sort_idx(recs, left, spec), sort_idx(recs, right, spec), spec)
+}
+
+// --- summaries -------------------------------------------------------------
+// count of records per distinct value of a field: [[value, count], ...]
+def summary(recs, idx, field) {
+  fi <- field_index(field)
+  out <- []
+  i <- 0
+  -> i < len(idx) {
+    v <- recs[idx[i]][fi]
+    hit <- 0
+    k <- 0
+    -> k < len(out) {
+      -< out[k][0] <-> v { out[k][1] <- out[k][1] + 1  hit <- 1 }
+      k <- k + 1
+    }
+    -< hit <-> 0 { append(out, [v, 1]) }
+    i <- i + 1
+  }
+  return out
+}
+
+def total_size(recs, idx) {
+  fi <- field_index("size")
+  s <- 0
+  i <- 0
+  -> i < len(idx) { s <- s + recs[idx[i]][fi]  i <- i + 1 }
+  return s
+}
