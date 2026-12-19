@@ -33,7 +33,7 @@
   var K = req("BadaMostik", "../../bada_meeting/src/mostik.js");
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
   var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js"), Council = req("BadaMostikCouncil", "./council.js"), Tech = req("BadaMostikTechniques", "./techniques.js"), Evolve = req("BadaMostikEvolve", "./evolve.js"), Agent = req("BadaMostikAgent", "./agent.js"), Family = req("BadaMostikFamily", "./family.js"), Company = req("BadaMostikCompany", "./company.js");
-  var VERSION = "2.19.0", BRAID = [1, 1, 1];
+  var VERSION = "2.20.0", BRAID = [1, 1, 1];
   // 利用者の 2 つのリポジトリ (Bada・tuplenetwork) の目録。場所・表題・説明の 1 行だけ (tools/make-catalog.js が作る)
   var CATALOG = global.BADA_REPO_CATALOG || (typeof require === "function" && typeof module !== "undefined" && module.exports ? require("../vendor/repo_catalog.json") : { items: [], made_from: {} });
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)
@@ -655,6 +655,7 @@
       b.onclick = function () { b.disabled = true; var d2 = adopt([x.id]); if (d2) again(d2); };
       wrap.appendChild(b);
     });
+    if (d.files["council/summary.html"]) { var sumBtn = el("button", "ctl", "📋 会議のまとめを開く"); sumBtn.id = "madesummary"; sumBtn.onclick = function () { openApp(d.files["council/summary.html"], "会議のまとめ"); }; row.appendChild(sumBtn); }
     wrap.appendChild(el("div", "note", "下の 📦 のボタンで、このアプリの APK (Android)・EXE (Windows)・deb (Ubuntu) を保存できます。"));
     box.insertBefore(wrap, box.firstChild);
     try { wrap.scrollIntoView({ block: "nearest" }); } catch (e) { }
@@ -998,6 +999,7 @@
       council: cn ? { used: true, ok: cn.ok === true, reduced: cn.reduced === true } : null, revision: revision, evolution: evo, related: repoSearch(requestOf(meeting), 3) }) : null;      // エージェント (検査官) の最終の点検
     if (ag) { files["council/agent.md"] = Agent.md(ag, requestOf(meeting)); files["paper/paper.md"] += "\n## エージェント (検査官) の点検\n\n検算・稟議・製作の結果を、決まった規則で「異常」「逸脱」「未確認」に分けて並べた。異常 " + ag.counts.err + " 件・逸脱 " + ag.counts.dev + " 件・未確認 " + ag.counts.unk + " 件で、判定は「" + ag.verdict + "」である。これは冷たい口調の参加者として書いたもので、人工知能が考えたものではない。記録は `council/agent.md` にある。\n"; }
     if (cn) { files["council/discussion.md"] = Council.minutes(cn, requestOf(meeting)); files["paper/paper.md"] += councilSection(cn); }
+    if (!(opts && opts.summary === false)) files["council/summary.html"] = summaryHtml({ request: requestOf(meeting), rep: rep, name: d.name, source: d.source, title: madeInfo(files["index.html"]).title, comp: comp, agent: ag, evo: evo, tech: tech, revision: revision, council: cn, files: Object.keys(files).sort() });      // 会議のまとめ (1 ページ)
     var paperSeal = sealText(files["paper/paper.md"]), hashes = {};
     Object.keys(files).sort().forEach(function (n) { hashes[n] = E.hex(E.sha256(files[n])); });
     var cert = sealCert({ issuer: "BadaMostik " + VERSION + " (Mostik + BadaGPT + BadaClaude + 未知事前エンジン " + U.VERSION + ")", kit: d.name, agenda: rep.plan.agenda,
@@ -1023,6 +1025,42 @@
     var z = K.zip(files);
     return { plan: d.plan, name: d.name, source: d.source, files: files, packages: pk, zip: z, sha256: E.hex(E.sha256(z)), audit: rep, certificate: cert, council: cn ? { model: cn.model, ok: cn.ok === true, turns: cn.turns.length, error: cn.error || "" } : null, revision: revision, evolution: evo, agent: ag ? { verdict: ag.verdict, counts: ag.counts, findings: ag.findings, turn: Agent.turn(ag) } : null,
       company: comp ? { decision: comp.decision, counts: comp.counts, roles: comp.stamps.length, conditions: comp.conditions.map(function (s) { return s.name; }), returned: comp.returned.map(function (s) { return s.name; }), actions: comp.actions, turns: Company.turns(comp).concat(Company.actionsTurn(comp.actions) ? [Company.actionsTurn(comp.actions)] : []) } : null };
+  }
+  /* 会議のまとめ: 検算・稟議・対応・点検・技法・自己進化を、1 ページの HTML にする (外部の資源もスクリプトも使わない。開けば読める) */
+  function hx(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function summaryHtml(x) {
+    var rep = x.rep, p = rep.plan, comp = x.comp, ag = x.agent, COL = { "承認": "ok", "条件付き承認": "warn", "差し戻し": "bad", "保留": "mut", "適合": "ok", "監視を続ける": "warn", "不適合": "bad", "異常": "bad", "逸脱": "warn", "未確認": "mut", "参照": "mut" };
+    var tag = function (t) { return '<span class="tag ' + (COL[t] || "mut") + '">' + hx(t) + "</span>"; };
+    var table = function (head, rows) { return rows.length ? '<div class="scroll"><table><thead><tr>' + head.map(function (h) { return "<th>" + hx(h) + "</th>"; }).join("") + "</tr></thead><tbody>" + rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>" : '<p class="mut">ありません。</p>'; };
+    var sec = function (id, title, body) { return '<section id="' + id + '"><h2>' + hx(title) + "</h2>" + body + "</section>"; };
+    var cards = [["検算", rep.ok ? "すべて一致" : "不一致 " + rep.failed + " 件", rep.ok ? "ok" : "bad"]];
+    if (comp) cards.push(["社長の決裁", comp.decision, COL[comp.decision]]);
+    if (ag) cards.push(["検査官の判定", ag.verdict, COL[ag.verdict]]);
+    cards.push(["期間", p.total_weeks + " 週間・" + p.team + " 人", "mut"]);
+    var acts = comp ? comp.actions : [], out = [];
+    out.push(sec("app", "作ったもの", "<p><b>" + hx(x.title) + "</b> (" + hx(x.source) + ")</p><p>要望: " + hx(x.request) + "</p><p>初版の機能: " + hx(p.features.map(function (f) { return f.name; }).join("、")) + (p.later.length ? "<br>次期に回した機能: " + hx(p.later.map(function (f) { return f.name; }).join("、")) : "") + "<br>対応環境: " + hx(p.platforms.join("・")) + "・合計 " + hx(p.estimate.person_weeks) + " 人週</p>" +
+      (x.council ? "<p>Claude (" + hx(x.council.model) + ") と会議をした。" + (x.council.ok ? "アプリ本体は、その会議で作ったものである。" : "Claude が作ったアプリ本体は使えなかった。") + "</p>" : "")));
+    if (x.revision) out.push(sec("revision", "採用した改訂案", table(["指摘した役職", "変えたこと", "改訂の前", "改訂のあと"], x.revision.map(function (r) { return [hx(r.role), hx(r.change), hx(r.before), hx(r.after)]; })) + '<p class="mut">会議の発言の文面は、改訂の前のままです。人を実際に手配できるかは、確かめていません。</p>'));
+    if (acts.length) out.push(sec("actions", "することの一覧 (条件と差し戻しへの対応)", table(["済", "役職", "判定", "指摘", "担当", "すること", "確かめ方"], acts.map(function (a) { return ['<input type="checkbox" aria-label="' + hx(a.role) + ' の対応が済んだ">', hx(a.role), tag(a.stamp), hx(a.issue), hx(a.owner), hx(a.action) + (a.whatif ? '<br><span class="mut">試算: ' + hx(a.whatif.change) + " → " + hx(a.whatif.after) + "。" + hx(a.whatif.result) + "</span>" : ""), hx(a.confirm)]; })) +
+      '<p class="mut">済の印は、このページを閉じると消えます (保存しません)。BadaMostik は、対応が済んだかどうかを確かめていません。</p>'));
+    if (ag) out.push(sec("agent", "エージェント (検査官) の点検", "<p>判定: " + tag(ag.verdict) + " — 異常 " + ag.counts.err + " 件・逸脱 " + ag.counts.dev + " 件・未確認 " + ag.counts.unk + " 件</p>" + table(["区分", "場所", "内容"], ag.findings.map(function (f) { return [tag(f.level), hx(f.where), hx(f.text)]; })) + '<p class="mut">検算と稟議の結果を、決まった規則で並べたものです。人工知能が考えたものではありません。</p>'));
+    if (comp) out.push(sec("ringi", "役職ごとの審議 (稟議)", "<p>承認 " + comp.counts.ok + " 件・条件付き承認 " + comp.counts.cond + " 件・差し戻し " + comp.counts.back + " 件・保留 " + comp.counts.hold + " 件</p>" + table(["役職", "視点", "判定", "根拠"], comp.stamps.map(function (st) { return [hx(st.name), hx(st.view), tag(st.stamp), hx(st.remark)]; })) + '<p class="mut">役職ごとの規則を、企画の数値と検算の結果に当てはめたものです。人や言語モデルの判断ではありません。</p>'));
+    out.push(sec("audit", "検算", table(["番号", "項目", "結果", "内容"], rep.checks.map(function (c) { return [hx(c.id), hx(c.title), tag(c.ok ? "承認" : "差し戻し").replace(/>[^<]+</, ">" + (c.ok ? "一致" : "不一致") + "<"), hx(c.detail)]; }))));
+    if (x.tech) out.push(sec("tech", "ソースコードの技法", table(["技法", "選んだ理由", "検算"], x.tech.matches.map(function (m) { return [hx(m.name), m.words.length ? "要望に「" + hx(m.words.join("」「")) + "」がある" + (m.learned && m.learned.length ? " (覚えた言葉: " + hx(m.learned.join("・")) + ")" : "") : "どのアプリにも要る (基本)", m.checked ? "合格" : "不合格"]; }))));
+    if (x.evo) out.push(sec("evolution", "自己進化", "<p>第 " + x.evo.generation + " 世代・覚えた言葉 " + x.evo.words + " 個。" + (x.evo.used.length ? "この会議では、覚えた言葉で技法を選んだ: " + hx(x.evo.used.map(function (u) { return u.name + " (" + u.words.join("・") + ")"; }).join("、")) : "この会議では、覚えた言葉は使われなかった。") + '</p><p class="mut">覚えるのは、言葉と技法の結びつきだけです。</p>'));
+    out.push(sec("files", "成果物のファイル", "<p>" + x.files.length + " 個 (このページを除く)。証明書 <code>audit/certificate.json</code> に、それぞれのハッシュがあります。</p><ul class=\"files\">" + x.files.map(function (n) { return "<li><code>" + hx(n) + "</code></li>"; }).join("") + "</ul>"));
+    return '<!doctype html>\n<html lang="ja">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>会議のまとめ — ' + hx(x.title) + "</title>\n<style>\n" +
+      ":root { --bg:#0f1218; --panel:#171c27; --line:#2a3348; --fg:#e8ebf2; --mut:#93a0b8; --ok:#6fd49a; --warn:#ffb86b; --bad:#ff7b7b; }\n@media (prefers-color-scheme: light) { :root { --bg:#f6f7fa; --panel:#fff; --line:#d5dae6; --fg:#1a2030; --mut:#5b6780; --ok:#1c7f4a; --warn:#9a5b00; --bad:#b3261e; } }\n" +
+      "* { box-sizing: border-box; } body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.7 system-ui, sans-serif; } main { max-width: 980px; margin: 0 auto; padding: 16px; }\n" +
+      "h1 { font-size: 20px; margin: 4px 0 12px; } h2 { font-size: 16px; margin: 28px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 4px; } p { margin: 6px 0; } .mut { color: var(--mut); font-size: 13px; }\n" +
+      ".cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; } .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; } .card b { display: block; font-size: 17px; } .card.ok b { color: var(--ok); } .card.warn b { color: var(--warn); } .card.bad b { color: var(--bad); }\n" +
+      "nav { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 12px 0; font-size: 13px; } a { color: inherit; }\n" +
+      ".scroll { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-size: 13px; } th, td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; } th { background: var(--panel); white-space: nowrap; }\n" +
+      ".tag { display: inline-block; border: 1px solid currentColor; border-radius: 999px; padding: 0 8px; font-size: 12px; white-space: nowrap; } .tag.ok { color: var(--ok); } .tag.warn { color: var(--warn); } .tag.bad { color: var(--bad); } .tag.mut { color: var(--mut); }\n" +
+      ".files { columns: 2 260px; padding-left: 18px; font-size: 13px; } code { font-size: 12px; }\n</style>\n</head>\n<body>\n<main>\n<h1>会議のまとめ — " + hx(x.title) + "</h1>\n" +
+      '<div class="cards">' + cards.map(function (c) { return '<div class="card ' + c[2] + '"><span class="mut">' + hx(c[0]) + "</span><b>" + hx(c[1]) + "</b></div>"; }).join("") + "</div>\n" +
+      "<nav>" + out.map(function (h) { var m = /<section id="([^"]+)"><h2>([^<]+)</.exec(h); return '<a href="#' + m[1] + '">' + m[2] + "</a>"; }).join("") + "</nav>\n" + out.join("\n") +
+      '\n<p class="mut">BadaMostik ' + VERSION + " が、成果物「" + hx(x.name) + "」といっしょに作ったページです。このページは、ほかのファイルの内容を並べ直したもので、新しい判断は加えていません。</p>\n</main>\n</body>\n</html>\n";
   }
   /* 改訂案の採用。会議の決定 (企画・見積り・日程) の数値を、改訂案のものに置き換えた会議を作る (元の会議は変えない。発言の文面はそのまま) */
   function amendMeeting(meeting, plan2) {

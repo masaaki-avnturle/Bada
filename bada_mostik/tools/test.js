@@ -847,4 +847,20 @@ console.log("リポジトリ (Bada・tuplenetwork) の目録と、エージェ�
   ok(/目録を調べました。「反重力」と言葉が重なるものは、\d+ 件です。/.test(out) && /tuplenetwork\/(pdf|yamaguchi_framework)\//.test(out) && /本文は読んでいません/.test(out) && /Omega-Gamma Agent/.test(out) && /ありません/.test(plug.onCommand("調べる xyzzy")) && /目録 \d+ 件を持っています/.test(plug.onCommand("")), "/agent 調べる <言葉>: 目録を探して、場所と表題を出す (本文は読んでいないと断る)", out.slice(0, 300));
 }
 
+console.log("会議のまとめ (1 ページの HTML)");
+{
+  const mtM = hold("Windows と Linux とスマホ向けの通販アプリを 6 週間で"), dM = L.deliverables(mtM, null, { checkScript }), h = dM.files["council/summary.html"];
+  ok(/^<!doctype html>/.test(h) && /<meta name="viewport"/.test(h) && /<title>会議のまとめ — /.test(h) && !/<script/i.test(h) && !/https?:\/\//.test(h) && !/\bsrc=|url\(/.test(h), "成果物に council/summary.html が入る。外部の資源もスクリプトも使わない、完結したページ");
+  ok(["app", "actions", "agent", "ringi", "audit", "tech", "files"].every(id => h.includes('<section id="' + id + '">') && h.includes('<a href="#' + id + '">')) && !h.includes('id="revision"') && !h.includes('id="evolution"'), "作ったもの・することの一覧・検査官の点検・稟議・検算・技法・ファイルの節と、目次がある (改訂や自己進化は、あるときだけ)");
+  ok(/<div class="card ok"><span class="mut">検算<\/span><b>すべて一致<\/b>/.test(h) && /<div class="card warn"><span class="mut">社長の決裁<\/span><b>条件付き承認<\/b>/.test(h) && /<span class="mut">検査官の判定<\/span><b>監視を続ける<\/b>/.test(h) && (h.match(/<input type="checkbox"/g) || []).length === dM.company.actions.length && /BadaMostik は、対応が済んだかどうかを確かめていません/.test(h) && /新しい判断は加えていません/.test(h), "上に、検算・社長の決裁・検査官の判定を並べる。対応には済の欄があり、確かめていないことを書く");
+  ok((h.match(/<tr>/g) || []).length > 28 + 10 && /<td>本部長<\/td>/.test(h) && /class="tag warn">条件付き承認</.test(h) && />一致</.test(h), "稟議の 28 役職と、検算の項目が、表に出る");
+  ok(dM.certificate.files["council/summary.html"] && L.verifyKit(dM.files).ok && dM.audit.ok, "まとめのページも封印の対象になり、検算と封印が成り立つ");
+  const evil = '<img src=x onerror=alert(1)>"&\'', hs = h.replace(/<style>[\s\S]*<\/style>/, "");
+  const dX = L.deliverables(hold("メモ <b>太字</b> & \"引用\" のアプリを作りたい"), null, { checkScript }), hX = dX.files["council/summary.html"];
+  ok(!/<b>太字<\/b>/.test(hX) && /&lt;b&gt;太字&lt;\/b&gt; &amp; &quot;引用&quot;/.test(hX), "要望に入っている記号は、文字として出す (HTML として働かせない)", (hX.match(/要望: [^<]{0,80}/) || [""])[0]);
+  const dR = L.deliverables(mtM, null, { checkScript, adopt: ["division"] });
+  ok(dR.files["council/summary.html"].includes('<section id="revision">') && /人数を 2 人から 3 人にする/.test(dR.files["council/summary.html"]) && /8\.2 週間・3 人/.test(dR.files["council/summary.html"]), "改訂案を採用したときは、まとめに「採用した改訂案」が出て、数値は改訂のあとのものになる");
+  ok(L.deliverables(mtM, null, { checkScript, summary: false }).files["council/summary.html"] === undefined, "opts.summary = false で、まとめを作らないこともできる");
+}
+
 councilTests().then(() => { console.log("\n" + pass + " passed, " + fail + " failed"); process.exit(fail ? 1 : 0); }, e => { console.error(e); process.exit(1); });

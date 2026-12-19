@@ -474,6 +474,14 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
     ok(r4.logs.some(t => /エージェント \(検査官\)[\s\S]*事前の点検[\s\S]*点検の結果を伝えます。異常 0 件[\s\S]*人工知能が考えたものではありません/.test(t)) && /^# エージェント \(検査官\) の点検/.test(r4.agent) && /エージェント \(検査官\) の点検: 判定は「(適合|監視を続ける)」/.test(r4.made),
       "エージェント (検査官): 製作の前に、冷たい口調の点検の発言が会議に出る。成果物に council/agent.md が入り、結果の案内に判定が出る", r4.agent.slice(0, 120) + " / " + r4.made.slice(0, 900) + " / " + r4.logs.filter(t => /検査官/.test(t)).join(" || ").slice(0, 500));
     {
+      await p4.click("#madesummary"); await p4.waitForFunction(() => { const f = document.getElementById("appframe"); return f && /会議のまとめ/.test(f.getAttribute("srcdoc") || ""); });
+      const fr = p4.frames().find(f => f !== p4.mainFrame()) , sm = await p4.evaluate(() => ({ title: document.getElementById("appviewtitle").textContent, doc: document.getElementById("appframe").getAttribute("srcdoc") }));
+      await p4.setViewportSize({ width: 420, height: 800 }); const wide = await p4.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      ok(sm.title === "会議のまとめ" && /<h1>会議のまとめ — /.test(sm.doc) && /<section id="ringi">/.test(sm.doc) && /<span class="mut">検算<\/span><b>すべて一致<\/b>/.test(sm.doc) && wide <= 0 && c4.length === 0,
+        "会議のまとめ: 成果物の欄の「📋 会議のまとめを開く」で、検算・決裁・点検・対応を 1 ページで見られる (幅 420 でも横にはみ出さない。どこにも送らない)", sm.title + " " + wide + " " + sm.doc.slice(0, 200));
+      await p4.setViewportSize({ width: 1280, height: 800 }); await p4.click("#appviewclose");
+    }
+    {
       const rp = path.join(tmp, "kondate.txt"); fs.writeFileSync(rp, "レポート: 給食の献立づくりについて\n私たちの調理場では、毎週の献立を紙で作っている。\n献立ごとに、材料の分量を人数に合わせて換算する必要がある。\n献立のレシピは 4 人分で書かれているので、120 人分の分量に直すのに時間がかかる。\n栄養士は、献立の分量を単位ごとに換算した表を作っている。\n調理場は朝 6 時に開く。\n");
       const p6 = await open(); await p6.setInputFiles("#reportfile", rp); await p6.waitForSelector("#reflist li");
       const note6 = await p6.evaluate(() => document.getElementById("log").textContent), st6 = await p6.evaluate(() => BadaMostikLink.evolve.status());
