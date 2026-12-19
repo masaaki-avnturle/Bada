@@ -1,0 +1,145 @@
+name: Bada 9W (APK / Windows / Linux)
+
+# Build the Bada 9W quantum-OS simulator into downloadable apps:
+#   bada9w-android  — Android .apk (WebView: offline dashboard + connect-to-server)
+#   bada9w-windows  — Windows 10/11 self-contained .zip (bundles a portable Ruby)
+#   bada9w-linux    — Ubuntu .deb + portable .tar.gz
+#
+# Following this repo's convention, the build runs on every branch push (so the
+# packages appear as downloadable Actions artifacts without needing a tag).
+# Pushing a `bada9w-v*` tag — or running it manually with a `release_tag` — also
+# attaches every package to a GitHub Release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Tag to attach the packages to as a GitHub Release (e.g. bada9w-v1.0.0). Leave blank for Actions artifacts only.'
+        required: false
+        default: ''
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'bada_ruby/**'
+      - '.github/workflows/bada9w-app-build.yml'
+    tags:
+      - 'bada9w-v*'
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # ---------------------------------------------------------------- Linux ----
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: bada_ruby
+      - name: Resolve version
+        id: v
+        run: echo "version=$(bash bada_ruby/packaging/version.sh)" >> "$GITHUB_OUTPUT"
+      - name: Build .deb and .tar.gz
+        run: bash bada_ruby/packaging/linux/build-deb.sh "${{ steps.v.outputs.version }}"
+      - name: Smoke-test the .deb (install, serve the control panel)
+        run: bash bada_ruby/packaging/linux/smoke-test.sh bada_ruby/dist/bada9w_*_all.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bada9w-linux
+          path: bada_ruby/dist/*
+          if-no-files-found: error
+      - name: Attach to Release
+        if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          name: Bada 9W ${{ github.event.inputs.release_tag || github.ref_name }}
+          files: |
+            bada_ruby/dist/*.deb
+            bada_ruby/dist/*.tar.gz
+
+  # -------------------------------------------------------------- Windows ----
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: bada_ruby
+      - name: Resolve version
+        id: v
+        run: echo "version=$(bash bada_ruby/packaging/version.sh)" >> "$GITHUB_OUTPUT"
+      - name: Build self-contained zip
+        shell: pwsh
+        run: bada_ruby/packaging/windows/build.ps1 -Version "${{ steps.v.outputs.version }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bada9w-windows
+          path: bada_ruby/dist/*.zip
+          if-no-files-found: error
+      - name: Attach to Release
+        if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          name: Bada 9W ${{ github.event.inputs.release_tag || github.ref_name }}
+          files: bada_ruby/dist/*.zip
+
+  # -------------------------------------------------------------- Android ----
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: bada_ruby
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Resolve version
+        id: v
+        run: echo "version=$(bash bada_ruby/packaging/version.sh)" >> "$GITHUB_OUTPUT"
+      - name: Render the offline dashboard asset
+        run: ruby bada_ruby/packaging/android/gen-asset.rb bada_ruby/packaging/android/app/src/main/assets/desktop.html
+      # setup-android's default 'tools' package is retired from the SDK repo and
+      # fails the install; pass packages:'' and add exactly what we need below.
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+      - name: Install Android SDK packages (+ accept licenses)
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+      - name: Build debug APK
+        working-directory: bada_ruby/packaging/android
+        run: |
+          chmod +x gradlew
+          for attempt in 1 2 3; do
+            echo "::group::gradle assembleDebug (attempt $attempt)"
+            if ./gradlew --no-daemon --stacktrace assembleDebug; then echo "::endgroup::"; break; fi
+            echo "::endgroup::"
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            echo "retrying in 20s…"; sleep 20
+          done
+      - name: Collect APK
+        run: |
+          mkdir -p bada_ruby/dist
+          cp bada_ruby/packaging/android/app/build/outputs/apk/debug/app-debug.apk \
+             "bada_ruby/dist/bada9w-${{ steps.v.outputs.version }}-android.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bada9w-android
+          path: bada_ruby/dist/*.apk
+          if-no-files-found: error
+      - name: Attach to Release
+        if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          name: Bada 9W ${{ github.event.inputs.release_tag || github.ref_name }}
+          files: bada_ruby/dist/*.apk
