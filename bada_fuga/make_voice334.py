@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """濁りのない、澄んで透き通った女性の歌声 (CCCXXXIV の声)。動画 00088 の歌 (取り出した歌声) を作り換えて、ギターはそのまま戻す。
-  依頼: 「tablet333の歌声をダミ声ではなく、きれいに透き通っている声の女性の声にしてください」
+  依頼: 「tablet333の歌声をダミ声ではなく、きれいに透き通っている声の女性の声にしてください」 (初めの版: 節は歌ったまま、1 オクターヴ上)
+        「歌声を4Aで合わせて、全部4Aで、tablet334をお願いします」「3Gでも、お願いします」 (A4 の版と G3 の版: 歌声の全部の音を、1 つの高さに)
   元: 動画 00088 の音 (歌とギター、2 分 23 秒) から extract_voice.py で取り出した歌声 (基音の中央値 188 Hz) と、歌声以外 (ギター)
   読み方 (こちらの判断):
     「ダミ声ではなく」= 声を濁らせるものを使わない。CCCXXXIII の初めの版の声 (make_voice333.py) にあった、息の多い発声・囁きの層・倍音の声の層・柔らかい圧縮・長い響き・低い所の持ち上げは、どれも使わない。
         声は 1 人だけ。倍音の間の雑音を減らす。高さの細かい震えをならす
     「透き通っている」= こもりを取る。元の歌声は、2 kHz より上がとても小さい録音 (全体の 30 dB 下)。そこにある本物の倍音 (7 kHz あたりまで見える) を、普通の歌声の明るさまで戻す。
         8 kHz より上は、声ではなく雑音なので落とす
-    「女性の声」= 高さを 1 オクターヴ上げる (基音の中央値は 188 Hz → 376 Hz)。歌の節の音名は、歌ったまま。声の響き (フォルマント) は 1.16 倍
+    「女性の声」= 声の響き (フォルマント) を 1.16 倍。初めの版では、高さを 1 オクターヴ上げる (基音の中央値は 188 Hz → 376 Hz。歌の節の音名は、歌ったまま)
+    「歌声を 4A で合わせて、全部 4A で」「3G でも」= 4A と 3G は、音の高さ (A4 = ラ = 440 Hz、G3 = ソ = 196 Hz)。歌声の全部の音を、その 1 つの高さにそろえる (NOTA=A4、NOTA=G3)。
+        節の上がり下がりも、高さの揺れ (ビブラート) も無くなって、1 つの音で唱える形になる。歌う所・言葉・強さ・声の響きは、歌ったまま。声の作り方 (澄んだ女声) は、初めの版と同じ。
+        この 2 つの版では、1 オクターヴ上げることも、伸ばした音を半音へ寄せることもしない (高さは NOTA だけで決まる)
   取り出した歌声には、ギターの伸ばした高い音 (G4・C5・D5・D#5・F5・G5 あたりの、倍音の少ない音) が漏れている。高さを 1 本だけ読む読み方 (pyin など) は、歌よりその音を追うことがある
     (女声にすると、歌っていない C6 の音が鳴る)。そこで、次の 2 つをする:
     高さの読み  倍音の櫛で読む (85〜420 Hz、10 セント刻み)。候補の高さごとに、その倍音の所の山を足し、倍音の間の山を引く。
@@ -19,17 +23,23 @@
                 歌っていないこま: 子音や息のこま (低い所に力の集まっていないこま) の、続かない音だけを声の側に残す。
                 続いて鳴る細い音のうち、450 Hz より上で、歌から 60 ms より離れたもの (ギターの漏れ) は、作り換えずにギターの側へ戻す
   作り方 (WORLD ボコーダー = pyworld。5 ms ごとのこま):
-    震えをならす 高さの曲線から、12 Hz より速い揺れを除く (ビブラートや節の動きは残る)。声の響きの形 (sp) は時間の方向に 25 ms でならす (1.5 kHz より上は 45 ms)
-    音程        伸ばした音だけ、いちばん近い半音へ 60% 寄せる (feminize_voice.py と同じ決まり。音階は決めない)。滑らかに動く所は、そのまま
+    高さ        A4 の版と G3 の版: 歌のあるこまの全部を、NOTA の高さ (A4 = 440 Hz の基準) にする。読んだ高さは、どのこまが歌かを決めることと、声の響きの形を読むことにだけ使う
+                初めの版 (NOTA を空に): 高さの曲線から 12 Hz より速い揺れを除き (ビブラートや節の動きは残る)、伸ばした音だけ、いちばん近い半音へ 60% 寄せて (feminize_voice.py と同じ決まり。音階は決めない)、1 オクターヴ上げる
+    響きの形    声の響きの形 (sp) は時間の方向に 25 ms でならす (1.5 kHz より上は 45 ms)
     雑音        声のあるこまでは、非周期成分 (ap) に上の限りを置く (2.5 kHz まで 0.03、5 kHz で 0.10、7 kHz で 0.25)。倍音の間が雑音で埋まらない
     明るさ      声の響きの形に、周波数ごとの持ち上げを掛ける (1.5 kHz +4 dB、2.3〜4.2 kHz +10〜11 dB、6 kHz +7 dB、その上は下げる)。後から雑音や倍音を足すのではない。
                 声の無いこま (子音や息) では、持ち上げを半分にする (子音が刺さらない)
     仕上げ      歌っていない所を柔らかく閉じる。100 Hz より下と 9 kHz より上を落とす。圧縮はしない。響きは短く、小さく (1.4 秒・0.13。左右で別の響き)
   戻し方: 作った歌声の大きさを、元の歌 (声の側に分けた音。ファイル全体の rms) に合わせて、歌声以外 (ギター。60 Hz〜8 kHz だけ) と、ギターの漏れを、そのままの大きさで足す。時間はずらさない。
           元の歌声は入れない
-  分かっている読み違い (量ったもの): 00088 の 132.2〜132.5 秒で、ギターの 2 つの音 (D5 と A5) を、歌の D の音と読む (0.26 秒)。確かめた 21 か所のうち、ほかの 20 か所 (歌 11、歌の無い所 9) は、合っている
+  分かっている読み違い (量ったもの): 00088 の 132.2〜132.5 秒で、ギターの 2 つの音 (D5 と A5) を、歌の D の音と読む (0.26 秒)。確かめた 21 か所のうち、ほかの 20 か所 (歌 11、歌の無い所 9) は、合っている。
+          A4 の版と G3 の版では、ここを歌にしない (SKIP=132.2-132.5)。1 つの高さの声にすると、歌っていない所に声が 1 つ増えて聞こえるので
+  1 つの高さの版で量ったもの (作った歌声だけの音で): 歌のあるこまは 92.2 秒 (64%)。決めた高さは、どのこまも 440.00 Hz (A4) か 196.00 Hz (G3)。
+          作った声の高さを読み直すと、ずれの中央は −0.1 セント。±20 セント以内は A4 で 98.5%、G3 で 98.1% (stonemask)。±10 セント以内は A4 で 98.1%、G3 で 99.1%、オクターヴ違いは 0% (pyin)。
+          標本の飛び (ぷつっという音) は 0 個。波の山と rms の差は、A4 で 17.8 dB、G3 で 21.4 dB (低い声は、波の山の間が広いので、同じ大きさでも山が高い)
   これは音楽で、薬ではない
-  使い方: python make_voice334.py <取り出した歌声.wav> <歌声以外.wav> <出力.wav (歌声 + ギター、ステレオ)> [歌声だけの出力.wav] [高さの記録.npy] [ギターへ戻した漏れ.wav]
+  使い方: NOTA=A4 SKIP=132.2-132.5 python make_voice334.py <取り出した歌声.wav> <歌声以外.wav> <出力.wav (歌声 + ギター、ステレオ)> [歌声だけの出力.wav] [高さの記録.npy] [ギターへ戻した漏れ.wav]
+          NOTA=G3 で G3 の版。NOTA= (空) で、初めの版 (節は歌ったまま、1 オクターヴ上。SKIP は付けない)
 """
 import sys, os
 import numpy as np, soundfile as sf, pyworld as pw, librosa
@@ -37,9 +47,11 @@ from scipy.signal import butter, sosfiltfilt, fftconvolve, medfilt
 from scipy.ndimage import uniform_filter1d, maximum_filter1d, median_filter
 
 E = lambda k, v: float(os.environ.get(k, v))
-SEMIS = E('SEMIS', '12.0')                                  # 1 オクターヴ上
+NOTA = os.environ.get('NOTA', 'A4')                         # 歌声の全部の音を、この 1 つの高さにそろえる (A4 = 440 Hz の基準の音の名前。A4 = 440 Hz、G3 = 196 Hz)。空にすると、初めの版 (節は歌ったまま)
+SKIP = [tuple(float(u) for u in q.split('-')) for q in os.environ.get('SKIP', '').split(',') if q]      # 歌にしない所 (録音の秒、「始まり-終わり」をコンマで並べる): 量って分かっている読み違い
+SEMIS = E('SEMIS', '12.0')                                  # 初めの版だけ: 1 オクターヴ上
 FORMANT = E('FORMANT', '1.16')                              # 声の響きを 1.16 倍 (大人の女性)
-CORRECT = E('CORRECT', '0.6')                               # 伸ばした音を、いちばん近い半音へ寄せる割合
+CORRECT = E('CORRECT', '0.6')                               # 初めの版だけ: 伸ばした音を、いちばん近い半音へ寄せる割合
 F0_LP = E('F0_LP', '12.0')                                  # 高さの曲線に残す揺れの上の限り (Hz)
 GATE = E('GATE', '0.04')                                    # 歌っていない所を閉じる高さ (強い所の 4%)
 REV, REV_TAU, REV_LEN = E('REV', '0.13'), E('REV_TAU', '0.35'), 1.4      # 響き: 大きさ (乾いた声に対して)、減る速さ (秒)、長さ (秒)
@@ -51,7 +63,12 @@ FMIN, FMAX = 85.0, 420.0                                    # 元の歌の高さ
 S_LO, S_HI = E('S_LO', '0.05'), E('S_HI', '0.30')           # 櫛の点数 (強いこまを 1 として): 0.05 より上のこまを音の候補にし、山が 0.30 に届く音だけを歌とする
 LOWH = E('LOWH', '0.3')                                     # 基音 (または 3 番か 5 番の倍音) の山に要る高さ (いちばん高い倍音の山に対して。平方根の目盛り)
 PASS_LO = 450.0                                             # ギターの漏れとして戻すのは、これより上の続く音だけ
+PCN = {'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3, 'E': 4, 'F': 5, 'F#': 6, 'Gb': 6, 'G': 7, 'G#': 8, 'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11}
 A = {}                                                      # 量った値 (終わりに書き出す)
+
+def note_hz(name):
+    """音の名前 (A4、G3 など) → Hz (A4 = 440 Hz の基準)"""
+    return 440.0 * 2 ** ((12 * (int(name[-1]) + 1) + PCN[name[:-1]] - 69) / 12.0)
 
 def runs(mask):
     """True の続く区間 [(始まり, 終わり), ...]"""
@@ -190,8 +207,10 @@ def limpida(x, sr, f0r):
     x = np.ascontiguousarray(x / (np.sqrt((x ** 2).mean()) + 1e-12) * 10 ** (-26.0 / 20), dtype=np.float64)
     t = np.arange(len(f0r)) * 0.005; f0r = np.ascontiguousarray(f0r, dtype=np.float64)
     sp = pw.cheaptrick(x, f0r, t, sr); ap = pw.d4c(x, f0r, t, sr)                                                                       # 響きの形と非周期成分は、ならす前の高さで読む
-    v = f0r > 0; f0 = tune(smooth_f0(f0r)); f0n = np.where(v, f0 * 2 ** (SEMIS / 12.0), 0.0)
-    fast = lambda f: float(np.median(np.abs(np.diff(1200 * np.log2(f[v]), 2)))) if v.sum() > 3 else 0.0; A['jit0'], A['jit1'] = fast(f0r), fast(f0)
+    v = f0r > 0
+    if NOTA: f0n = np.where(v, note_hz(NOTA), 0.0)                                                                                          # 全部の音を、1 つの高さに (節の上がり下がりも、揺れも、残さない)
+    else: f0n = np.where(v, tune(smooth_f0(f0r)) * 2 ** (SEMIS / 12.0), 0.0)                                                                # 初めの版: 節は歌ったまま
+    fast = lambda f: float(np.median(np.abs(np.diff(1200 * np.log2(f[v]), 2)))) if v.sum() > 3 else 0.0; A['jit0'], A['jit1'] = fast(f0r), fast(f0n)       # 隣のこまとの高さの揺れ: 読んだ高さと、作る高さ
     nb = sp.shape[1]; fhz = np.arange(nb) * (sr / 2.0) / (nb - 1)
     sp = smooth_sp(sp, v, sr)
     src = np.clip(np.arange(nb) / FORMANT, 0, nb - 1); lo = np.floor(src).astype(int); hi = np.minimum(lo + 1, nb - 1); w = src - lo           # フォルマント: 周波数軸を FORMANT 倍に伸ばす
@@ -217,6 +236,7 @@ def reverb(y, sr, seed):
 def main(voice, inst, out, out_voice=None, out_f0=None, out_leak=None):
     v0, sr = sf.read(voice); v0 = (v0.mean(axis=1) if v0.ndim > 1 else v0).astype(np.float64); n5 = int(1000.0 * len(v0) / sr / 5.0) + 1
     path, score = comb_f0(v0, sr); k = max(0, n5 - len(path)); path, score = np.pad(path, (0, k), mode='edge')[:n5], np.pad(score, (0, k))[:n5]; fc = repair(sung(path, score, v0, sr))
+    for a, b in SKIP: fc[int(round(a / 0.005)):int(round(b / 0.005)) + 1] = 0.0                                                              # 歌にしない所
     f1 = pw.stonemask(np.ascontiguousarray(v0), np.ascontiguousarray(fc), np.arange(n5) * 0.005, sr)                                         # 細かく合わせる (櫛の読みから 0.7 半音より離れたら、櫛の値のまま)
     f0r = np.where((fc > 0) & (f1 > 0) & (np.abs(12 * np.log2(np.maximum(f1, 1e-6) / np.maximum(fc, 1e-6))) < 0.7), f1, fc)
     vpart, leak = split_stem(v0, sr, f0r, A['cons'] & (f0r <= 0)); r0 = np.sqrt((vpart ** 2).mean())
@@ -231,11 +251,12 @@ def main(voice, inst, out, out_voice=None, out_f0=None, out_leak=None):
     f0n, v = A['f0n'], f0r > 0
     if out_f0: np.save(out_f0, np.stack([np.arange(n5) * 0.005, f0r, f0n])); np.save(out_f0.replace('.npy', '_cons.npy'), A['cons'] & (f0r <= 0))   # 確かめるための記録: 時刻、読んだ高さ、作った高さ。子音や息のこま
     db = lambda a: 20 * np.log10(np.sqrt((np.asarray(a) ** 2).mean()) + 1e-12)
-    print('歌声: 歌のあるこま %.1f 秒 (%.0f%%)、基音の中央値 %.0f Hz → %.0f Hz (%g 半音上)、5〜95%% %.0f〜%.0f Hz → %.0f〜%.0f Hz、いちばん高い %.0f Hz' % (v.sum() * 0.005, 100 * v.mean(), np.median(f0r[v]), np.median(f0n[v]), SEMIS,
+    if NOTA: print('歌声: 歌のあるこま %.1f 秒 (%.0f%%)、元の基音の中央値 %.0f Hz (5〜95%% %.0f〜%.0f Hz) → 全部のこまを %s = %.2f Hz に' % (v.sum() * 0.005, 100 * v.mean(), np.median(f0r[v]), np.percentile(f0r[v], 5), np.percentile(f0r[v], 95), NOTA, note_hz(NOTA)))
+    else: print('歌声: 歌のあるこま %.1f 秒 (%.0f%%)、基音の中央値 %.0f Hz → %.0f Hz (%g 半音上)、5〜95%% %.0f〜%.0f Hz → %.0f〜%.0f Hz、いちばん高い %.0f Hz' % (v.sum() * 0.005, 100 * v.mean(), np.median(f0r[v]), np.median(f0n[v]), SEMIS,
           np.percentile(f0r[v], 5), np.percentile(f0r[v], 95), np.percentile(f0n[v], 5), np.percentile(f0n[v], 95), f0n.max()))
     print('高さの読み: 音の候補 %d 個のうち %d 個を歌とした | つないだ切れ目 %.2f 秒、前後へ延ばした %.2f 秒、消した短い読み %.2f 秒、戻した倍音の読み違い %.2f 秒 | 隣のこまとの高さの揺れ (中央) %.1f セント → %.1f セント' % (
           A['notes'], A['kept'], A['fill'], A['ext'], A['drop'], A['oct'], A['jit0'], A['jit1']))
-    print('音程: 伸ばした音 %.1f 秒: 半音の真ん中からのずれの中央 %.0f セント → %.0f セント' % (A['steady'], A['dev0'], A['dev1']))
+    if not NOTA: print('音程: 伸ばした音 %.1f 秒: 半音の真ん中からのずれの中央 %.0f セント → %.0f セント' % (A['steady'], A['dev0'], A['dev1']))
     print('大きさ: 取り出した歌声 %.1f dB = 声の側 %.1f dB + ギターの漏れ %.1f dB + 捨てた音 | 作った歌声 %.1f dB、ギター %.1f dB、合わせて %.1f dB、peak %.2f' % (db(v0), db(vpart), db(leak), db(y), db(g), db(z), np.abs(z).max()))
 
 if __name__ == '__main__':
