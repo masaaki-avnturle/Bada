@@ -10,15 +10,24 @@ the bundled pure-Ruby `Bada::Web` stack and shown in your browser.
 
 ## Download from GitHub Actions
 
-1. Open the repo's **Actions** tab → **"Build apps (APK / Windows / Linux)"**.
-2. Run it (**Run workflow**) or open the latest run.
-3. Download from **Artifacts**:
-   - `bada9w-android` → `bada9w-<ver>-android.apk`
-   - `bada9w-windows` → `bada9w-<ver>-windows-x64.zip`
-   - `bada9w-linux`   → `bada9w_<ver>_all.deb` and `bada9w-<ver>-linux.tar.gz`
+**Fastest — publish a Release (recommended):** push a version tag. This runs the
+build on all three platforms and attaches every package to a GitHub **Release**,
+where anyone can download them permanently:
 
-Pushing a tag (`git tag v1.0.0 && git push --tags`) also publishes all packages
-on a **GitHub Release**.
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+Then open the repo's **Releases** page (or the **Actions** run) and download:
+
+- `bada9w-<ver>-android.apk`
+- `bada9w-<ver>-windows-x64.zip`
+- `bada9w_<ver>_all.deb` and `bada9w-<ver>-linux.tar.gz`
+
+**Without a tag:** once `build-apps.yml` is on the repository's **default
+branch**, the Actions tab shows a **Run workflow** button; the packages then
+appear under the run's **Artifacts** (downloadable for 90 days, no Release).
 
 ## Install & run
 
