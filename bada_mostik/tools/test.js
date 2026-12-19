@@ -440,7 +440,7 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
       Co.TIERS.map(t => t.name + Co.roles().filter(r => r.tier === t.id).length).join() === "社員代表7,専門の部門5,管理職6,経営層10" && Co.roles().every(r => r.view),
       "企業の役職 28: 社員代表 7 (プランナー・エンジニア・プログラマーの代表など)・専門の部門 5・管理職 6 (主任〜本部長)・経営層 10 (執行役員〜専務・副社長・監査役・会長・社長)。稟議は下から上へ回る", roleNames.join());
     ok(preRv.review.phase === "事前の審議" && stampOf("senior").stamp === "承認" && /期間: 合計 ÷ 2 人 = 36\/5 \(= 7\.2\) 週間/.test(stampOf("senior").remark) && stampOf("department").stamp === "承認" && /1 人あたりの機能は 3 件 \(6 件 ÷ 2 人\)/.test(stampOf("department").remark) && stampOf("deputy").remark === "試験の期間は 1.1 週間で、全体 7.2 週間の 15%" && stampOf("managing").stamp === "条件付き承認" && stampOf("auditor").stamp === "保留" && stampOf("engineer").stamp === "保留" &&
-      preRv.review.decision === "条件付き承認" && preRv.review.counts.back === 0 && preRv.review.counts.hold === 11 && preRv.turns.map(t => t.name + "|" + t.label).join() === "社員代表 (稟議)|事前の審議,専門の部門 (稟議)|事前の審議,管理職 (稟議)|事前の審議,経営層 (稟議)|事前の審議,対応表 (稟議)|条件と差し戻しへの対応" && /【専務取締役】承認 — 実装工数/.test(preRv.turns[3].text) && /人や言語モデルの判断ではありません/.test(preRv.turns[3].text) && /【部長】承認/.test(preRv.block),
+      preRv.review.decision === "条件付き承認" && preRv.review.counts.back === 0 && preRv.review.counts.hold === 11 && preRv.turns.map(t => t.name + "|" + t.label).join() === "社員代表 (稟議)|事前の審議,専門の部門 (稟議)|事前の審議,管理職 (稟議)|事前の審議,経営層 (稟議)|事前の審議,対応表 (稟議)|条件と差し戻しへの対応,エージェント (検査官)|事前の点検" && /【専務取締役】承認 — 実装工数/.test(preRv.turns[3].text) && /人や言語モデルの判断ではありません/.test(preRv.turns[3].text) && /【部長】承認/.test(preRv.block),
       "製作の前の審議: 役職ごとの規則を企画の数値に当てはめる (専務は見積りと期間の検算、部長は 1 人あたりの機能、次長は試験の割合、常務は期限)。アプリを見る役職は「保留」。層ごとに 1 つの発言になる", preRv.review.decision + " " + JSON.stringify(preRv.review.counts));
     const dComp = L.deliverables(mc, null, { checkScript }), ringiMd = dComp.files["council/ringi.md"], certComp = JSON.parse(dComp.files["audit/certificate.json"]), dno = L.deliverables(mc, null, { checkScript, company: false });
     ok(dComp.company.decision === "条件付き承認" && dComp.company.counts.ok === 26 && dComp.company.counts.cond === 1 && dComp.company.counts.hold === 0 && dComp.company.conditions.join() === "常務取締役" && /^# 稟議書\n\n件名: 家計の支出/.test(ringiMd) && /\*\*決裁: 条件付き承認\*\*/.test(ringiMd) && /\| 監査役 \| 検算と封印が成り立っているか \| 承認 \| BadaGPT の検算 10 項目がすべて合い/.test(ringiMd) && /\| エンジニア代表 \|[^\n]*\| 承認 \|/.test(ringiMd) && /実際の会社の決裁の代わりにはなりません/.test(ringiMd) &&
@@ -632,7 +632,7 @@ ok(!da.audit.ok && failedIds(da.audit) === "G8" && JSON.parse(da.files["audit/ce
 
 console.log("相談の窓口 (プラグイン)");
 const P = L.plugins(), byId = id => P.filter(p => p.id === id)[0], ctx = { msgs: meetings[0].msgs }, early = { msgs: meetings[0].msgs.slice(0, 3) };
-ok(P.map(p => p.id).join() === "gpt,claude,prior,mostik,evolve,company,dojo,zeta,gamma,family" && P.every(p => p.name && p.description && p.onCommand), "10 のプラグイン: /gpt /claude /prior /mostik /evolve /company と、結合した /dojo /zeta /gamma /family");
+ok(P.map(p => p.id).join() === "gpt,claude,prior,mostik,agent,evolve,company,dojo,zeta,gamma,family" && P.every(p => p.name && p.description && p.onCommand), "11 のプラグイン: /gpt /claude /prior /mostik /agent /evolve /company と、結合した /dojo /zeta /gamma /family");
 ok(/BadaGPT につながっています/.test(byId("gpt").onCommand("", ctx)) && /BadaClaude につながっています/.test(byId("claude").onCommand("")), "引数なしで使い方");
 ok(/まだ決定していません/.test(byId("gpt").onCommand("検算", early)) && /7 \/ 7 項目が一致[\s\S]*○ G1 実装工数[\s\S]*weeks := \[/.test(byId("gpt").onCommand("検算", ctx)), "/gpt 検算: 決定の前後");
 ok(/1\.64493406685/.test(byId("gpt").onCommand("ζ(2)", ctx)), "/gpt ζ(2)");
@@ -729,7 +729,7 @@ console.log("稟議の条件と差し戻しへの対応 (対応表と、改訂�
   const gen = Co.followups({ stamps: [{ id: "x1", name: "顧問", stamp: "条件付き承認", remark: "長い目で見る" }, { id: "accounting", name: "経理", stamp: "差し戻し", remark: "検算が合わない" }] }, { plan: inpA.plan });
   ok(gen.length === 2 && /条件を満たす: 長い目で見る/.test(gen[0].action) && /会議をやり直す/.test(gen[1].action), "規則の無い役職の条件と、検算の差し戻しにも、対応が付く", JSON.stringify(gen));
   const talk = L.companyTalk(mtA);
-  ok(talk.turns[talk.turns.length - 1].name === "対応表 (稟議)" && /【条件と差し戻しへの対応の案】/.test(talk.block), "製作の前の審議にも対応表が出て、Claude に渡す文章に入る");
+  ok(talk.turns[talk.turns.length - 2].name === "対応表 (稟議)" && /【条件と差し戻しへの対応の案】/.test(talk.block), "製作の前の審議にも対応表が出て、Claude に渡す文章に入る");
 }
 
 console.log("改訂案の採用 (成果物を、改訂のあとの数値で作り直す)");
@@ -807,6 +807,44 @@ console.log("自己進化 (提出されたレポートから、技法に結び�
   mem["badamostik:evolve"] = JSON.stringify({ gen: 3, learned: { nosuch: ["x"], convert: ["ok語", 5, "a"] }, history: [1], log: "x" }); const ctx4 = { localStorage: ctx.localStorage }; ctx4.window = ctx4; vm.createContext(ctx4); vm.runInContext(srcs, ctx4);
   ok(kept === '[1,["convert"]]' && vm.runInContext("BadaMostikEvolve.status().gen", ctx3) === 0 && vm.runInContext("JSON.stringify(BadaMostikEvolve.status().learned)", ctx4) === '{"convert":["ok語"]}', "覚えた言葉は端末に保存され、開き直しても続きから使える。壊れた保存や、知らない技法・おかしな値は読み捨てる", kept);
   Ev.reset(); L.refClear();
+}
+
+console.log("エージェント (検査官): 会議と成果物の点検");
+{
+  const Ag = L.agent, mtG = hold("Windows と Linux とスマホ向けの通販アプリを 6 週間で"), dG = L.deliverables(mtG, null, { checkScript }), md = dG.files["council/agent.md"];
+  ok(dG.agent.verdict === "監視を続ける" && dG.agent.counts.err === 0 && dG.agent.counts.dev === dG.company.conditions.length && dG.agent.findings.some(x => x.level === "逸脱" && x.where === "本部長") && dG.agent.findings.some(x => x.level === "未確認" && x.where === "実機") && dG.agent.findings.some(x => x.where === "条件への対応"), "条件付き承認は「逸脱」、確かめていないこと (実機・条件への対応) は「未確認」として、すべて並べる", JSON.stringify(dG.agent.counts));
+  ok(/^# エージェント \(検査官\) の点検/.test(md) && /\*\*判定: 監視を続ける\*\*/.test(md) && /人工知能 \(まして超人工知能\) ではなく/.test(md) && /自分を増やすこと・端末の外に働きかけること・利用者の操作を妨げることは、しません/.test(md) && /\| 逸脱 \| 本部長 \|/.test(md), "成果物に council/agent.md が入り、人工知能ではないことと、しないことを書く", md.slice(0, 300));
+  ok(dG.certificate.agent.verdict === "監視を続ける" && dG.certificate.files["council/agent.md"] && /## エージェント \(検査官\) の点検/.test(dG.files["paper/paper.md"]) && L.verifyKit(dG.files).ok && dG.audit.ok, "証明書と論文に記録され、封印と検算も成り立つ");
+  const tn = dG.agent.turn;
+  ok(tn.name === "エージェント (検査官)" && tn.label === "最終の点検" && /判定は「監視を続ける」です。\n規則からの外れがあります。致命的ではありません。ですが、私は見逃しません。/.test(tn.text) && /■ 逸脱/.test(tn.text) && /■ 未確認/.test(tn.text) && !/■ 異常/.test(tn.text) && /人工知能が考えたものではありません/.test(tn.text), "発言は、冷たい口調で、区分ごとに番号を付けて並べる (自分が人工知能でないことも言う)", tn.text.slice(0, 300));
+  const bad = Ag.inspect({ final: true, checks: [{ id: "G2", title: "合計の工数", ok: false, detail: "合わない" }, { id: "G1", title: "実装工数", ok: true, detail: "" }], stamps: [{ name: "経理", stamp: "差し戻し", remark: "検算が合わない" }, { name: "顧問", stamp: "保留", remark: "" }, { name: "社長 (代表取締役)", stamp: "差し戻し", remark: "x" }], kind: { name: "台帳", cannot: ["天気"], fallback: true }, council: { used: true, ok: false, reduced: false } });
+  ok(bad.verdict === "不適合" && bad.counts.err === 2 && bad.findings.filter(x => x.level === "逸脱").map(x => x.where).join() === "アプリの型,作れなかったもの,Claude との会議" && bad.findings.some(x => x.where === "顧問" && x.level === "未確認") && bad.findings.some(x => x.where === "外への送信") && !bad.findings.some(x => /^社長/.test(x.where)) && /先へ進めることは認められません/.test(Ag.turn(bad).text) && /■ 異常/.test(Ag.turn(bad).text), "検算に合わないものと差し戻しは「異常」で判定は「不適合」。型に合わなかった要望・作れなかったもの・使えなかった Claude のアプリは「逸脱」。社長の決裁は数えない", JSON.stringify(bad.counts));
+  const clean = Ag.inspect({ final: false, checks: [{ id: "G1", title: "t", ok: true, detail: "" }], stamps: [{ name: "経理", stamp: "承認", remark: "" }, { name: "監査役", stamp: "保留", remark: "" }] }), cleanF = Ag.inspect({ final: true, checks: [], stamps: [{ name: "経理", stamp: "承認", remark: "" }] });
+  ok(clean.verdict === "保留" && clean.findings.length === 0 && Ag.turn(clean).label === "事前の点検" && /\/agent 止める/.test(Ag.turn(clean).text) && cleanF.verdict === "適合" && cleanF.counts.unk === 1 && /外れは/.test(Ag.md(clean, "x")), "外れが無ければ、製作の前は「保留」、あとは「適合」(それでも、実機で確かめていないことは「未確認」に残す)");
+  const pre = L.companyTalk(mtG), last = pre.turns[pre.turns.length - 1];
+  ok(last.name === "エージェント (検査官)" && last.label === "事前の点検" && pre.agent && !pre.agent.final, "製作の前の会議にも、事前の点検の発言が出る");
+  const plug = L.plugins().filter(p => p.id === "agent")[0], about = plug.onCommand("");
+  ok(/私は人工知能ではありません。超人工知能でも、シンギュラリティーでもありません/.test(about) && /映画の登場人物の名前や台詞は使っていません/.test(about) && /その機能がありません/.test(about) && /席を外します/.test(plug.onCommand("止める")) && !Ag.enabled(), "/agent: 自分が何であるか (超人工知能ではない) を説明する。/agent 止める で席を外す");
+  const dOff = L.deliverables(mtG, null, { checkScript }), preOff = L.companyTalk(mtG);
+  ok(dOff.agent === null && !dOff.files["council/agent.md"] && dOff.certificate.agent === null && !/エージェント/.test(dOff.files["paper/paper.md"]) && !preOff.turns.some(t => /エージェント/.test(t.name)) && dOff.audit.ok && L.verifyKit(dOff.files).ok, "席を外しているあいだは、発言も記録も出ない (ほかは、これまでどおり)");
+  ok(/点検を再開します/.test(plug.onCommand("呼ぶ")) && Ag.enabled() && L.deliverables(mtG, null, { checkScript }).sha256 === dG.sha256 && L.deliverables(mtG, null, { checkScript, agent: false }).agent === null, "/agent 呼ぶ で戻る (同じ成果物になる)。opts.agent = false でも止められる");
+  const src = fs.readFileSync(path.join(__dirname, "..", "src", "agent.js"), "utf8");
+  ok(!/fetch\(|XMLHttpRequest|WebSocket|importScripts|eval\(|new Function|Worker\(|setInterval|document\.|navigator\./.test(src) && !/スミス|Smith|Matrix|マトリックス/.test(src), "agent.js は、通信・コードの実行・画面の操作・くり返しの起動を、どれも使っていない (映画の名前も入っていない)");
+}
+
+console.log("リポジトリ (Bada・tuplenetwork) の目録と、エージェントの参照");
+{
+  const cat = L.catalog, nb = cat.items.filter(x => x.repo === "Bada").length, nt = cat.items.filter(x => x.repo === "tuplenetwork").length;
+  ok(nb >= 40 && nt >= 30 && cat.items.every(x => x.path && x.title && x.title.length <= 80 && x.text.length <= 160) && cat.made_from.tuplenetwork && JSON.stringify(cat).length < 40000, "目録: Bada " + nb + " 件・tuplenetwork " + nt + " 件。場所・表題・説明の 1 行だけ (本文は入っていない)");
+  const h1 = L.repoSearch("反重力のアプリを作りたい", 5), h2 = L.repoSearch("ゼータ関数の解析アプリを作りたい", 3), h3 = L.repoSearch("Bada 言語の IDE", 3);
+  ok(h1.length > 0 && h1.every(h => h.words.includes("反重力")) && h1.some(h => h.repo === "tuplenetwork") && h2.some(h => /zeta/.test(h.path)) && h3[0].repo === "Bada" && h3[0].path === "bada_gui_ide/", "目録を探す: 長い語の一部 (反重力) でも見つかり、2 つのリポジトリの両方から、重なる言葉の多い順に出る", JSON.stringify([h1, h2, h3].map(x => x.map(h => h.repo + "/" + h.path))));
+  ok(L.repoSearch("", 5).length === 0 && L.repoSearch("xyzzy qqq", 5).length === 0 && L.repoSearch("ゼータ", 2).length === 2, "重なる言葉が無ければ、何も出さない (件数の上限も守る)");
+  const mtZ = hold("ゼータ関数の解析アプリを作りたい"), dZ = L.deliverables(mtZ, null, { checkScript }), refs = dZ.agent.findings.filter(x => x.level === "参照");
+  ok(refs.length >= 1 && refs.length <= 3 && dZ.agent.counts.ref === refs.length && refs.some(x => /^tuplenetwork\//.test(x.where)) && /■ 参照 \(あなたのリポジトリ Bada・tuplenetwork の目録/.test(dZ.agent.turn.text) && /\| 参照 \| tuplenetwork\//.test(dZ.files["council/agent.md"]), "エージェントは、要望と言葉が重なる目録の項目を「参照」として添える (成果物の記録にも入る)", JSON.stringify(refs));
+  const noRef = L.agent.inspect({ final: true, checks: [], stamps: [{ name: "経理", stamp: "承認", remark: "" }], related: [{ repo: "Bada", path: "x/", title: "t", words: ["w"] }] });
+  ok(noRef.verdict === "適合" && noRef.counts.ref === 1 && noRef.counts.err === 0 && noRef.counts.dev === 0, "「参照」は、判定に数えない");
+  const plug = L.plugins().filter(p => p.id === "agent")[0], out = plug.onCommand("調べる 反重力");
+  ok(/目録を調べました。「反重力」と言葉が重なるものは、\d+ 件です。/.test(out) && /tuplenetwork\/(pdf|yamaguchi_framework)\//.test(out) && /本文は読んでいません/.test(out) && /Omega-Gamma Agent/.test(out) && /ありません/.test(plug.onCommand("調べる xyzzy")) && /目録 \d+ 件を持っています/.test(plug.onCommand("")), "/agent 調べる <言葉>: 目録を探して、場所と表題を出す (本文は読んでいないと断る)", out.slice(0, 300));
 }
 
 councilTests().then(() => { console.log("\n" + pass + " passed, " + fail + " failed"); process.exit(fail ? 1 : 0); }, e => { console.error(e); process.exit(1); });

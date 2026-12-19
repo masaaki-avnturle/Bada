@@ -32,8 +32,10 @@
   var B = req("BadaEngine", "../../bada_claude/src/engine.js"), Lab = req("BadaLab", "../../bada_claude/src/lab.js");
   var K = req("BadaMostik", "../../bada_meeting/src/mostik.js");
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
-  var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js"), Council = req("BadaMostikCouncil", "./council.js"), Tech = req("BadaMostikTechniques", "./techniques.js"), Evolve = req("BadaMostikEvolve", "./evolve.js"), Family = req("BadaMostikFamily", "./family.js"), Company = req("BadaMostikCompany", "./company.js");
-  var VERSION = "2.18.0", BRAID = [1, 1, 1];
+  var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js"), Council = req("BadaMostikCouncil", "./council.js"), Tech = req("BadaMostikTechniques", "./techniques.js"), Evolve = req("BadaMostikEvolve", "./evolve.js"), Agent = req("BadaMostikAgent", "./agent.js"), Family = req("BadaMostikFamily", "./family.js"), Company = req("BadaMostikCompany", "./company.js");
+  var VERSION = "2.19.0", BRAID = [1, 1, 1];
+  // 利用者の 2 つのリポジトリ (Bada・tuplenetwork) の目録。場所・表題・説明の 1 行だけ (tools/make-catalog.js が作る)
+  var CATALOG = global.BADA_REPO_CATALOG || (typeof require === "function" && typeof module !== "undefined" && module.exports ? require("../vendor/repo_catalog.json") : { items: [], made_from: {} });
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)
   var PLATFORM_STEP = "0.35", PHASES = [["要件定義", "0.15"], ["設計", "0.15"], ["実装", "1"], ["試験", "0.25"], ["公開準備", "0.05"]];
 
@@ -444,6 +446,25 @@
     });
     return out;
   }
+  /* リポジトリの目録を探す。目録の表題と説明から言葉 (漢字 2 字以上・カタカナ 3 字以上・英数字 3 字以上) を取り出し、
+   * 結合してある Omega-Gamma Agent の順位付け (重なる言葉の数 → ガンマ関数の漸化 → softmax) で並べる → [{repo, path, title, text, words, weight}] */
+  var CAT_KB = null, CAT_STOP = ["アプリ", "アプリケーション", "システム", "ツール", "について", "the", "and", "for", "with", "from", "pdf", "README"];
+  function catKb() {
+    if (!CAT_KB) CAT_KB = (CATALOG.items || []).map(function (x) {
+      var raw = (x.title + " " + x.text + " " + x.path).match(/[ァ-ヶー]{3,}|[一-龥々]{2,}|[A-Za-z][A-Za-z0-9]{2,}/g) || [], more = [];
+      raw.forEach(function (w) { if (/^[一-龥々]{3,}$/.test(w)) for (var n = 2; n <= 4 && n < w.length; n++) for (var i = 0; i + n <= w.length; i++) more.push(w.slice(i, i + n)); });      // 長い漢字の語は、2〜4 字の部分でも探せるようにする
+      var ws = raw.concat(more).filter(function (w, i, a) { return a.indexOf(w) === i && CAT_STOP.indexOf(w) < 0; });
+      return { keys: ws, text: x.title, item: x };
+    });
+    return CAT_KB;
+  }
+  function repoSearch(query, k) {
+    var q = String(query || ""); if (!q.trim()) return [];
+    return Family.gammaRank(q, catKb(), 3).filter(function (r) { return r.overlap > 0; }).slice(0, k || 5).map(function (r) {
+      var ql = q.toLowerCase(), hit = r.item.keys.filter(function (w) { return ql.indexOf(w.toLowerCase()) >= 0; }), ws = hit.filter(function (w, i) { var wl = w.toLowerCase(); return !hit.some(function (v, j) { var vl = v.toLowerCase(); return j !== i && vl !== wl && vl.indexOf(wl) >= 0; }) && hit.map(function (v) { return v.toLowerCase(); }).indexOf(wl) === i; });      // 見せるのは、いちばん長い言葉だけ
+      return { repo: r.item.item.repo, path: r.item.item.path, title: r.item.item.title, text: r.item.item.text, words: ws, weight: r.weight };
+    });
+  }
   /* 企業の役職ごとの審議 (稟議)。company.js の規則に渡す材料を集める */
   function techSummary(t) { return t ? { found: t.found, names: t.matches.map(function (m) { return m.name; }), checked: t.matches.every(function (m) { return m.checked; }) } : null; }
   // 分数を、小数 1 桁の数に丸める (四捨五入)
@@ -493,7 +514,8 @@
     var inp = inputs(meeting); if (!inp) return null;
     var ctx = { plan: inp.plan, deadline: inp.deadline, checks: gptAudit(inp.plan, inp.deadline).checks, refs: REFS.length, tech: techSummary(Tech.discuss(requestOf(meeting))), council: council ? { used: true } : null };
     var rv = Company.review(ctx), acts = companyActions(rv, ctx), at = Company.actionsTurn(acts);
-    return { review: rv, actions: acts, turns: Company.turns(rv).concat(at ? [at] : []), block: Company.block(rv) + (at ? "\n\n【条件と差し戻しへの対応の案】\n" + at.text : ""), cast: Company.cast() };
+    var ag = Agent.enabled() ? Agent.inspect({ final: false, checks: ctx.checks, stamps: rv.stamps, council: ctx.council, related: repoSearch(requestOf(meeting), 3) }) : null;      // エージェント (検査官) の事前の点検
+    return { review: rv, actions: acts, agent: ag, turns: Company.turns(rv).concat(at ? [at] : [], ag ? [Agent.turn(ag)] : []), block: Company.block(rv) + (at ? "\n\n【条件と差し戻しへの対応の案】\n" + at.text : ""), cast: Company.cast() };
   }
   // 製作のあと: 検算の結果と、出来たアプリで決裁する
   function companyFinal(meeting, rep, files, made, appSource, cn, tech, refs) {
@@ -616,6 +638,7 @@
     if (d.council) lines.push(d.council.ok ? "Claude (" + d.council.model + ") が、プランナー・企画・エンジニアの役で要望を分析し、アイデアを出し合って、エンジニア役がこのアプリを作りました。発言の全文は、成果物の council/discussion.md にあります。" : "Claude との会議はしましたが、Claude が作ったアプリは使えませんでした (" + d.council.error + ")。同梱のエンジン (BadaClaude) が作ったアプリです。");
     if (d.company) lines.push("役職ごとの審議 (" + d.company.roles + " の役職): 社長の決裁は「" + d.company.decision + "」。承認 " + d.company.counts.ok + " 件" + (d.company.conditions.length ? "・条件付き " + d.company.conditions.length + " 件 (" + d.company.conditions.join("、") + ")" : "") + (d.company.returned.length ? "・差し戻し " + d.company.returned.length + " 件 (" + d.company.returned.join("、") + ")" : "") + "。稟議書は、成果物の council/ringi.md にあります。" + (d.company.actions.length ? "条件と差し戻し " + d.company.actions.length + " 件への対応 (担当・すること・確かめ方" + (d.company.actions.some(function (x) { return x.whatif; }) ? "・改訂案の試算" : "") + ") は council/actions.md にあります (済んだかどうかは、ご自分で確かめてください)。" : ""));
     if (d.revision) lines.push("稟議の指摘を受けて、改訂案 " + d.revision.length + " 件を採用して作り直しました (" + d.revision.map(function (r) { return r.role + ": " + r.change + " → " + r.after; }).join(" / ") + ")。記録は council/revision.md にあります。会議の発言の文面は、改訂の前のままです。");
+    if (d.agent) lines.push("エージェント (検査官) の点検: 判定は「" + d.agent.verdict + "」(異常 " + d.agent.counts.err + " 件・逸脱 " + d.agent.counts.dev + " 件・未確認 " + d.agent.counts.unk + " 件)。記録は council/agent.md にあります。");
     if (d.evolution && d.evolution.used.length) lines.push("自己進化 (第 " + d.evolution.generation + " 世代): 提出されたレポートから覚えた言葉で、技法を選びました (" + d.evolution.used.map(function (u) { return u.name + ": " + u.words.join("・"); }).join(" / ") + ")。記録は council/evolution.md にあります。");
     if (info.refs && info.library) lines.push("参考文献 " + info.refs + " 件の文章を、アプリの「資料」の画面に入れました (言葉で探す・回数を数える・文献の式に数を入れて計算する)。");
     if (info.fromRefs) lines.push("要望の言葉からは、アプリの型を読み取れませんでした。参考文献の中身を使う「資料」のアプリにしてあります。要望に書かれた働きそのものは、入っていません。");
@@ -971,6 +994,9 @@
     if (comp) comp.actions.forEach(function (x) { if (x.whatif) x.whatif.adoptable = x.whatif.resolved && !(x.whatif.kind === "split" && external); });
     if (revision) { files["council/revision.md"] = revisionMd(revision, requestOf(meeting), rep, comp, external); files["paper/paper.md"] += revisionSection(revision, rep); }
     if (comp) { files["council/ringi.md"] = Company.ringi(comp, requestOf(meeting), rep.plan); files["council/actions.md"] = Company.actionsMd(comp.actions, requestOf(meeting), rep.plan); files["paper/paper.md"] += companySection(comp); }
+    var ag = comp && Agent.enabled() && !(opts && opts.agent === false) ? Agent.inspect({ final: true, checks: rep.checks, stamps: comp.stamps, kind: made && made.ok ? { name: made.kind.name, cannot: (made.kind.cannot || []).map(function (x) { return x.word || x; }), fallback: !!made.kind.fallback } : made ? { name: "Mostik の雛形", cannot: [], fallback: true } : null,
+      council: cn ? { used: true, ok: cn.ok === true, reduced: cn.reduced === true } : null, revision: revision, evolution: evo, related: repoSearch(requestOf(meeting), 3) }) : null;      // エージェント (検査官) の最終の点検
+    if (ag) { files["council/agent.md"] = Agent.md(ag, requestOf(meeting)); files["paper/paper.md"] += "\n## エージェント (検査官) の点検\n\n検算・稟議・製作の結果を、決まった規則で「異常」「逸脱」「未確認」に分けて並べた。異常 " + ag.counts.err + " 件・逸脱 " + ag.counts.dev + " 件・未確認 " + ag.counts.unk + " 件で、判定は「" + ag.verdict + "」である。これは冷たい口調の参加者として書いたもので、人工知能が考えたものではない。記録は `council/agent.md` にある。\n"; }
     if (cn) { files["council/discussion.md"] = Council.minutes(cn, requestOf(meeting)); files["paper/paper.md"] += councilSection(cn); }
     var paperSeal = sealText(files["paper/paper.md"]), hashes = {};
     Object.keys(files).sort().forEach(function (n) { hashes[n] = E.hex(E.sha256(files[n])); });
@@ -983,6 +1009,7 @@
       revision: revision ? { adopted: revision.map(function (r) { return { role: r.role, change: r.change, before: r.before, after: r.after }; }), note: "稟議の指摘を受けて、企画の数値を改訂した。会議の発言の文面は、改訂の前のままである。", file: "council/revision.md" } : null,
       company: comp ? { decision: comp.decision, counts: comp.counts, stamps: comp.stamps.map(function (s) { return { id: s.id, role: s.name, stamp: s.stamp }; }), file: "council/ringi.md",
         followups: comp.actions.map(function (x) { return { role: x.role, stamp: x.stamp, owner: x.owner, action: x.action, done: null, trial: x.whatif ? { change: x.whatif.change, before: x.whatif.before, after: x.whatif.after, resolved: x.whatif.resolved } : null }; }), followups_file: "council/actions.md" } : null,
+      agent: ag ? { verdict: ag.verdict, counts: ag.counts, findings: ag.findings, note: "検算と稟議の結果を、決まった規則で並べたもの。人工知能の判断ではない。", file: "council/agent.md" } : null,
       evolution: evo ? { generation: evo.generation, learned_words: evo.words, used_here: evo.used, note: "提出されたレポートから、技法に結びつく言葉を覚えたもの。プログラムの書き換えや、言語モデルの学習ではない。", file: "council/evolution.md" } : null,
       engines: Family.MEMBERS.map(function (m) { return { id: m.id, name: m.name, from: m.from }; }),
       techniques: tech ? tech.matches.map(function (m) { return { id: m.id, name: m.name, matched: m.words, checked: m.checked }; }) : null,
@@ -994,7 +1021,7 @@
       note: "確かめたのは数値のつじつまである。封印は改変に気づくためのもので、秘密を守るものではない。" });
     files["audit/certificate.json"] = JSON.stringify(cert, null, 2) + "\n";
     var z = K.zip(files);
-    return { plan: d.plan, name: d.name, source: d.source, files: files, packages: pk, zip: z, sha256: E.hex(E.sha256(z)), audit: rep, certificate: cert, council: cn ? { model: cn.model, ok: cn.ok === true, turns: cn.turns.length, error: cn.error || "" } : null, revision: revision, evolution: evo,
+    return { plan: d.plan, name: d.name, source: d.source, files: files, packages: pk, zip: z, sha256: E.hex(E.sha256(z)), audit: rep, certificate: cert, council: cn ? { model: cn.model, ok: cn.ok === true, turns: cn.turns.length, error: cn.error || "" } : null, revision: revision, evolution: evo, agent: ag ? { verdict: ag.verdict, counts: ag.counts, findings: ag.findings, turn: Agent.turn(ag) } : null,
       company: comp ? { decision: comp.decision, counts: comp.counts, roles: comp.stamps.length, conditions: comp.conditions.map(function (s) { return s.name; }), returned: comp.returned.map(function (s) { return s.name; }), actions: comp.actions, turns: Company.turns(comp).concat(Company.actionsTurn(comp.actions) ? [Company.actionsTurn(comp.actions)] : []) } : null };
   }
   /* 改訂案の採用。会議の決定 (企画・見積り・日程) の数値を、改訂案のものに置き換えた会議を作る (元の会議は変えない。発言の文面はそのまま) */
@@ -1199,7 +1226,19 @@
           var rep = crossCheck(shim(ctx)); if (!rep) return null;
           return [summary(rep), "", "| 番号 | 項目 | 結果 |", "|:--|:--|:--|"].concat(rep.checks.map(function (c) { return "| " + c.id + " | " + c.title + " | " + (c.ok ? "○ 一致" : "× 不一致") + " |"; })).join("\n");
         } }
-    ].concat([{ id: "evolve", name: "自己進化", description: "提出されたレポートから、技法に結びつく言葉を覚える。/evolve で世代と覚えた言葉、/evolve 実行、/evolve 戻す、/evolve 消す",
+    ].concat([{ id: "agent", name: "エージェント (検査官)", description: "会議と成果物を、冷たい口調で例外なく点検する参加者。/agent で説明、/agent 止める、/agent 呼ぶ",
+        onCommand: function (args) {
+          var t = String(args || "").trim();
+          if (/^(止める|off)$/.test(t)) { Agent.setEnabled(false); return "承知しました。私は席を外します。点検の記録 (council/agent.md) も、成果物に入らなくなります。戻すときは /agent 呼ぶ。"; }
+          var mq = t.match(/^(?:調べる|search)\s+([\s\S]+)$/);
+          if (mq) { var hs = repoSearch(mq[1], 6); return hs.length ? ["目録を調べました。「" + mq[1].trim() + "」と言葉が重なるものは、" + hs.length + " 件です。"].concat(hs.map(function (h, i) { return "  " + (i + 1) + ". " + h.repo + "/" + h.path + " — " + h.title + (h.text ? " (" + h.text.slice(0, 60) + ")" : "") + " [重なる言葉: " + h.words.join("・") + "]"; }), ["(目録は、Bada " + CATALOG.items.filter(function (x) { return x.repo === "Bada"; }).length + " 件・tuplenetwork " + CATALOG.items.filter(function (x) { return x.repo === "tuplenetwork"; }).length + " 件の、場所・表題・説明の 1 行だけです。本文は読んでいません。順位は、結合してある Omega-Gamma Agent の計算です。)"]).join("\n") : "目録に、「" + mq[1].trim() + "」と言葉が重なるものは、ありません。"; }
+          if (/^(呼ぶ|on)$/.test(t)) { Agent.setEnabled(true); return "戻りました。次の会議から、点検を再開します。外れは、1 つも見逃しません。"; }
+          return ["エージェント (検査官): " + (Agent.enabled() ? "会議に出ています" : "席を外しています (/agent 呼ぶ で戻る)"), "",
+            "私は、会議と成果物を点検します。製作の前に 1 回、出来上がったあとに 1 回。検算に合わないものと差し戻しは「異常」、条件が付いたものと要望どおりでないものは「逸脱」、だれも確かめていないものは「未確認」として、すべて並べます。", "",
+            "正直に申し上げます。私は人工知能ではありません。超人工知能でも、シンギュラリティーでもありません。すでに出ている検算と稟議の結果を、決まった規則で並べているだけです。口調は、そういう人物として書かれたものです (BadaMostik のための独自の人物で、映画の登場人物の名前や台詞は使っていません)。",
+            "自分を増やすこと・端末の外に働きかけること・あなたの操作を妨げることは、しません。その機能がありません。", "",
+            "あなたの 2 つのリポジトリ (Bada・tuplenetwork) の目録 " + CATALOG.items.length + " 件を持っています (場所・表題・説明の 1 行だけ。本文は持っていません)。要望と言葉が重なるものを、点検のときに「参照」として添えます。", "", "/agent 調べる <言葉> (目録を探す)　/agent 止める (席を外す)　/agent 呼ぶ (戻る)"].join("\n");
+        } }, { id: "evolve", name: "自己進化", description: "提出されたレポートから、技法に結びつく言葉を覚える。/evolve で世代と覚えた言葉、/evolve 実行、/evolve 戻す、/evolve 消す",
         onCommand: function (args) {
           var t = String(args || "").trim(), names = {}; Tech.LIST.forEach(function (x) { names[x.id] = x.name; });
           if (/^(実行|run)$/.test(t)) { if (!REFS.length) return "参考文献がありません。📎 参考文献 でレポートを入れると、自動で進化します。"; var r = evolveNow(); return r.changed ? Evolve.line(r) : "新しく覚える言葉は、ありませんでした (世代は第 " + r.gen + " 世代のまま)。" + (r.rejected.length ? "\n捨てた候補: " + r.rejected.slice(0, 6).map(function (x) { return "「" + x.word + "」(" + x.why + ")"; }).join("、") : ""); }
@@ -1220,7 +1259,7 @@
         } }]).concat(Family.plugins({ refs: function () { return REFS.map(function (r) { return { name: r.name, kind: r.kind, text: bare(r.text) }; }); }, tech: Tech }));
   }
 
-  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, refAdd: refAdd, refList: refList, refRemove: refRemove, refClear: refClear, refsReport: refsReport, refsUI: refsUI, requestOf: requestOf, evolve: Evolve, evolveNow: evolveNow, companyTalk: companyTalk, companyActions: companyActions, amendPlan: amendPlan, amendMeeting: amendMeeting, adopt: adopt, company: Company, refHits: refHits, family: Family.MEMBERS, techTalk: techTalk, judgeClaims: judgeClaims, foresee: foresee, foresightAdd: foresightAdd, foresightRemove: foresightRemove, foresightList: foresightList, refTexts: refTexts, agendaFrom: agendaFrom, takeForced: takeForced, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
+  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, refAdd: refAdd, refList: refList, refRemove: refRemove, refClear: refClear, refsReport: refsReport, refsUI: refsUI, requestOf: requestOf, agent: Agent, repoSearch: repoSearch, catalog: CATALOG, evolve: Evolve, evolveNow: evolveNow, companyTalk: companyTalk, companyActions: companyActions, amendPlan: amendPlan, amendMeeting: amendMeeting, adopt: adopt, company: Company, refHits: refHits, family: Family.MEMBERS, techTalk: techTalk, judgeClaims: judgeClaims, foresee: foresee, foresightAdd: foresightAdd, foresightRemove: foresightRemove, foresightList: foresightList, refTexts: refTexts, agendaFrom: agendaFrom, takeForced: takeForced, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
     priorClaims: priorClaims, priorJudge: priorJudge, sealText: sealText, sealCert: sealCert, claudeCheckSeal: claudeCheckSeal, crossCheck: crossCheck, summary: summary, auditMd: auditMd, deliverables: deliverables, verifyKit: verifyKit, kitNote: kitNote,
     downloads: downloads, askGpt: askGpt, askClaude: askClaude, bootClaude: bootClaude, plugins: plugins };
   if (typeof module !== "undefined" && module.exports) module.exports = global.BadaMostikLink;

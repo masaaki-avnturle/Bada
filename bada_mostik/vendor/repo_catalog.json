@@ -1,0 +1,602 @@
+{
+ "note": "利用者 (masaaki-avnturle) の 2 つのリポジトリの目録。場所・表題・説明の 1 行だけで、本文は入っていない。tools/make-catalog.js が作る。",
+ "made_from": {
+  "tuplenetwork": "15a378d"
+ },
+ "items": [
+  {
+   "repo": "Bada",
+   "path": "BWV BADA/",
+   "title": "BWV BADA",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/",
+   "title": "Kauffman_omega",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Loupe/",
+   "title": "Loupe",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "access_signature/",
+   "title": "access_signature — digital-signature access approval",
+   "text": "For the GitHub repos masaaki-avnturle/tuplenetwork and"
+  },
+  {
+   "repo": "Bada",
+   "path": "analyze/",
+   "title": "analyze",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "android/",
+   "title": "Bada Hologram — Android app (APK)",
+   "text": "Packages the hologram apps into a downloadable Android APK . The apps are"
+  },
+  {
+   "repo": "Bada",
+   "path": "assets/",
+   "title": "assets",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "backfor/",
+   "title": "backfor",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_asobi/",
+   "title": "🜂 Bada 遊 — 量子「遊び」処理系と違反思考変異アルゴリズム",
+   "text": "生成AIが、量子プログラミング言語 Bada の上に「遊び」の概念を築き、その円環の中でだけ働く個体の変異アルゴリズムを作り換えたアプリケーション。"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_c/",
+   "title": "Bada in C — interpreter + compiler (native executables)",
+   "text": "A from-scratch implementation of the Bada language in C ( bada.c , ~600 lines,"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_claude/",
+   "title": "⟨ψ⟩ BadaClaude — Claude / ChatGPT の対話パイプラインを量子 Bada で作り換えた対話エンジン",
+   "text": "Claude や ChatGPT が「質問を受けて答える」までの仕組み — 字句化・意図推定・検索・道具使用・生成・記録 — を、量子プログラミング言語 Bada で全部書き直した対話アプリです。 知識は同梱の論文 10 本と、 contact_blueprint.pdf の方程式レジストリ 2111 本 です。"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_gpt/",
+   "title": "BadaGPT — 数学の予想を、計算で確かめられる範囲で調べる対話アプリ",
+   "text": "話しかけると、ζ 関数の零点の数値検証、深リーマン予想の証拠、擬似量子コンピュータによる反例探索、数学的帰納法による証明と誤った式の修正を実行し、結果と判定を返します。Android / Windows 10・11 / Ubuntu / ブラウザで動き、依存なし・オフライン・単一 HTML です。"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_gpt_dojo/",
+   "title": "⛩ BadaGPT道場 — ChatGPTの技を量子Badaで伝授する技術伝授アプリ",
+   "text": "ChatGPT が「応答し、アプリケーションを作る」ときに使っている技を、量子プログラミング言語 Bada の上でユーザーに伝授するアプリケーション。"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_gui_ide/",
+   "title": "Bada GUI IDE — 量子プログラミング言語 Bada のドラッグ&ドロップ コンパイラ / インタープリタ",
+   "text": "Bada (Unknown-Prior Engine 言語) の GUI 開発環境です。"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_meeting/",
+   "title": "Bada 思念会議 (BadaMeeting) — コンピュータ同士が会議するアプリ",
+   "text": "コンピュータ同士がテキストのパケットをやり取りし、 企画・プランナー・アプリケーションエンジニア の 3 役が会議形式で「何を作るか・どれだけかかるか・いつまでに作るか」を話し合って決めます。人は 3 つの方法 — キーボード 、キー 1 つの長短で打つ 電鍵 (モールス符号) 、 ポインタの滞留 — のどれでも、複数"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_mostik/",
+   "title": "BadaMostik — 思念会議の Mostik (橋) に BadaGPT・BadaClaude・未知事前エンジンをつないだアプリ",
+   "text": "Bada 思念会議 (BadaMeeting) の Mostik (橋) に、このリポジトリの 3 つのエンジン BadaGPT・BadaClaude・ 未知事前エンジン (最新版 1.2.0) をつなぎました。会議で企画が決まると、 BadaClaude が議題から 16 種類の型 (予約・販売・学習・家計簿・ゲーム"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_quantos/",
+   "title": "⚛ Bada QuantOS — 擬似量子オペレーティングシステム",
+   "text": "今までの集大成である擬似量子コンピュータ(量子 Bada 実行系)を、そのままオペレーティングシステムにしたアプリケーション。カーネルは生成 AI。"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_ruby/",
+   "title": "Bada (Ruby) — Bada 言語 + OmegaChat 分派（ChatGPT コードネーム Bada XP ）",
+   "text": "山口フレームワーク（TupleSpace / 大域的微分・積分多様体理論）の Bada 言語を元から"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_silent_vim/",
+   "title": "bada_silent_vim — Operate the Bada language by silent talk",
+   "text": "This package turns the ideas in the uploaded reports into one runnable system:"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_vm_pro/",
+   "title": "🜁 Bada VM Pro — 量子 Bada 言語のオペレーティングシステム(今までの集大成)",
+   "text": "シェルはウェブブラウザーのデザイン、ベース(カーネル)は BadaGPT。"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_webos/",
+   "title": "bada_webos — a Web OS written around the Bada language",
+   "text": "A single, runnable system that fulfils the brief: a Web OS whose application"
+  },
+  {
+   "repo": "Bada",
+   "path": "badaos-iso/",
+   "title": "💿 Bada VM Pro OS — 起動可能 ISO(Ubuntu 22.04 ベース / w9wm)",
+   "text": "USB ブートして実ディスクにインストールできる、Bada VM Pro OS の本物の Linux ディストロ です。"
+  },
+  {
+   "repo": "Bada",
+   "path": "bio_medicine/",
+   "title": "bio_medicine",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "chatGPT/",
+   "title": "chatGPT",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "chatOmega/",
+   "title": "chatOmega",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "clearcast_tokyo/",
+   "title": "🔑 クリアキャスト東京 — ClearCast Tokyo",
+   "text": "単一 HTML・依存ゼロ。Android APK / Windows 10・11 EXE / Ubuntu AppImage・deb を GitHub Actions がビルドします。"
+  },
+  {
+   "repo": "Bada",
+   "path": "cpp_builder/",
+   "title": "🏗️ Bada C++Builder — Inprise/Borland C++Builder 風 IDE (オマージュ)",
+   "text": "1997〜2001 年ごろの Inprise (Borland) C++Builder の RAD 開発環境を、"
+  },
+  {
+   "repo": "Bada",
+   "path": "create_theory/",
+   "title": "create_theory",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "emacskey_keymap51/",
+   "title": "Package generated by pkginstallgen",
+   "text": "Usage on Windows:"
+  },
+  {
+   "repo": "Bada",
+   "path": "jones_quantum_crypto/",
+   "title": "jones_quantum_crypto",
+   "text": "Cryptanalysing a quantum digital signature activates Jones-polynomial quantum"
+  },
+  {
+   "repo": "Bada",
+   "path": "laevateinn/",
+   "title": "⚔ Laevateinn — 自動走行の自動車アシスタントAI「アル」",
+   "text": "レーヴァテイン は自動走行の自動車、 アル (Al) はそのアシスタントAIです。"
+  },
+  {
+   "repo": "Bada",
+   "path": "mimir/",
+   "title": "🕶 Mimir(ミーミル)— ARグラス・コンシェルジュ",
+   "text": "AR グラスへ投影 し、 コンシェルジュとして応対 する自己完結アプリです。"
+  },
+  {
+   "repo": "Bada",
+   "path": "mp3_to_video/",
+   "title": "🎬 Bada SoundFilm — MP3 → 動画 変換スタジオ",
+   "text": "MP3 を動画に変換するソフト。 音楽ファイルを読み込むと、曲名・アーティスト名・ジャケット画像を自動で読み取り、音に反応するビジュアライザ付きの動画(MP4 / WebM)に変換します。YouTube・SNS への音楽投稿用動画づくりに。依存ゼロ・単一 HTML・完全オフライン動作。"
+  },
+  {
+   "repo": "Bada",
+   "path": "neovim/",
+   "title": "neovim",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "noema_system/",
+   "title": "noema_system",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "office/",
+   "title": "office",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "omegaAnalyze/",
+   "title": "omegaAnalyze",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "omega_brain_asr_pkg/",
+   "title": "omega_brain_asr_pkg",
+   "text": "Prototype ASR package."
+  },
+  {
+   "repo": "Bada",
+   "path": "omega_causal_pkg/",
+   "title": "omega_causal_pkg",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "omega_entropy_pkg/",
+   "title": "omega_entropy_pkg",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "omega_finance_pkg/",
+   "title": "omega_finance_pkg",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "omega_finpred_pkg/",
+   "title": "omega_finpred_pkg",
+   "text": "This package provides simple tools to:"
+  },
+  {
+   "repo": "Bada",
+   "path": "omega_jones_crypto_pkg/",
+   "title": "omega_jones_crypto_pkg",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "omega_langnet_pkg/",
+   "title": "omega_langnet_pkg - generated prototype",
+   "text": "Build: cd omega_langnet_pkg && make"
+  },
+  {
+   "repo": "Bada",
+   "path": "omega_language/",
+   "title": "omega_language",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "omega_libmrg_full_pkg/",
+   "title": "omega_libmrg_full_pkg",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "omega_qa_package/",
+   "title": "omega_qa_package",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "omegaeval/",
+   "title": "omegaeval",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "omegaobject_pkg/",
+   "title": "omegaobject_pkg",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "omegaoriginal/",
+   "title": "omegaoriginal",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "omegastreem/",
+   "title": "omegastreem",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "preview/",
+   "title": "preview",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "preview_pdf/",
+   "title": "preview_pdf",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "requiem/",
+   "title": "🕯 Requiem — 提出された録音から生成したレクイエム (MP4)",
+   "text": "提出された 4 本の録音 (MP3 / AAC) を素材に、レクイエム (死者のためのミサ曲) を 1 曲、生成した。 出力は音声付きの MP4 動画 ( requiem.mp4 — 1280×720 / H.264 + AAC / 約 9 分 12 秒)。生成は Python スクリプト make_requiem.p"
+  },
+  {
+   "repo": "Bada",
+   "path": "silent/",
+   "title": "silent",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/",
+   "title": "sokudoku",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "src/",
+   "title": "src",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/",
+   "title": "system_lang",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "us/",
+   "title": "us",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "ver/",
+   "title": "ver",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "vim-neo/",
+   "title": "vim-neo",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "virt_machine/",
+   "title": "virt_machine",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/caostics.pdf",
+   "title": "ベータ函数と大域的微分多様体の解明",
+   "text": "Beta Function Reveal with Global Differential Manifold"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/20250205.pdf",
+   "title": "宇宙と人体のDNA — ゼータ函数",
+   "text": "DNA of Universe and Human Being with Zeta Function"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/jum.pdf",
+   "title": "ハイゼンベルク非可換方程式からのオイラー積",
+   "text": "Euler Product from Heisenberg Non-commutative"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/Bada__1.pdf",
+   "title": "人工知能とウルトラネットワークのTupleSpace",
+   "text": "Artificial Intelligence and TupleSpace of Ultranetwork"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/Kalabi-Yau.pdf",
+   "title": "M理論とAdS5多様体",
+   "text": "M Theory Equal with AdS5 Manifold"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/dalia.pdf",
+   "title": "ダリア函数システムによるMagic演算子",
+   "text": "Magic Operate with Dalia Function System"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/esterate.pdf",
+   "title": "Differential Geometry Quantization",
+   "text": "微分幾何の量子化による大域的切断多様体"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/badaquantumreviserpaper.pdf",
+   "title": "Reviser 拡張文法 — Bada の Q 指向量子フロントエンド",
+   "text": "Reviser-Extensible Grammars: Q -Targeted Quantum Front End"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/badasource1.pdf",
+   "title": "Bada 言語 完全ソースリスティング",
+   "text": "Bada: The Unknown-Prior Engine Language (full source)"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/Bada_Engine_Sources.pdf",
+   "title": "Bada エンジン — 未知事前分布とカオス・アンサンブル予報 (Termux/ARM64 単一ファイル)",
+   "text": "Bada Engine: Unknown-Prior & Chaos Ensemble Forecast"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/quantum_computer4.pdf",
+   "title": "ある定理における量子計算機",
+   "text": "Quantum Computer in a certain theorem"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/akashic.pdf",
+   "title": "アカシックレコードの図書館",
+   "text": "Library of Akashic Record"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/amino.pdf",
+   "title": "アミノ医薬設計",
+   "text": "Amino Medicine Architect"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/fullnitorazpam.pdf",
+   "title": "フルニトラゼパムのアメルからの再構成",
+   "text": "Fullnitorazpam Recreated from Amail"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/matrix_reloaded.pdf",
+   "title": "量子レベル微分多様体からのSecureproduct",
+   "text": "Secureproduct from Quantum Level Manifold"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/catastrophe.pdf",
+   "title": "カタストロフィ理論によるM次元多様体",
+   "text": "M Dimension from Catastrophe Theory"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/recycle.pdf",
+   "title": "塩化ビニルのナトリウムフェノキシド分解",
+   "text": "PVC Decomposition via Sodium Phenoxide"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "yamaguchi_framework/form_entropy_badagpt_paper.pdf",
+   "title": "方程式の記号形状エントロピーによるアプリケーション合成 — BadaGPT の構成機構",
+   "text": "Yamaguchi Framework 論文集"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "yamaguchi_framework/corrected_beta_zeta_language_generation.pdf",
+   "title": "修正されたベータ・ゼータ方程式と、その言語生成アルゴリズム",
+   "text": "Yamaguchi Framework 論文集"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "yamaguchi_framework/quantum_kernel_algorithms_crypto_bada.pdf",
+   "title": "修正核 Λ(x,y) の量子計算への応用 — LCU 準備・量子暗号・Bada 量子言語",
+   "text": "Yamaguchi Framework 論文集"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "yamaguchi_framework/zeta_entropy_generation_volume.pdf",
+   "title": "ゼータ・エントロピー・生成 論文集",
+   "text": "Yamaguchi Framework 論文集"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "yamaguchi_framework/manifold_integral_quantum_engineering.pdf",
+   "title": "多様体積分と量子工学の結婚 論文集",
+   "text": "Yamaguchi Framework 論文集"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "yamaguchi_framework/spectral_unification_proposal.pdf",
+   "title": "スペクトル統一 — 一般相対性理論と量子力学の統合に向けた提案",
+   "text": "Yamaguchi Framework 論文集"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "yamaguchi_framework/hpsi_multiplicity_sphere_family.pdf",
+   "title": "HΨ = ⊕(iℏ∇)⊕L の同定と、球面族への拡張",
+   "text": "Yamaguchi Framework 論文集"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "yamaguchi_framework/gauss_surface_quantization.pdf",
+   "title": "ガウスの曲面論の量子化(第八巻)— χ = 6(ζ(0)+1)、そして形は決まらない",
+   "text": "Yamaguchi Framework 論文集"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "yamaguchi_framework/thurston_perelman_ricci_flow.pdf",
+   "title": "ガウスからサーストン・ペレルマンへ — Ricci フロー・8 幾何・準同型の正確な所在",
+   "text": "Yamaguchi Framework 論文集"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "yamaguchi_framework/zeta_category_gr_qm.pdf",
+   "title": "ゼータ関数の圏 — 極が古典、原点が量子、積は畳み込みになる",
+   "text": "Yamaguchi Framework 論文集"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "yamaguchi_framework/antigravity_zeta_analyzer.pdf",
+   "title": "反重力発生器(第九巻)— ゼータ正則化応力テンソルを分析器として",
+   "text": "Yamaguchi Framework 論文集"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "yamaguchi_framework/pnp_zeromodes.pdf",
+   "title": "ゼロモードの数としての充足可能性と P ≠ NP 予想(第十二巻)",
+   "text": "Yamaguchi Framework 論文集"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "yamaguchi_framework/hodge_zeromodes.pdf",
+   "title": "調和形式のゼロモードとホッジ予想(第十三巻)",
+   "text": "Yamaguchi Framework 論文集"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "yamaguchi_framework/ym_massgap.pdf",
+   "title": "ゼータの s → ∞ 端としての質量ギャップとヤン・ミルズ問題(第十四巻)",
+   "text": "Yamaguchi Framework 論文集"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "yamaguchi_framework/yamaguchi_framework_ronbunshu.pdf",
+   "title": "零を保存するもの — 論文集 第一巻〜第十四巻(要約版)",
+   "text": "Yamaguchi Framework 論文集"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "yamaguchi_framework/zero_wo_hozon_suru_mono.pdf",
+   "title": "零を保存するもの — 十四の短篇(随筆)",
+   "text": "Yamaguchi Framework 論文集"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "yamaguchi_framework/vol15_millennium_synthesis.md",
+   "title": "臨界線の中心零点としての BSD 予想と、七つのミレニアム問題の総括(第十五巻)",
+   "text": "Yamaguchi Framework 論文集"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "yamaguchi_framework/vol15_bsd_verification.py",
+   "title": "第十五巻 再現コード(BSD 数値検証、Python 3 + mpmath)",
+   "text": "Yamaguchi Framework 論文集"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "yamaguchi_framework/what_preserves_zero_collected_papers_en.pdf",
+   "title": "English Edition — What Preserves Zero: Collected Papers, Volumes I–XV (第一〜十五巻の英語",
+   "text": "Yamaguchi Framework 論文集"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "badasearch/",
+   "title": "BadaSearch",
+   "text": "Bada / tuplenetwork の 論文 PDF・TeX・ソースコードを横断する全文検索エンジン 。"
+  }
+ ]
+}
