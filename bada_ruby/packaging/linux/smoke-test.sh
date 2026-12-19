@@ -4,6 +4,9 @@
 # path to the .deb as the first argument.
 set -euo pipefail
 DEB="${1:?usage: smoke-test.sh <path-to.deb>}"
+# apt-get only treats an argument as a local file when it is an absolute path
+# (or starts with ./); a bare relative path is read as a package name.
+DEB="$(readlink -f "$DEB")"
 
 echo "==> installing $DEB"
 sudo apt-get update -qq
