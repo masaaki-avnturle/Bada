@@ -8,6 +8,14 @@ Each package launches the same thing: the Bada 9W **control-panel desktop**
 (hardware control panel + QPU + Reviser + every unified app), served locally by
 the bundled pure-Ruby `Bada::Web` stack and shown in your browser.
 
+The desktop is run by **w9wm**, the Bada 9W window manager — a 9wm-lineage
+virtual-screen WM with **Windows 11 operation techniques**: a centred taskbar
+and searchable Start menu, per-window min/max/close chrome, drag-to-edge snapping
+with a live preview, a snap-layouts fly-out, Snap Assist, `Meta`/`Alt`+arrow
+keyboard snapping, four virtual desktops, and a right-click root menu. It is pure
+client-side CSS/JS, so it runs fully offline inside the Android APK's WebView and
+remembers its window layout between launches.
+
 ## Download from GitHub Actions
 
 **Just push to a branch.** The workflow

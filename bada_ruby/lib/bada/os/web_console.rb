@@ -2,6 +2,7 @@
 
 require "cgi"
 require_relative "../web"
+require_relative "window_manager"
 
 module Bada
   module OS
@@ -111,7 +112,8 @@ module Bada
           s = sys
           <<~HTML
             <!DOCTYPE html><html><head><meta charset="utf-8">
-            <title>#{System::RELEASE} — Control Panel</title>#{style}</head>
+            <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+            <title>#{System::RELEASE} — w9wm Desktop</title>#{style}#{WindowManager.css}</head>
             <body>
             <header>
               <h1>🛰 #{System::RELEASE}<small>quantum OS simulator · not a WebOS</small></h1>
@@ -132,6 +134,7 @@ module Bada
             </div>
             <footer>Bada 9W · hardware control panel + Reviser extension engine ·
               served through Bada::Web (Rails-equivalent) · Ω::DATABASE disk</footer>
+            #{WindowManager.js}
             </body></html>
           HTML
         end

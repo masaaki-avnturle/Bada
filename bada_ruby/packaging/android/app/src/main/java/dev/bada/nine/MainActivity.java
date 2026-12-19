@@ -14,7 +14,11 @@ import android.widget.EditText;
 /**
  * Bada 9W — Android front-end for the quantum-OS control panel.
  *
- * On launch it shows the Bada 9W dashboard bundled offline in the APK assets.
+ * On launch it shows the Bada 9W desktop, managed by the w9wm window manager
+ * (a 9wm-lineage virtual-screen WM with Windows-11 operation techniques:
+ * centred taskbar + Start, snap layouts, virtual desktops), bundled offline in
+ * the APK assets. JavaScript + DOM storage are enabled so w9wm runs and keeps
+ * its window layout across launches.
  * "Connect to server" points the WebView at a live Bada::Web instance (run
  * `bada os web` on a PC/LAN, or in Termux) for full, interactive control of
  * the hardware panel, apps, Reviser and Akashic disk.
@@ -33,7 +37,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         web.setWebViewClient(new WebViewClient());
         setContentView(web);
-        setTitle("Bada 9W");
+        setTitle("Bada 9W · w9wm");
         web.loadUrl(OFFLINE);
     }
 

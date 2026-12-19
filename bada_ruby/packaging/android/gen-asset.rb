@@ -22,12 +22,13 @@ sys.run_app("xi", "global differential manifold")
 app  = Bada::OS::WebConsole.build(sys)
 html = app.get("/").body
 
-banner = +"<div style=\"background:#15233f;color:#dce6ff;padding:8px 20px;" \
-          "border-bottom:1px solid #23314f;font:12px ui-monospace,monospace\">" \
-          "\u{1F4F4} Offline dashboard snapshot \u2014 open the menu and choose " \
-          "<b>Connect to server</b> to drive a live Bada 9W instance " \
-          "(run <code>bada os web</code> on your PC).</div>"
-html = html.sub("<body>", "<body>#{banner}")
+# A `.notice` is picked up by the w9wm window manager and surfaced as a
+# Windows-style toast on the desktop (rather than a static banner).
+notice = +"<div class=\"notice\">\u{1F4F4} w9wm desktop \u2014 offline snapshot. " \
+          "Right-click the desktop for the root menu; use the \u2328 menu \u2192 " \
+          "Connect to server to drive a live Bada 9W instance " \
+          "(run `bada os web` on your PC).</div>"
+html = html.sub("<body>", "<body>#{notice}")
 
 require "fileutils"
 FileUtils.mkdir_p(File.dirname(out))

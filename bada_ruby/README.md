@@ -313,6 +313,9 @@ Rails 同様に、RESTful な 7 ルート（index/show/new/create/edit/update/de
 | **Apps** | リポジトリ内の全アプリ（OmegaChat・Neural LLM・InfoEngine・Penrose・Bada言語・Bada::Web）を OS プロセスとして合体 | `lib/bada/os/apps.rb` |
 | **Shell / System** | コマンドシェルと起動ファサード（Bada 9W） | `lib/bada/os/system.rb` |
 | **WebConsole** | Bada::Web で配信するコントロールパネル・デスクトップ | `lib/bada/os/web_console.rb` |
+| **w9wm** | ウィンドウマネージャ：各パネルをドラッグ／リサイズ可能なウィンドウにし、**Windows 11 風の操作体系**（中央寄せタスクバー＋スタート、スナップレイアウト、仮想デスクトップ、9wm 由来のルートメニュー）を提供。完全オフラインで APK の WebView 内でも動作 | `lib/bada/os/window_manager.rb` |
+
+> **w9wm**（Bada 9W Window Manager）は 9wm 系の仮想スクリーン WM に Windows 11 の操作技術を載せたもの：中央タスクバー・スタートメニュー（検索付き）・ウィンドウの最小化/最大化/閉じる・画面端ドラッグスナップ（プレビュー表示）・スナップレイアウトのフライアウト・Snap Assist・`Meta`/`Alt`＋矢印キーのスナップ・4 つの仮想デスクトップ・右クリックのルートメニュー。ウィンドウ配置は `localStorage` に保存され再起動後も復元されます。
 
 ### CLI
 
