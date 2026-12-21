@@ -53,6 +53,7 @@ const linkLibs = [gpt("chat.js"), "window.BadaEngine = (function () {\n" + claud
   "var BADA_YAMAGUCHI_SRC = " + lit(Object.fromEntries([["generator", "generator.rb"], ["millennium", "millennium.rb"], ["thurston", "thurston.rb"], ["paper", "penrose/paper.rb"], ["codegen", "penrose/codegen.rb"], ["palette", "penrose/palette.rb"], ["info", "info_engine.rb"], ["catastrophe", "catastrophe.rb"]].map(([k, f]) => [k, fs.readFileSync(path.join(root, "..", "bada_ruby", "lib", "bada", f), "utf8")]))) + ";",
   fs.readFileSync(path.join(root, "src", "yamaguchi.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "studio.js"), "utf8"),
+  fs.readFileSync(path.join(root, "src", "galois.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "family.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "company.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "council.js"), "utf8"),

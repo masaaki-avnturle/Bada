@@ -632,7 +632,7 @@ ok(!da.audit.ok && failedIds(da.audit) === "G8" && JSON.parse(da.files["audit/ce
 
 console.log("相談の窓口 (プラグイン)");
 const P = L.plugins(), byId = id => P.filter(p => p.id === id)[0], ctx = { msgs: meetings[0].msgs }, early = { msgs: meetings[0].msgs.slice(0, 3) };
-ok(P.map(p => p.id).join() === "gpt,claude,prior,mostik,vision,penrose,yamaguchi,quantum,agent,evolve,company,dojo,zeta,gamma,family" && P.every(p => p.name && p.description && p.onCommand), "15 のプラグイン: /gpt /claude /prior /mostik /vision /penrose /yamaguchi /quantum /agent /evolve /company と、結合した /dojo /zeta /gamma /family");
+ok(P.map(p => p.id).join() === "gpt,claude,prior,mostik,vision,penrose,yamaguchi,galois,quantum,agent,evolve,company,dojo,zeta,gamma,family" && P.every(p => p.name && p.description && p.onCommand), "16 のプラグイン: /gpt /claude /prior /mostik /vision /penrose /yamaguchi /galois /quantum /agent /evolve /company と、結合した /dojo /zeta /gamma /family");
 ok(/BadaGPT につながっています/.test(byId("gpt").onCommand("", ctx)) && /BadaClaude につながっています/.test(byId("claude").onCommand("")), "引数なしで使い方");
 ok(/まだ決定していません/.test(byId("gpt").onCommand("検算", early)) && /7 \/ 7 項目が一致[\s\S]*○ G1 実装工数[\s\S]*weeks := \[/.test(byId("gpt").onCommand("検算", ctx)), "/gpt 検算: 決定の前後");
 ok(/1\.64493406685/.test(byId("gpt").onCommand("ζ(2)", ctx)), "/gpt ζ(2)");
@@ -986,7 +986,7 @@ console.log("擬似量子の模擬 (状態ベクトル) と、グローバーの
     ok(St.palette() === ref.palette && St.GLYPHS.length === 13 && St.GLYPHS.map(g => g.key).join() === "tensor,wire,contraction,metric,cup,cap,delta,epsilon,nabla,partial,integral,symmetrize,antisymmetrize" && St.GLYPHS.every(g => g.glyph.length && g.token && g.name && g.math && g.meaning),
       "絵記号のパレット: 13 個の表と表示が、原本と 1 文字ずつ同じ (原本のファイルから取り出す)");
     const pp = L.plugins().filter(p => p.id === "penrose")[0], py = L.plugins().filter(p => p.id === "yamaguchi")[0], q = ref.info[0], oi = py.onCommand("情報 種=" + q.seed + " " + q.t), oc = py.onCommand("情報 種=2026 " + ref.info[1].t + " || " + ref.corpus);
-    ok(oi.indexOf(q.render) === 0 && /質問の答えを探したり、考えたりは、していません/.test(oi) && /枠組みの語彙/.test(oi) && oc.indexOf(ref.info[1].render) === 0 && /渡された文章の、2 つ続きの単位/.test(oc) && pp.onCommand("パレット").indexOf(ref.palette) === 0 && /説明だけです/.test(pp.onCommand("パレット")) && /\/penrose パレット/.test(pp.onCommand("")) && /\/yamaguchi 情報 \[種=N\]/.test(py.onCommand("")) && /情報生成エンジン/.test(L.disclosure()) && L.VERSION === "2.26.0",
+    ok(oi.indexOf(q.render) === 0 && /質問の答えを探したり、考えたりは、していません/.test(oi) && /枠組みの語彙/.test(oi) && oc.indexOf(ref.info[1].render) === 0 && /渡された文章の、2 つ続きの単位/.test(oc) && pp.onCommand("パレット").indexOf(ref.palette) === 0 && /説明だけです/.test(pp.onCommand("パレット")) && /\/penrose パレット/.test(pp.onCommand("")) && /\/yamaguchi 情報 \[種=N\]/.test(py.onCommand("")) && /情報生成エンジン/.test(L.disclosure()) && L.VERSION === "2.27.0",
       "/yamaguchi 情報 と /penrose パレット: 原本と同じ出力に、正直な範囲を添える。知識の文章は || のあとに書く。開示にも載る", oi.slice(-200));
   }
   console.log("アプリの説明文を作る、擬似量子のプログラム (describe.bada)");
@@ -999,8 +999,23 @@ console.log("擬似量子の模擬 (状態ベクトル) と、グローバーの
     ok(s("|0000⟩").indexOf("BadaMostik " + L.VERSION + " は、") === 0 && s("|0001⟩").indexOf("会議には、" + L.plugins().length + " 個の部品") === 0 && s("|0011⟩").indexOf("作れるアプリの型は 17 種類") === 0 && s("|0110⟩").indexOf("目録 " + na + " 件 (Bada " + nb + " 件・tuplenetwork " + (na - nb) + " 件)") > 0 && /パレットは 13 個/.test(s("|0101⟩")) && /式 8 個・理論の文 5 個/.test(s("|0100⟩")) && /ミレニアム問題 7 つと、8 つの幾何/.test(s("|1100⟩")) && /基底 16 個を、X ゲート 15 回/.test(s("|1111⟩")) && /超人工知能ではありません/.test(s("|1000⟩")) && !/\{\}/.test(d.text),
       "説明文の中の数は、カーネルが print で出した、実際の値 (版・部品の数・目録の件数・加算と乗算の結果)。穴 {} は残らない", d.text.slice(0, 200));
     const d2 = L.appDescription({ plugins: 99, bada: 1, tuple: 2 }), cmd = q.onCommand("説明"), ck = q.onCommand("説明 基底"), cp = q.onCommand("説明 プログラム");
-    ok(/会議には、99 個の部品/.test(d2.text) && /目録 3 件 \(Bada 1 件・tuplenetwork 2 件\)/.test(d2.text) && L.appDescription().text === d.text && cmd.indexOf(d.sentences[0].text) > 0 && !/\|0000⟩ BadaMostik/.test(cmd) && /\|0000⟩ BadaMostik/.test(ck) && /→ 合っている/.test(cmd) && /カーネルが決めているのは、文を並べる順番と、文の中の数だけです/.test(cmd) && /超人工知能でもありません/.test(cmd) && cp.indexOf(src) === 0 && /let plugins = 15/.test(cp) && /\/quantum 説明/.test(q.onCommand("")) && /describe\.bada/.test(L.disclosure()),
+    ok(/会議には、99 個の部品/.test(d2.text) && /目録 3 件 \(Bada 1 件・tuplenetwork 2 件\)/.test(d2.text) && L.appDescription().text === d.text && cmd.indexOf(d.sentences[0].text) > 0 && !/\|0000⟩ BadaMostik/.test(cmd) && /\|0000⟩ BadaMostik/.test(ck) && /→ 合っている/.test(cmd) && /カーネルが決めているのは、文を並べる順番と、文の中の数だけです/.test(cmd) && /超人工知能でもありません/.test(cmd) && cp.indexOf(src) === 0 && /let plugins = 16/.test(cp) && /\/quantum 説明/.test(q.onCommand("")) && /describe\.bada/.test(L.disclosure()),
       "数を変えて渡すと、文の数が変わる (足し算もカーネルがする)。同じ値なら、毎回同じ文。/quantum 説明・説明 基底・説明 プログラム で出せて、正直な範囲を添える。開示にも載る", cmd.slice(-300));
+  }
+  console.log("賛否の分析 (エントロピーの方程式と、解の入れ替え)");
+  {
+    const G = L.galois, near = (a, b) => Math.abs(a - b) < 1e-12, e31 = G.equation(3, 1), e22 = G.equation(2, 2), e30 = G.equation(3, 0);
+    ok(e31.xText === "3/4" && e31.eText === "3/16" && e31.DText === "1/4" && e31.marginText === "1/2" && near(e31.D, e31.margin * e31.margin) && e31.roots.join() === "3/4,1/4" && e31.group === 2 && near(e31.entropy, 0.8112781244591328) && e31.invariant && near(G.equation(1, 3).entropy, e31.entropy) && near(G.equation(1, 3).e, e31.e) && near(G.equation(1, 3).margin, -e31.margin) && e22.DText === "0" && e22.group === 1 && near(e22.entropy, 1) && e30.DText === "1" && e30.entropy === 0 && e30.roots.join() === "1,0" && [0.75, 0.25].every(t => near(t * t - t + e31.e, 0)),
+      "方程式: 賛 3・否 1 なら x = 3/4、t² − t + 3/16 = 0 の解は 3/4 と 1/4、D = 1/4 = (差 1/2)²。賛と否を入れ替えても H・e・D は同じで、差の符号だけ変わる。半分ずつなら D = 0 で解が重なる。片方だけなら H = 0");
+    const a = L.galoisAnalyze("未来を予測する超人工知能を作ってください。通信はしない。"), w = k => a.words.filter(x => x.word === k)[0];
+    ok(a.words.map(x => x.word).join() === "未来,予測,超人工知能,通信" && a.split.length === 4 && a.bits === 4 && a.readings === 16 && w("超人工知能").request.賛 === 1 && w("超人工知能").description.否 === 1 && w("超人工知能").across && w("通信").request.否 === 1 && w("通信").description.賛 === 1 && near(a.entropy, 4) && G.polarity("超人工知能ではありません", 0, 5) === "否" && G.polarity("一覧に無いものは、説明文から読み取る", 10, 3) === "賛",
+      "要求の文とアプリの説明文: 「未来」「予測」「超人工知能」は、要求では肯定、説明文では否定。「通信」は逆。4 個が分かれるので、読み方は 16 通り、決めるのに 4 ビット。否定は、言葉のあとにあるときだけ数える", JSON.stringify(a.words.map(x => [x.word, x.split])));
+    const b = L.galoisAnalyze("画像の読み取りを作ってください"), c = G.analyze("猫が好き", "犬は走らない"), d = G.analyze("計算はできない。計算をする。", "計算をする。");
+    ok(b.split.length === 0 && b.words.length > 0 && /賛否の分かれる言葉は、ありません/.test(G.text(b)) && c.words.length === 0 && /共通の言葉が無い/.test(G.text(c)) && d.split.length === 1 && !d.split[0].across && d.split[0].eq.xText === "2/3" && /文ごとに読み分ける必要がある/.test(G.text(d)) && /解は 2 つで、σ が入れ替える/.test(G.text(d)),
+      "分かれる言葉が無い文・共通の言葉が無い文は、そう言う。同じ側に賛と否の両方があるときは、説明文が決めている、とは言わない");
+    const pg = L.plugins().filter(p => p.id === "galois")[0], o = pg.onCommand("見本"), o2 = pg.onCommand("超人工知能を作る || 超人工知能は作れない");
+    ok(/言葉「超人工知能」: 要求の文では 賛 1・否 0、説明文では 賛 0・否 1 → 賛の割合 x = 1\/2/.test(o) && /t² − t \+ 1\/4 = 0/.test(o) && /その 1 ビットを、説明文が、否定の言葉で、はっきり書いている/.test(o) && /文の意味は読んでいません/.test(o) && /あなたのリポジトリには見つからなかった/.test(o) && /比べる文: 超人工知能は作れない/.test(o2) && /賛否が分かれる/.test(o2) && /\/galois 見本/.test(pg.onCommand("")) && /賛否の分析/.test(L.disclosure()) && !/fetch|XMLHttpRequest|localStorage|document\.|Math\.random/.test(fs.readFileSync(path.join(__dirname, "..", "src", "galois.js"), "utf8")),
+      "/galois: 見本・要求の文・「||」で比べる文を渡せる。正直な範囲を添える。開示にも載る。通信・保存・DOM・乱数を使わない", o.slice(0, 300));
   }
   console.log("画像の分析 (エントロピー・見逃した違反・四則演算の全パターン・切った区間の模様)");
   {
