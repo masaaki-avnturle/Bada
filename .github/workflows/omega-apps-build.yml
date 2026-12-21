@@ -124,8 +124,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      # setup-android は既定で 'tools' パッケージを入れようとするが、
+      # Google が配信を終了しており sdkmanager が exit 1 で落ちる
+      # (Warning: Failed to find package 'tools')。既定の導入を止め、
+      # 必要なパッケージは次のステップで明示的に入れる。
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: ''
       - name: Install Android SDK packages (+ accept licenses)
         run: |
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
