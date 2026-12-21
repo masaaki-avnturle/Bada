@@ -33,7 +33,7 @@
   var K = req("BadaMostik", "../../bada_meeting/src/mostik.js");
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
   var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js"), Council = req("BadaMostikCouncil", "./council.js"), Tech = req("BadaMostikTechniques", "./techniques.js"), Evolve = req("BadaMostikEvolve", "./evolve.js"), Agent = req("BadaMostikAgent", "./agent.js"), Quantum = req("BadaMostikQuantum", "./quantum.js"), Vision = req("BadaMostikVision", "./vision.js"), Penrose = req("BadaMostikPenrose", "./penrose.js"), Yamaguchi = req("BadaMostikYamaguchi", "./yamaguchi.js"), Studio = req("BadaMostikStudio", "./studio.js"), Family = req("BadaMostikFamily", "./family.js"), Company = req("BadaMostikCompany", "./company.js");
-  var VERSION = "2.24.0", BRAID = [1, 1, 1];
+  var VERSION = "2.25.0", BRAID = [1, 1, 1];
   // 利用者の 2 つのリポジトリ (Bada・tuplenetwork) の目録。場所・表題・説明の 1 行だけ (tools/make-catalog.js が作る)
   var CATALOG = global.BADA_REPO_CATALOG || (typeof require === "function" && typeof module !== "undefined" && module.exports ? require("../vendor/repo_catalog.json") : { items: [], made_from: {} });
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)
@@ -551,7 +551,7 @@
     return ["# 開示 (BadaMostik " + VERSION + " が、持っているもの・していること・していないこと)", "",
       "## これは何か", "", "- 会議の決定から、アプリ本体・ビルド一式・論文・検算の記録を作るアプリです。", "- **超人工知能でも、シンギュラリティーでもありません。** 同梱のエンジンは、どれも言語モデルではなく、決まった規則と計算で動きます。", "- 言語モデルを使うのは、利用者が自分の API キーを入れて「Claude との会議」を選んだときだけです。", "",
       "## 持っているもの", "", "- 結合してあるアプリとエンジン " + Family.MEMBERS.length + " 個: " + Family.MEMBERS.map(function (m) { return m.name; }).join("、"), "- ソースコードの技法 " + Tech.LIST.length + " 個 (見本と検算つき)", "- 企業の役職 " + Company.roles().length + " (規則つき)",
-      "- あなたの 2 つのリポジトリの目録 " + CATALOG.items.length + " 件 (Bada " + nb + " 件・tuplenetwork " + nt + " 件)。**場所・表題・説明の 1 行だけで、論文やソースの本文は持っていません。**", "- 画像の読み取り (図形: 長方形・楕円・菱形・三角形・柱と、それに支えられた舞台。線のグラフ: 周期・消された区間・周期の規則に合わない区間)。見本の絵 " + Vision.samples().length + " 枚", "- PenroseStudio の図式の計算 (箱と線の絵記号 → アインシュタインの総和)・論文・ソースコード・自動解答と、文章の生成 (Ruby と同じ乱数)・理論の分解・多様体への配置、Yamaguchi Generator (エントロピー H・不変量 Ξ・式と理論の雛形 " + (Yamaguchi.EQUATIONS.length + Yamaguchi.THEORIES.length) + " 個からの選択)。どちらも bada_ruby の原本を移したもの", "- 擬似量子の模擬 (状態ベクトル。量子ビット " + Quantum.MAX_QUBITS + " 個まで) と、Bada QuantOS の擬似量子カーネル (8 個まで)。突き合わせ " + kc.checked + " 件: " + (kc.ok ? "すべて一致" : "不一致 (" + kc.detail + ")"), "",
+      "- あなたの 2 つのリポジトリの目録 " + CATALOG.items.length + " 件 (Bada " + nb + " 件・tuplenetwork " + nt + " 件)。**場所・表題・説明の 1 行だけで、論文やソースの本文は持っていません。**", "- 画像の読み取り (図形: 長方形・楕円・菱形・三角形・柱と、それに支えられた舞台。線のグラフ: 周期・消された区間・周期の規則に合わない区間) と、その分析 (画像のエントロピー、規則からのずれと見逃したものの記録、四則演算の全部の組み合わせ、切った区間のエントロピーの模様)。見本の絵 " + Vision.samples().length + " 枚", "- PenroseStudio の図式の計算 (箱と線の絵記号 → アインシュタインの総和)・論文・ソースコード・自動解答と、文章の生成 (Ruby と同じ乱数)・理論の分解・多様体への配置、Yamaguchi Generator (エントロピー H・不変量 Ξ・式と理論の雛形 " + (Yamaguchi.EQUATIONS.length + Yamaguchi.THEORIES.length) + " 個からの選択)。どちらも bada_ruby の原本を移したもの", "- 擬似量子の模擬 (状態ベクトル。量子ビット " + Quantum.MAX_QUBITS + " 個まで) と、Bada QuantOS の擬似量子カーネル (8 個まで)。突き合わせ " + kc.checked + " 件: " + (kc.ok ? "すべて一致" : "不一致 (" + kc.detail + ")"), "",
       "## この端末に保存しているもの (ブラウザーの保存領域)", "", "- 参考文献 (提出されたレポートの文章)" + (fixed ? "" : ": いま " + REFS.length + " 件"), "- 自己進化で覚えた言葉と、これまでの要望 (40 件まで)" + (fixed ? "" : ": いま第 " + ev.gen + " 世代・" + ev.words + " 個、要望 " + ev.history + " 件"), "- 足した役職、エージェントを止めたかどうか", "- BadaMeeting の会議の記録と設定", "",
       "## 外に送るもの", "", "- **ふだんは、何も送りません。**", "- 「Claude との会議」を選んだときだけ、要望・企画・参考文献の抜粋が api.anthropic.com に送られます (API キーは保存しません)。", "- 生成 AI (F10) を設定したときは、その設定先に、企画が送られます。", "",
       "## していないこと", "", "- 自分を増やすこと、端末の外に働きかけること、利用者の操作を妨げること", "- プログラム自身を書き換えること (自己進化で変わるのは、言葉と技法の結びつきの表だけ)", "- 未来を予知すること、未解決の問題を解くこと", "- 本物の量子コンピューターの計算 (模擬は普通の計算機の上の計算で、速くはなりません)", "- 写真の理解や、物の名前を当てる画像認識 (読めるのは、単純な図形と、線のグラフの、形と位置だけ)", "- 調べた画像の保存や送信", "",
@@ -1360,9 +1360,11 @@
     ].concat([{ id: "vision", name: "画像の読み取り", description: "図を、形と関係の言葉に直す。/vision 舞台　/vision 菱形　/vision 消去 (見本の絵)。自分の画像は「🖼 画像を調べる」から",
         onCommand: function (args) {
           var t = String(args || "").trim();
+          if (/^(九九|kuku)$/.test(t)) return ["九九の表 (1〜9 どうしの 81 マス) を、四則演算のそれぞれで作ったときの、値の種類とエントロピー:"].concat(Vision.kuku().map(function (k) { return "  " + k.op + ": " + k.distinct + " 種類・" + k.entropy.toFixed(3) + " ビット"; }), ["(81 マスがすべて違う値なら " + Math.log2(81).toFixed(3) + " ビット。÷ は、約分した分数で数えています。同じ値が多い演算ほど、エントロピーが低くなります。)"]).join("\n");
           if (t) return visionText(t);
           return ["画像の読み取り: 図を、形と関係の言葉に直し、文の仕組み (主語・修飾・目的語・述語) と、画像の根拠を並べます。", "  見本の絵: " + Vision.samples().map(function (n) { return "/vision " + n; }).join("　"), "  自分の画像: 入力欄の下の「🖼 画像を調べる」から選びます (この端末の中だけで調べ、送らず、保存もしません)。", "",
             "読めるもの:", "  ● 図形: 長方形・正方形・円・楕円・菱形・三角形・線。上が広く、下が細長いものは「舞台と、それを支える柱」に分けます。", "  ● 線のグラフ: 周期、消された区間 (線がない・塗りつぶされている)、周期の規則 y(x+T) = y(x) に合わない区間。消された区間が、規則から描き直せるかどうか。", "",
+            "分析 (読み取った文のあとに出します):", "  ● 画像のエントロピー (明るさ・地と線・行と列の線の量)", "  ● 舞台と柱: 「柱は、舞台の中心の真下で支える」という規則からのずれ。舞台の幅の内側なら「違反だが、見逃す」とし、見逃したことを必ず書きます。", "  ● 四角形: 測った数を、2 つずつ、＋−×÷ の全部の組み合わせで計算したときのエントロピーと、面積の式での検算。九九の表のエントロピー (/vision 九九)。", "  ● 周期グラフ: 1 周期ごとに切った区間の、エントロピーの模様。しきい値より小さくて見逃した外れの数。", "",
             "読めないもの: 写真、濃淡の多い絵、文字、傾いた菱形、枠で囲んだ図、重なった図形。なぜ消されたか、何を表す図かも、画像からは分かりません。", "(画素を数えて、決まった規則で決めています。人工知能の画像認識ではありません。)"].join("\n");
         } }, { id: "penrose", name: "PenroseStudio (図式の計算)", description: "箱と線の絵記号を、テンソルの縮約として自動計算する。/penrose i-[A]-[B]-j A=[[1,2],[3,4]] B=[[5,6],[7,8]]",
         onCommand: function (args) {

@@ -8,6 +8,11 @@
  *   3. グラフでなければ、輪郭の中を埋めて、つながった塊ごとに、行と列の幅の並びを、
  *      長方形・楕円・菱形・三角形の型と比べる。上が広く下が細長い塊は「舞台と、それを支える柱」に分ける
  *   4. 形と関係を、主語・修飾・目的語・述語に並べて、文にする
+ * 2.25.0 で足した分析 (r.entropy・r.findings):
+ *   画像のエントロピー: 明るさ (256 段階)・地と線・行ごとの線の量・列ごとの線の量の、シャノンのエントロピー
+ *   舞台と柱: 「柱は、舞台の中心の真下で支える」という規則からのずれを測り、舞台の幅の内側なら「違反だが、見逃す」と書く。見逃したものは、必ず数える
+ *   四角形: 測った数 (幅・高さ・対角線・面積) を、2 つずつ、＋−×÷ の全部の組み合わせで計算し、値の散らばりのエントロピーを出す。面積の式でも検算する。九九の表 (1〜9) も同じに測る
+ *   周期グラフ: 1 周期ごとに切って、区間ごとのエントロピーを並べる (切ると、区間の並びに模様ができる)。しきい値より小さくて見逃した外れも数える
  * 分かるのは形と位置だけ。なぜ消されたか、何を表す図かは、画像からは分からない。
  * 通信・保存・DOM は使わない。
  */
@@ -34,6 +39,28 @@
     var m = new Uint8Array(n); if (!dark || dark === n) return { mask: m, share: 0, contrast: 0 };
     var inkDark = dark <= n - dark; for (i = 0; i < n; i++) m[i] = (g[i] <= t) === inkDark ? 1 : 0;
     return { mask: m, share: (inkDark ? dark : n - dark) / n, contrast: sl / (n - dark) - sd / dark };
+  }
+  function bits(counts) { var n = 0, h = 0, i; for (i = 0; i < counts.length; i++) n += counts[i]; if (!n) return 0; for (i = 0; i < counts.length; i++) if (counts[i]) { var p = counts[i] / n; h -= p * Math.log2(p); } return h; }
+  function bitsOf(keys) { var m = {}; keys.forEach(function (k) { m[k] = (m[k] || 0) + 1; }); return bits(Object.keys(m).map(function (k) { return m[k]; })); }
+  // 画像のエントロピー (ビット): 明るさ・地と線・行ごとの線の量・列ごとの線の量
+  function imageEntropy(g, mask, w, h) {
+    var hist = new Float64Array(256), rows = new Float64Array(h), cols = new Float64Array(w), ink = 0, i;
+    for (i = 0; i < g.length; i++) { hist[g[i]]++; if (mask[i]) { ink++; rows[(i / w) | 0]++; cols[i % w]++; } }
+    return { gray: bits(hist), ink: bits([ink, g.length - ink]), rows: bits(rows), cols: bits(cols), rowsMax: Math.log2(h), colsMax: Math.log2(w) };
+  }
+  function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { var t = a % b; a = b; b = t; } return a || 1; }
+  var OPS = [["＋", function (a, b) { return a + b; }], ["−", function (a, b) { return a - b; }], ["×", function (a, b) { return a * b; }], ["÷", function (a, b) { return b === 0 ? null : a / b; }]], KUKU = null;
+  // 九九の表 (1〜9 × 1〜9) を、四則演算のそれぞれで作り、値の種類とエントロピーを測る (÷ は、約分した分数で数える)
+  function kuku() {
+    if (KUKU) return KUKU;
+    KUKU = OPS.map(function (op, k) { var keys = []; for (var a = 1; a <= 9; a++) for (var b = 1; b <= 9; b++) keys.push(k === 3 ? (a / gcd(a, b)) + "/" + (b / gcd(a, b)) : String(op[1](a, b))); var d = {}; keys.forEach(function (x) { d[x] = 1; }); return { op: op[0], cells: 81, distinct: Object.keys(d).length, entropy: bitsOf(keys) }; });
+    return KUKU;
+  }
+  // 測った数を、2 つずつ (順序つき)、四則演算の全部で組み合わせる → { patterns, perOp: [{op, distinct, entropy}], entropy, list }
+  function arith(nums) {
+    var list = [], per = OPS.map(function (op) { return { op: op[0], keys: [] }; });
+    nums.forEach(function (a, i) { nums.forEach(function (b, j) { if (i === j) return; OPS.forEach(function (op, k) { var v = op[1](a.v, b.v); if (v == null) return; var key = String(Number(v.toPrecision(4))); per[k].keys.push(key); list.push({ expr: a.name + " " + op[0] + " " + b.name, value: Number(v.toPrecision(6)), key: key }); }); }); });
+    return { patterns: list.length, perOp: per.map(function (p) { var d = {}; p.keys.forEach(function (x) { d[x] = 1; }); return { op: p.op, distinct: Object.keys(d).length, entropy: bitsOf(p.keys) }; }), entropy: bitsOf(list.map(function (x) { return x.key; })), list: list };
   }
   function median(a) { if (!a.length) return 0; var b = Array.prototype.slice.call(a).sort(function (x, y) { return x - y; }); return b[b.length >> 1]; }
   function runsOf(flag, n, minLen, gap) {
@@ -81,7 +108,16 @@
       return { from: iv[0] + x0, to: iv[1] + x0, kind: blot * 2 > iv[1] - iv[0] + 1 ? "塗りつぶし" : "空白", columns: iv[1] - iv[0] + 1, restorable: rest };
     });
     var violations = runsOf(function (k) { return viol[k] === 1; }, W, Math.max(4, Math.round(0.08 * T)), Math.round(0.15 * T)).map(function (iv) { return { from: iv[0] + x0, to: iv[1] + x0, columns: iv[1] - iv[0] + 1 }; });
-    return { T: T, periods: (last - first + 1) / T, amp: amp, rT: r[T], from: first + x0, to: last + x0, erased: erased, violations: violations, axes: { x: axisX, y: axisY }, r: rmax };
+    // 1 周期ごとに切る: 区間ごとに、線のある列の割合と、高さ (8 段階) のエントロピーを測り、「周 (規則どおり)・外 (規則に合わない)・欠 (一部が無い)・空 (ほとんど無い)」に分ける
+    var pattern = [], thr = Math.max(3, 0.3 * amp), overlooked = 0, minV = Math.max(4, Math.round(0.08 * T));
+    for (x = 0; x < W; x++) if (st[x] === 1 && !viol[x]) { var ex = expect(x); if (ex && ex.n >= 2 && Math.abs(yv[x] - ex.v) > Math.max(1.5, 0.1 * amp)) overlooked++; }
+    for (var s0 = first; s0 <= last; s0 += T) {
+      var s1 = Math.min(last, s0 + T - 1), lv = new Float64Array(8), nv = 0, nb = 0; if (s1 - s0 + 1 < T / 2) break;
+      for (x = s0; x <= s1; x++) { if (st[x] === 3) continue; if (st[x] === 1) { nv++; if (viol[x]) nb++; lv[Math.max(0, Math.min(7, Math.floor((yv[x] / (amp * 1.2) + 1) * 4)))]++; } }
+      var cov = nv / (s1 - s0 + 1);
+      pattern.push({ from: s0 + x0, to: s1 + x0, coverage: cov, entropy: bits(lv), cls: cov < 0.2 ? "空" : cov < 0.85 ? "欠" : nb >= minV ? "外" : "周" });
+    }
+    return { pattern: pattern, patternEntropy: bitsOf(pattern.map(function (p) { return p.cls; })), overlooked: overlooked, T: T, periods: (last - first + 1) / T, amp: amp, rT: r[T], from: first + x0, to: last + x0, erased: erased, violations: violations, axes: { x: axisX, y: axisY }, r: rmax };
   }
 
   // 輪郭の中を埋める → { mask, hole (埋めた画素に 1) }
@@ -148,7 +184,7 @@
           var a = obj(top, c, w, h), pw = wsum / n, long = leg.H >= 3 * pw;
           var b = { shape: "柱", name: (long ? "長い" : "") + "柱", basis: "幅 " + Math.round(pw) + "・高さ " + leg.H + " の縦の棒" + (n > 1 ? " " + n + " 本" : ""), error: null, box: { x: xa, y: leg.y0, w: xb - xa + 1, h: leg.H }, area: leg.area, share: leg.area / (w * h), hollow: false, pos: posOf(leg, w, h), count: n, long: long };
           if (a.shape === "楕円" && top.W >= top.H) { a.stage = true; a.name = "円形の舞台"; a.basis += "。横に長い楕円は、円を斜めから見た形"; }
-          objects.push(a, b); relations.push({ subject: objects.length - 1, predicate: "支える", object: objects.length - 2 }); return;
+          objects.push(a, b); relations.push({ subject: objects.length - 1, predicate: "支える", object: objects.length - 2 }); return;      // (規則からのずれは、あとで測る)
         }
       }
       objects.push(obj(whole, c, w, h));
@@ -164,6 +200,11 @@
         }
       });
     });
+    // 支える規則: 柱 (何本かあれば、その全体) の中心が、上のものの中心の真下にあること。ずれが柱の幅の半分までなら規則どおり、それを超えても、上のものの幅の内側なら「違反だが、見逃す」
+    relations.forEach(function (r) {
+      var p = objects[r.subject].box, o = objects[r.object].box, off = (p.x + p.w / 2) - (o.x + o.w / 2);
+      r.offset = off; r.offsetShare = Math.abs(off) / (o.w / 2); r.verdict = Math.abs(off) <= Math.max(2, p.w / 2) ? "規則どおり" : "見逃す";
+    });
     return { objects: objects, relations: relations, dropped: cc.dropped };
   }
 
@@ -173,9 +214,11 @@
     return { text: t, parts: parts };
   }
   function analyze(img) {
-    var d = dims(img), w = d.w, h = d.h, out = { ok: false, kind: "empty", w: w, h: h, objects: [], relations: [], graph: null, sentences: [], words: [], note: "" };
+    var d = dims(img), w = d.w, h = d.h, out = { ok: false, kind: "empty", w: w, h: h, objects: [], relations: [], graph: null, sentences: [], words: [], note: "", entropy: null, findings: [] };
     if (!(w > 0 && h > 0) || w * h > 4e6) { out.note = "画像の大きさを読めません。"; return out; }
-    var b = binarize(img); out.ink = b.share;
+    var b = binarize(img); out.ink = b.share; out.entropy = imageEntropy(gray(img), b.mask, w, h);
+    var E = out.entropy, f2 = function (v) { return v.toFixed(2); };
+    out.findings.push("画像のエントロピー: 明るさ " + f2(E.gray) + " ビット (256 段階。最大 8)・地と線 " + f2(E.ink) + " ビット (最大 1)・行ごとの線の量 " + f2(E.rows) + " ビット (最大 " + f2(E.rowsMax) + ")・列ごとの線の量 " + f2(E.cols) + " ビット (最大 " + f2(E.colsMax) + ")");
     if (!b.share || b.contrast < 24) { out.note = "何も描かれていません (地と線の明るさの差がありません)。"; return out; }
     if (b.share > 0.45) { out.kind = "photo"; out.note = "図として読めません。線と地に分けられない画像です (写真や、濃淡の多い絵)。この部品が読めるのは、単純な図形と、線で描いたグラフだけです。"; return out; }
     var g = graph(b.mask, w, h);
@@ -186,6 +229,10 @@
       g.erased.forEach(function (e) { out.sentences.push(sentence({ subject: "一部", smod: "周期グラフの", predicate: "消されている", pmod: e.kind === "塗りつぶし" ? "塗りつぶされて" : "線がなくなって", basis: "x = " + e.from + "〜" + e.to + " の " + e.columns + " 列 (" + (e.columns / g.T).toFixed(1) + " 周期ぶん) に、" + (e.kind === "塗りつぶし" ? "1 本の線として読めない画素がある" : "線の画素がない"), rule: "消された " + e.columns + " 列のうち " + e.restorable + " 列は、周期の規則から描き直せる (1 周期離れた列に線が残っている)" })); });
       g.violations.forEach(function (v) { out.sentences.push(sentence({ subject: "一部", smod: "周期グラフの", predicate: "違反している", pmod: "周期の規則に", basis: "x = " + v.from + "〜" + v.to + " の " + v.columns + " 列で、線の高さが、1〜2 周期離れた列の高さと、振幅の 30% を超えて違う", rule: "周期の規則: y(x + T) = y(x)" })); });
       if (!g.violations.length) out.sentences.push(sentence({ subject: "部分", smod: g.erased.length ? "残っている" : "すべての", predicate: "合っている", pmod: "周期の規則に", basis: "線のある列を、1〜2 周期離れた列と比べて、振幅の 30% を超える違いがない", rule: "周期の規則: y(x + T) = y(x)" }));
+      out.words.push("エントロピー");
+      out.findings.push("周期グラフを 1 周期ごとに切ったときの、エントロピーの模様: " + g.pattern.map(function (p) { return p.cls; }).join(" ") + "   (区間ごとの高さのエントロピー: " + g.pattern.map(function (p) { return p.entropy.toFixed(2); }).join("・") + " ビット。周 = 規則どおり、外 = 規則に合わない、欠 = 一部が無い、空 = ほとんど無い)",
+        "  区間の並びのエントロピー: " + g.patternEntropy.toFixed(2) + " ビット" + (g.patternEntropy > 0 ? " (切られていない周期グラフなら、どの区間も同じなので 0。切ったことで、模様ができている)" : " (どの区間も同じ。模様は無い)"),
+        "  見逃したもの: しきい値 (振幅の 30%) より小さいが、振幅の 10% を超えて規則から外れている列が " + g.overlooked + " 列" + (g.overlooked ? " (違反とは数えなかったが、ここに書く)" : ""));
       if (g.erased.length) { out.words.push("消去", "規則"); out.note = "消された理由 (だれが、どの規則に違反したとして消したか) は、画像からは分かりません。分かるのは、消された場所と、残りが周期の規則に合うかどうかだけです。"; }
       if (g.violations.length) out.words.push("違反", "規則");
       return out;
@@ -199,6 +246,7 @@
       out.sentences.push(sentence({ subject: "柱", smod: (p.long ? "長い" : "") + "", count: p.count, predicate: "支えている", pmod: "下から", object: o.stage ? "舞台" : o.shape, omod: o.stage ? "円形の" : "", basis: "上: " + o.basis + " (幅 " + o.box.w + "・高さ " + o.box.h + ")。下: " + p.basis + "。柱は、上のものの幅の内側にある", rule: "上にある広いものと、その真下の細長いものは、「支える」の関係にする" }));
       out.sentences[out.sentences.length - 1].text = (p.long ? "長い" : "") + "柱 " + p.count + " 本が、下から、" + (o.stage ? "円形の舞台" : o.name) + "を支えている。";
       out.words.push(o.stage ? "舞台" : o.shape, "円", "柱", "支柱");
+      out.findings.push("支える規則 (柱は、上のものの中心の真下にある): 柱の中心は、" + (o.stage ? "舞台" : "上のもの") + "の中心から " + Math.abs(Math.round(r.offset)) + " 画素 (" + (o.stage ? "舞台" : "上のもの") + "の半分の幅の " + Math.round(r.offsetShare * 100) + "%) " + (r.offset > 0 ? "右に" : r.offset < 0 ? "左に" : "") + "ずれている → " + (r.verdict === "規則どおり" ? "規則どおり (ずれは、柱の幅の半分まで)" : "規則違反だが、見逃す (柱は、まだ" + (o.stage ? "舞台" : "上のもの") + "の幅の内側にある。見逃したことは、ここに書いておく)"));
     });
     s.objects.forEach(function (o, i) {
       if (used[i]) return;
@@ -206,8 +254,15 @@
       out.sentences.push(sentence({ adverb: o.pos + "に", subject: noun, smod: (o.hollow ? "輪郭だけの、" : "") + mod, predicate: "ある", pmod: "1 つ", basis: o.basis + " (幅 " + o.box.w + "・高さ " + o.box.h + "・画像の " + (o.share * 100).toFixed(1) + "%)", rule: "行と列の幅の並びが、いちばん近い型の名前で呼ぶ" }));
       out.sentences[out.sentences.length - 1].text = o.pos + "に、" + (o.hollow ? "輪郭だけの、" : "") + mod + noun + "が 1 つある。";
       out.words.push(o.shape); if (o.shape === "菱形") out.words.push("四角形", "ひし形"); if (o.shape === "楕円") out.words.push("円");
+      var area = { "菱形": ["幅 × 高さ ÷ 2", o.box.w * o.box.h / 2], "長方形": ["幅 × 高さ", o.box.w * o.box.h], "三角形": ["幅 × 高さ ÷ 2", o.box.w * o.box.h / 2], "逆さの三角形": ["幅 × 高さ ÷ 2", o.box.w * o.box.h / 2], "楕円": ["π × 幅 × 高さ ÷ 4", Math.PI * o.box.w * o.box.h / 4] }[o.shape];
+      if (area) {
+        var ar = arith([{ name: "幅", v: o.box.w }, { name: "高さ", v: o.box.h }, { name: "対角線", v: Math.round(Math.sqrt(o.box.w * o.box.w + o.box.h * o.box.h)) }, { name: "面積", v: o.area }]); o.arith = { patterns: ar.patterns, perOp: ar.perOp, entropy: ar.entropy }; o.areaCheck = { formula: area[0], value: area[1], measured: o.area, diff: Math.abs(area[1] - o.area) / o.area };
+        out.findings.push(noun + "の、四則演算の全部の組み合わせ: 測った数 4 つ (幅 " + o.box.w + "・高さ " + o.box.h + "・対角線 " + Math.round(Math.sqrt(o.box.w * o.box.w + o.box.h * o.box.h)) + "・面積 " + o.area + " 画素) を、2 つずつ、＋−×÷ で " + ar.patterns + " 通り計算した。値の散らばりのエントロピー: " + ar.perOp.map(function (p) { return p.op + " " + p.entropy.toFixed(2); }).join("・") + " ビット (全体 " + ar.entropy.toFixed(2) + " ビット)",
+          "  面積の検算: " + area[0] + " = " + Math.round(area[1]) + " 画素。数えた面積 " + o.area + " 画素との差は " + (o.areaCheck.diff * 100).toFixed(1) + "% (" + (o.areaCheck.diff < 0.05 ? o.shape + "の面積の式に合う" : "式に合わない") + ")");
+      }
     });
-    out.words = out.words.filter(function (x, i, a) { return a.indexOf(x) === i; });
+    if (out.findings.length > 1) { var kk = kuku(); out.findings.push("  九九の表 (1〜9 どうしの 81 マス) の、値の種類とエントロピー: " + kk.map(function (k) { return k.op + " " + k.distinct + " 種類・" + k.entropy.toFixed(2) + " ビット"; }).join("、") + " (最大 " + Math.log2(81).toFixed(2) + " ビット)"); }
+    out.words.push("エントロピー"); out.words = out.words.filter(function (x, i, a) { return a.indexOf(x) === i; });
     if (s.dropped) out.note = "小さい塊 " + s.dropped + " 個は、省きました。";
     return out;
   }
@@ -219,6 +274,7 @@
       L.push("   言葉の仕組み: 主語「" + p.subject + "」" + (p.smod ? " ← 修飾「" + p.smod.replace(/、$/, "") + "」" : "") + (p.count ? " ← 数「" + p.count + " 本」" : "") + (p.object ? "／目的語「" + p.object + "」" + (p.omod ? " ← 修飾「" + p.omod + "」" : "") : "") + "／述語「" + p.predicate + "」" + (p.pmod ? " ← 修飾「" + p.pmod + "」" : "") + (p.adverb ? " ← 場所「" + p.adverb + "」" : ""));
       L.push("   画像の根拠: " + p.basis); L.push("   当てはめた規則: " + p.rule);
     });
+    if (r.findings && r.findings.length) L = L.concat(["", "分析 (エントロピー・規則からのずれ・四則演算):"], r.findings.map(function (f) { return (f.charAt(0) === " " ? "  " : "  ● ") + f.replace(/^ +/, ""); }));
     if (r.note) L.push("", "(" + r.note + ")");
     return L.join("\n");
   }
@@ -231,6 +287,7 @@
   function curve(c, f, x0, x1, skip) { for (var x = x0; x < x1; x++) { if (skip && skip(x)) continue; var a = Math.round(f(x)), b = skip && skip(x + 1) ? a : Math.round(f(x + 1)); rect(c, x, Math.min(a, b) - 1, x, Math.max(a, b) + 1); } }
   var SAMPLES = {
     "舞台": { title: "円形の舞台が、下の長い柱で支えられている絵", draw: function (c) { ellipse(c, 160, 50, 110, 26); rect(c, 152, 50, 168, 225); } },
+    "ずれた舞台": { title: "円形の舞台を、中心からずれた柱が支えている絵", draw: function (c) { ellipse(c, 160, 50, 110, 26); rect(c, 215, 50, 231, 225); } },
     "菱形": { title: "菱形の四角形の絵", draw: function (c) { diamond(c, 160, 120, 70, 100); } },
     "菱形の輪郭": { title: "菱形の四角形の絵 (輪郭だけ)", draw: function (c) { diamond(c, 160, 120, 70, 100, 5); } },
     "周期": { title: "周期グラフの絵 (軸つき)", draw: function (c) { wave(c); } },
@@ -241,6 +298,6 @@
   function wave(c, skip, alt) { rect(c, 20, 120, 300, 120); rect(c, 20, 20, 20, 220); curve(c, function (x) { var a = alt && alt(x); return a != null ? a : 120 - 60 * Math.sin(2 * Math.PI * (x - 20) / 56); }, 21, 300, skip); }
   function sample(name) { var s = SAMPLES[name]; if (!s) return null; var c = canvas(320, 240); s.draw(c); c.title = s.title; return c; }
 
-  var api = { MAX_SIDE: MAX_SIDE, analyze: analyze, text: text, sample: sample, samples: function () { return Object.keys(SAMPLES); }, binarize: binarize, graph: graph, shapes: shapes, canvas: canvas, draw: { rect: rect, ellipse: ellipse, diamond: diamond, curve: curve } };
+  var api = { kuku: kuku, arith: arith, imageEntropy: imageEntropy, MAX_SIDE: MAX_SIDE, analyze: analyze, text: text, sample: sample, samples: function () { return Object.keys(SAMPLES); }, binarize: binarize, graph: graph, shapes: shapes, canvas: canvas, draw: { rect: rect, ellipse: ellipse, diamond: diamond, curve: curve } };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else global.BadaMostikVision = api;
 })(typeof window !== "undefined" ? window : typeof globalThis !== "undefined" ? globalThis : this);

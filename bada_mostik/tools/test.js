@@ -973,6 +973,32 @@ console.log("擬似量子の模擬 (状態ベクトル) と、グローバーの
     ok(/生成した文 \(説明文の 2 字のつながりから。種 20・温度 [\d.]+・エントロピー [\d.]+\): /.test(vt3) && /理論の分解と配置: いちばん関連度が高いのは .+ \(関連度 [\d.]+・重なる言葉 0 個\)。サーストン・ペレルマン多様体では S\^2×E/.test(vt3) && L.describe(L.visionRead("舞台")).generated.text === L.describe(L.visionRead("舞台")).generated.text && /論文・ソースコード・自動解答と、文章の生成/.test(L.disclosure()) && !/fetch|XMLHttpRequest|localStorage|document\.|eval\(|new Function|Math\.random/.test(fs.readFileSync(path.join(__dirname, "..", "src", "studio.js"), "utf8") + fs.readFileSync(path.join(__dirname, "..", "src", "yamaguchi.js"), "utf8").replace(/require\("fs"\)[^;]*;/g, "")),
       "画像の読み取りの文に、生成した文と、理論の分解・配置を添える (種が決まっているので、毎回同じ)。開示にも載る。通信・保存・DOM・Math.random を使わない");
   }
+  console.log("画像の分析 (エントロピー・見逃した違反・四則演算の全パターン・切った区間の模様)");
+  {
+    const V = L.vision, rd = n => V.analyze(V.sample(n)), near = (a, b, e) => Math.abs(a - b) < (e || 1e-9), kk = V.kuku();
+    ok(kk.map(k => k.op + k.distinct).join() === "＋17,−17,×36,÷55" && near(kk[0].entropy, kk[1].entropy) && kk[2].entropy > kk[0].entropy && kk[3].entropy > kk[2].entropy && kk[3].entropy < Math.log2(81) && near(kk[0].entropy, -[1, 2, 3, 4, 5, 6, 7, 8, 9, 8, 7, 6, 5, 4, 3, 2, 1].reduce((s, c) => s + c / 81 * Math.log2(c / 81), 0)),
+      "九九の表 (81 マス) を四則演算のそれぞれで作る: 値は ＋ 17・− 17・× 36・÷ 55 種類。エントロピーは ＋ = − < × < ÷ (＋ は、手で数えた分布の値と一致)", JSON.stringify(kk));
+    const ar = V.arith([{ name: "a", v: 2 }, { name: "b", v: 3 }, { name: "c", v: 0 }]);
+    ok(ar.patterns === 22 && ar.list.some(x => x.expr === "a ÷ b" && near(x.value, 0.666667, 1e-6)) && !ar.list.some(x => x.expr === "a ÷ c") && ar.perOp.map(p => p.op + p.distinct).join() === "＋3,−6,×2,÷3" && near(V.arith([{ name: "a", v: 5 }, { name: "b", v: 5 }]).entropy, 2),
+      "四則演算の全部の組み合わせ: 数 3 つを 2 つずつ (順序つき) で 24 通り、0 で割る 2 通りを除いて 22 通り。値の種類とエントロピーを出す", JSON.stringify(ar.perOp));
+    const dia = rd("菱形"), o = dia.objects[0], sq = V.analyze((c => { V.draw.rect(c, 100, 60, 199, 159); return c; })(V.canvas(320, 240))), el = V.analyze((c => { V.draw.ellipse(c, 160, 120, 90, 40); return c; })(V.canvas(320, 240)));
+    ok(o.arith.patterns === 48 && o.areaCheck.formula === "幅 × 高さ ÷ 2" && o.areaCheck.diff < 0.02 && /四角形の、四則演算の全部の組み合わせ: 測った数 4 つ .* で 48 通り計算した/.test(V.text(dia)) && /面積の検算: 幅 × 高さ ÷ 2 = 14171 画素。.*菱形の面積の式に合う/.test(V.text(dia)) && sq.objects[0].areaCheck.diff === 0 && sq.objects[0].areaCheck.formula === "幅 × 高さ" && el.objects[0].areaCheck.diff < 0.02 && /九九の表/.test(V.text(dia)),
+      "四角形: 幅・高さ・対角線・面積を 48 通りに組み合わせ、面積の式 (菱形は 幅 × 高さ ÷ 2、長方形は 幅 × 高さ、楕円は π × 幅 × 高さ ÷ 4) で検算する", JSON.stringify(o.areaCheck));
+    const E = dia.entropy, blank = V.analyze(V.canvas(64, 64)), half = V.analyze((c => { V.draw.rect(c, 0, 0, 31, 63); return c; })(V.canvas(64, 64)));
+    ok(E.gray > 0 && near(E.gray, E.ink) && E.ink < 1 && E.rows < E.rowsMax && near(E.rowsMax, Math.log2(240)) && blank.entropy.gray === 0 && near(half.entropy.gray, 1) && near(half.entropy.ink, 1) && near(half.entropy.rows, 6) && near(half.entropy.cols, 5) && /画像のエントロピー: 明るさ [\d.]+ ビット/.test(V.text(dia)),
+      "画像のエントロピー: 白と黒だけの絵では、明るさと、地と線のエントロピーが同じ。半分を塗った 64×64 の絵は、明るさ 1 ビット・行 6 ビット・列 5 ビット", JSON.stringify(half.entropy));
+    const st = rd("舞台"), sh = rd("ずれた舞台");
+    ok(st.relations[0].verdict === "規則どおり" && st.relations[0].offset === 0 && sh.relations[0].verdict === "見逃す" && near(sh.relations[0].offset, 63) && near(sh.relations[0].offsetShare, 63 / 110.5, 0.01) && sh.sentences[0].text === "長い柱 1 本が、下から、円形の舞台を支えている。" && /規則どおり \(ずれは、柱の幅の半分まで\)/.test(V.text(st)) && /63 画素 \(舞台の半分の幅の 57%\) 右にずれている → 規則違反だが、見逃す .*見逃したことは、ここに書いておく/.test(V.text(sh)),
+      "舞台と柱: 柱が舞台の中心からずれていても、舞台の幅の内側なら「支えている」と読み、規則違反を見逃したことを、ずれの量といっしょに書く", sh.findings.join(" | "));
+    const pe = rd("周期"), er = rd("消去"), vi = rd("違反"), bl = rd("塗りつぶし"), cls = r => r.graph.pattern.map(p => p.cls).join("");
+    ok(cls(pe) === "周周周周周" && pe.graph.patternEntropy === 0 && cls(er) === "周周欠欠周" && cls(bl) === "周周欠欠周" && cls(vi) === "周周外外周" && near(er.graph.patternEntropy, -(0.6 * Math.log2(0.6) + 0.4 * Math.log2(0.4))) && er.graph.pattern[2].entropy < pe.graph.pattern[2].entropy && pe.graph.pattern.every(p => p.coverage > 0.95) && er.graph.pattern[2].from === 133 && er.graph.pattern[2].to === 188,
+      "周期グラフを 1 周期ごとに切る: 切られていなければ、区間の並びのエントロピーは 0。消す・塗りつぶす・規則から外すと、模様 (周周欠欠周 など) ができて 0.97 ビットになる", cls(er) + " " + er.graph.patternEntropy);
+    ok(pe.graph.overlooked === 0 && er.graph.overlooked === 0 && vi.graph.overlooked === 3 && /見逃したもの: .* 3 列 \(違反とは数えなかったが、ここに書く\)/.test(V.text(vi)) && /切ったことで、模様ができている/.test(V.text(er)) && /どの区間も同じ。模様は無い/.test(V.text(pe)) && er.words.includes("エントロピー"),
+      "周期グラフ: しきい値より小さくて違反に数えなかった外れも、列の数を書く (見逃したものを、隠さない)", String(vi.graph.overlooked));
+    const pv = L.plugins().filter(p => p.id === "vision")[0];
+    ok(/× : 36 種類・5\.0\d\d ビット|×: 36 種類・5\.0\d\d ビット/.test(pv.onCommand("九九")) && /見逃したことを必ず書きます/.test(pv.onCommand("")) && /\/vision ずれた舞台/.test(pv.onCommand("")) && /分析 \(エントロピー・規則からのずれ・四則演算\):/.test(L.visionText("菱形")) && /見逃したものの記録/.test(L.disclosure()) && V.samples().length === 8,
+      "/vision 九九 と、使い方・開示に、分析の内容が載る");
+  }
 }
 
 councilTests().then(() => { console.log("\n" + pass + " passed, " + fail + " failed"); process.exit(fail ? 1 : 0); }, e => { console.error(e); process.exit(1); });
