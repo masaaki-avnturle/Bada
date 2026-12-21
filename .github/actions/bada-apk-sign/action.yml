@@ -1,0 +1,26 @@
+name: Bada APK sign (stable key for update installs)
+description: >
+  APK に、Secrets に置いた 1 つの決まった鍵で、署名を付け直す。Android は、インストール済みのアプリと同じ鍵で署名された APK だけを、
+  上書きインストールできる。鍵が無いときは、何も変えない (使い捨ての鍵で、手順が動くことだけ確かめる)。うまくいかないときも、ビルドは止めない。
+inputs:
+  files:
+    description: 署名し直す APK (1 行に 1 つ。* が使える)
+    required: true
+  keystore-b64:
+    description: 鍵の入れ物 (PKCS12) を base64 にしたもの。Secrets から渡す
+    required: false
+    default: ''
+  keystore-password:
+    description: 鍵の入れ物のパスワード。Secrets から渡す
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Re-sign the APK with the stable key
+      shell: bash
+      env:
+        FILES: ${{ inputs.files }}
+        KEYSTORE_B64: ${{ inputs.keystore-b64 }}
+        KEYSTORE_PASSWORD: ${{ inputs.keystore-password }}
+      run: bash "$GITHUB_ACTION_PATH/sign.sh"

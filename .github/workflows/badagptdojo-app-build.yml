@@ -113,6 +113,13 @@ jobs:
           mkdir -p out
           cp cordova-build/platforms/android/app/build/outputs/apk/debug/*.apk out/bada-gpt-dojo-debug.apk
           ls -la out
+      # Secrets に鍵があれば、その鍵で APK に署名し直す (上書きインストールのため)。無ければ、何も変えない
+      - name: Stable-key APK signature (update installs)
+        uses: ./.github/actions/bada-apk-sign
+        with:
+          files: out/*.apk
+          keystore-b64: ${{ secrets.BADA_KEYSTORE_B64 || secrets.BADAMOSTIK_KEYSTORE_B64 }}
+          keystore-password: ${{ secrets.BADA_KEYSTORE_PASSWORD || secrets.BADAMOSTIK_KEYSTORE_PASSWORD }}
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:

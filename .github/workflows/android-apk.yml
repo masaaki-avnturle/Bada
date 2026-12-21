@@ -60,6 +60,13 @@ jobs:
              dist/bada-hologram.apk
           ls -la dist
 
+      # Secrets に鍵があれば、その鍵で APK に署名し直す (上書きインストールのため)。無ければ、何も変えない
+      - name: Stable-key APK signature (update installs)
+        uses: ./.github/actions/bada-apk-sign
+        with:
+          files: dist/bada-hologram.apk
+          keystore-b64: ${{ secrets.BADA_KEYSTORE_B64 || secrets.BADAMOSTIK_KEYSTORE_B64 }}
+          keystore-password: ${{ secrets.BADA_KEYSTORE_PASSWORD || secrets.BADAMOSTIK_KEYSTORE_PASSWORD }}
       - name: Upload APK as workflow artifact
         uses: actions/upload-artifact@v4
         with:
