@@ -34,7 +34,7 @@
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
   var Galois = req("BadaMostikGalois", "./galois.js"), Telepathy = req("BadaMostikTelepathy", "./telepathy.js"), Telegraph = req("BadaTelegraph", "../../bada_meeting/src/telegraph.js");
   var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js"), Council = req("BadaMostikCouncil", "./council.js"), Tech = req("BadaMostikTechniques", "./techniques.js"), Evolve = req("BadaMostikEvolve", "./evolve.js"), Agent = req("BadaMostikAgent", "./agent.js"), Quantum = req("BadaMostikQuantum", "./quantum.js"), Vision = req("BadaMostikVision", "./vision.js"), Penrose = req("BadaMostikPenrose", "./penrose.js"), Yamaguchi = req("BadaMostikYamaguchi", "./yamaguchi.js"), Studio = req("BadaMostikStudio", "./studio.js"), Family = req("BadaMostikFamily", "./family.js"), Company = req("BadaMostikCompany", "./company.js");
-  var VERSION = "2.28.0", BRAID = [1, 1, 1];
+  var VERSION = "2.29.0", BRAID = [1, 1, 1];
   // 利用者の 2 つのリポジトリ (Bada・tuplenetwork) の目録。場所・表題・説明の 1 行だけ (tools/make-catalog.js が作る)
   var CATALOG = global.BADA_REPO_CATALOG || (typeof require === "function" && typeof module !== "undefined" && module.exports ? require("../vendor/repo_catalog.json") : { items: [], made_from: {} });
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)

@@ -986,7 +986,7 @@ console.log("擬似量子の模擬 (状態ベクトル) と、グローバーの
     ok(St.palette() === ref.palette && St.GLYPHS.length === 13 && St.GLYPHS.map(g => g.key).join() === "tensor,wire,contraction,metric,cup,cap,delta,epsilon,nabla,partial,integral,symmetrize,antisymmetrize" && St.GLYPHS.every(g => g.glyph.length && g.token && g.name && g.math && g.meaning),
       "絵記号のパレット: 13 個の表と表示が、原本と 1 文字ずつ同じ (原本のファイルから取り出す)");
     const pp = L.plugins().filter(p => p.id === "penrose")[0], py = L.plugins().filter(p => p.id === "yamaguchi")[0], q = ref.info[0], oi = py.onCommand("情報 種=" + q.seed + " " + q.t), oc = py.onCommand("情報 種=2026 " + ref.info[1].t + " || " + ref.corpus);
-    ok(oi.indexOf(q.render) === 0 && /質問の答えを探したり、考えたりは、していません/.test(oi) && /枠組みの語彙/.test(oi) && oc.indexOf(ref.info[1].render) === 0 && /渡された文章の、2 つ続きの単位/.test(oc) && pp.onCommand("パレット").indexOf(ref.palette) === 0 && /説明だけです/.test(pp.onCommand("パレット")) && /\/penrose パレット/.test(pp.onCommand("")) && /\/yamaguchi 情報 \[種=N\]/.test(py.onCommand("")) && /情報生成エンジン/.test(L.disclosure()) && L.VERSION === "2.28.0",
+    ok(oi.indexOf(q.render) === 0 && /質問の答えを探したり、考えたりは、していません/.test(oi) && /枠組みの語彙/.test(oi) && oc.indexOf(ref.info[1].render) === 0 && /渡された文章の、2 つ続きの単位/.test(oc) && pp.onCommand("パレット").indexOf(ref.palette) === 0 && /説明だけです/.test(pp.onCommand("パレット")) && /\/penrose パレット/.test(pp.onCommand("")) && /\/yamaguchi 情報 \[種=N\]/.test(py.onCommand("")) && /情報生成エンジン/.test(L.disclosure()) && L.VERSION === "2.29.0",
       "/yamaguchi 情報 と /penrose パレット: 原本と同じ出力に、正直な範囲を添える。知識の文章は || のあとに書く。開示にも載る", oi.slice(-200));
   }
   console.log("アプリの説明文を作る、擬似量子のプログラム (describe.bada)");
@@ -1001,6 +1001,15 @@ console.log("擬似量子の模擬 (状態ベクトル) と、グローバーの
     const d2 = L.appDescription({ plugins: 99, bada: 1, tuple: 2 }), cmd = q.onCommand("説明"), ck = q.onCommand("説明 基底"), cp = q.onCommand("説明 プログラム");
     ok(/会議には、99 個の部品/.test(d2.text) && /目録 3 件 \(Bada 1 件・tuplenetwork 2 件\)/.test(d2.text) && L.appDescription().text === d.text && cmd.indexOf(d.sentences[0].text) > 0 && !/\|0000⟩ BadaMostik/.test(cmd) && /\|0000⟩ BadaMostik/.test(ck) && /→ 合っている/.test(cmd) && /カーネルが決めているのは、文を並べる順番と、文の中の数だけです/.test(cmd) && /超人工知能でもありません/.test(cmd) && cp.indexOf(src) === 0 && /let plugins = 17/.test(cp) && /\/quantum 説明/.test(q.onCommand("")) && /describe\.bada/.test(L.disclosure()),
       "数を変えて渡すと、文の数が変わる (足し算もカーネルがする)。同じ値なら、毎回同じ文。/quantum 説明・説明 基底・説明 プログラム で出せて、正直な範囲を添える。開示にも載る", cmd.slice(-300));
+  }
+  console.log("上書きインストールのための、デジタル署名と版の番号");
+  {
+    const wf = fs.readFileSync(path.join(__dirname, "..", "..", ".github", "workflows", "badamostik-app-build.yml"), "utf8"), sh = fs.readFileSync(path.join(__dirname, "sign-apk.sh"), "utf8"), cfg = fs.readFileSync(path.join(__dirname, "..", "app", "cordova", "config.xml"), "utf8"), pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "app", "electron", "package.json"), "utf8"));
+    const v = L.VERSION.split(".").map(Number), code = v[0] * 10000 + v[1] * 100 + v[2];
+    ok(/secrets\.BADAMOSTIK_KEYSTORE_B64/.test(wf) && /secrets\.BADAMOSTIK_KEYSTORE_PASSWORD/.test(wf) && /tools\/sign-apk\.sh "\$APK" out\/bada-mostik\.apk/.test(wf) && /上書きインストールできません/.test(wf) && /apksigner" sign --ks "\$KS"/.test(sh) && /--ks-pass env:KEYSTORE_PASSWORD/.test(sh) && /verify --print-certs/.test(sh) && !/storepass|ks-pass pass:/.test(sh) && !/BEGIN (RSA |EC )?PRIVATE KEY/.test(wf + sh) && fs.readdirSync(path.join(__dirname, "..")).concat(fs.readdirSync(__dirname)).every(f => !/\.(jks|p12|keystore|pem)$/.test(f)),
+      "ビルドの手順: Secrets に鍵があれば、その鍵で APK に署名し直す。無ければ、上書きできないと警告する。パスワードは環境変数で渡し、鍵の入れ物はリポジトリに置かない");
+    ok(cfg.indexOf('version="' + L.VERSION + '"') > 0 && pkg.version === L.VERSION && cfg.indexOf('id="io.github.masaaki_avnturle.badamostik"') > 0 && pkg.build.appId === "io.github.masaaki_avnturle.badamostik" && v[1] < 100 && v[2] < 100 && code > 22800 && !/android-versionCode/.test(cfg) && /APP_ID=io\.github\.masaaki_avnturle\.badamostik\.signed/.test(wf) && /APP_ID=io\.github\.masaaki_avnturle\.badamostik" >>/.test(wf) && /cordova create cordova-build "\$APP_ID"/.test(wf) && /grep -q "<widget id=\\"\$APP_ID\\""/.test(wf),
+      "版の番号: Android・Windows・Linux とも、アプリの識別子は同じまま、版は " + L.VERSION + " (Android の内部の番号は " + code + "。前の版より大きい)。署名した版は、これまでの版と署名のつながりが無いので、別の識別子 (…badamostik.signed) にして、並べて入れられる");
   }
   console.log("Bada Telepathy 合奏版 (分岐のプログラム・4 つのパート・同時に送る)");
   {

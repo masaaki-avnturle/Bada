@@ -87,37 +87,80 @@ jobs:
         run: |
           mkdir -p bada_mostik/app/www
           cp bada_mostik/index.html bada_mostik/app/www/index.html
+      # 名前の決まり: これまでの APK (使い捨ての鍵) と、決まった鍵で署名した APK は、署名のつながりが無い。
+      # 同じ識別子のままだと、古い版を消さないと入らないので、署名した版には、別の識別子と名前を付ける (古い版と並んで入る)。
+      - name: Choose the application id (a separate id for the signed lineage)
+        env:
+          KEYSTORE_B64: ${{ secrets.BADAMOSTIK_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.BADAMOSTIK_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "APP_ID=io.github.masaaki_avnturle.badamostik.signed" >> "$GITHUB_ENV"
+          else
+            echo "APP_ID=io.github.masaaki_avnturle.badamostik" >> "$GITHUB_ENV"
+          fi
       - name: Build debug APK (Cordova, pinned versions)
         run: |
           set -e
           gradle --version
           npm install -g cordova@12.0.0
           APP="bada_mostik/app"
-          cordova create cordova-build io.github.masaaki_avnturle.badamostik BadaMostik
+          cordova create cordova-build "$APP_ID" BadaMostik
           rm -rf cordova-build/www
           cp -r "$APP/www" cordova-build/www
           cp "$APP/cordova/config.xml" cordova-build/config.xml
+          sed -i "s/<widget id=\"io.github.masaaki_avnturle.badamostik\"/<widget id=\"$APP_ID\"/" cordova-build/config.xml
+          grep -q "<widget id=\"$APP_ID\"" cordova-build/config.xml
           cd cordova-build
           cordova platform add android@12.0.1
           # 成果物を端末に保存するため (接続層の save が使う)
           cordova plugin add cordova-plugin-file@8
           cordova build android --verbose
-      - name: Collect APK
+      # デジタル署名: Android は、インストール済みのアプリと同じ鍵で署名された APK だけを、上書きインストールできる。
+      # ビルドのたびに作られるデバッグ鍵のままだと、毎回アンインストールが要る。
+      # Secrets に鍵 (BADAMOSTIK_KEYSTORE_B64・BADAMOSTIK_KEYSTORE_PASSWORD) があれば、その鍵で署名し直す。
+      - name: Self-test of the signing script (throwaway key, sign twice, same certificate)
         run: |
+          set -e
+          APK=$(ls cordova-build/platforms/android/app/build/outputs/apk/debug/*.apk | head -1)
+          export KEYSTORE_PASSWORD="selftest-$RANDOM$RANDOM"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/selftest.p12" -storetype PKCS12 -storepass "$KEYSTORE_PASSWORD" -alias badamostik -keyalg RSA -keysize 2048 -validity 30 -dname "CN=BadaMostik selftest" > /dev/null 2>&1
+          bada_mostik/tools/sign-apk.sh "$APK" "$RUNNER_TEMP/a.apk" "$RUNNER_TEMP/selftest.p12" > "$RUNNER_TEMP/a.txt"
+          bada_mostik/tools/sign-apk.sh "$APK" "$RUNNER_TEMP/b.apk" "$RUNNER_TEMP/selftest.p12" > "$RUNNER_TEMP/b.txt"
+          cat "$RUNNER_TEMP/a.txt"
+          cmp "$RUNNER_TEMP/a.txt" "$RUNNER_TEMP/b.txt"
+          grep -q "CN=BadaMostik selftest" "$RUNNER_TEMP/a.txt"
+          rm -f "$RUNNER_TEMP/selftest.p12" "$RUNNER_TEMP/a.apk" "$RUNNER_TEMP/b.apk"
+      - name: Collect APK (signed with the stable key when the secrets exist)
+        env:
+          KEYSTORE_B64: ${{ secrets.BADAMOSTIK_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.BADAMOSTIK_KEYSTORE_PASSWORD }}
+        run: |
+          set -e
           mkdir -p out
-          cp cordova-build/platforms/android/app/build/outputs/apk/debug/*.apk out/bada-mostik-debug.apk
+          APK=$(ls cordova-build/platforms/android/app/build/outputs/apk/debug/*.apk | head -1)
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/badamostik.p12"
+            bada_mostik/tools/sign-apk.sh "$APK" out/bada-mostik.apk "$RUNNER_TEMP/badamostik.p12" | tee out/bada-mostik.apk.signature.txt
+            rm -f "$RUNNER_TEMP/badamostik.p12"
+            echo "決まった鍵で署名しました (識別子 $APP_ID)。次の版から、上書きインストールできます。" >> "$GITHUB_STEP_SUMMARY"
+          else
+            cp "$APK" out/bada-mostik-debug.apk
+            echo "::warning::署名の鍵 (Secrets の BADAMOSTIK_KEYSTORE_B64 と BADAMOSTIK_KEYSTORE_PASSWORD) がありません。使い捨てのデバッグ鍵のままなので、この APK は上書きインストールできません。"
+          fi
+          (cd out && sha256sum *.apk > bada-mostik.apk.sha256)
           ls -la out
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: badamostik-android
-          path: out/*.apk
+          path: out/*
       - name: Attach APK to Release
         if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
-          files: out/*.apk
+          files: out/*
 
   windows-exe:
     runs-on: windows-latest
@@ -137,17 +180,25 @@ jobs:
         run: |
           npm install
           npm run dist
+      - name: Checksums (SHA-256)
+        shell: bash
+        working-directory: bada_mostik/app/electron/dist
+        run: sha256sum *.exe > BadaMostik-windows.sha256 && cat BadaMostik-windows.sha256
       - name: Upload EXE artifact
         uses: actions/upload-artifact@v4
         with:
           name: badamostik-windows
-          path: bada_mostik/app/electron/dist/*.exe
+          path: |
+            bada_mostik/app/electron/dist/*.exe
+            bada_mostik/app/electron/dist/*.sha256
       - name: Attach EXE to Release
         if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
-          files: bada_mostik/app/electron/dist/*.exe
+          files: |
+            bada_mostik/app/electron/dist/*.exe
+            bada_mostik/app/electron/dist/*.sha256
 
   linux-app:
     runs-on: ubuntu-latest
@@ -166,6 +217,9 @@ jobs:
         run: |
           npm install
           npm run dist:linux
+      - name: Checksums (SHA-256)
+        working-directory: bada_mostik/app/electron/dist
+        run: sha256sum *.AppImage *.deb > BadaMostik-linux.sha256 && cat BadaMostik-linux.sha256
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -173,6 +227,7 @@ jobs:
           path: |
             bada_mostik/app/electron/dist/*.AppImage
             bada_mostik/app/electron/dist/*.deb
+            bada_mostik/app/electron/dist/*.sha256
       - name: Attach Linux builds to Release
         if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
@@ -181,3 +236,4 @@ jobs:
           files: |
             bada_mostik/app/electron/dist/*.AppImage
             bada_mostik/app/electron/dist/*.deb
+            bada_mostik/app/electron/dist/*.sha256
