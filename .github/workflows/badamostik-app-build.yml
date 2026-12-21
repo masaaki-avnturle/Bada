@@ -29,9 +29,13 @@ on:
       - 'bada_gui_ide/www/bada.js'
       - 'bada_gui_ide/browser/zone-lib.bada'
       - '.github/workflows/badamostik-app-build.yml'
+      - '.github/actions/bada-sign/**'
 
+# id-token と attestations は、鍵を持たないデジタル署名 (.github/actions/bada-sign) のため
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   test-core:
@@ -150,6 +154,10 @@ jobs:
           fi
           (cd out && sha256sum *.apk > bada-mostik.apk.sha256)
           ls -la out
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: out/*.apk
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -184,6 +192,10 @@ jobs:
         shell: bash
         working-directory: bada_mostik/app/electron/dist
         run: sha256sum *.exe > BadaMostik-windows.sha256 && cat BadaMostik-windows.sha256
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: bada_mostik/app/electron/dist/*.exe
       - name: Upload EXE artifact
         uses: actions/upload-artifact@v4
         with:
@@ -220,6 +232,12 @@ jobs:
       - name: Checksums (SHA-256)
         working-directory: bada_mostik/app/electron/dist
         run: sha256sum *.AppImage *.deb > BadaMostik-linux.sha256 && cat BadaMostik-linux.sha256
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: |
+            bada_mostik/app/electron/dist/*.AppImage
+            bada_mostik/app/electron/dist/*.deb
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
         with:

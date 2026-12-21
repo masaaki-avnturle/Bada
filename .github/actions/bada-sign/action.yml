@@ -1,0 +1,40 @@
+name: Bada sign (keyless digital signature)
+description: >
+  配布するファイルに、鍵を持たないデジタル署名 (GitHub の Artifact Attestations = Sigstore) を付け、その場で検証する。
+  秘密の鍵を、リポジトリにも Secrets にも置かない。署名は「このリポジトリの、このワークフローが、このコミットから作った」ことに結びつくので、
+  ほかの人は、同じ署名を作れない。どのアプリのビルドからも、同じ手順で使える。
+  呼び出す側のワークフローに、permissions の id-token: write と attestations: write が要る。
+inputs:
+  files:
+    description: 署名するファイル (1 行に 1 つ。* が使える)
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Sign (keyless attestation)
+      uses: actions/attest-build-provenance@v2
+      with:
+        subject-path: ${{ inputs.files }}
+    - name: Verify the signature of every file
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        FILES: ${{ inputs.files }}
+      run: |
+        set -e
+        n=0
+        while IFS= read -r pattern; do
+          [ -n "$pattern" ] || continue
+          for f in $pattern; do
+            [ -f "$f" ] || continue
+            ok=0
+            for try in 1 2 3 4 5; do
+              if gh attestation verify "$f" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then ok=1; break; fi
+              sleep 6
+            done
+            if [ "$ok" = 1 ]; then echo "署名を検証しました: $(basename "$f")  sha256:$(sha256sum "$f" | cut -d' ' -f1)"; else echo "署名を検証できません: $f"; gh attestation verify "$f" --repo "$GITHUB_REPOSITORY" || true; exit 1; fi
+            n=$((n+1))
+          done
+        done <<< "$FILES"
+        [ "$n" -gt 0 ] || { echo "署名するファイルがありません"; exit 1; }
+        echo "鍵を持たないデジタル署名: $n 個のファイルを署名して、検証しました。" >> "$GITHUB_STEP_SUMMARY"
