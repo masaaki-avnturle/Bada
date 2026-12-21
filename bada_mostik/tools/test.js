@@ -632,7 +632,7 @@ ok(!da.audit.ok && failedIds(da.audit) === "G8" && JSON.parse(da.files["audit/ce
 
 console.log("相談の窓口 (プラグイン)");
 const P = L.plugins(), byId = id => P.filter(p => p.id === id)[0], ctx = { msgs: meetings[0].msgs }, early = { msgs: meetings[0].msgs.slice(0, 3) };
-ok(P.map(p => p.id).join() === "gpt,claude,prior,mostik,vision,penrose,yamaguchi,galois,quantum,agent,evolve,company,dojo,zeta,gamma,family" && P.every(p => p.name && p.description && p.onCommand), "16 のプラグイン: /gpt /claude /prior /mostik /vision /penrose /yamaguchi /galois /quantum /agent /evolve /company と、結合した /dojo /zeta /gamma /family");
+ok(P.map(p => p.id).join() === "gpt,claude,prior,mostik,vision,penrose,yamaguchi,telepathy,galois,quantum,agent,evolve,company,dojo,zeta,gamma,family" && P.every(p => p.name && p.description && p.onCommand), "17 のプラグイン: /gpt /claude /prior /mostik /vision /penrose /yamaguchi /telepathy /galois /quantum /agent /evolve /company と、結合した /dojo /zeta /gamma /family");
 ok(/BadaGPT につながっています/.test(byId("gpt").onCommand("", ctx)) && /BadaClaude につながっています/.test(byId("claude").onCommand("")), "引数なしで使い方");
 ok(/まだ決定していません/.test(byId("gpt").onCommand("検算", early)) && /7 \/ 7 項目が一致[\s\S]*○ G1 実装工数[\s\S]*weeks := \[/.test(byId("gpt").onCommand("検算", ctx)), "/gpt 検算: 決定の前後");
 ok(/1\.64493406685/.test(byId("gpt").onCommand("ζ(2)", ctx)), "/gpt ζ(2)");
@@ -986,7 +986,7 @@ console.log("擬似量子の模擬 (状態ベクトル) と、グローバーの
     ok(St.palette() === ref.palette && St.GLYPHS.length === 13 && St.GLYPHS.map(g => g.key).join() === "tensor,wire,contraction,metric,cup,cap,delta,epsilon,nabla,partial,integral,symmetrize,antisymmetrize" && St.GLYPHS.every(g => g.glyph.length && g.token && g.name && g.math && g.meaning),
       "絵記号のパレット: 13 個の表と表示が、原本と 1 文字ずつ同じ (原本のファイルから取り出す)");
     const pp = L.plugins().filter(p => p.id === "penrose")[0], py = L.plugins().filter(p => p.id === "yamaguchi")[0], q = ref.info[0], oi = py.onCommand("情報 種=" + q.seed + " " + q.t), oc = py.onCommand("情報 種=2026 " + ref.info[1].t + " || " + ref.corpus);
-    ok(oi.indexOf(q.render) === 0 && /質問の答えを探したり、考えたりは、していません/.test(oi) && /枠組みの語彙/.test(oi) && oc.indexOf(ref.info[1].render) === 0 && /渡された文章の、2 つ続きの単位/.test(oc) && pp.onCommand("パレット").indexOf(ref.palette) === 0 && /説明だけです/.test(pp.onCommand("パレット")) && /\/penrose パレット/.test(pp.onCommand("")) && /\/yamaguchi 情報 \[種=N\]/.test(py.onCommand("")) && /情報生成エンジン/.test(L.disclosure()) && L.VERSION === "2.27.0",
+    ok(oi.indexOf(q.render) === 0 && /質問の答えを探したり、考えたりは、していません/.test(oi) && /枠組みの語彙/.test(oi) && oc.indexOf(ref.info[1].render) === 0 && /渡された文章の、2 つ続きの単位/.test(oc) && pp.onCommand("パレット").indexOf(ref.palette) === 0 && /説明だけです/.test(pp.onCommand("パレット")) && /\/penrose パレット/.test(pp.onCommand("")) && /\/yamaguchi 情報 \[種=N\]/.test(py.onCommand("")) && /情報生成エンジン/.test(L.disclosure()) && L.VERSION === "2.28.0",
       "/yamaguchi 情報 と /penrose パレット: 原本と同じ出力に、正直な範囲を添える。知識の文章は || のあとに書く。開示にも載る", oi.slice(-200));
   }
   console.log("アプリの説明文を作る、擬似量子のプログラム (describe.bada)");
@@ -999,8 +999,31 @@ console.log("擬似量子の模擬 (状態ベクトル) と、グローバーの
     ok(s("|0000⟩").indexOf("BadaMostik " + L.VERSION + " は、") === 0 && s("|0001⟩").indexOf("会議には、" + L.plugins().length + " 個の部品") === 0 && s("|0011⟩").indexOf("作れるアプリの型は 17 種類") === 0 && s("|0110⟩").indexOf("目録 " + na + " 件 (Bada " + nb + " 件・tuplenetwork " + (na - nb) + " 件)") > 0 && /パレットは 13 個/.test(s("|0101⟩")) && /式 8 個・理論の文 5 個/.test(s("|0100⟩")) && /ミレニアム問題 7 つと、8 つの幾何/.test(s("|1100⟩")) && /基底 16 個を、X ゲート 15 回/.test(s("|1111⟩")) && /超人工知能ではありません/.test(s("|1000⟩")) && !/\{\}/.test(d.text),
       "説明文の中の数は、カーネルが print で出した、実際の値 (版・部品の数・目録の件数・加算と乗算の結果)。穴 {} は残らない", d.text.slice(0, 200));
     const d2 = L.appDescription({ plugins: 99, bada: 1, tuple: 2 }), cmd = q.onCommand("説明"), ck = q.onCommand("説明 基底"), cp = q.onCommand("説明 プログラム");
-    ok(/会議には、99 個の部品/.test(d2.text) && /目録 3 件 \(Bada 1 件・tuplenetwork 2 件\)/.test(d2.text) && L.appDescription().text === d.text && cmd.indexOf(d.sentences[0].text) > 0 && !/\|0000⟩ BadaMostik/.test(cmd) && /\|0000⟩ BadaMostik/.test(ck) && /→ 合っている/.test(cmd) && /カーネルが決めているのは、文を並べる順番と、文の中の数だけです/.test(cmd) && /超人工知能でもありません/.test(cmd) && cp.indexOf(src) === 0 && /let plugins = 16/.test(cp) && /\/quantum 説明/.test(q.onCommand("")) && /describe\.bada/.test(L.disclosure()),
+    ok(/会議には、99 個の部品/.test(d2.text) && /目録 3 件 \(Bada 1 件・tuplenetwork 2 件\)/.test(d2.text) && L.appDescription().text === d.text && cmd.indexOf(d.sentences[0].text) > 0 && !/\|0000⟩ BadaMostik/.test(cmd) && /\|0000⟩ BadaMostik/.test(ck) && /→ 合っている/.test(cmd) && /カーネルが決めているのは、文を並べる順番と、文の中の数だけです/.test(cmd) && /超人工知能でもありません/.test(cmd) && cp.indexOf(src) === 0 && /let plugins = 17/.test(cp) && /\/quantum 説明/.test(q.onCommand("")) && /describe\.bada/.test(L.disclosure()),
       "数を変えて渡すと、文の数が変わる (足し算もカーネルがする)。同じ値なら、毎回同じ文。/quantum 説明・説明 基底・説明 プログラム で出せて、正直な範囲を添える。開示にも載る", cmd.slice(-300));
+  }
+  console.log("Bada Telepathy 合奏版 (分岐のプログラム・4 つのパート・同時に送る)");
+  {
+    const T = L.telepathy, Tg = require(path.join(__dirname, "..", "..", "bada_meeting", "src", "telegraph.js")), Fq = require(path.join(__dirname, "..", "src", "family.js")).quantos, ref = JSON.parse(fs.readFileSync(path.join(__dirname, "telepathy-ref.json"), "utf8"));
+    const badP = ref.filter(s => { const c = T.encode(s.text, Fq), d = T.decode(c.wave); return !(c.ok && c.program === s.program && JSON.stringify(c.commands) === JSON.stringify(s.say) && d.program === s.dprogram && JSON.stringify(T.run(d.program)) === JSON.stringify(s.dsay) && d.text === s.text); });
+    ok(ref.length === 5 && badP.length === 0 && /-< b >= w \{/.test(ref[0].program) && /\} >- \{/.test(ref[0].program) && /-< a <-> 0 \{/.test(ref[0].dprogram),
+      "分岐のプログラム (-< … >-): 文 5 つで、符号化と復号のプログラムの出力が、原本の Bada 処理系 (bada_silent_vim) の出力と同じ。戻した文も、元の文と同じ", badP.map(s => s.text).join());
+    const c = T.encode("賛成です", Fq), bytes = [...Buffer.from("賛成です", "utf8")];
+    ok(c.ok && c.bytes.join() === bytes.join() && c.kets.every((k, i) => parseInt(k, 2) === bytes[i]) && c.branches === 96 && c.taken === bytes.reduce((s, b) => s + b.toString(2).replace(/0/g, "").length, 0) && c.parts.length === 4 && c.parts.every(p => p.length === 12 && p.every(q => q >= 0 && q <= 3)) && bytes.every((b, i) => c.parts[0][i] * 64 + c.parts[1][i] * 16 + c.parts[2][i] * 4 + c.parts[3][i] === b) && c.wave.split(" ")[0] === "3220" && !T.encode("", Fq).ok && /長すぎます/.test(T.encode("あ".repeat(201), Fq).error) && /4 の倍数/.test(T.decode("3203 20").error) && /0〜3/.test(T.decode("1234").error) && /UTF-8/.test(T.decode("3333").error),
+      "符号化: 1 バイトを 2 ビットの数 4 つに分け、4 つのパートが受け持つ。擬似量子カーネルの答えた基底が、文字コードと同じ。分岐は 1 バイトに 8 回で、X を出した回数 = 立っているビットの数。空の文・長すぎる文・数の列の誤りは、理由を言う", c.wave);
+    const long = "会議で企画を決めて、その企画からアプリを作る、アプリケーションソフトです。", cl = T.encode(long, Fq), x = T.transmit(cl.parts, Tg), h = T.receive(x.signal, Tg), one = T.transmit(cl.parts, Tg, 0), tgSig = Tg.modulate(x.payloads[0], T.SR);
+    let maxd = 0; for (let i = 0; i < tgSig.length; i++) maxd = Math.max(maxd, Math.abs(tgSig[i] - one.signal[i]));
+    const got = []; const dm = new Tg.Demodulator(T.SR, f => got.push(Array.from(f))); dm.feed(one.signal); dm.feed(new Float32Array(4000));
+    ok(h.ok && JSON.stringify(h.parts) === JSON.stringify(cl.parts) && x.slots === 12 + 8 + (x.payloads[0].length + 3) * 10 && x.chords.length === x.slots && /^f{12}0/.test(x.chords) && x.seconds === 3.5 && Math.abs(x.serialSeconds - 11.6) < 1e-9 && T.FREQ.map(f => f.space + "/" + f.mark).join() === "1000/1600,2200/2800,3400/4000,4600/5200" && T.FREQ[0].space === Tg.F_SPACE && T.FREQ[0].mark === Tg.F_MARK && tgSig.length === one.signal.length && maxd === 0 && got.length === 1 && JSON.stringify(got[0]) === JSON.stringify(x.payloads[0]) && JSON.stringify(T.quartsOf(T.payloadOf([3, 1, 2, 0, 1]))) === "[3,1,2,0,1]",
+      "同時に送る: 4 つのパートを足し合わせた信号から、周波数ごとに、4 つとも取り出せる。111 バイトの文で、同時なら 3.5 秒・1 本なら 11.6 秒。第 1 パートだけの信号は、Bada Telegraph の modulate と同じで、元の受信機で読める", JSON.stringify(h.errors) + " " + maxd + " " + got.length);
+    let sd = 12345; const noisy = x.signal.map(v => { sd = (sd * 1103515245 + 12345) % 2147483648; return v + (sd / 2147483648 - 0.5) * 0.6; }), cut = x.signal.slice(); for (let i = 30000; i < 34000; i++) cut[i] = 0;
+    const flip = x.signal.slice(), spb = T.SR / Tg.BAUD; for (let i = 0; i < spb; i++) flip[40 * spb + i] += Math.sin(2 * Math.PI * (x.bits[2][40] ? 3400 : 4000) * i / T.SR) * 0.9;
+    const hf = T.receive(flip, Tg);
+    ok(T.receive(noisy, Tg).ok && JSON.stringify(T.receive(noisy, Tg).parts) === JSON.stringify(cl.parts) && !T.receive(cut, Tg).ok && T.receive(cut, Tg).errors.every(Boolean) && !hf.ok && hf.errors[2] && !hf.errors[3],
+      "雑音 (振幅 ±0.3) を足しても、4 つとも取り出せる。信号が途切れると、どのパートも誤りを言う。1 区間だけ第 3 パートの音を逆にすると、第 3 パートが検査で落ちる", JSON.stringify(hf.errors));
+    const s = L.telepathySend(long), pt = L.plugins().filter(p => p.id === "telepathy")[0], o = pt.onCommand("見本"), sh = pt.onCommand("OK");
+    ok(s.ok && s.back === long && /分岐 -< … >- を 408 回たどり/.test(o) && /4 つとも、和の検査に通った/.test(o) && /3\. 戻した文: 賛成です。次の議題に進みましょう。 → 元の文と同じ/.test(o) && /同時のほうが [\d.]+ 倍速い/.test(o) && /この長さでは、同時にしても速くならない/.test(sh) && /思考や脳波を読むものではありません/.test(o) && /元の Bada Telegraph の受信機では読めません/.test(o) && pt.onCommand("プログラム OK").indexOf(T.encodeProgram("OK")) === 0 && /戻した文: 賛成です/.test(pt.onCommand("復号 " + T.encode("賛成です", Fq).wave)) && /戻せません/.test(pt.onCommand("復号 12")) && /\/telepathy 復号/.test(pt.onCommand("")) && /Bada Telepathy 合奏版/.test(L.disclosure()) && !/fetch|XMLHttpRequest|localStorage|document\.|Math\.random|AudioContext/.test(fs.readFileSync(path.join(__dirname, "..", "src", "telepathy.js"), "utf8")),
+      "/telepathy: 符号化 → 同時に送る → 取り出す → 文に戻す、までを出す。短い文は、速くならないと言う。プログラム・復号も出せる。正直な範囲を添える。開示にも載る。通信・保存・DOM・乱数・音声を使わない", o.slice(0, 400));
   }
   console.log("賛否の分析 (エントロピーの方程式と、解の入れ替え)");
   {

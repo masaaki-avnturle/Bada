@@ -32,9 +32,9 @@
   var B = req("BadaEngine", "../../bada_claude/src/engine.js"), Lab = req("BadaLab", "../../bada_claude/src/lab.js");
   var K = req("BadaMostik", "../../bada_meeting/src/mostik.js");
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
-  var Galois = req("BadaMostikGalois", "./galois.js");
+  var Galois = req("BadaMostikGalois", "./galois.js"), Telepathy = req("BadaMostikTelepathy", "./telepathy.js"), Telegraph = req("BadaTelegraph", "../../bada_meeting/src/telegraph.js");
   var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js"), Council = req("BadaMostikCouncil", "./council.js"), Tech = req("BadaMostikTechniques", "./techniques.js"), Evolve = req("BadaMostikEvolve", "./evolve.js"), Agent = req("BadaMostikAgent", "./agent.js"), Quantum = req("BadaMostikQuantum", "./quantum.js"), Vision = req("BadaMostikVision", "./vision.js"), Penrose = req("BadaMostikPenrose", "./penrose.js"), Yamaguchi = req("BadaMostikYamaguchi", "./yamaguchi.js"), Studio = req("BadaMostikStudio", "./studio.js"), Family = req("BadaMostikFamily", "./family.js"), Company = req("BadaMostikCompany", "./company.js");
-  var VERSION = "2.27.0", BRAID = [1, 1, 1];
+  var VERSION = "2.28.0", BRAID = [1, 1, 1];
   // 利用者の 2 つのリポジトリ (Bada・tuplenetwork) の目録。場所・表題・説明の 1 行だけ (tools/make-catalog.js が作る)
   var CATALOG = global.BADA_REPO_CATALOG || (typeof require === "function" && typeof module !== "undefined" && module.exports ? require("../vendor/repo_catalog.json") : { items: [], made_from: {} });
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)
@@ -164,6 +164,34 @@
     res.text = res.sentences.map(function (s) { return s.text; }).join("\n");
     res.ok = res.check.visited === Object.keys(table).length && res.check.closed && res.check.superposed === Object.keys(table).length && res.check.amplitude != null;
     return res;
+  }
+  /* Bada Telepathy の合奏版: 文 → (Bada 言語の分岐のプログラム → 擬似量子カーネル) → 4 つのパートの数 → (Bada Telegraph の方式で、4 パート同時に送る → 取り出す) → 文
+   * → { ok, text, code (Telepathy.encode の結果), air (Telepathy.transmit の結果), heard (Telepathy.receive の結果), back (戻した文), error } */
+  function telepathySend(text) {
+    var code = Telepathy.encode(text, Family.quantos), r = { ok: false, text: String(text), code: code };
+    if (!code.ok) { r.error = code.error || "カーネルの答えが、文字コードと合いません"; return r; }
+    r.air = Telepathy.transmit(code.parts, Telegraph); r.heard = Telepathy.receive(r.air.signal, Telegraph);
+    if (!r.heard.ok) { r.error = "受け取れませんでした: " + r.heard.errors.filter(Boolean)[0]; return r; }
+    var d = Telepathy.decode(r.heard.parts[0].map(function (_, i) { return [0, 1, 2, 3].map(function (p) { return r.heard.parts[p][i]; }).join(""); }).join(" "));
+    r.decode = d; r.back = d.text; r.ok = d.ok && d.text === r.text; if (!r.ok) r.error = d.error || "戻した文が、元の文と違います"; return r;
+  }
+  var TELEPATHY_NOTE = "(思考や脳波を読むものではありません。文字コードを 2 ビットずつに分けて、4 つのパートに並べ直したもので、暗号でも圧縮でもありません。数の列があれば、誰でも元の文に戻せます。同時に送る信号は、このアプリの中で計算して、その場で取り出しています。スピーカーで鳴らしたり、マイクで聞いたりは、していません。4 つを重ねた和音は、元の Bada Telegraph の受信機では読めません (読めるのは、第 1 パートだけを送ったとき)。「オーケストラ版」「4 クオート」という名前の仕組みは、あなたのリポジトリには見つからなかったので、この形に決めました。)";
+  function telepathyText(text, mode) {
+    if (mode === "decode") { var d = Telepathy.decode(text); return d.ok ? ["戻した文: " + d.text, "  (" + d.bytes.length + " バイト。4 つのパートの数から、Bada 言語のプログラム note(a, b, c, d) で、バイトの値に戻しました。)"].concat(Telepathy.score(d)).join("\n") : "戻せません: " + d.error; }
+    var r = telepathySend(text), c = r.code, a = r.air;
+    if (mode === "program") return c.program ? c.program + "\n// (このあと、say で出た命令を、Bada QuantOS の擬似量子カーネルが実行します。)" : "プログラムを作れません: " + c.error;
+    if (!c.ok) return "符号化できません: " + r.error;
+    var f = Telepathy.FREQ.map(function (q, p) { return "第 " + (p + 1) + " パート " + q.space + " / " + q.mark + " Hz"; }).join("、");
+    return ["文: " + r.text + "   (UTF-8 で " + c.bytes.length + " バイト)", "",
+      "1. 符号化 (Bada Telepathy 合奏版): Bada 言語のプログラムが、分岐 -< … >- を " + c.branches + " 回たどり、そのうち " + c.taken + " 回で X ゲートを出した。擬似量子カーネルが、8 量子ビットの基底を " + c.kets.length + " 個答えた → 文字コードと" + (c.ok ? "合っている" : "合っていない"),
+      "   4 つのパート (1 パート = 量子ビット 2 個 = 0〜3 の数):"].concat(Telepathy.score(c).map(function (l) { return " " + l; }), [
+      "   思念波 (数の列): " + c.wave, "",
+      "2. 同時に送る (Bada Telegraph の方式。100 ボー): " + f,
+      "   4 つのパートを足し合わせた和音 " + a.slots + " 区間 (1 区間 10 ms)。和音の並び (16 進。はじめの 48 区間): " + a.chords.slice(0, 48) + (a.slots > 48 ? "…" : ""),
+      "   かかる時間: 同時に送ると " + a.seconds.toFixed(2) + " 秒。文をそのまま 1 本で送ると " + a.serialSeconds.toFixed(2) + " 秒 → " + (a.seconds < a.serialSeconds ? "同時のほうが " + (a.serialSeconds / a.seconds).toFixed(2) + " 倍速い" : "この長さでは、同時にしても速くならない (パートごとに、数の個数 2 バイトが付くため)"),
+      "   取り出す: 周波数ごとの強さで、4 つのパートを別々に読んだ → " + (r.heard && r.heard.ok ? "4 つとも、和の検査に通った" : "失敗 (" + r.error + ")"), "",
+      "3. 戻した文: " + (r.back != null ? r.back : "(戻せない)") + " → " + (r.ok ? "元の文と同じ" : "元の文と違う"), "",
+      "(/telepathy プログラム <文> で、分岐のプログラムを、/telepathy 復号 <数の列> で、数から文に戻すところを見られます。)", TELEPATHY_NOTE]).join("\n");
   }
   var GALOIS_SAMPLE = "説明文の作成機能を、擬似量子コンピューターの言語 Bada で作り、未来を予測する超人工知能にしてください。";
   // 要求の文と、アプリの説明文で、賛否の分かれる言葉を分析する → BadaMostikGalois.analyze の結果
@@ -599,7 +627,7 @@
     return ["# 開示 (BadaMostik " + VERSION + " が、持っているもの・していること・していないこと)", "",
       "## これは何か", "", "- 会議の決定から、アプリ本体・ビルド一式・論文・検算の記録を作るアプリです。", "- **超人工知能でも、シンギュラリティーでもありません。** 同梱のエンジンは、どれも言語モデルではなく、決まった規則と計算で動きます。", "- 言語モデルを使うのは、利用者が自分の API キーを入れて「Claude との会議」を選んだときだけです。", "",
       "## 持っているもの", "", "- 結合してあるアプリとエンジン " + Family.MEMBERS.length + " 個: " + Family.MEMBERS.map(function (m) { return m.name; }).join("、"), "- ソースコードの技法 " + Tech.LIST.length + " 個 (見本と検算つき)", "- 企業の役職 " + Company.roles().length + " (規則つき)",
-      "- あなたの 2 つのリポジトリの目録 " + CATALOG.items.length + " 件 (Bada " + nb + " 件・tuplenetwork " + nt + " 件)。**場所・表題・説明の 1 行だけで、論文やソースの本文は持っていません。**", "- 画像の読み取り (図形: 長方形・楕円・菱形・三角形・柱と、それに支えられた舞台。線のグラフ: 周期・消された区間・周期の規則に合わない区間) と、その分析 (画像のエントロピー、規則からのずれと見逃したものの記録、四則演算の全部の組み合わせ、切った区間のエントロピーの模様)。見本の絵 " + Vision.samples().length + " 枚", "- 賛否の分析 (要求の文と説明文で、肯定と否定に分かれる言葉を数え、エントロピーの方程式と、解の入れ替えで調べる。文の意味は読まない)", "- アプリの説明文を作る、擬似量子のプログラム describe.bada (文 16 個を、4 量子ビットの基底に割り当て、X ゲートでたどった順に並べる。文そのものは、決まった文)", "- PenroseStudio の図式の計算 (箱と線の絵記号 → アインシュタインの総和)・論文・ソースコード・自動解答・絵記号のパレットと、情報生成エンジン (カスプの分岐ごとの文)・文章の生成 (Ruby と同じ乱数)・理論の分解・多様体への配置、Yamaguchi Generator (エントロピー H・不変量 Ξ・式と理論の雛形 " + (Yamaguchi.EQUATIONS.length + Yamaguchi.THEORIES.length) + " 個からの選択)。どちらも bada_ruby の原本を移したもの", "- 擬似量子の模擬 (状態ベクトル。量子ビット " + Quantum.MAX_QUBITS + " 個まで) と、Bada QuantOS の擬似量子カーネル (8 個まで)。突き合わせ " + kc.checked + " 件: " + (kc.ok ? "すべて一致" : "不一致 (" + kc.detail + ")"), "",
+      "- あなたの 2 つのリポジトリの目録 " + CATALOG.items.length + " 件 (Bada " + nb + " 件・tuplenetwork " + nt + " 件)。**場所・表題・説明の 1 行だけで、論文やソースの本文は持っていません。**", "- 画像の読み取り (図形: 長方形・楕円・菱形・三角形・柱と、それに支えられた舞台。線のグラフ: 周期・消された区間・周期の規則に合わない区間) と、その分析 (画像のエントロピー、規則からのずれと見逃したものの記録、四則演算の全部の組み合わせ、切った区間のエントロピーの模様)。見本の絵 " + Vision.samples().length + " 枚", "- Bada Telepathy 合奏版 (文を、Bada 言語の分岐と擬似量子カーネルで、4 つのパートの数に直し、Bada Telegraph の方式で同時に送って、取り出す。アプリの中だけで、音は鳴らさない)", "- 賛否の分析 (要求の文と説明文で、肯定と否定に分かれる言葉を数え、エントロピーの方程式と、解の入れ替えで調べる。文の意味は読まない)", "- アプリの説明文を作る、擬似量子のプログラム describe.bada (文 16 個を、4 量子ビットの基底に割り当て、X ゲートでたどった順に並べる。文そのものは、決まった文)", "- PenroseStudio の図式の計算 (箱と線の絵記号 → アインシュタインの総和)・論文・ソースコード・自動解答・絵記号のパレットと、情報生成エンジン (カスプの分岐ごとの文)・文章の生成 (Ruby と同じ乱数)・理論の分解・多様体への配置、Yamaguchi Generator (エントロピー H・不変量 Ξ・式と理論の雛形 " + (Yamaguchi.EQUATIONS.length + Yamaguchi.THEORIES.length) + " 個からの選択)。どちらも bada_ruby の原本を移したもの", "- 擬似量子の模擬 (状態ベクトル。量子ビット " + Quantum.MAX_QUBITS + " 個まで) と、Bada QuantOS の擬似量子カーネル (8 個まで)。突き合わせ " + kc.checked + " 件: " + (kc.ok ? "すべて一致" : "不一致 (" + kc.detail + ")"), "",
       "## この端末に保存しているもの (ブラウザーの保存領域)", "", "- 参考文献 (提出されたレポートの文章)" + (fixed ? "" : ": いま " + REFS.length + " 件"), "- 自己進化で覚えた言葉と、これまでの要望 (40 件まで)" + (fixed ? "" : ": いま第 " + ev.gen + " 世代・" + ev.words + " 個、要望 " + ev.history + " 件"), "- 足した役職、エージェントを止めたかどうか", "- BadaMeeting の会議の記録と設定", "",
       "## 外に送るもの", "", "- **ふだんは、何も送りません。**", "- 「Claude との会議」を選んだときだけ、要望・企画・参考文献の抜粋が api.anthropic.com に送られます (API キーは保存しません)。", "- 生成 AI (F10) を設定したときは、その設定先に、企画が送られます。", "",
       "## していないこと", "", "- 自分を増やすこと、端末の外に働きかけること、利用者の操作を妨げること", "- プログラム自身を書き換えること (自己進化で変わるのは、言葉と技法の結びつきの表だけ)", "- 未来を予知すること、未解決の問題を解くこと", "- 本物の量子コンピューターの計算 (模擬は普通の計算機の上の計算で、速くはなりません)", "- 写真の理解や、物の名前を当てる画像認識 (読めるのは、単純な図形と、線のグラフの、形と位置だけ)", "- 調べた画像の保存や送信", "",
@@ -1441,6 +1469,12 @@
           if (mp && Vision.sample(mp[1])) { var rr = visionRead(mp[1]), dd = describe(rr); return Studio.paper(Penrose.parse(dd.diagrams[0].drawing, dd.diagrams[0].values), { question: dd.text }) + "\n(見本「" + mp[1] + "」の説明文と、その図式から作りました。図式と数値を、原本の雛形に埋めたものです。新しい定理や証明は含みません。)"; }
           if (Vision.sample(t)) { var r = visionRead(t); return ["見本「" + t + "」の説明文: " + r.sentences.map(function (s) { return s.text; }).join(""), describeText(r)].join("\n"); }
           return ["文: " + t].concat(yamaguchiLines(Yamaguchi.analyze(t)), ["  (選ばれる式は、文の文字の散らばり方で決まります。文の意味を表す式ではありません。)"]).join("\n");
+        } }, { id: "telepathy", name: "Bada Telepathy 合奏版 (文を 4 パートの数に)", description: "文を、Bada 言語の分岐 (-< >-) と擬似量子カーネルで、4 つのパートの数に直し、Bada Telegraph の方式で同時に送る。/telepathy <文>　/telepathy 見本",
+        onCommand: function (args) {
+          var t = String(args || "").trim(), m = t.match(/^(プログラム|program|復号|decode)\s+([\s\S]+)$/);
+          if (!t) return ["Bada Telepathy 合奏版: 文を、数の列 (思念波) に直して、4 つのパートで同時に送ります。", "  1 バイト (8 ビット) を、2 ビットの数 (クオート。0〜3) 4 つに分け、4 つのパートが 1 つずつ受け持ちます (1 パート = 量子ビット 2 個)。", "  符号化は、Bada 言語の方言 (-< 条件 { … } >- { … } の分岐) で書いたプログラムが、擬似量子カーネルの命令を出して行います。", "  送るときは、Bada Telegraph の音響電信の方式で、パートごとに別の周波数を使い、4 つを足し合わせた和音にします。", "  /telepathy <文>: 符号化 → 同時に送る → 取り出す → 文に戻す、までを行います (" + Telepathy.MAX_BYTES + " バイトまで)。", "  /telepathy 見本: 見本の文で試します。", "  /telepathy プログラム <文>: 分岐のプログラムを出します。", "  /telepathy 復号 <数の列>: 0〜3 の数の列を、文に戻します。", TELEPATHY_NOTE].join("\n");
+          if (m) return telepathyText(m[2], /^(プログラム|program)$/.test(m[1]) ? "program" : "decode");
+          return telepathyText(/^(見本|sample)$/.test(t) ? "賛成です。次の議題に進みましょう。" : t);
         } }, { id: "galois", name: "賛否の分析 (エントロピーの方程式)", description: "要求の文と、アプリの説明文で、賛否の分かれる言葉を探し、エントロピーの方程式と、解の入れ替えで調べる。/galois <要求の文>　/galois 見本",
         onCommand: function (args) {
           var t = String(args || "").trim(), NOTE = "(賛否は、文の中で、その言葉のあとに、否定の言葉 (ません・ない など) があるかどうかで決めています。文の意味は読んでいません。「意味が通る理由」は、この数え方で言えることだけです。数値を入れた方程式の解は有理数なので、有理数の上のガロワ群としては自明で、ここで使っているのは、2 つの解の入れ替えだけです。「エントロピー方程式のガロワ理論」という名前の理論は、あなたのリポジトリには見つからなかったので、この形に決めました。)";
@@ -1490,7 +1524,7 @@
         } }]).concat(Family.plugins({ refs: function () { return REFS.map(function (r) { return { name: r.name, kind: r.kind, text: bare(r.text) }; }); }, tech: Tech }));
   }
 
-  global.BadaMostikLink = { galois: Galois, galoisAnalyze: galoisAnalyze, appDescription: appDescription, appDescriptionText: appDescriptionText, VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, refAdd: refAdd, refList: refList, refRemove: refRemove, refClear: refClear, refsReport: refsReport, refsUI: refsUI, requestOf: requestOf, agent: Agent, vision: Vision, penrose: Penrose, yamaguchi: Yamaguchi, studio: Studio, describe: describe, describeText: describeText, visionRead: visionRead, visionText: visionText, quantum: Quantum, quantumSearch: quantumSearch, quantumText: quantumText, kernelCheck: kernelCheck, disclosure: disclosure, repoSearch: repoSearch, catalog: CATALOG, evolve: Evolve, evolveNow: evolveNow, companyTalk: companyTalk, companyActions: companyActions, amendPlan: amendPlan, amendMeeting: amendMeeting, adopt: adopt, company: Company, refHits: refHits, family: Family.MEMBERS, techTalk: techTalk, judgeClaims: judgeClaims, foresee: foresee, foresightAdd: foresightAdd, foresightRemove: foresightRemove, foresightList: foresightList, refTexts: refTexts, agendaFrom: agendaFrom, takeForced: takeForced, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
+  global.BadaMostikLink = { telepathy: Telepathy, telepathySend: telepathySend, telepathyText: telepathyText, galois: Galois, galoisAnalyze: galoisAnalyze, appDescription: appDescription, appDescriptionText: appDescriptionText, VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, refAdd: refAdd, refList: refList, refRemove: refRemove, refClear: refClear, refsReport: refsReport, refsUI: refsUI, requestOf: requestOf, agent: Agent, vision: Vision, penrose: Penrose, yamaguchi: Yamaguchi, studio: Studio, describe: describe, describeText: describeText, visionRead: visionRead, visionText: visionText, quantum: Quantum, quantumSearch: quantumSearch, quantumText: quantumText, kernelCheck: kernelCheck, disclosure: disclosure, repoSearch: repoSearch, catalog: CATALOG, evolve: Evolve, evolveNow: evolveNow, companyTalk: companyTalk, companyActions: companyActions, amendPlan: amendPlan, amendMeeting: amendMeeting, adopt: adopt, company: Company, refHits: refHits, family: Family.MEMBERS, techTalk: techTalk, judgeClaims: judgeClaims, foresee: foresee, foresightAdd: foresightAdd, foresightRemove: foresightRemove, foresightList: foresightList, refTexts: refTexts, agendaFrom: agendaFrom, takeForced: takeForced, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
     priorClaims: priorClaims, priorJudge: priorJudge, sealText: sealText, sealCert: sealCert, claudeCheckSeal: claudeCheckSeal, crossCheck: crossCheck, summary: summary, auditMd: auditMd, deliverables: deliverables, verifyKit: verifyKit, kitNote: kitNote,
     downloads: downloads, askGpt: askGpt, askClaude: askClaude, bootClaude: bootClaude, plugins: plugins };
   if (typeof module !== "undefined" && module.exports) module.exports = global.BadaMostikLink;
