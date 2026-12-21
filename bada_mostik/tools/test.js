@@ -632,7 +632,7 @@ ok(!da.audit.ok && failedIds(da.audit) === "G8" && JSON.parse(da.files["audit/ce
 
 console.log("相談の窓口 (プラグイン)");
 const P = L.plugins(), byId = id => P.filter(p => p.id === id)[0], ctx = { msgs: meetings[0].msgs }, early = { msgs: meetings[0].msgs.slice(0, 3) };
-ok(P.map(p => p.id).join() === "gpt,claude,prior,mostik,vision,quantum,agent,evolve,company,dojo,zeta,gamma,family" && P.every(p => p.name && p.description && p.onCommand), "13 のプラグイン: /gpt /claude /prior /mostik /vision /quantum /agent /evolve /company と、結合した /dojo /zeta /gamma /family");
+ok(P.map(p => p.id).join() === "gpt,claude,prior,mostik,vision,penrose,yamaguchi,quantum,agent,evolve,company,dojo,zeta,gamma,family" && P.every(p => p.name && p.description && p.onCommand), "15 のプラグイン: /gpt /claude /prior /mostik /vision /penrose /yamaguchi /quantum /agent /evolve /company と、結合した /dojo /zeta /gamma /family");
 ok(/BadaGPT につながっています/.test(byId("gpt").onCommand("", ctx)) && /BadaClaude につながっています/.test(byId("claude").onCommand("")), "引数なしで使い方");
 ok(/まだ決定していません/.test(byId("gpt").onCommand("検算", early)) && /7 \/ 7 項目が一致[\s\S]*○ G1 実装工数[\s\S]*weeks := \[/.test(byId("gpt").onCommand("検算", ctx)), "/gpt 検算: 決定の前後");
 ok(/1\.64493406685/.test(byId("gpt").onCommand("ζ(2)", ctx)), "/gpt ζ(2)");
@@ -925,6 +925,27 @@ console.log("擬似量子の模擬 (状態ベクトル) と、グローバーの
       "読み取りの文に、言葉の仕組み (主語・修飾・目的語・述語)・画像の根拠・目録で重なるもの・正直な範囲を添える", vt.slice(0, 500));
     ok(/\/vision 舞台/.test(pv.onCommand("")) && /読めないもの: 写真/.test(pv.onCommand("")) && /人工知能の画像認識ではありません/.test(pv.onCommand("")) && /菱形の四角形が 1 つある/.test(pv.onCommand("菱形")) && /という見本はありません/.test(pv.onCommand("ない絵")) && /画像の読み取り \(図形/.test(L.disclosure()) && /写真の理解や、物の名前を当てる画像認識/.test(L.disclosure()) && !/fetch|XMLHttpRequest|localStorage|document\.|eval\(|new Function/.test(src),
       "/vision: 使い方・見本・読めないものを言う。開示にも載る。vision.js は、通信・保存・DOM・eval を使わない");
+  }
+  console.log("PenroseStudio と Yamaguchi Generator (bada_ruby の原本を移したもの)");
+  {
+    const P = L.penrose, Y = L.yamaguchi, ref = JSON.parse(fs.readFileSync(path.join(__dirname, "ruby-ref.json"), "utf8")), same = (a, b) => JSON.stringify(a, (k, v) => typeof v === "number" ? +v.toFixed(9) : v) === JSON.stringify(b, (k, v) => typeof v === "number" ? +v.toFixed(9) : v);
+    const badP = ref.pen.filter(p => { const e = P.compute(p.d, p.v); return !(e.einsum === p.einsum && same(e.result, p.result) && same(e.output, p.output) && same(e.notes, p.notes)); });
+    ok(ref.pen.length === 10 && badP.length === 0 && same(P.compute("i-[A]-[B]-j", { A: [[1, 2], [3, 4]], B: [[5, 6], [7, 8]] }).result, [[19, 22], [43, 50]]), "PenroseStudio: 絵記号 10 通り (横の線・縦の線・3 階のテンソル・対称化・反対称化・∇・値なし) で、添字の式と計算結果が、Ruby の原本の出力と一致する", JSON.stringify(badP).slice(0, 400));
+    const badG = ref.gen.filter(g => { const a = Y.analyze(g.t); return !(Math.abs(a.entropy - g.h) < 1e-12 && Math.abs(a.manifold_integral - g.m) < 1e-12 && a.tokens === g.n && Math.abs(a.invariant - g.xi) < 1e-12 && a.equation === g.eq && a.theory === g.th); });
+    ok(ref.gen.length === 4 && badG.length === 0 && Y.EQUATIONS.length === 8 && Y.THEORIES.length === 5 && Math.abs(Y.gamma(5) - 24) < 1e-9 && Math.abs(Y.beta(2, 3) - 1 / 12) < 1e-12 && Y.entropy("") === 0, "Yamaguchi Generator: 文 4 つで、エントロピー H・多様体の積分 M・不変量 Ξ・選ばれる式と理論の文が、Ruby の原本の出力と一致する (雛形 13 個は、原本の generator.rb から取り出す)", JSON.stringify(badG).slice(0, 400));
+    let msg = ""; try { P.compute("i-[A]-[B]-j", { A: [1, 2], B: [[1, 2], [3, 4]] }); } catch (e) { msg = e.message; } let msg2 = ""; try { P.compute("[A]-[B]", { A: [1, 2, 3], B: [1, 2] }); } catch (e) { msg2 = e.message; }
+    ok(/value rank 1 != legs 2/.test(msg) && /dimension mismatch on index k1: 3 vs 2/.test(msg2), "階数や次元が合わない図式は、原本と同じ文で例外にする", msg + " | " + msg2);
+    const dS = L.describe(L.visionRead("舞台")), dD = L.describe(L.visionRead("菱形")), dE = L.describe(L.visionRead("消去")), dV = L.describe(L.visionRead("違反")), dP = L.describe(L.visionRead("周期"));
+    ok(dS.diagrams.length === 1 && dS.diagrams[0].drawing === "i-[A]-[B]-j" && dS.diagrams[0].legend.A === "長い柱" && dS.diagrams[0].legend.B === "円形の舞台" && dS.diagrams[0].link === "支えている" && dS.diagrams[0].einsum === "A_{i k1} B_{k1 j} → R_{i j}" && same(dS.diagrams[0].values.A, [[0.053, 0], [0, 0.629]]) && same(dS.diagrams[0].result, [[+(0.053 * 0.691).toFixed(6), 0], [0, +(0.629 * 0.213).toFixed(6)]]) && dS.text === "長い柱 1 本が、下から、円形の舞台を支えている。" && Math.abs(dS.yamaguchi.entropy - ref.gen[0].h) < 1e-12 && Math.abs(dS.yamaguchi.invariant - ref.gen[0].xi) < 1e-12,
+      "舞台と柱の説明文: 名詞を箱に、述語「支えている」を線にした図式 i-[A]-[B]-j を計算し、文のエントロピーと不変量を出す (箱の値は、画像で測った外枠の割合)", JSON.stringify(dS.diagrams[0]));
+    ok(dD.diagrams[0].drawing === "i-[A]-j" && dD.diagrams[0].legend.A === "菱形の四角形" && same(dD.diagrams[0].result, dD.diagrams[0].values.A) && dE.diagrams.length === 1 && dE.diagrams[0].legend.B === "消された一部" && dE.diagrams[0].values.B[1][1] === 1 && dV.diagrams[0].legend.B === "規則に違反している一部" && dP.diagrams[0].drawing === "i-[A]-j" && same(dP.diagrams[0].values.A[0][0], 0.175) && L.describe({ ok: false }) === null,
+      "菱形・周期グラフ・消された区間・違反している区間の説明文も、図式にする (グラフの箱の値は、周期と振幅の割合)", JSON.stringify(dE.diagrams[0]));
+    const vt2 = L.visionText("舞台"), pp = L.plugins().filter(p => p.id === "penrose")[0], py = L.plugins().filter(p => p.id === "yamaguchi")[0];
+    ok(/説明文の解析 \(PenroseStudio と Yamaguchi Generator/.test(vt2) && /図式 1: i-\[A\]-\[B\]-j   \(A = 長い柱、B = 円形の舞台。箱を結ぶ線 = 「支えている」\)/.test(vt2) && /自動計算 \(線に沿った総和\): R = \[\[0\.036623,0\],\[0,0\.133977\]\]/.test(vt2) && /不変量 Ξ = β\(H\+1, M\+1\) \/ log\(N\+1\) = 0\.0548/.test(vt2) && /画像の意味を表す式ではありません/.test(vt2), "画像の読み取りの文に、説明文の解析 (図式・自動計算・エントロピー・選ばれた式) と、正直な範囲を添える", vt2.slice(-900));
+    ok(/結果: \[\[19,22\],\[43,50\]\]/.test(pp.onCommand("i-[A]-[B]-j A=[[1,2],[3,4]] B=[[5,6],[7,8]]")) && /結果: 32/.test(pp.onCommand("[A]-[B] A=[1,2,3] B=[4,5,6]")) && /記号式だけ/.test(pp.onCommand("i-[A]-[B]-j")) && /計算できません: node A: value rank 1 != legs 2/.test(pp.onCommand("i-[A]-[B]-j A=[1,2] B=[[1,2],[3,4]]")) && /箱 \[X\] が見つかりません/.test(pp.onCommand("abc")) && /箱 A の値を読めません/.test(pp.onCommand("i-[A]-j A=[[1,2")) && /移していないもの: 論文の生成/.test(pp.onCommand("")) && /A_\{i k1\} B_\{j k1\}/.test(pp.onCommand("i-[A]; | ;[B]-j".replace("; | ;", ";   |;  "))),
+      "/penrose: 絵記号と箱の値から計算する。値が無ければ式だけ。合わない図式は、理由を言う", pp.onCommand("i-[A];   |;  [B]-j"));
+    ok(/H = 3\.585 ビット \(単位 12 個\)/.test(py.onCommand("ゼータ関数の零点を調べる")) && /文の意味を表す式ではありません/.test(py.onCommand("ゼータ関数の零点を調べる")) && /見本「消去」の説明文: 周期 56 画素のグラフが/.test(py.onCommand("消去")) && /B = 消された一部/.test(py.onCommand("消去")) && /文章の生成 \(乱数を使うマルコフ連鎖\) は、移していません/.test(py.onCommand("")) && /PenroseStudio の図式の計算/.test(L.disclosure()) && [P, Y].every(m => !/fetch|XMLHttpRequest|localStorage|document\./.test(fs.readFileSync(path.join(__dirname, "..", "src", m === P ? "penrose.js" : "yamaguchi.js"), "utf8"))),
+      "/yamaguchi: 文か、見本の絵の説明文を解析する。開示にも載る。どちらの部品も、通信・保存・DOM を使わない");
   }
 }
 

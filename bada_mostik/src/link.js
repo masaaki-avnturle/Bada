@@ -32,8 +32,8 @@
   var B = req("BadaEngine", "../../bada_claude/src/engine.js"), Lab = req("BadaLab", "../../bada_claude/src/lab.js");
   var K = req("BadaMostik", "../../bada_meeting/src/mostik.js");
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
-  var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js"), Council = req("BadaMostikCouncil", "./council.js"), Tech = req("BadaMostikTechniques", "./techniques.js"), Evolve = req("BadaMostikEvolve", "./evolve.js"), Agent = req("BadaMostikAgent", "./agent.js"), Quantum = req("BadaMostikQuantum", "./quantum.js"), Vision = req("BadaMostikVision", "./vision.js"), Family = req("BadaMostikFamily", "./family.js"), Company = req("BadaMostikCompany", "./company.js");
-  var VERSION = "2.22.0", BRAID = [1, 1, 1];
+  var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js"), Council = req("BadaMostikCouncil", "./council.js"), Tech = req("BadaMostikTechniques", "./techniques.js"), Evolve = req("BadaMostikEvolve", "./evolve.js"), Agent = req("BadaMostikAgent", "./agent.js"), Quantum = req("BadaMostikQuantum", "./quantum.js"), Vision = req("BadaMostikVision", "./vision.js"), Penrose = req("BadaMostikPenrose", "./penrose.js"), Yamaguchi = req("BadaMostikYamaguchi", "./yamaguchi.js"), Family = req("BadaMostikFamily", "./family.js"), Company = req("BadaMostikCompany", "./company.js");
+  var VERSION = "2.23.0", BRAID = [1, 1, 1];
   // 利用者の 2 つのリポジトリ (Bada・tuplenetwork) の目録。場所・表題・説明の 1 行だけ (tools/make-catalog.js が作る)
   var CATALOG = global.BADA_REPO_CATALOG || (typeof require === "function" && typeof module !== "undefined" && module.exports ? require("../vendor/repo_catalog.json") : { items: [], made_from: {} });
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)
@@ -506,9 +506,41 @@
     if (r.ok) {
       var hs = repoSearch(r.words.join(" "), 3);
       if (hs.length) L.push("", "目録 (Bada・tuplenetwork " + CATALOG.items.length + " 件) で、読み取った言葉 (" + r.words.join("・") + ") と重なるもの:", hs.map(function (h, i) { return "  " + (i + 1) + ". " + h.repo + "/" + h.path + " — " + h.title + " [重なる言葉: " + h.words.join("・") + "]"; }).join("\n"));
+      L.push("", describeText(r));
       L.push("", "(画素を数えて、決まった規則で形を決めています。物の名前を当てる画像認識ではありません。画像は、この端末の中だけで調べ、どこにも送らず、保存もしません。)");
     }
     return L.join("\n");
+  }
+  /* 説明文の解析: 画像から読み取った文を、PenroseStudio の図式 (名詞 = 箱、述語 = 線) にして自動計算し、Yamaguchi Generator でエントロピーと不変量を出して式を選ぶ
+   * → { text, diagrams: [{drawing, legend, link, values, einsum, result}], yamaguchi: {...} } */
+  function describe(r) {
+    if (!r || !r.ok) return null;
+    var f3 = function (v) { return Math.round(v * 1000) / 1000; }, dg = function (a, b) { return [[f3(a), 0], [0, f3(b)]]; }, box = function (o) { return dg(o.box.w / r.w, o.box.h / r.h); }, ds = [], used = {};
+    function add(drawing, legend, link, values, basis) { var e = Penrose.compute(drawing, values), rnd = function (v) { return Array.isArray(v) ? v.map(rnd) : Math.round(v * 1e6) / 1e6; }; e.result = e.result == null ? null : rnd(e.result); ds.push({ drawing: drawing, legend: legend, link: link, values: values, basis: basis, einsum: e.einsum, result: e.result, notes: e.notes }); }
+    if (r.kind === "graph") {
+      var g = r.graph, G = dg(g.T / r.w, g.amp / r.h), gb = "A = diag(周期 ÷ 画像の幅, 振幅 ÷ 画像の高さ)";
+      g.erased.forEach(function (e) { add("i-[A]-[B]-j", { A: "周期グラフ", B: "消された一部" }, "一部が消されている", { A: G, B: dg(e.columns / r.w, e.columns ? e.restorable / e.columns : 0) }, gb + "、B = diag(消された列 ÷ 画像の幅, 描き直せる列 ÷ 消された列)"); });
+      g.violations.forEach(function (v) { add("i-[A]-[B]-j", { A: "周期グラフ", B: "規則に違反している一部" }, "一部が違反している", { A: G, B: dg(v.columns / r.w, 1) }, gb + "、B = diag(違反している列 ÷ 画像の幅, 1)"); });
+      if (!ds.length) add("i-[A]-j", { A: "周期グラフ" }, "", { A: G }, gb);
+    } else {
+      r.relations.forEach(function (rel) { var p = r.objects[rel.subject], o = r.objects[rel.object]; used[rel.subject] = used[rel.object] = true; add("i-[A]-[B]-j", { A: p.name, B: o.name }, "支えている", { A: box(p), B: box(o) }, "A・B = diag(外枠の幅 ÷ 画像の幅, 外枠の高さ ÷ 画像の高さ)"); });
+      r.objects.forEach(function (o, i) { if (!used[i]) add("i-[A]-j", { A: (o.hollow ? "輪郭だけの、" : "") + o.name }, "", { A: box(o) }, "A = diag(外枠の幅 ÷ 画像の幅, 外枠の高さ ÷ 画像の高さ)"); });
+    }
+    var text = r.sentences.map(function (s) { return s.text; }).join("");
+    return { text: text, diagrams: ds, yamaguchi: Yamaguchi.analyze(text) };
+  }
+  function yamaguchiLines(y) {
+    return ["  Yamaguchi Generator: 文のエントロピー H = " + y.entropy.toFixed(3) + " ビット (単位 " + y.tokens + " 個)、多様体の積分 M = " + y.manifold_integral.toFixed(4) + "、不変量 Ξ = β(H+1, M+1) / log(N+1) = " + y.invariant.toFixed(4),
+      "    選ばれた式 (エントロピー " + y.equation_entropy.toFixed(3) + "。H にいちばん近い雛形): " + y.equation, "    選ばれた理論の文: " + y.theory];
+  }
+  function describeText(r) {
+    var d = describe(r); if (!d) return "";
+    var L = ["説明文の解析 (PenroseStudio と Yamaguchi Generator。bada_ruby の原本を、JavaScript に移したもの):"];
+    d.diagrams.forEach(function (x, i) {
+      L.push("  図式 " + (i + 1) + ": " + x.drawing + "   (" + Object.keys(x.legend).map(function (k) { return k + " = " + x.legend[k]; }).join("、") + (x.link ? "。箱を結ぶ線 = 「" + x.link + "」" : "") + ")");
+      L.push("    添字の式: " + x.einsum, "    箱の値: " + Object.keys(x.values).map(function (k) { return k + " = " + JSON.stringify(x.values[k]); }).join("、") + "   (" + x.basis + ")", "    自動計算 (線に沿った総和): R = " + JSON.stringify(x.result));
+    });
+    return L.concat(yamaguchiLines(d.yamaguchi), ["  (図式は、文の名詞を箱に、述語を線に置き換えたものです。箱の値は、画像で測った割合で、計算は、その行列の積です。選ばれる式は、文の文字の散らばり方で決まり、画像の意味を表す式ではありません。)"]).join("\n");
   }
   /* 開示: BadaMostik が、何を持ち、何を保存し、何を外に送り、何をしていないかを、すべて並べる */
   function disclosure(fixed) {
@@ -516,7 +548,7 @@
     return ["# 開示 (BadaMostik " + VERSION + " が、持っているもの・していること・していないこと)", "",
       "## これは何か", "", "- 会議の決定から、アプリ本体・ビルド一式・論文・検算の記録を作るアプリです。", "- **超人工知能でも、シンギュラリティーでもありません。** 同梱のエンジンは、どれも言語モデルではなく、決まった規則と計算で動きます。", "- 言語モデルを使うのは、利用者が自分の API キーを入れて「Claude との会議」を選んだときだけです。", "",
       "## 持っているもの", "", "- 結合してあるアプリとエンジン " + Family.MEMBERS.length + " 個: " + Family.MEMBERS.map(function (m) { return m.name; }).join("、"), "- ソースコードの技法 " + Tech.LIST.length + " 個 (見本と検算つき)", "- 企業の役職 " + Company.roles().length + " (規則つき)",
-      "- あなたの 2 つのリポジトリの目録 " + CATALOG.items.length + " 件 (Bada " + nb + " 件・tuplenetwork " + nt + " 件)。**場所・表題・説明の 1 行だけで、論文やソースの本文は持っていません。**", "- 画像の読み取り (図形: 長方形・楕円・菱形・三角形・柱と、それに支えられた舞台。線のグラフ: 周期・消された区間・周期の規則に合わない区間)。見本の絵 " + Vision.samples().length + " 枚", "- 擬似量子の模擬 (状態ベクトル。量子ビット " + Quantum.MAX_QUBITS + " 個まで) と、Bada QuantOS の擬似量子カーネル (8 個まで)。突き合わせ " + kc.checked + " 件: " + (kc.ok ? "すべて一致" : "不一致 (" + kc.detail + ")"), "",
+      "- あなたの 2 つのリポジトリの目録 " + CATALOG.items.length + " 件 (Bada " + nb + " 件・tuplenetwork " + nt + " 件)。**場所・表題・説明の 1 行だけで、論文やソースの本文は持っていません。**", "- 画像の読み取り (図形: 長方形・楕円・菱形・三角形・柱と、それに支えられた舞台。線のグラフ: 周期・消された区間・周期の規則に合わない区間)。見本の絵 " + Vision.samples().length + " 枚", "- PenroseStudio の図式の計算 (箱と線の絵記号 → アインシュタインの総和) と、Yamaguchi Generator (エントロピー H・不変量 Ξ・式と理論の雛形 " + (Yamaguchi.EQUATIONS.length + Yamaguchi.THEORIES.length) + " 個からの選択)。どちらも bada_ruby の原本を移したもの", "- 擬似量子の模擬 (状態ベクトル。量子ビット " + Quantum.MAX_QUBITS + " 個まで) と、Bada QuantOS の擬似量子カーネル (8 個まで)。突き合わせ " + kc.checked + " 件: " + (kc.ok ? "すべて一致" : "不一致 (" + kc.detail + ")"), "",
       "## この端末に保存しているもの (ブラウザーの保存領域)", "", "- 参考文献 (提出されたレポートの文章)" + (fixed ? "" : ": いま " + REFS.length + " 件"), "- 自己進化で覚えた言葉と、これまでの要望 (40 件まで)" + (fixed ? "" : ": いま第 " + ev.gen + " 世代・" + ev.words + " 個、要望 " + ev.history + " 件"), "- 足した役職、エージェントを止めたかどうか", "- BadaMeeting の会議の記録と設定", "",
       "## 外に送るもの", "", "- **ふだんは、何も送りません。**", "- 「Claude との会議」を選んだときだけ、要望・企画・参考文献の抜粋が api.anthropic.com に送られます (API キーは保存しません)。", "- 生成 AI (F10) を設定したときは、その設定先に、企画が送られます。", "",
       "## していないこと", "", "- 自分を増やすこと、端末の外に働きかけること、利用者の操作を妨げること", "- プログラム自身を書き換えること (自己進化で変わるのは、言葉と技法の結びつきの表だけ)", "- 未来を予知すること、未解決の問題を解くこと", "- 本物の量子コンピューターの計算 (模擬は普通の計算機の上の計算で、速くはなりません)", "- 写真の理解や、物の名前を当てる画像認識 (読めるのは、単純な図形と、線のグラフの、形と位置だけ)", "- 調べた画像の保存や送信", "",
@@ -1329,6 +1361,20 @@
           return ["画像の読み取り: 図を、形と関係の言葉に直し、文の仕組み (主語・修飾・目的語・述語) と、画像の根拠を並べます。", "  見本の絵: " + Vision.samples().map(function (n) { return "/vision " + n; }).join("　"), "  自分の画像: 入力欄の下の「🖼 画像を調べる」から選びます (この端末の中だけで調べ、送らず、保存もしません)。", "",
             "読めるもの:", "  ● 図形: 長方形・正方形・円・楕円・菱形・三角形・線。上が広く、下が細長いものは「舞台と、それを支える柱」に分けます。", "  ● 線のグラフ: 周期、消された区間 (線がない・塗りつぶされている)、周期の規則 y(x+T) = y(x) に合わない区間。消された区間が、規則から描き直せるかどうか。", "",
             "読めないもの: 写真、濃淡の多い絵、文字、傾いた菱形、枠で囲んだ図、重なった図形。なぜ消されたか、何を表す図かも、画像からは分かりません。", "(画素を数えて、決まった規則で決めています。人工知能の画像認識ではありません。)"].join("\n");
+        } }, { id: "penrose", name: "PenroseStudio (図式の計算)", description: "箱と線の絵記号を、テンソルの縮約として自動計算する。/penrose i-[A]-[B]-j A=[[1,2],[3,4]] B=[[5,6],[7,8]]",
+        onCommand: function (args) {
+          var t = String(args || "").trim();
+          if (!t) return ["PenroseStudio: ペンローズの図式記法 (箱と線の絵記号) を、アインシュタインの総和として自動計算します (bada_ruby の Bada::Penrose を、JavaScript に移したもの)。", "  箱 [X] がテンソル (名前は 1 文字)、'-' の線で結ぶと縮約、線の端の文字が自由添字です。", "  例: /penrose i-[A]-[B]-j A=[[1,2],[3,4]] B=[[5,6],[7,8]]   (行列の積 → [[19,22],[43,50]])", "  例: /penrose [A]-[B] A=[1,2,3] B=[4,5,6]   (内積 → 32)", "  値を書かなければ、添字の式だけを出します。飾り: (D A m) ∇、(d A m) ∂、(I m) ∫、S{i j} 対称化、A{i j} 反対称化", "(移していないもの: 論文の生成、ソースコードの生成、自動解答。)"].join("\n");
+          var vals = {}, bad = null, drawing = t.replace(/(?:^|\s)(\S)=(\S+)/g, function (_, k, v) { try { vals[k] = JSON.parse(v); } catch (e) { bad = k; } return ""; }).replace(/;/g, "\n").replace(/\s+$/, "");
+          if (bad) return "箱 " + bad + " の値を読めません。A=[[1,2],[3,4]] のように、空白を入れずに書いてください。";
+          try { var d = Penrose.parse(drawing, vals), e = Penrose.evaluate(d); if (!d.nodes.size) return "箱 [X] が見つかりません。例: /penrose i-[A]-[B]-j"; return [Penrose.render(d), "添字の式: " + e.einsum, "結果: " + (e.result == null ? "(記号式だけ。箱の値を A=[[1,2],[3,4]] のように書くと、数値を計算します)" : JSON.stringify(e.result))].concat(e.notes.map(function (n) { return "注: " + n; })).join("\n"); }
+          catch (err) { return "計算できません: " + err.message; }
+        } }, { id: "yamaguchi", name: "Yamaguchi Generator (エントロピーで選ぶ生成器)", description: "文のエントロピー H と不変量 Ξ を出し、H に近い式と理論の文を選ぶ。/yamaguchi <文>　/yamaguchi 舞台 (見本の絵の説明文)",
+        onCommand: function (args) {
+          var t = String(args || "").trim();
+          if (!t) return ["Yamaguchi Generator: 文のシャノンのエントロピー H、大域的部分積分多様体の積分 M、不変量 Ξ = β(H+1, M+1) / log(N+1) を計算し、原本の雛形 (式 " + Yamaguchi.EQUATIONS.length + " 個・理論の文 " + Yamaguchi.THEORIES.length + " 個) から、エントロピーが H にいちばん近いものを選びます (bada_ruby の Bada::Generator を、JavaScript に移したもの)。", "  /yamaguchi <文>: その文を解析します。", "  /yamaguchi " + Vision.samples().join("|") + ": 見本の絵を読み取り、その説明文を、PenroseStudio の図式と合わせて解析します。", "(選ばれる式は、文の文字の散らばり方で決まります。文の意味を理解して式を導いているのではありません。文章の生成 (乱数を使うマルコフ連鎖) は、移していません。)"].join("\n");
+          if (Vision.sample(t)) { var r = visionRead(t); return ["見本「" + t + "」の説明文: " + r.sentences.map(function (s) { return s.text; }).join(""), describeText(r)].join("\n"); }
+          return ["文: " + t].concat(yamaguchiLines(Yamaguchi.analyze(t)), ["  (選ばれる式は、文の文字の散らばり方で決まります。文の意味を表す式ではありません。)"]).join("\n");
         } }, { id: "quantum", name: "擬似量子", description: "Bada QuantOS の擬似量子カーネルでプログラムを動かす。/quantum qubit q0 q1; H q0; CNOT q0 q1; state　/quantum 探す <言葉>",
         onCommand: function (args) {
           var t = String(args || "").trim(), ms = t.match(/^(?:探す|search)\s+([\s\S]+)$/);
@@ -1371,7 +1417,7 @@
         } }]).concat(Family.plugins({ refs: function () { return REFS.map(function (r) { return { name: r.name, kind: r.kind, text: bare(r.text) }; }); }, tech: Tech }));
   }
 
-  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, refAdd: refAdd, refList: refList, refRemove: refRemove, refClear: refClear, refsReport: refsReport, refsUI: refsUI, requestOf: requestOf, agent: Agent, vision: Vision, visionRead: visionRead, visionText: visionText, quantum: Quantum, quantumSearch: quantumSearch, quantumText: quantumText, kernelCheck: kernelCheck, disclosure: disclosure, repoSearch: repoSearch, catalog: CATALOG, evolve: Evolve, evolveNow: evolveNow, companyTalk: companyTalk, companyActions: companyActions, amendPlan: amendPlan, amendMeeting: amendMeeting, adopt: adopt, company: Company, refHits: refHits, family: Family.MEMBERS, techTalk: techTalk, judgeClaims: judgeClaims, foresee: foresee, foresightAdd: foresightAdd, foresightRemove: foresightRemove, foresightList: foresightList, refTexts: refTexts, agendaFrom: agendaFrom, takeForced: takeForced, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
+  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, refAdd: refAdd, refList: refList, refRemove: refRemove, refClear: refClear, refsReport: refsReport, refsUI: refsUI, requestOf: requestOf, agent: Agent, vision: Vision, penrose: Penrose, yamaguchi: Yamaguchi, describe: describe, describeText: describeText, visionRead: visionRead, visionText: visionText, quantum: Quantum, quantumSearch: quantumSearch, quantumText: quantumText, kernelCheck: kernelCheck, disclosure: disclosure, repoSearch: repoSearch, catalog: CATALOG, evolve: Evolve, evolveNow: evolveNow, companyTalk: companyTalk, companyActions: companyActions, amendPlan: amendPlan, amendMeeting: amendMeeting, adopt: adopt, company: Company, refHits: refHits, family: Family.MEMBERS, techTalk: techTalk, judgeClaims: judgeClaims, foresee: foresee, foresightAdd: foresightAdd, foresightRemove: foresightRemove, foresightList: foresightList, refTexts: refTexts, agendaFrom: agendaFrom, takeForced: takeForced, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
     priorClaims: priorClaims, priorJudge: priorJudge, sealText: sealText, sealCert: sealCert, claudeCheckSeal: claudeCheckSeal, crossCheck: crossCheck, summary: summary, auditMd: auditMd, deliverables: deliverables, verifyKit: verifyKit, kitNote: kitNote,
     downloads: downloads, askGpt: askGpt, askClaude: askClaude, bootClaude: bootClaude, plugins: plugins };
   if (typeof module !== "undefined" && module.exports) module.exports = global.BadaMostikLink;

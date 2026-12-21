@@ -81,7 +81,7 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
   if (shots) await p.screenshot({ path: path.join(shots, "mostik-3-ai.png") });
   await p.keyboard.press("F10");
   const plugs = await p.evaluate(() => BadaMostikApp.plugins.plugins.map(x => x.id));
-  ok(["gpt", "claude", "prior", "mostik", "vision", "quantum", "agent", "evolve", "company", "dojo", "zeta", "gamma", "family"].every(id => plugs.includes(id)), "プラグインの一覧に 13 ある (画像の読み取り・擬似量子・検査官・自己進化・役職と、結合した道場・ζ-Entropy・Omega-Gamma・一家を含む)", plugs.join());
+  ok(["gpt", "claude", "prior", "mostik", "vision", "penrose", "yamaguchi", "quantum", "agent", "evolve", "company", "dojo", "zeta", "gamma", "family"].every(id => plugs.includes(id)), "プラグインの一覧に 15 ある (画像の読み取り・PenroseStudio・Yamaguchi Generator・擬似量子・検査官・自己進化・役職と、結合した道場・ζ-Entropy・Omega-Gamma・一家を含む)", plugs.join());
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mostik-")), appFile = path.join(tmp, "app.html"); fs.writeFileSync(appFile, kit.app);
   const app = await open({ width: 420, height: 800 }); await app.goto("file://" + appFile);
   await app.fill("#title", "田中様"); await app.click("button.primary");
@@ -491,10 +491,10 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
         for (let y = 0; y < s.h * 2; y++) for (let x = 0; x < s.w * 2; x++) { const v = s.g[(y >> 1) * s.w + (x >> 1)], i = 4 * (y * s.w * 2 + x); im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; } cx.putImageData(im, 0, 0); return cv.toDataURL("image/png").split(",")[1]; }; return { stage: mk("舞台"), dia: mk("菱形"), gone: mk("消去") }; });
       const files = Object.keys(pngs).map(k => { const f = path.join(tmp, k + ".png"); fs.writeFileSync(f, Buffer.from(pngs[k], "base64")); return f; }), reqs = []; p4.on("request", r => { if (!/^(data|blob|file):/.test(r.url())) reqs.push(r.url()); });
       await p4.setInputFiles("#imagefile", files); await p4.waitForFunction(() => /画像「gone\.png」 を読み取りました/.test(document.getElementById("log").textContent));
-      const lg = await p4.evaluate(() => document.getElementById("log").textContent);
+      const lg = await p4.evaluate(() => document.getElementById("log").textContent), pj = await p4.evaluate(() => ({ eq: BadaMostikLink.yamaguchi.EQUATIONS.length, mm: JSON.stringify(BadaMostikLink.penrose.compute("i-[A]-[B]-j", { A: [[1, 2], [3, 4]], B: [[5, 6], [7, 8]] }).result) }));
       const bad = path.join(tmp, "bad.png"); fs.writeFileSync(bad, "not an image"); await p4.setInputFiles("#imagefile", bad); await p4.waitForFunction(() => /「bad\.png」は、画像として開けませんでした/.test(document.getElementById("log").textContent));
-      ok(/画像「stage\.png」 を読み取りました。[\s\S]*長い柱 1 本が、下から、円形の舞台を支えている。/.test(lg) && /画像「dia\.png」 を読み取りました。[\s\S]*中央に、菱形の四角形が 1 つある。/.test(lg) && /周期グラフの一部が、線がなくなって、消されている。/.test(lg) && /言葉の仕組み: 主語「柱」/.test(lg) && /どこにも送らず、保存もしません/.test(lg) && reqs.length === 0 && c4.length === 0,
-        "画像を調べる: 「🖼 画像を調べる」から PNG を 3 枚選ぶと、舞台と柱・菱形・消された周期グラフを言葉に直す (640×480 を縮めて読む。通信なし)。画像でないファイルは、開けないと言う", lg.slice(-900) + " " + reqs.join());
+      ok(/画像「stage\.png」 を読み取りました。[\s\S]*長い柱 1 本が、下から、円形の舞台を支えている。/.test(lg) && /画像「dia\.png」 を読み取りました。[\s\S]*中央に、菱形の四角形が 1 つある。/.test(lg) && /周期グラフの一部が、線がなくなって、消されている。/.test(lg) && /言葉の仕組み: 主語「柱」/.test(lg) && /図式 1: i-\[A\]-\[B\]-j   \(A = 長い柱、B = 円形の舞台。箱を結ぶ線 = 「支えている」\)/.test(lg) && /Yamaguchi Generator: 文のエントロピー H = 4\.222 ビット/.test(lg) && pj.eq === 8 && pj.mm === "[[19,22],[43,50]]" && /どこにも送らず、保存もしません/.test(lg) && reqs.length === 0 && c4.length === 0,
+        "画像を調べる: 「🖼 画像を調べる」から PNG を 3 枚選ぶと、舞台と柱・菱形・消された周期グラフを言葉に直し、説明文を PenroseStudio の図式と Yamaguchi Generator で解析する (640×480 を縮めて読む。通信なし。配布版に、原本の雛形が入っている)。画像でないファイルは、開けないと言う", lg.slice(-900) + " " + reqs.join());
     }
     {
       const rp = path.join(tmp, "kondate.txt"); fs.writeFileSync(rp, "レポート: 給食の献立づくりについて\n私たちの調理場では、毎週の献立を紙で作っている。\n献立ごとに、材料の分量を人数に合わせて換算する必要がある。\n献立のレシピは 4 人分で書かれているので、120 人分の分量に直すのに時間がかかる。\n栄養士は、献立の分量を単位ごとに換算した表を作っている。\n調理場は朝 6 時に開く。\n");

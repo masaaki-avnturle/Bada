@@ -142,11 +142,11 @@
       var hp = 0; for (i = whole.H - 1; i >= 0 && whole.rows[i] <= 0.35 * maxc; i--) hp++;
       var ht = whole.H - hp;
       if (ht >= 3 && hp >= 0.8 * ht && hp >= 8) {      // 上が広く、下が細長い: 上のものと、それを支える柱に分ける
-        var top = part(cc.lab, w, c, c.y0, c.y0 + ht - 1), leg = part(cc.lab, w, c, c.y0 + ht, c.y1), my = leg.y0 + (leg.H >> 1), n = 0, on = false, wsum = 0;
-        for (var x = leg.x0; x <= leg.x1; x++) { var v = cc.lab[my * w + x] === c.id; if (v) wsum++; if (v && !on) n++; on = v; }
+        var top = part(cc.lab, w, c, c.y0, c.y0 + ht - 1), leg = part(cc.lab, w, c, c.y0 + ht, c.y1), my = leg.y0 + (leg.H >> 1), n = 0, on = false, wsum = 0, xa = -1, xb = -1;
+        for (var x = leg.x0; x <= leg.x1; x++) { var v = cc.lab[my * w + x] === c.id; if (v) { wsum++; if (xa < 0) xa = x; xb = x; } if (v && !on) n++; on = v; }
         if (top && leg.x0 >= top.x0 && leg.x1 <= top.x1) {
           var a = obj(top, c, w, h), pw = wsum / n, long = leg.H >= 3 * pw;
-          var b = { shape: "柱", name: (long ? "長い" : "") + "柱", basis: "幅 " + Math.round(pw) + "・高さ " + leg.H + " の縦の棒" + (n > 1 ? " " + n + " 本" : ""), error: null, box: { x: leg.x0, y: leg.y0, w: leg.W, h: leg.H }, area: leg.area, share: leg.area / (w * h), hollow: false, pos: posOf(leg, w, h), count: n, long: long };
+          var b = { shape: "柱", name: (long ? "長い" : "") + "柱", basis: "幅 " + Math.round(pw) + "・高さ " + leg.H + " の縦の棒" + (n > 1 ? " " + n + " 本" : ""), error: null, box: { x: xa, y: leg.y0, w: xb - xa + 1, h: leg.H }, area: leg.area, share: leg.area / (w * h), hollow: false, pos: posOf(leg, w, h), count: n, long: long };
           if (a.shape === "楕円" && top.W >= top.H) { a.stage = true; a.name = "円形の舞台"; a.basis += "。横に長い楕円は、円を斜めから見た形"; }
           objects.push(a, b); relations.push({ subject: objects.length - 1, predicate: "支える", object: objects.length - 2 }); return;
         }

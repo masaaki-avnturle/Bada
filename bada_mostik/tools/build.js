@@ -47,6 +47,10 @@ const linkLibs = [gpt("chat.js"), "window.BadaEngine = (function () {\n" + claud
   fs.readFileSync(path.join(root, "src", "agent.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "quantum.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "vision.js"), "utf8"),
+  fs.readFileSync(path.join(root, "src", "penrose.js"), "utf8"),
+  // Yamaguchi Generator の雛形は、bada_ruby の原本から、そのまま取り出す
+  "var BADA_YAMAGUCHI_SRC = " + lit({ generator: fs.readFileSync(path.join(root, "..", "bada_ruby", "lib", "bada", "generator.rb"), "utf8") }) + ";",
+  fs.readFileSync(path.join(root, "src", "yamaguchi.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "family.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "company.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "council.js"), "utf8"),
