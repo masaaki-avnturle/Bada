@@ -102,9 +102,35 @@
   th{color:var(--gold);font-weight:600}
   td.m{font-family:var(--mono)}
   .rv-ok{color:var(--ok)}.rv-ng{color:var(--ng)}
+  /* --- 出題画面を単独表示にする(文字の大きさは変えず、領域だけ広げる) --- */
+  #examCard .exitbar{display:none}
+  body.exam header, body.exam .disc, body.exam #sideCol,
+  body.exam #introCard, body.exam #dictCard, body.exam #resultCard{display:none !important}
+  body.exam main{max-width:none;padding:0;margin:0}
+  body.exam .grid{gap:0;flex-wrap:nowrap}
+  body.exam .col{min-width:0;width:100%}
+  /* JS が style.display="block" を直接書くので、単独表示では !important で縦に伸ばす */
+  body.exam #examCard{
+    margin:0;border:0;border-radius:0;padding:12px 16px 16px;
+    min-height:100vh;display:flex !important;flex-direction:column;gap:0}
+  body.exam #examCard .exitbar{display:flex;justify-content:flex-end;margin-bottom:2px}
+  body.exam #examCard .exitbar button{width:auto;margin:0;padding:4px 10px;font-weight:400}
+  /* 設問のかたまりは縦方向の中央に置く。瞬読のときは stagebox が伸びて全体を埋める */
+  body.exam #qwrap{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;min-height:0}
+  /* 設問の本体と選択肢。読みやすさのため行長は抑え、瞬読の領域だけ全幅に広げる */
+  body.exam #q_body, body.exam .opts, body.exam #q_fb, body.exam #next{
+    max-width:1080px;margin-left:auto;margin-right:auto;width:100%}
+  body.exam #q_body.stagebox{max-width:none;flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
+  body.exam #q_body.stagebox .stage{flex:1 1 auto;height:auto;min-height:40vh}
+  body.exam #q_body.stagebox .qtext{max-width:1080px;margin-left:auto;margin-right:auto;width:100%}
+  @media (max-width:700px){ body.exam #examCard{padding:10px 10px 14px} }
+
   /* --- 瞬読(フラッシュ) --- */
-  .stage{position:relative;height:320px;background:#000;border:1px solid var(--line);border-radius:8px;
-         overflow:hidden;margin:8px 0}
+  .stage{position:relative;height:clamp(320px,58vh,760px);background:#000;border:1px solid var(--line);
+         border-radius:8px;overflow:hidden;margin:8px 0}
+  /* 瞬読の提示中だけ画面いっぱいに広げる(文字の大きさはそのまま) */
+  .stage.full{position:fixed;left:0;top:0;right:0;bottom:0;width:auto;height:auto;max-height:none;
+              margin:0;border:0;border-radius:0;z-index:60}
   .fl{position:absolute;font-family:var(--mono);color:#eef4ff;white-space:nowrap;
       text-shadow:0 0 6px rgba(64,184,192,.35)}
   .fl.item{color:#eef4ff}
@@ -150,7 +176,7 @@
 <div class="grid">
 
   <!-- ===================== 左: 設定 + PDF ===================== -->
-  <div class="col" style="flex:0 0 340px">
+  <div class="col" id="sideCol" style="flex:0 0 340px">
     <div class="card">
       <h3>検査設定</h3>
       <label>出題系統</label>
@@ -164,6 +190,14 @@
         <option value="multi">外国語（露・仏・独・中 × 数学 / 物理 / 化学 / 薬学 / 経済 / 情報科学）</option>
         <option value="all">すべて（数学 + 化学・物理 + 薬学 + 経済学 + 情報科学 + 専門英語 + 露仏独中）</option>
       </select>
+      <label>出題の重点</label>
+      <select id="focus">
+        <option value="rufr">ロシア語・フランス語 + 英語の造語を中心</option>
+        <option value="std">標準（分野の記号・方程式を中心）</option>
+      </select>
+      <div class="cap" id="focusCap">「中心」にすると、設問の大半が
+        <b>ロシア語・フランス語の専門用語</b>と<b>英語の造語（語源・語根）</b>になります。
+        どの出題系統を選んでも、その分野に対応する露仏の用語と造語から出題します。</div>
       <label>検査モード</label>
       <select id="mode">
         <option value="full">フル(記号 → 方程式 → 適性分野診断)</option>
@@ -190,6 +224,12 @@
       <label>🔊 電子音: <span class="val" id="snd_v">ON</span></label>
       <input type="range" id="vol" min="0" max="100" value="50"/>
       <div class="cap" id="sndCap">検査中の出題・正誤・瞬読提示に電子音が鳴ります（音量 0 で消音）。</div>
+      <label style="display:flex;align-items:center;gap:7px;margin-top:11px">
+        <input type="checkbox" id="bigflash" checked style="width:auto;margin:0"/>
+        <span>瞬読を画面いっぱいに提示する</span>
+      </label>
+      <div class="cap">検査中は出題画面だけを単独で表示します。瞬読の提示は、文字の大きさはそのままに
+        画面全体へ広げて散らすため、要素が重なりにくく読み取りやすくなります。</div>
       <button id="start">▶ 適性検査を開始</button>
       <button class="sec" id="dict">📖 記号辞典を開く</button>
       <div class="cap" id="setupStat">問題銀行を読み込み中…</div>
@@ -353,15 +393,18 @@
     </div>
 
     <div class="card" id="examCard">
+      <div class="exitbar"><button class="sec" id="quit" type="button">✕ 中断して設定に戻る</button></div>
       <div class="qhead">
         <span><span class="phase" id="q_phase">第一次検査</span> &nbsp;<span id="q_idx"></span></span>
         <span id="q_score"></span>
       </div>
       <div class="bar"><i id="q_bar"></i></div>
-      <div id="q_body"></div>
-      <div class="opts" id="q_opts"></div>
-      <div class="fb" id="q_fb" style="display:none"></div>
-      <button class="sec" id="next" style="display:none">次の設問 →</button>
+      <div id="qwrap">
+        <div id="q_body"></div>
+        <div class="opts" id="q_opts"></div>
+        <div class="fb" id="q_fb" style="display:none"></div>
+        <button class="sec" id="next" style="display:none">次の設問 →</button>
+      </div>
     </div>
 
     <div class="card" id="resultCard">
@@ -2383,7 +2426,10 @@
       clear();
       var chars = "∫∂∇⊗⊕∑∏≅≡⊢∈∀∃⋆†ℵ𝒪ΓζπχσμλωΩ√∞≪⌊⟨‖∅∪∩→↦⇒";
       var W = stage.clientWidth || 520, H = stage.clientHeight || 300;
-      for (var i = 0; i < 70; i++) {
+      /* 提示領域を広げてもマスクの密度が落ちないよう、面積に比例した枚数を敷く
+         (520×300 で 70 枚のときと同じ密度。負荷を抑えるため上限を設ける) */
+      var n = Math.max(70, Math.min(480, Math.round(W * H / 2230)));
+      for (var i = 0; i < n; i++) {
         var m = document.createElement("span");
         m.className = "fl mask";
         m.textContent = chars.charAt(Math.floor(Math.random() * chars.length));
@@ -6432,6 +6478,8 @@
     var multi = { FIELDS: ML.FIELDS, SYMBOLS: ML.SYMBOLS, CTX: ML.CTX, EQUATIONS: ML.EQUATIONS,
                   ASSOC: ML.ASSOC, TERMS: ML.TERMS, APTITUDE: ML.APTITUDE, FIELD_PROFILE: ML.FIELD_PROFILE,
                   LABELS: ML.LABELS, foreign: true };
+    /* 外国語の系統でも英語の造語・語根から出題する(露仏 + 英語造語を中心にするため) */
+    multi.lexAdd = lexFor(["all"]);
     math.lexAdd = lexFor(["math"]); chem.lexAdd = lexFor(["chem"]);
     pharma.lexAdd = lexFor(["pharma"]); econ.lexAdd = lexFor(["econ"]);
     cs.lexAdd = lexFor(["cs"]);
@@ -6748,17 +6796,21 @@
     var k = +$("k4").value, out = [];
     var hasCoin = (BK.COIN || []).filter(function (c) { return c.flashable; }).length >= 4;
     var hasForeign = foreignPool().length >= k + 4;
+    var FOC = focusRuFr();
+    /* 重点が露仏 + 英語造語のときは、瞬読も原語の用語と造語の分解を中心にする */
+    var T = FOC ? { foreign: 0.44, term: 0.50, eq: 0.56, coin: 0.86, sym: 0.93, mean: 0.98 }
+                : { foreign: 0.14, term: 0.24, eq: 0.40, coin: 0.52, sym: 0.70, mean: 0.88 };
     for (var i = 0; i < n; i++) {
       var r = Math.random();
-      if (r < 0.14 && hasForeign) out.push(qFlashForeign(k));
-      else if (r < 0.24) out.push(qFlashTerm(k));
-      else if (r < 0.40) {
+      if (r < T.foreign && hasForeign) out.push(qFlashForeign(k));
+      else if (r < T.term) out.push(qFlashTerm(k));
+      else if (r < T.eq) {
         /* 専門英語の系統では EQUATIONS 自体が造語なので、語基を散らす形で出す
            (方程式として散らすと答えの語がそのまま断片に現れてしまう) */
         out.push(BK.lex && hasCoin ? qFlashCoin() : qFlashEquation());
-      } else if (r < 0.52 && hasCoin) out.push(qFlashCoin());
-      else if (r < 0.70) out.push(qFlashSymbol(k));
-      else if (r < 0.88) out.push(qFlashTermMeaning(k));
+      } else if (r < T.coin && hasCoin) out.push(qFlashCoin());
+      else if (r < T.sym) out.push(qFlashSymbol(k));
+      else if (r < T.mean) out.push(qFlashTermMeaning(k));
       else out.push(qFlashCount(k));
     }
     return out;
@@ -6932,6 +6984,13 @@
     var mates = ML.TERMS.filter(function (x) {
       return x.en === term.en && ML.LANG_OF(x.field) !== lang;
     });
+    if (focusRuFr()) {
+      var pref = mates.filter(function (x) {
+        var L = ML.LANG_OF(x.field);
+        return L === "ロシア語" || L === "フランス語";
+      });
+      if (pref.length) mates = pref;
+    }
     if (!mates.length) return qForeignMean(term);
     var mate = pick(mates);
     var otherLang = ML.LANG_OF(mate.field);
@@ -6953,10 +7012,24 @@
     };
   }
 
-  /* 系統に配られた外国語用語(専門用語の系統では全件) */
+  /* 出題の重点。"rufr" ならロシア語・フランス語と英語の造語を中心にする */
+  function focusRuFr() {
+    var el = $("focus");
+    return !el || el.value === "rufr";
+  }
+
+  /* 系統に配られた外国語用語(専門用語の系統では全件)。
+     重点が露仏のときは、ロシア語・フランス語を 8 割ほどに寄せる。 */
   function foreignPool() {
     var f = $("field").value, lvMax = +$("lvmax").value;
     var all = BK.foreign ? BK.TERMS : (BK.FOREIGN || []);
+    if (focusRuFr() && Math.random() < 0.8) {
+      var ru = all.filter(function (x) {
+        var L = ML.LANG_OF(x.field);
+        return L === "ロシア語" || L === "フランス語";
+      });
+      if (ru.length >= 5) all = ru;
+    }
     var sc = all.filter(function (x) { return x.lv <= lvMax && (!f || x.field === f); });
     return sc.length >= 5 ? sc : all;
   }
@@ -7010,32 +7083,37 @@
     if (morphs.length < 4) morphs = shuffle((BK.MORPH || []).slice());
     var usedTerm = {}, terms1 = shuffle(scopedTerms());
     var foreigns = shuffle(foreignPool().slice());
+    /* 出題の重点。露仏 + 英語の造語を中心にするときは、
+       第一次の大半を「外国語の専門用語」と「語根・接辞」に割り当てる。 */
+    var FOC = focusRuFr();
+    var W = FOC ? { morph: 0.18, en: 0.26, foreign: 0.84, ctx: 0.90, field: 0.60 }
+                : { morph: 0.14, en: 0.30, foreign: 0.46, ctx: 0.56, field: 0.78 };
     while (qs.length < n1 && k < 400) {
       k++;
       var roll = Math.random();
-      if (roll < 0.14 && morphs.length >= 4) {
+      if (roll < W.morph && morphs.length >= 4) {
         /* 語根・接辞(造語を読み解く土台) */
         var m = morphs.pop() || pick(BK.MORPH);
         qs.push(Math.random() < 0.5 ? qMorph(m) : qMorphEx(m));
-      } else if (roll < 0.30 && terms1.length >= 5 && !BK.foreign) {
+      } else if (roll < W.en && terms1.length >= 5 && !BK.foreign) {
         /* 専門英語の語彙(日 ⇄ 英)。
            外国語の系統では 1 つの日本語に 4 言語ぶんの訳語が対応してしまい
            正解が一意にならないので、専用の設問(qForeignWord など)に任せる。 */
         var tm = terms1.find(function (x) { return !usedTerm[x.t]; }) || pick(terms1);
         usedTerm[tm.t] = 1;
         qs.push(Math.random() < 0.5 ? qTermToTrans(tm) : qTransToTerm(tm));
-      } else if (roll < 0.46 && foreigns.length >= 5) {
+      } else if (roll < W.foreign && foreigns.length >= 5) {
         /* ロシア語・フランス語の専門用語 */
         var fw = foreigns.pop() || pick(foreigns);
         var fr = Math.random();
         qs.push(fr < 0.4 ? qForeignMean(fw) : fr < 0.75 ? qForeignWord(fw) : qForeignPair(fw));
-      } else if (roll < 0.56 && ctxs.length && +$("lvmax").value >= 4) {
+      } else if (roll < W.ctx && ctxs.length && +$("lvmax").value >= 4) {
         qs.push(qContext(ctxs.pop() || pick(BK.CTX)));
       } else {
         var s = syms.find(function (x) { return !usedCh[x.ch]; });
         if (!s) { s = pick(BK.SYMBOLS.filter(inScope) || BK.SYMBOLS); if (!s) break; }
         usedCh[s.ch] = 1;
-        qs.push(roll < 0.78 ? qSymbolField(s) : qSymbolMeaning(s));
+        qs.push(roll < W.field ? qSymbolField(s) : qSymbolMeaning(s));
       }
     }
     qs = qs.slice(0, n1);
@@ -7045,7 +7123,7 @@
     var assoc = shuffle(BK.ASSOC.filter(inScope));
     var second = [], usedEq = {}, g = 0;
     /* 連想問題を全体の約 4 割は必ず入れる(本検査の主眼) */
-    var nAssoc = Math.max(1, Math.min(assoc.length, Math.round(n2 * 0.4)));
+    var nAssoc = Math.max(1, Math.min(assoc.length, Math.round(n2 * (focusRuFr() ? 0.15 : 0.4))));
     for (var a = 0; a < nAssoc; a++) {
       var it = assoc[a];
       second.push(Math.random() < 0.65 ? qAssoc(it) : qAssocReverse(it));
@@ -7053,7 +7131,9 @@
     /* 造語の設問(専門英語の系統では成り立ちを、他系統では意味も問う) */
     var coins = shuffle((BK.COIN || []).filter(function (c) { return c.lv <= +$("lvmax").value; }));
     if (coins.length < 4) coins = shuffle((BK.COIN || []).slice());
-    var nCoin = coins.length >= 4 ? Math.max(1, Math.min(coins.length, Math.round(n2 * 0.25))) : 0;
+    var coinShare = focusRuFr() ? 0.72 : 0.25;
+    var nCoin = coins.length >= 4
+      ? Math.max(1, Math.min(coins.length, Math.round(n2 * coinShare))) : 0;
     for (var ck = 0; ck < nCoin && second.length < n2; ck++) {
       var cc = coins[ck];
       second.push(BK.lex || Math.random() < 0.5 ? qCoinParts(cc) : qCoinMeaning(cc));
@@ -7080,6 +7160,22 @@
     return all;
   }
 
+  /* 出題画面を単独表示にする(設定・PDF・見出しを隠し、検査カードだけを全画面に広げる) */
+  function examScreen(on) {
+    document.body.classList[on ? "add" : "remove"]("exam");
+    if (on) window.scrollTo(0, 0);
+  }
+
+  /* 検査を中断して設定画面に戻す */
+  function quitExam() {
+    state.running = false;
+    examScreen(false);
+    $("examCard").style.display = "none";
+    $("resultCard").style.display = "none";
+    $("introCard").style.display = "block";
+    $("setupStat").textContent = "検査を中断しました。設定を変えてもう一度開始できます。";
+  }
+
   /* ============================== 検査の進行 ============================== */
   function startExam() {
     if (SND) { SND.unlock(); SND.play("boot"); }
@@ -7091,6 +7187,7 @@
     $("dictCard").style.display = "none";
     $("resultCard").style.display = "none";
     $("examCard").style.display = "block";
+    examScreen(true);
     showQuestion();
   }
 
@@ -7122,6 +7219,7 @@
     if (q.sym) head += '<div class="qsym">' + esc(q.sym) + "</div>";
     if (q.eq) head += '<div class="qeq">' + esc(q.eq) + "</div>";
     head += '<div class="qtext">' + q.text + "</div>";
+    $("q_body").className = "";
     $("q_body").innerHTML = head;
     renderOptions(q);
     state.t0 = Date.now();
@@ -7142,6 +7240,7 @@
   /* --- 瞬読: 提示前の待機画面 → バースト提示 → 設問 --- */
   function showFlashPrep(q) {
     q.ms = state.stair.current();
+    $("q_body").className = "stagebox";
     $("q_body").innerHTML = q.tags +
       '<div class="stage" id="stage"></div>' +
       '<div class="qtext">露出 <b>' + q.ms + " ms</b> ／ <b>" + q.items.length +
@@ -7157,12 +7256,16 @@
 
   function runFlash(q) {
     var stage = $("stage");
+    /* 提示のあいだだけ画面いっぱいに広げる(文字の大きさは変えない) */
+    if ($("bigflash") && $("bigflash").checked) stage.classList.add("full");
     var items = shuffle(q.items.slice()).map(function (t) { return { text: t, cls: "item" }; });
     FE.burst(stage, items, q.ms, {
       fix: 500, mask: 120,
       onPhase: function (name) { if (SND) SND.play(name === "show" ? "flash" : (name === "mask" ? "mask" : "fix")); }
     }).then(function (actual) {
       q.actualMs = Math.round(actual);
+      stage.classList.remove("full");
+      $("q_body").className = "";
       $("q_body").innerHTML = q.tags + '<div class="qtext">' + q.text + "</div>";
       renderOptions(q);
       state.t0 = Date.now();
@@ -7222,6 +7325,7 @@
     state.running = false;
     if (SND) SND.play("result");
     $("examCard").style.display = "none";
+    examScreen(false);
     $("resultCard").style.display = "block";
 
     var num = 0, den = 0, tsum = 0, maxLv = 0, byField = {};
@@ -7624,6 +7728,7 @@
       vol.disabled = true;
     }
     $("start").onclick = startExam;
+    $("quit").onclick = quitExam;
     $("again").onclick = function () {
       $("resultCard").style.display = "none";
       $("introCard").style.display = "block";

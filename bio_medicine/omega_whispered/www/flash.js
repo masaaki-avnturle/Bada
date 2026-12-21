@@ -86,7 +86,10 @@
       clear();
       var chars = "∫∂∇⊗⊕∑∏≅≡⊢∈∀∃⋆†ℵ𝒪ΓζπχσμλωΩ√∞≪⌊⟨‖∅∪∩→↦⇒";
       var W = stage.clientWidth || 520, H = stage.clientHeight || 300;
-      for (var i = 0; i < 70; i++) {
+      /* 提示領域を広げてもマスクの密度が落ちないよう、面積に比例した枚数を敷く
+         (520×300 で 70 枚のときと同じ密度。負荷を抑えるため上限を設ける) */
+      var n = Math.max(70, Math.min(480, Math.round(W * H / 2230)));
+      for (var i = 0; i < n; i++) {
         var m = document.createElement("span");
         m.className = "fl mask";
         m.textContent = chars.charAt(Math.floor(Math.random() * chars.length));

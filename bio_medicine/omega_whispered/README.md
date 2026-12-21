@@ -275,6 +275,43 @@
 | 瞬読 | 原語の用語・略号をランダム提示 |
 | 適性分野診断 | 露 5 分野 + 仏 5 分野のどこに適性があるかをプロファイル化 |
 
+### 出題画面は単独表示（瞬読を見やすくするため）
+
+検査を始めると、**出題画面だけが画面いっぱいに表示されます**。見出し・注意書き・設定パネル・
+PDF パネルはいったん隠れ、検査カードがウィンドウ全体を占めます（右上の
+「✕ 中断して設定に戻る」でいつでも設定画面に戻れます）。
+
+| | 以前 | 現在 |
+|:--|--:|--:|
+| 瞬読の提示領域（1440×900 のウィンドウ） | 約 800 × 320 px | **1440 × 900 px**（約 5.1 倍の面積） |
+| 瞬読の待機画面 | 320 px 固定 | 残りの高さをすべて使う（約 1408 × 670 px） |
+| 文字の大きさ | 17–30 px | **17–30 px のまま** |
+
+**文字の大きさは変えていません。** 広げたのは領域だけなので、同じ大きさの文字が
+広い面積に散らばり、要素どうしが重なりにくくなって読み取りやすくなります。
+提示領域に比例してマスク（残像を消す記号片）の枚数も増やしてあるので、
+マスクの密度は以前と同じです。
+
+- 瞬読の提示中は、画面いっぱいに広げて散らします（設定の
+  「瞬読を画面いっぱいに提示する」で切り替え）。
+- 設問文と選択肢は行が長くなりすぎないよう幅を 1080 px までに抑え、
+  縦方向の中央に置いています。
+
+### 出題の重点（ロシア語・フランス語 + 英語の造語を中心にする）
+
+設定の **「出題の重点」** で、設問の配分を切り替えられます（既定は「中心」）。
+
+| 重点 | 露仏の用語 + 英語の造語が占める割合（採点対象の設問） |
+|:--|--:|
+| **ロシア語・フランス語 + 英語の造語を中心**（既定） | **70〜86 %** |
+| 標準（分野の記号・方程式を中心） | 22〜34 % |
+
+「中心」では、どの出題系統を選んでも次が大半になります。
+
+- **ロシア語・フランス語の専門用語**（原語 → 日本語、日本語 → 原語、言語をまたぐ対応、瞬読）
+  — ドイツ語・中国語も 2 割ほど混ざります
+- **英語の造語**（成り立ち・意味・同定、語根と接辞、瞬読での語基の分解）
+
 ### 電子音
 
 検査中は Web Audio でその場合成した**電子音**が鳴ります（音声ファイル・外部通信なし）。
@@ -444,14 +481,14 @@ cd Bada && git sparse-checkout set bio_medicine/omega_whispered
 | プラットフォーム | 成果物 | 形式 |
 |:--|:--|:--|
 | **Android** | `omega_whispered-android` | `omega_whispered-debug.apk`（Cordova 12 / minSdk 24 / AndroidX） |
-| **Windows 10 / 11** | `omega_whispered-windows` | `Omega-Whispered-1.5.0-win-x64.exe`（NSIS インストーラ + portable） |
+| **Windows 10 / 11** | `omega_whispered-windows` | `Omega-Whispered-1.6.0-win-x64.exe`（NSIS インストーラ + portable） |
 | **Linux (Ubuntu)** | `omega_whispered-linux` | `…-linux-amd64.deb` + `…-linux-x86_64.AppImage` |
 | 任意のOS | `omega-whispered.html` | 単一ファイル版 |
 | 任意のOS | `omega_whispered-app.zip` | `www/` 一式 + 単一ファイル + README + ビルドスクリプト |
 
 #### いちばん簡単: Releases からダウンロードする（ログイン不要）
 
-[**→ Ω apps 1.5.0 のダウンロードページ**](https://github.com/masaaki-avnturle/Bada/releases/tag/apps-v1.5.0)
+[**→ Ω apps 1.6.0 のダウンロードページ**](https://github.com/masaaki-avnturle/Bada/releases/tag/apps-v1.6.0)
 
 Release の添付ファイルは **ログイン不要・ZIP なしの直リンク**です。
 スマートフォンに APK を入れるときは、端末のブラウザでこのページを開いて
@@ -459,21 +496,21 @@ Release の添付ファイルは **ログイン不要・ZIP なしの直リン�
 
 | プラットフォーム | ファイル | 直リンク |
 |:--|:--|:--|
-| Android | `omega_whispered-debug.apk` (3.6 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.5.0/omega_whispered-debug.apk) |
-| Windows 10/11 | `Omega-Whispered-1.5.0-win-x64.exe` (78 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.5.0/Omega-Whispered-1.5.0-win-x64.exe) |
-| Ubuntu (.deb) | `Omega-Whispered-1.5.0-linux-amd64.deb` (75 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.5.0/Omega-Whispered-1.5.0-linux-amd64.deb) |
-| Ubuntu (AppImage) | `Omega-Whispered-1.5.0-linux-x86_64.AppImage` (108 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.5.0/Omega-Whispered-1.5.0-linux-x86_64.AppImage) |
-| 任意のOS | `omega-whispered.html` (556 KB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.5.0/omega-whispered.html) |
+| Android | `omega_whispered-debug.apk` (3.6 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.6.0/omega_whispered-debug.apk) |
+| Windows 10/11 | `Omega-Whispered-1.6.0-win-x64.exe` (78 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.6.0/Omega-Whispered-1.6.0-win-x64.exe) |
+| Ubuntu (.deb) | `Omega-Whispered-1.6.0-linux-amd64.deb` (75 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.6.0/Omega-Whispered-1.6.0-linux-amd64.deb) |
+| Ubuntu (AppImage) | `Omega-Whispered-1.6.0-linux-x86_64.AppImage` (108 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.6.0/Omega-Whispered-1.6.0-linux-x86_64.AppImage) |
+| 任意のOS | `omega-whispered.html` (556 KB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.6.0/omega-whispered.html) |
 
 ```bash
 # コマンドで取得する例
-curl -LO https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.5.0/omega_whispered-debug.apk
-curl -LO https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.5.0/omega-whispered.html
+curl -LO https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.6.0/omega_whispered-debug.apk
+curl -LO https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.6.0/omega-whispered.html
 ```
 
 > このリポジトリには他のアプリの Release も置かれているため、
 > `releases/latest` は別のアプリを指すことがあります。
-> **タグ `apps-v1.5.0` を指定したうえのリンクが確実です。**
+> **タグ `apps-v1.6.0` を指定したうえのリンクが確実です。**
 
 #### Actions からダウンロードする
 
@@ -490,7 +527,7 @@ curl -LO https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.5.0/
 |:--|:--|:--|
 | `apps` | `omega_whispered` | `all` にすると bio_medicine の 4 アプリすべてをビルド |
 | `publish_release` | `false` | `true` にすると成果物を **Release** として公開（ログイン不要でDL可） |
-| `release_tag` | `apps-v1.5.0` | 公開時のタグ名 |
+| `release_tag` | `apps-v1.6.0` | 公開時のタグ名 |
 
 - Artifacts の**ダウンロードには GitHub ログインが必要**で、ファイルは **ZIP に包まれて**届きます（保持 90 日）。
   ログイン不要・ZIP なしで配布したい場合は、手動実行で `publish_release` を有効にするか、
@@ -510,13 +547,13 @@ gh run download -R masaaki-avnturle/Bada -n omega_whispered-android
 
 ```bash
 # .deb（/opt/Omega-Whispered にインストールし、デスクトップエントリとアイコンを登録）
-sudo apt install ./Omega-Whispered-1.5.0-linux-amd64.deb
+sudo apt install ./Omega-Whispered-1.6.0-linux-amd64.deb
 omega-whispered                    # またはアプリ一覧から起動
 sudo apt remove omega-whispered    # アンインストール
 
 # AppImage（インストール不要・単体実行）
-chmod +x Omega-Whispered-1.5.0-linux-x86_64.AppImage
-./Omega-Whispered-1.5.0-linux-x86_64.AppImage
+chmod +x Omega-Whispered-1.6.0-linux-x86_64.AppImage
+./Omega-Whispered-1.6.0-linux-x86_64.AppImage
 # FUSE の無い環境では: ./Omega-…AppImage --appimage-extract-and-run
 ```
 
@@ -549,8 +586,9 @@ Android Gradle Plugin が**ビルドのたびにランダムな署名鍵を生�
 - `android-versionCode` を明示（規則: `major*10000 + minor*100 + patch`）し、
   更新のたびに上げています（1.1.0 → `10100`、薬学を加えた 1.2.0 → `10200`、
   経済学・専門英語・露仏を加えた 1.3.0 → `10300`、情報科学を加えた 1.4.0 → `10400`、
-  ドイツ語・中国語を加えた **1.5.0** → `10500`）。
-  Windows / Linux 版もあわせて **1.5.0** です。
+  ドイツ語・中国語を加えた 1.5.0 → `10500`、
+  出題画面の単独表示と出題の重点を加えた **1.6.0** → `10600`）。
+  Windows / Linux 版もあわせて **1.6.0** です。
 
 **お使いの端末での手順**: 旧版はランダムな鍵で署名されているため、
 **一度だけ旧版をアンインストール**してから新しい APK を入れてください。
@@ -571,7 +609,7 @@ Windows 版（NSIS）と Ubuntu 版（`.deb`）はもともと署名鍵の問題
 |:--|:--|
 | Android | 一度アンインストールが必要（1.1.0 以降は不要） |
 | Windows 10/11 | インストーラを実行するだけで上書き更新 |
-| Ubuntu (.deb) | `sudo apt install ./Omega-Whispered-1.5.0-linux-amd64.deb` で更新 |
+| Ubuntu (.deb) | `sudo apt install ./Omega-Whispered-1.6.0-linux-amd64.deb` で更新 |
 | AppImage / 単一 HTML | ファイルを置き換えるだけ |
 
 #### 自分でビルドする
