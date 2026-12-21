@@ -38,7 +38,16 @@
     opts = opts || {};
     var fixMs = opts.fix === undefined ? 500 : opts.fix;
     var maskMs = opts.mask === undefined ? 120 : opts.mask;
-    var minF = opts.minFont || 17, maxF = opts.maxFont || 30;
+    /* 文字の大きさ。基準(520×300 の領域)での下限・上限に、
+       利用者の指定倍率 fontScale と、提示領域の広さに応じた倍率を掛ける。
+       領域が広いほど大きく出すが、上限を設けて増えすぎないようにする。 */
+    var baseMin = opts.minFont || 20, baseMax = opts.maxFont || 34;
+    var fontScale = opts.fontScale || 1;
+    function fontRange(W, H) {
+      var k = Math.sqrt((W * H) / (520 * 300));
+      k = Math.max(1, Math.min(1.7, k));
+      return [baseMin * fontScale * k, baseMax * fontScale * k];
+    }
     var rot = opts.rotate === undefined ? 22 : opts.rotate;
     var onPhase = typeof opts.onPhase === "function" ? opts.onPhase : function () {};
 
@@ -60,13 +69,20 @@
     function scatter() {
       clear();
       var W = stage.clientWidth || 520, H = stage.clientHeight || 300, placed = [];
+      var fr = fontRange(W, H), minF = fr[0], maxF = fr[1];
       items.forEach(function (it) {
         var el = document.createElement("span");
         el.className = "fl " + (it.cls || "");
         el.textContent = it.text;
-        el.style.fontSize = rnd(minF, maxF).toFixed(1) + "px";
+        var size = rnd(minF, maxF);
+        el.style.fontSize = size.toFixed(1) + "px";
         el.style.visibility = "hidden";
         stage.appendChild(el);
+        /* 長い語が領域からはみ出すときは、その語だけ収まる大きさまで縮める */
+        if (el.offsetWidth > W - 10) {
+          size = Math.max(12, size * (W - 12) / el.offsetWidth);
+          el.style.fontSize = size.toFixed(1) + "px";
+        }
         var w = el.offsetWidth, h = el.offsetHeight, r = null;
         for (var tries = 0; tries < 60; tries++) {
           var cand = { x: rnd(4, Math.max(5, W - w - 4)), y: rnd(4, Math.max(5, H - h - 4)), w: w, h: h };
@@ -95,7 +111,7 @@
         m.textContent = chars.charAt(Math.floor(Math.random() * chars.length));
         m.style.left = rnd(0, W - 14).toFixed(0) + "px";
         m.style.top = rnd(0, H - 18).toFixed(0) + "px";
-        m.style.fontSize = rnd(13, 26).toFixed(0) + "px";
+        m.style.fontSize = rnd(13 * fontScale, 26 * fontScale).toFixed(0) + "px";
         m.style.transform = "rotate(" + rnd(-40, 40).toFixed(0) + "deg)";
         stage.appendChild(m);
       }

@@ -1,4 +1,4 @@
-# Ω-Whispered — ウィスパード適性検査（瞬読 × 数学 / 化学・物理 / 薬学 / 経済学 / 情報科学 × 専門英語・造語 × 露仏独中の専門用語）
+# Ω-Whispered — ウィスパード適性検査（瞬読 × 数学 / 化学・物理 / 薬学 / 経済学 / 情報科学 / 哲学 × 専門英語・造語 × 露仏独中の専門用語）
 
 論文 **PDF に現れる記号・化合物**、**式が何を主張しているのか**、
 **どの分野に適性があるか**、そして **瞬読（フラッシュ）でどこまで捉えられるか** を検査する
@@ -6,6 +6,7 @@
 **化学・物理（有機化合物 / 半導体 / 超電導）**、**薬学（薬物動態 / 薬力学 / 製剤 / 臨床）**、
 **経済学（ミクロ / マクロ / 計量 / 金融 / ゲーム理論）**、
 **情報科学（アルゴリズム / データ構造 / OS / ネットワーク / 機械学習 / 暗号）**、
+**哲学（サルトル『存在と無』）**、
 **専門英語・造語（語源と語根）**、**外国語（ロシア語・フランス語・ドイツ語・中国語）の専門用語**から選べ、
 検査中は **電子音**が鳴ります。
 依存ゼロ・ブラウザ／APK／EXE／deb・AppImage で動作し、
@@ -20,6 +21,7 @@
 | **薬学** | 記号 51 種・関係式 26 式・連想 16 組・専門用語 46 語 / 8 分野（薬物動態・薬力学・医薬品化学・製剤学・薬理学・毒性/安全性・生化学分子標的・臨床薬学） |
 | **経済学** | 記号 54 種・関係式 27 式・連想 14 組・専門用語 51 語 / 8 分野（ミクロ・マクロ・計量経済学・金融ファイナンス・ゲーム理論・国際経済・行動経済学・公共経済厚生） |
 | **情報科学** | 記号 53 種・関係式 26 式・連想 14 組・専門用語 48 語 / 8 分野（アルゴリズム計算量・データ構造・プログラミング言語型理論・OS システム・ネットワーク・データベース・機械学習 AI・情報理論暗号） |
+| **哲学（サルトル『存在と無』）** | 概念 47 種・命題 24・連想 14 組・用語 40 語 / 8 主題（現象学的存在論・即自と対自・無と無化・自由と投企・不安と自己欺瞞・対他存在とまなざし・時間性と事実性・実存的精神分析と価値） |
 | **専門英語・造語** | 学術表記 63 種・多義語 18 組・専門英語 75 語・**造語 60**・**語根接辞 32** / 7 系統（数学英語・化学英語・物理英語・薬学英語・経済英語・**情報科学英語**・学術英語共通） |
 | **外国語（露・仏・独・中）** | 専門用語 **265 語**（露 69 / 仏 70 / **独 62** / **中 64**）・略号 81 種・定型表現 42・空似言葉 18 組 / **24 系統**（4 言語 × 数学・物理学・化学・薬学・経済学・情報科学） |
 | **すべて** | 上記を合成（記号・表記 483 種・式 265・用語 635 / 73 分野） |
@@ -275,6 +277,36 @@
 | 瞬読 | 原語の用語・略号をランダム提示 |
 | 適性分野診断 | 露 5 分野 + 仏 5 分野のどこに適性があるかをプロファイル化 |
 
+### サルトル『存在と無』のウィスパードテスト
+
+出題系統を「哲学」にすると、Jean-Paul Sartre, *L'Être et le Néant* (1943) の
+**概念と命題**から出題します。用語は**フランス語の原語**と日本語訳の両方を収め、
+命題は原文のまま置いてあるので、瞬読では**語ごとにバラバラに散らして**提示されます。
+
+| 検査 | 中身 |
+|:--|:--|
+| 概念の把握 | `en-soi`（即自）· `pour-soi`（対自）· `néant`（無）· `néantisation`（無化）· `mauvaise foi`（自己欺瞞）· `angoisse`（不安）· `le regard`（まなざし）· `facticité`（事実性）· `transcendance`（超越）· `projet`（投企）· `en-soi-pour-soi` |
+| 多義的な語 | `néant`／`liberté`／`conscience`／`corps`／`projet`／`passé` が、主題によってどう読み替わるか |
+| 命題の意味 | `le pour-soi est ce qu'il n'est pas et n'est pas ce qu'il est` · `l'homme est l'être par qui le néant vient au monde` · `nous sommes condamnés à être libres` · `l'homme est une passion inutile` |
+| **日常の経験 → 命題** | 下表（本検査の主眼） |
+| 瞬読 | 原語の概念と、命題を語ごとに分解した断片をランダム提示 |
+| 適性主題の診断 | 8 主題のどこに関心が向くかをプロファイル化 |
+
+| 日常の経験 | → | 『存在と無』の命題 | つながり |
+|:--|:-:|:--|:--|
+| 待ち合わせのカフェに相手がいない | → | `l'homme est l'être par qui le néant vient au monde` | 探す視線があって初めて「不在」が世界に現れる |
+| 崖のふちで足がすくむ | → | `l'angoisse est la conscience de ma liberté` | 落下への恐れ(peur)と、飛び降りうる自分への不安(angoisse)の区別 |
+| 店員が「店員らしく」振る舞いすぎている | → | `le garçon de café joue à être garçon de café` | 役割と一致しようとすることが自己欺瞞になる |
+| 鍵穴を覗いていたら背後で足音がした | → | `la honte est honte de soi devant autrui` | 覗く主体が「覗いている者」という対象へ転じる |
+| 決めないでおく、という態度をとる | → | `nous sommes condamnés à être libres` | 選ばないことも選択であり、自由から降りる自由はない |
+| 「自分は昔からこういう性格だ」と言う | → | `le pour-soi est son passé sur le mode de ne pas l'être` | 過去は変えられないが、意味は現在の投企が与え直す |
+
+> `l'existence précède l'essence`（実存は本質に先立つ）という定式そのものは翌 1945 年の講演
+> 『実存主義とは何か』で前面に出ます。本アプリでもその旨を解説に明記しています。
+> また「地獄とは他人のことだ」は戯曲『出口なし』の台詞で、『存在と無』の対他存在の議論とは別です。
+>
+> **学習用の教材**であり、原典の読解に代わるものではありません。訳語は代表的なものを採っています。
+
 ### 出題画面は単独表示（瞬読を見やすくするため）
 
 検査を始めると、**出題画面だけが画面いっぱいに表示されます**。見出し・注意書き・設定パネル・
@@ -285,12 +317,23 @@ PDF パネルはいったん隠れ、検査カードがウィンドウ全体を�
 |:--|--:|--:|
 | 瞬読の提示領域（1440×900 のウィンドウ） | 約 800 × 320 px | **1440 × 900 px**（約 5.1 倍の面積） |
 | 瞬読の待機画面 | 320 px 固定 | 残りの高さをすべて使う（約 1408 × 670 px） |
-| 文字の大きさ | 17–30 px | **17–30 px のまま** |
+| 文字の大きさ（瞬読） | 17–30 px | **50.8–71.9 px**（既定の 1.35 倍設定） |
 
-**文字の大きさは変えていません。** 広げたのは領域だけなので、同じ大きさの文字が
-広い面積に散らばり、要素どうしが重なりにくくなって読み取りやすくなります。
 提示領域に比例してマスク（残像を消す記号片）の枚数も増やしてあるので、
 マスクの密度は以前と同じです。
+
+**文字の大きさ**は設定の「出題画面の文字の大きさ」で変えられます（**既定は 1.35 倍**）。
+
+| 設定 | 選択肢 | 設問文 | 記号 | 瞬読（1440×900 のとき） |
+|:--|--:|--:|--:|--:|
+| 標準（以前と同じ） | 13.5 px | 14 px | 64 px | 35–46 px |
+| **大きめ（既定）** | **18.2 px** | **18.9 px** | **86.4 px** | **50.8–71.9 px** |
+| 特大 | 23.0 px | 23.8 px | 108.8 px | 約 64–91 px |
+| 最大 | 28.4 px | 29.4 px | 134.4 px | 84.1–120.3 px |
+
+瞬読の文字は、**提示領域の広さにも応じて自動で大きく**なります（基準の領域に対する
+面積比の平方根を、1.0〜1.7 倍の範囲でかけます）。長い語が領域からはみ出す場合は、
+その語だけ収まる大きさまで縮めるので、画面外に切れることはありません。
 
 - 瞬読の提示中は、画面いっぱいに広げて散らします（設定の
   「瞬読を画面いっぱいに提示する」で切り替え）。
@@ -481,14 +524,14 @@ cd Bada && git sparse-checkout set bio_medicine/omega_whispered
 | プラットフォーム | 成果物 | 形式 |
 |:--|:--|:--|
 | **Android** | `omega_whispered-android` | `omega_whispered-debug.apk`（Cordova 12 / minSdk 24 / AndroidX） |
-| **Windows 10 / 11** | `omega_whispered-windows` | `Omega-Whispered-1.6.0-win-x64.exe`（NSIS インストーラ + portable） |
+| **Windows 10 / 11** | `omega_whispered-windows` | `Omega-Whispered-1.7.0-win-x64.exe`（NSIS インストーラ + portable） |
 | **Linux (Ubuntu)** | `omega_whispered-linux` | `…-linux-amd64.deb` + `…-linux-x86_64.AppImage` |
 | 任意のOS | `omega-whispered.html` | 単一ファイル版 |
 | 任意のOS | `omega_whispered-app.zip` | `www/` 一式 + 単一ファイル + README + ビルドスクリプト |
 
 #### いちばん簡単: Releases からダウンロードする（ログイン不要）
 
-[**→ Ω apps 1.6.0 のダウンロードページ**](https://github.com/masaaki-avnturle/Bada/releases/tag/apps-v1.6.0)
+[**→ Ω apps 1.7.0 のダウンロードページ**](https://github.com/masaaki-avnturle/Bada/releases/tag/apps-v1.7.0)
 
 Release の添付ファイルは **ログイン不要・ZIP なしの直リンク**です。
 スマートフォンに APK を入れるときは、端末のブラウザでこのページを開いて
@@ -496,21 +539,21 @@ Release の添付ファイルは **ログイン不要・ZIP なしの直リン�
 
 | プラットフォーム | ファイル | 直リンク |
 |:--|:--|:--|
-| Android | `omega_whispered-debug.apk` (3.6 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.6.0/omega_whispered-debug.apk) |
-| Windows 10/11 | `Omega-Whispered-1.6.0-win-x64.exe` (78 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.6.0/Omega-Whispered-1.6.0-win-x64.exe) |
-| Ubuntu (.deb) | `Omega-Whispered-1.6.0-linux-amd64.deb` (75 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.6.0/Omega-Whispered-1.6.0-linux-amd64.deb) |
-| Ubuntu (AppImage) | `Omega-Whispered-1.6.0-linux-x86_64.AppImage` (108 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.6.0/Omega-Whispered-1.6.0-linux-x86_64.AppImage) |
-| 任意のOS | `omega-whispered.html` (556 KB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.6.0/omega-whispered.html) |
+| Android | `omega_whispered-debug.apk` (3.6 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.0/omega_whispered-debug.apk) |
+| Windows 10/11 | `Omega-Whispered-1.7.0-win-x64.exe` (78 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.0/Omega-Whispered-1.7.0-win-x64.exe) |
+| Ubuntu (.deb) | `Omega-Whispered-1.7.0-linux-amd64.deb` (75 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.0/Omega-Whispered-1.7.0-linux-amd64.deb) |
+| Ubuntu (AppImage) | `Omega-Whispered-1.7.0-linux-x86_64.AppImage` (108 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.0/Omega-Whispered-1.7.0-linux-x86_64.AppImage) |
+| 任意のOS | `omega-whispered.html` (556 KB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.0/omega-whispered.html) |
 
 ```bash
 # コマンドで取得する例
-curl -LO https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.6.0/omega_whispered-debug.apk
-curl -LO https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.6.0/omega-whispered.html
+curl -LO https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.0/omega_whispered-debug.apk
+curl -LO https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.0/omega-whispered.html
 ```
 
 > このリポジトリには他のアプリの Release も置かれているため、
 > `releases/latest` は別のアプリを指すことがあります。
-> **タグ `apps-v1.6.0` を指定したうえのリンクが確実です。**
+> **タグ `apps-v1.7.0` を指定したうえのリンクが確実です。**
 
 #### Actions からダウンロードする
 
@@ -527,7 +570,7 @@ curl -LO https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.6.0/
 |:--|:--|:--|
 | `apps` | `omega_whispered` | `all` にすると bio_medicine の 4 アプリすべてをビルド |
 | `publish_release` | `false` | `true` にすると成果物を **Release** として公開（ログイン不要でDL可） |
-| `release_tag` | `apps-v1.6.0` | 公開時のタグ名 |
+| `release_tag` | `apps-v1.7.0` | 公開時のタグ名 |
 
 - Artifacts の**ダウンロードには GitHub ログインが必要**で、ファイルは **ZIP に包まれて**届きます（保持 90 日）。
   ログイン不要・ZIP なしで配布したい場合は、手動実行で `publish_release` を有効にするか、
@@ -547,13 +590,13 @@ gh run download -R masaaki-avnturle/Bada -n omega_whispered-android
 
 ```bash
 # .deb（/opt/Omega-Whispered にインストールし、デスクトップエントリとアイコンを登録）
-sudo apt install ./Omega-Whispered-1.6.0-linux-amd64.deb
+sudo apt install ./Omega-Whispered-1.7.0-linux-amd64.deb
 omega-whispered                    # またはアプリ一覧から起動
 sudo apt remove omega-whispered    # アンインストール
 
 # AppImage（インストール不要・単体実行）
-chmod +x Omega-Whispered-1.6.0-linux-x86_64.AppImage
-./Omega-Whispered-1.6.0-linux-x86_64.AppImage
+chmod +x Omega-Whispered-1.7.0-linux-x86_64.AppImage
+./Omega-Whispered-1.7.0-linux-x86_64.AppImage
 # FUSE の無い環境では: ./Omega-…AppImage --appimage-extract-and-run
 ```
 
@@ -587,8 +630,9 @@ Android Gradle Plugin が**ビルドのたびにランダムな署名鍵を生�
   更新のたびに上げています（1.1.0 → `10100`、薬学を加えた 1.2.0 → `10200`、
   経済学・専門英語・露仏を加えた 1.3.0 → `10300`、情報科学を加えた 1.4.0 → `10400`、
   ドイツ語・中国語を加えた 1.5.0 → `10500`、
-  出題画面の単独表示と出題の重点を加えた **1.6.0** → `10600`）。
-  Windows / Linux 版もあわせて **1.6.0** です。
+  出題画面の単独表示と出題の重点を加えた 1.6.0 → `10600`、
+  文字の拡大とサルトル『存在と無』を加えた **1.7.0** → `10700`）。
+  Windows / Linux 版もあわせて **1.7.0** です。
 
 **お使いの端末での手順**: 旧版はランダムな鍵で署名されているため、
 **一度だけ旧版をアンインストール**してから新しい APK を入れてください。
@@ -609,7 +653,7 @@ Windows 版（NSIS）と Ubuntu 版（`.deb`）はもともと署名鍵の問題
 |:--|:--|
 | Android | 一度アンインストールが必要（1.1.0 以降は不要） |
 | Windows 10/11 | インストーラを実行するだけで上書き更新 |
-| Ubuntu (.deb) | `sudo apt install ./Omega-Whispered-1.6.0-linux-amd64.deb` で更新 |
+| Ubuntu (.deb) | `sudo apt install ./Omega-Whispered-1.7.0-linux-amd64.deb` で更新 |
 | AppImage / 単一 HTML | ファイルを置き換えるだけ |
 
 #### 自分でビルドする
@@ -640,6 +684,7 @@ APK は Android SDK + Cordova 12 が必要です（CI と同じ手順は
 | `www/pharma_bank.js` | 薬学の銀行（記号 51 / 関係式 26 / 連想 16 / 用語 46 / 適性 10 / 8 分野プロファイル） |
 | `www/econ_bank.js` | 経済学の銀行（記号 54 / 関係式 27 / 連想 14 / 用語 51 / 適性 10 / 8 分野プロファイル） |
 | `www/cs_bank.js` | 情報科学の銀行（記号 53 / 関係式 26 / 連想 14 / 用語 48 / 適性 10 / 8 分野プロファイル） |
+| `www/sartre_bank.js` | サルトル『存在と無』の銀行（概念 47 / 命題 24 / 連想 14 / 用語 40 / 適性 10 / 8 主題プロファイル） |
 | `www/lex_bank.js` | 専門英語・造語の銀行（学術表記 63 / 多義語 18 / 専門英語 75 / 造語 60 / 語根接辞 32 / 7 系統） |
 | `www/multiling_bank.js` | 外国語の銀行（専門用語 265 / 略号 81 / 定型表現 42 / 空似言葉 18 / 24 系統: 露・仏・独・中 × 6 分野） |
 | `www/chem_extract.js` | PDF 本文から化学式・化学物理・薬学用語を検出（元素記号で妥当性検証・語境界つき） |

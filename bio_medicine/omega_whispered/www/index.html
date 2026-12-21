@@ -108,14 +108,32 @@
     min-height:100vh;display:flex !important;flex-direction:column;gap:0}
   body.exam #examCard .exitbar{display:flex;justify-content:flex-end;margin-bottom:2px}
   body.exam #examCard .exitbar button{width:auto;margin:0;padding:4px 10px;font-weight:400}
+  /* 単独表示では、文字の大きさを --fs 倍にまとめて拡大する(既定 1.35 倍) */
+  body.exam{--fs:1.35}
+  body.exam .qhead{font-size:calc(12px * var(--fs))}
+  body.exam .qsym{font-size:calc(64px * var(--fs));margin:calc(6px * var(--fs)) 0}
+  body.exam .qeq{font-size:calc(19px * var(--fs))}
+  body.exam .qtext{font-size:calc(14px * var(--fs));margin:4px 0 calc(10px * var(--fs))}
+  body.exam .tag{font-size:calc(11px * var(--fs));padding:calc(1px * var(--fs)) calc(6px * var(--fs))}
+  body.exam .opt{font-size:calc(13.5px * var(--fs));padding:calc(11px * var(--fs)) calc(13px * var(--fs))}
+  body.exam .opts{gap:calc(8px * var(--fs))}
+  body.exam .fb{font-size:calc(12.5px * var(--fs))}
+  body.exam #next{font-size:calc(13px * var(--fs));padding:calc(10px * var(--fs)) 14px}
+  body.exam .flashline{font-size:calc(12.5px * var(--fs))}
+  body.exam .fl.fix{font-size:calc(34px * var(--fs))}
+  /* 文字を大きくすると行長も伸びるので、読み取り幅もあわせて広げる */
+  body.exam #q_body, body.exam .opts, body.exam #q_fb, body.exam #next{
+    max-width:calc(1080px * var(--fs))}
+
   /* 設問のかたまりは縦方向の中央に置く。瞬読のときは stagebox が伸びて全体を埋める */
   body.exam #qwrap{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;min-height:0}
   /* 設問の本体と選択肢。読みやすさのため行長は抑え、瞬読の領域だけ全幅に広げる */
   body.exam #q_body, body.exam .opts, body.exam #q_fb, body.exam #next{
-    max-width:1080px;margin-left:auto;margin-right:auto;width:100%}
+    margin-left:auto;margin-right:auto;width:100%}
   body.exam #q_body.stagebox{max-width:none;flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
   body.exam #q_body.stagebox .stage{flex:1 1 auto;height:auto;min-height:40vh}
-  body.exam #q_body.stagebox .qtext{max-width:1080px;margin-left:auto;margin-right:auto;width:100%}
+  body.exam #q_body.stagebox .qtext{max-width:calc(1080px * var(--fs));
+    margin-left:auto;margin-right:auto;width:100%}
   @media (max-width:700px){ body.exam #examCard{padding:10px 10px 14px} }
 
   /* --- 瞬読(フラッシュ) --- */
@@ -179,9 +197,10 @@
         <option value="pharma">薬学（薬物動態 / 薬力学 / 製剤 / 臨床）</option>
         <option value="econ">経済学（ミクロ / マクロ / 計量 / 金融 / ゲーム理論）</option>
         <option value="cs">情報科学（アルゴリズム / データ構造 / OS / ネットワーク / 機械学習 / 暗号）</option>
+        <option value="sartre">哲学（サルトル『存在と無』— 即自と対自 / 無 / 自由 / まなざし）</option>
         <option value="lex">専門英語・造語（数学 / 化学 / 物理 / 薬学 / 経済 / 情報科学 の英語と語源）</option>
         <option value="multi">外国語（露・仏・独・中 × 数学 / 物理 / 化学 / 薬学 / 経済 / 情報科学）</option>
-        <option value="all">すべて（数学 + 化学・物理 + 薬学 + 経済学 + 情報科学 + 専門英語 + 露仏独中）</option>
+        <option value="all">すべて（数学 + 化学・物理 + 薬学 + 経済学 + 情報科学 + 哲学 + 専門英語 + 露仏独中）</option>
       </select>
       <label>出題の重点</label>
       <select id="focus">
@@ -206,6 +225,15 @@
       <input type="range" id="n3" min="6" max="20" value="12"/>
       <label>第四次検査(瞬読)の設問数: <span class="val" id="n4_v">8</span></label>
       <input type="range" id="n4" min="4" max="20" value="8"/>
+      <label>出題画面の文字の大きさ</label>
+      <select id="fsize">
+        <option value="1.35" selected>大きめ（既定）</option>
+        <option value="1.7">特大</option>
+        <option value="2.1">最大</option>
+        <option value="1">標準（以前と同じ）</option>
+      </select>
+      <div class="cap">設問・選択肢・記号・瞬読で提示する文字の大きさをまとめて変えます。
+        瞬読の文字は、提示領域の広さにも応じて自動で大きくなります。</div>
       <label>瞬読の初期露出時間: <span class="val" id="ms4_v">600</span> ms</label>
       <input type="range" id="ms4" min="80" max="1200" step="20" value="600"/>
       <label>瞬読の同時表示数: <span class="val" id="k4_v">5</span> 要素</label>
@@ -377,6 +405,7 @@
       <div class="stat"><span>薬学銀行</span><b id="s_npharm">—</b></div>
       <div class="stat"><span>経済学銀行</span><b id="s_necon">—</b></div>
       <div class="stat"><span>情報科学銀行</span><b id="s_ncs">—</b></div>
+      <div class="stat"><span>サルトル『存在と無』銀行</span><b id="s_nsartre">—</b></div>
       <div class="stat"><span>専門英語・造語銀行</span><b id="s_nlex">—</b></div>
       <div class="stat"><span>外国語銀行（露・仏・独・中）</span><b id="s_nmulti">—</b></div>
       <div class="stat"><span>最高記録 Ω</span><b id="s_best">—</b></div>
@@ -458,6 +487,7 @@
 <script src="sound.js"></script>
 <script src="econ_bank.js"></script>
 <script src="cs_bank.js"></script>
+<script src="sartre_bank.js"></script>
 <script src="lex_bank.js"></script>
 <script src="multiling_bank.js"></script>
 <script src="pdf_symbols.js"></script>
@@ -466,7 +496,8 @@
 "use strict";
 (function () {
   var SB = window.SymbolBank, TB = window.TermBank, CP = window.ChemPhysBank, PH = window.PharmaBank,
-      EC = window.EconBank, CS = window.CSBank, LX = window.LexBank, ML = window.MultiLingBank,
+      EC = window.EconBank, CS = window.CSBank, SR = window.SartreBank,
+      LX = window.LexBank, ML = window.MultiLingBank,
       PS = window.PDFSymbols, CX = window.ChemExtract, FE = window.FlashEngine, SND = window.OmegaSound;
 
   /* 出題系統(数学 / 化学・物理 / 薬学 / 経済学 / 専門英語・造語)に応じて問題銀行を合成する */
@@ -500,6 +531,12 @@
                  ASSOC: EC.ASSOC, TERMS: EC.TERMS, APTITUDE: EC.APTITUDE, FIELD_PROFILE: EC.FIELD_PROFILE };
     var cs = { FIELDS: CS.FIELDS, SYMBOLS: CS.SYMBOLS, CTX: CS.CTX, EQUATIONS: CS.EQUATIONS,
                ASSOC: CS.ASSOC, TERMS: CS.TERMS, APTITUDE: CS.APTITUDE, FIELD_PROFILE: CS.FIELD_PROFILE };
+    /* サルトル『存在と無』。用語の原語はフランス語なので termLang で設問文を切り替える。
+       外部の造語・外国語用語は配らず、この一冊の概念と命題だけで出題する。 */
+    var sartre = { FIELDS: SR.FIELDS, SYMBOLS: SR.SYMBOLS, CTX: SR.CTX, EQUATIONS: SR.EQUATIONS,
+                   ASSOC: SR.ASSOC, TERMS: SR.TERMS, APTITUDE: SR.APTITUDE,
+                   FIELD_PROFILE: SR.FIELD_PROFILE, LABELS: SR.LABELS, termLang: SR.termLang,
+                   lexAdd: { COIN: [], MORPH: [], FOREIGN: [] } };
     var lex = { FIELDS: LX.FIELDS, SYMBOLS: LX.SYMBOLS, CTX: LX.CTX, EQUATIONS: LX.EQUATIONS,
                 ASSOC: LX.ASSOC, TERMS: LX.TERMS, APTITUDE: LX.APTITUDE, FIELD_PROFILE: LX.FIELD_PROFILE,
                 COIN: LX.COIN, MORPH: LX.MORPH, LABELS: LX.LABELS, lex: true };
@@ -516,9 +553,10 @@
     else if (mode === "pharma") out = pharma;
     else if (mode === "econ") out = econ;
     else if (mode === "cs") out = cs;
+    else if (mode === "sartre") out = sartre;
     else if (mode === "lex") out = lex;
     else if (mode === "multi") out = multi;
-    else if (mode === "all" || mode === "both") out = merge([math, chem, pharma, econ, cs, lex, multi]);
+    else if (mode === "all" || mode === "both") out = merge([math, chem, pharma, econ, cs, sartre, lex, multi]);
     else out = math;   /* "both" は以前の版の値 */
     if (!out.COIN) { out.COIN = (out.lexAdd || { COIN: [] }).COIN; out.MORPH = (out.lexAdd || { MORPH: [] }).MORPH; }
     /* 各系統には、その分野に対応するロシア語・フランス語の用語を配る */
@@ -899,10 +937,11 @@
   function qTermToTrans(term) {
     var pool = BK.TERMS.filter(function (x) { return x.t !== term.t; }).map(function (x) { return x.en; });
     return {
-      phase: 1, kind: BK.lex ? "専門英語(英→日)" : "専門英語(日→英)",
+      phase: 1, kind: BK.lex ? "専門英語(英→日)"
+                             : (BK.termLang ? "原語表記(日→" + BK.termLang.charAt(0) + ")" : "専門英語(日→英)"),
       lv: Math.max(2, term.lv), field: term.field, sym: term.t,
       text: BK.lex ? "この専門英語の訳語として最も適切なものはどれですか。"
-                   : "この専門用語に対応する英語表記はどれですか。",
+                   : "この専門用語に対応する" + esc(BK.termLang || "英語") + "表記はどれですか。",
       opts: buildOptions(term.en, null, pool, 4), correct: term.en,
       why: term.t + " = " + term.en + "(" + term.field + ") — " + term.def
     };
@@ -912,10 +951,11 @@
   function qTransToTerm(term) {
     var pool = BK.TERMS.filter(function (x) { return x.t !== term.t; }).map(function (x) { return x.t; });
     return {
-      phase: 1, kind: BK.lex ? "専門英語(日→英)" : "専門英語(英→日)",
+      phase: 1, kind: BK.lex ? "専門英語(日→英)"
+                             : (BK.termLang ? "原語表記(" + BK.termLang.charAt(0) + "→日)" : "専門英語(英→日)"),
       lv: Math.max(2, term.lv), field: term.field, sym: term.en,
       text: BK.lex ? "この日本語に対応する専門英語はどれですか。"
-                   : "この英語表記が指す専門用語はどれですか。",
+                   : "この" + esc(BK.termLang || "英語") + "表記が指す専門用語はどれですか。",
       opts: buildOptions(term.t, null, pool, 4), correct: term.t,
       why: term.t + " = " + term.en + "(" + term.field + ") — " + term.def
     };
@@ -1111,37 +1151,43 @@
     if (morphs.length < 4) morphs = shuffle((BK.MORPH || []).slice());
     var usedTerm = {}, terms1 = shuffle(scopedTerms());
     var foreigns = shuffle(foreignPool().slice());
-    /* 出題の重点。露仏 + 英語の造語を中心にするときは、
-       第一次の大半を「外国語の専門用語」と「語根・接辞」に割り当てる。 */
+    /* 出題の重点。露仏 + 英語の造語を中心にするときは、第一次の大半を
+       「外国語の専門用語」と「語根・接辞」に割り当てる。
+       材料のない銀行(サルトルなど)では、その分を記号の設問へ自動的に回す。 */
     var FOC = focusRuFr();
-    var W = FOC ? { morph: 0.18, en: 0.26, foreign: 0.84, ctx: 0.90, field: 0.60 }
-                : { morph: 0.14, en: 0.30, foreign: 0.46, ctx: 0.56, field: 0.78 };
+    var hasMorph = morphs.length >= 4, hasForeign = foreigns.length >= 5, hasCtx = ctxs.length > 0;
+    var pMorph = hasMorph ? (FOC ? 0.18 : 0.14) : 0;
+    var pEn = (BK.foreign ? 0 : (FOC ? 0.08 : 0.16));
+    var pForeign = hasForeign ? (FOC ? 0.54 : 0.16) : 0;
+    var pCtx = (hasCtx && +$("lvmax").value >= 4) ? 0.12 : 0;
+    var W = { morph: pMorph, en: pMorph + pEn, foreign: pMorph + pEn + pForeign,
+              ctx: pMorph + pEn + pForeign + pCtx, field: 0.6 };
     while (qs.length < n1 && k < 400) {
       k++;
       var roll = Math.random();
-      if (roll < W.morph && morphs.length >= 4) {
+      if (roll < W.morph && hasMorph) {
         /* 語根・接辞(造語を読み解く土台) */
         var m = morphs.pop() || pick(BK.MORPH);
         qs.push(Math.random() < 0.5 ? qMorph(m) : qMorphEx(m));
-      } else if (roll < W.en && terms1.length >= 5 && !BK.foreign) {
+      } else if (roll < W.en && terms1.length >= 5) {
         /* 専門英語の語彙(日 ⇄ 英)。
            外国語の系統では 1 つの日本語に 4 言語ぶんの訳語が対応してしまい
            正解が一意にならないので、専用の設問(qForeignWord など)に任せる。 */
         var tm = terms1.find(function (x) { return !usedTerm[x.t]; }) || pick(terms1);
         usedTerm[tm.t] = 1;
         qs.push(Math.random() < 0.5 ? qTermToTrans(tm) : qTransToTerm(tm));
-      } else if (roll < W.foreign && foreigns.length >= 5) {
+      } else if (roll < W.foreign && hasForeign) {
         /* ロシア語・フランス語の専門用語 */
         var fw = foreigns.pop() || pick(foreigns);
         var fr = Math.random();
         qs.push(fr < 0.4 ? qForeignMean(fw) : fr < 0.75 ? qForeignWord(fw) : qForeignPair(fw));
-      } else if (roll < W.ctx && ctxs.length && +$("lvmax").value >= 4) {
+      } else if (roll < W.ctx && hasCtx) {
         qs.push(qContext(ctxs.pop() || pick(BK.CTX)));
       } else {
         var s = syms.find(function (x) { return !usedCh[x.ch]; });
         if (!s) { s = pick(BK.SYMBOLS.filter(inScope) || BK.SYMBOLS); if (!s) break; }
         usedCh[s.ch] = 1;
-        qs.push(roll < W.field ? qSymbolField(s) : qSymbolMeaning(s));
+        qs.push(Math.random() < W.field ? qSymbolField(s) : qSymbolMeaning(s));
       }
     }
     qs = qs.slice(0, n1);
@@ -1151,7 +1197,10 @@
     var assoc = shuffle(BK.ASSOC.filter(inScope));
     var second = [], usedEq = {}, g = 0;
     /* 連想問題を全体の約 4 割は必ず入れる(本検査の主眼) */
-    var nAssoc = Math.max(1, Math.min(assoc.length, Math.round(n2 * (focusRuFr() ? 0.15 : 0.4))));
+    var hasCoinPool = (BK.COIN || []).filter(function (c) { return c.lv <= +$("lvmax").value; }).length >= 4
+                      || (BK.COIN || []).length >= 4;
+    var assocShare = (focusRuFr() && hasCoinPool) ? 0.15 : 0.4;
+    var nAssoc = Math.max(1, Math.min(assoc.length, Math.round(n2 * assocShare)));
     for (var a = 0; a < nAssoc; a++) {
       var it = assoc[a];
       second.push(Math.random() < 0.65 ? qAssoc(it) : qAssocReverse(it));
@@ -1189,9 +1238,18 @@
   }
 
   /* 出題画面を単独表示にする(設定・PDF・見出しを隠し、検査カードだけを全画面に広げる) */
+  function fontScale() {
+    var el = $("fsize");
+    var v = el ? parseFloat(el.value) : 1.35;
+    return isFinite(v) && v > 0 ? v : 1.35;
+  }
+
   function examScreen(on) {
     document.body.classList[on ? "add" : "remove"]("exam");
-    if (on) window.scrollTo(0, 0);
+    if (on) {
+      document.body.style.setProperty("--fs", String(fontScale()));
+      window.scrollTo(0, 0);
+    }
   }
 
   /* 検査を中断して設定画面に戻す */
@@ -1288,7 +1346,7 @@
     if ($("bigflash") && $("bigflash").checked) stage.classList.add("full");
     var items = shuffle(q.items.slice()).map(function (t) { return { text: t, cls: "item" }; });
     FE.burst(stage, items, q.ms, {
-      fix: 500, mask: 120,
+      fix: 500, mask: 120, fontScale: fontScale(),
       onPhase: function (name) { if (SND) SND.play(name === "show" ? "flash" : (name === "mask" ? "mask" : "fix")); }
     }).then(function (actual) {
       q.actualMs = Math.round(actual);
@@ -1712,6 +1770,8 @@
       EC.ASSOC.length + " 連想 / " + EC.TERMS.length + " 用語 (" + EC.FIELDS.length + " 分野)";
     $("s_ncs").textContent = CS.SYMBOLS.length + " 記号 / " + CS.EQUATIONS.length + " 式 / " +
       CS.ASSOC.length + " 連想 / " + CS.TERMS.length + " 用語 (" + CS.FIELDS.length + " 分野)";
+    $("s_nsartre").textContent = SR.SYMBOLS.length + " 概念 / " + SR.EQUATIONS.length + " 命題 / " +
+      SR.ASSOC.length + " 連想 / " + SR.TERMS.length + " 用語 (" + SR.FIELDS.length + " 主題)";
     $("s_nlex").textContent = LX.SYMBOLS.length + " 表記 / " + LX.TERMS.length + " 専門英語 / " +
       LX.COIN.length + " 造語 / " + LX.MORPH.length + " 語根 (" + LX.FIELDS.length + " 系統)";
     $("s_nmulti").textContent = ML.TERMS.length + " 用語 / " + ML.SYMBOLS.length + " 表記 / " +
