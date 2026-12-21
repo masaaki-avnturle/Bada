@@ -6,7 +6,7 @@
  *   飾り: (D X m) ∇、(d X m) ∂、(I m) ∫、S{i j} 対称化、A{i j} 反対称化
  *   例: i-[A]-[B]-j  ⇒  A_{i k1} B_{k1 j} → R_{i j} (行列の積)
  * 計算は、結ばれた線に沿ったアインシュタインの総和。Ruby の原本の出力と、テストで突き合わせる。
- * 移していないもの: 論文の生成 (paper.rb)、ソースコードの生成 (codegen.rb)、自動解答 (studio.rb の ask)。
+ * 論文の生成・ソースコードの生成・自動解答は、studio.js にある。
  */
 (function (global) {
   "use strict";
