@@ -30,8 +30,11 @@ on:
       - 'bada_ruby/mobile/www/index.html'
       - '.github/workflows/badameeting-app-build.yml'
 
+# id-token と attestations は、鍵を持たないデジタル署名 (.github/actions/bada-sign) のため
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   test-core:
@@ -191,6 +194,10 @@ jobs:
         with:
           name: badameeting-android
           path: out/*.apk
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: out/*.apk
       - name: Attach APK to Release
         if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
@@ -221,6 +228,10 @@ jobs:
         with:
           name: badameeting-windows
           path: bada_meeting/app/electron/dist/*.exe
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: bada_meeting/app/electron/dist/*.exe
       - name: Attach EXE to Release
         if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
@@ -250,6 +261,12 @@ jobs:
         with:
           name: badameeting-linux
           path: |
+            bada_meeting/app/electron/dist/*.AppImage
+            bada_meeting/app/electron/dist/*.deb
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: |
             bada_meeting/app/electron/dist/*.AppImage
             bada_meeting/app/electron/dist/*.deb
       - name: Attach Linux builds to Release

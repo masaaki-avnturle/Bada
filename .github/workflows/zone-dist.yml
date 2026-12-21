@@ -17,8 +17,11 @@ on:
     tags:
       - 'zone-v*'
 
+# id-token と attestations は、鍵を持たないデジタル署名 (.github/actions/bada-sign) のため
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   build-zone-dist:
@@ -59,6 +62,13 @@ jobs:
             bada_gui_ide/dist/bada-zone.html
             bada_gui_ide/dist/bada-zone-dist.zip
 
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: |
+            bada_gui_ide/dist/zone-browser.html
+            bada_gui_ide/dist/bada-zone.html
+            bada_gui_ide/dist/bada-zone-dist.zip
       - name: Attach to Release
         if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2

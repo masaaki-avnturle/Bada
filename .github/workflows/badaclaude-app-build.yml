@@ -33,8 +33,11 @@ on:
       - 'bada_gpt/src/**'
       - '.github/workflows/badaclaude-app-build.yml'
 
+# id-token と attestations は、鍵を持たないデジタル署名 (.github/actions/bada-sign) のため
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   test-core:
@@ -127,6 +130,10 @@ jobs:
         with:
           name: badaclaude-android
           path: out/*.apk
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: out/*.apk
       - name: Attach APK to Release
         if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
@@ -158,6 +165,10 @@ jobs:
         with:
           name: badaclaude-windows
           path: bada_claude/app/electron/dist/*.exe
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: bada_claude/app/electron/dist/*.exe
       - name: Attach EXE to Release
         if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
@@ -188,6 +199,12 @@ jobs:
         with:
           name: badaclaude-linux
           path: |
+            bada_claude/app/electron/dist/*.AppImage
+            bada_claude/app/electron/dist/*.deb
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: |
             bada_claude/app/electron/dist/*.AppImage
             bada_claude/app/electron/dist/*.deb
       - name: Attach Linux builds to Release

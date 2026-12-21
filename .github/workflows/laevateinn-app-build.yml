@@ -22,8 +22,11 @@ on:
     tags:
       - 'laevateinn-v*'
 
+# id-token と attestations は、鍵を持たないデジタル署名 (.github/actions/bada-sign) のため
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   test-core:
@@ -118,6 +121,10 @@ jobs:
         with:
           name: laevateinn-android
           path: out/*.apk
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: out/*.apk
       - name: Attach APK to Release
         if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
@@ -148,6 +155,10 @@ jobs:
         with:
           name: laevateinn-windows
           path: laevateinn/app/electron/dist/*.exe
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: laevateinn/app/electron/dist/*.exe
       - name: Attach EXE to Release
         if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
@@ -177,6 +188,12 @@ jobs:
         with:
           name: laevateinn-linux
           path: |
+            laevateinn/app/electron/dist/*.AppImage
+            laevateinn/app/electron/dist/*.deb
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: |
             laevateinn/app/electron/dist/*.AppImage
             laevateinn/app/electron/dist/*.deb
       - name: Attach Linux builds to Release

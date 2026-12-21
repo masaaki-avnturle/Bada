@@ -12,8 +12,11 @@ on:
     tags:
       - 'apps-v*'
 
+# id-token と attestations は、鍵を持たないデジタル署名 (.github/actions/bada-sign) のため
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   windows-exe:
@@ -37,6 +40,10 @@ jobs:
         with:
           name: ${{ matrix.app }}-windows
           path: bio_medicine/${{ matrix.app }}/electron/dist/*.exe
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: bio_medicine/${{ matrix.app }}/electron/dist/*.exe
       - name: Attach EXE to Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
@@ -64,6 +71,12 @@ jobs:
         with:
           name: ${{ matrix.app }}-linux
           path: |
+            bio_medicine/${{ matrix.app }}/electron/dist/*.AppImage
+            bio_medicine/${{ matrix.app }}/electron/dist/*.deb
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: |
             bio_medicine/${{ matrix.app }}/electron/dist/*.AppImage
             bio_medicine/${{ matrix.app }}/electron/dist/*.deb
       - name: Attach Linux builds to Release
@@ -131,6 +144,10 @@ jobs:
         with:
           name: ${{ matrix.app }}-android
           path: out/*.apk
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: out/*.apk
       - name: Attach APK to Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2

@@ -19,8 +19,11 @@ on:
     tags:
       - 'bada-ide-v*'
 
+# id-token と attestations は、鍵を持たないデジタル署名 (.github/actions/bada-sign) のため
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   test-core:
@@ -71,6 +74,10 @@ jobs:
         with:
           name: bada-gui-ide-windows
           path: bada_gui_ide/electron/dist/*.exe
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: bada_gui_ide/electron/dist/*.exe
       - name: Attach EXE to Release
         if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
@@ -96,6 +103,12 @@ jobs:
         with:
           name: bada-gui-ide-linux
           path: |
+            bada_gui_ide/electron/dist/*.AppImage
+            bada_gui_ide/electron/dist/*.deb
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: |
             bada_gui_ide/electron/dist/*.AppImage
             bada_gui_ide/electron/dist/*.deb
       - name: Attach Linux builds to Release
@@ -150,6 +163,10 @@ jobs:
         with:
           name: bada-cli-linux
           path: bada_gui_ide/dist-cli/bada-cli-linux-x64
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: bada_gui_ide/dist-cli/bada-cli-linux-x64
       - name: Attach CLI to Release
         if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
@@ -195,6 +212,10 @@ jobs:
         with:
           name: bada-cli-windows
           path: bada_gui_ide/dist-cli/bada-cli.exe
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: bada_gui_ide/dist-cli/bada-cli.exe
       - name: Attach CLI to Release
         if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
@@ -257,6 +278,10 @@ jobs:
         with:
           name: bada-gui-ide-android
           path: out/*.apk
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: out/*.apk
       - name: Attach APK to Release
         if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2

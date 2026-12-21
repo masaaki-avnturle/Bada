@@ -18,8 +18,11 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+# id-token と attestations は、鍵を持たないデジタル署名 (.github/actions/bada-sign) のため
 permissions:
   contents: write   # needed to create/update the Release and upload the APK
+  id-token: write
+  attestations: write
 
 jobs:
   build:
@@ -52,6 +55,10 @@ jobs:
           name: bada-xp-apk
           path: bada-xp.apk
 
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: bada-xp.apk
       - name: Publish to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:

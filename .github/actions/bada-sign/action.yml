@@ -11,11 +11,26 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Find the files
+      id: find
+      shell: bash
+      env:
+        FILES: ${{ inputs.files }}
+      run: |
+        n=0
+        while IFS= read -r pattern; do
+          [ -n "$pattern" ] || continue
+          for f in $pattern; do [ -f "$f" ] && n=$((n+1)); done
+        done <<< "$FILES"
+        echo "count=$n" >> "$GITHUB_OUTPUT"
+        [ "$n" -gt 0 ] || echo "::notice::署名するファイルがありません (飛ばします)"
     - name: Sign (keyless attestation)
+      if: steps.find.outputs.count != '0'
       uses: actions/attest-build-provenance@v2
       with:
         subject-path: ${{ inputs.files }}
     - name: Verify the signature of every file
+      if: steps.find.outputs.count != '0'
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}

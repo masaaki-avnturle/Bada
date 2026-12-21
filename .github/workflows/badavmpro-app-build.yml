@@ -22,8 +22,11 @@ on:
     tags:
       - 'badavmpro-v*'
 
+# id-token と attestations は、鍵を持たないデジタル署名 (.github/actions/bada-sign) のため
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   test-core:
@@ -114,6 +117,10 @@ jobs:
         with:
           name: badavmpro-android
           path: out/*.apk
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: out/*.apk
       - name: Attach APK to Release
         if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
@@ -144,6 +151,10 @@ jobs:
         with:
           name: badavmpro-windows
           path: bada_vm_pro/app/electron/dist/*.exe
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: bada_vm_pro/app/electron/dist/*.exe
       - name: Attach EXE to Release
         if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
@@ -173,6 +184,12 @@ jobs:
         with:
           name: badavmpro-linux
           path: |
+            bada_vm_pro/app/electron/dist/*.AppImage
+            bada_vm_pro/app/electron/dist/*.deb
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: |
             bada_vm_pro/app/electron/dist/*.AppImage
             bada_vm_pro/app/electron/dist/*.deb
       - name: Attach Linux builds to Release

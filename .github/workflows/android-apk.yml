@@ -14,8 +14,11 @@ on:
       - ".github/workflows/android-apk.yml"
   workflow_dispatch:
 
+# id-token と attestations は、鍵を持たないデジタル署名 (.github/actions/bada-sign) のため
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   build:
@@ -63,6 +66,10 @@ jobs:
           name: bada-hologram-apk
           path: dist/bada-hologram.apk
 
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: dist/bada-hologram.apk
       - name: Publish APK to a downloadable release
         uses: softprops/action-gh-release@v2
         with:
