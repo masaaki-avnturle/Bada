@@ -60,6 +60,24 @@
     var e = P.evaluate(d), mil = Y.decompose(String(question) + " " + e.einsum);
     return ["── ペンローズ図式 自動解答 (Bada/Ruby) ──", "図式: " + P.einsumString(d), "数値解: " + answerValue(e), "質問: " + question, "", "解答: この図式は " + (e.output.length ? "自由添字 " + e.output.join(",") + " を持つテンソル" : "スカラー") + "を、結ばれた線（縮約）に沿ったアインシュタイン総和として計算する。", "主たる理論的背景は " + mil.dominant + "（ガンマ関数の大域的部分積分多様体を起点）。"].concat(e.notes.map(function (n) { return "注: " + n; })).join("\n");
   }
-  var api = { paper: paper, code: code, standalone: standalone, ask: ask, inspect: inspect, g6: g6, heredoc: heredoc };
+  /* 絵記号のパレット — 表も、表示の文も、原本 penrose/palette.rb から取り出す */
+  function rbStr(x) { return x.replace(/\\(.)/g, "$1"); }
+  var PAL = Y.source("palette"), GLYPHS = [];
+  PAL.replace(/^ {8}(\w+): \{([\s\S]*?)^ {8}\}/gm, function (_, key, body) {
+    function f(n) { var m = body.match(new RegExp(n + ': "((?:[^"\\\\]|\\\\.)*)"')); return m ? rbStr(m[1]) : ""; }
+    var gl = []; ((body.match(/glyph: \[([\s\S]*?)\], token:/) || ["", ""])[1]).replace(/"((?:[^"\\]|\\.)*)"/g, function (_, x) { gl.push(rbStr(x)); return ""; });
+    GLYPHS.push({ key: key, glyph: gl, token: f("token"), name: f("name"), math: f("math"), meaning: f("meaning") }); return "";
+  });
+  function palette() {
+    var lines = []; (PAL.match(/def render([\s\S]*?)out\.join/) || ["", ""])[1].replace(/out << "((?:[^"\\]|\\.)*)"/g, function (_, x) { lines.push(x); return ""; });
+    var eachAt = lines.findIndex(function (x) { return x.indexOf("#{g[:name]}") >= 0; }), out = lines.slice(0, 3);
+    if (eachAt < 0) return "";
+    GLYPHS.forEach(function (g) {
+      out.push(""); out.push("● " + g.name + "   [" + g.key + "]   描画トークン: " + inspect(g.token)); out.push("    " + g.math);
+      g.glyph.forEach(function (l) { out.push("      " + l); }); out.push("    → " + g.meaning);
+    });
+    return out.concat(lines.slice(lines.length - 3).map(rbStr)).join("\n");
+  }
+  var api = { GLYPHS: GLYPHS, palette: palette, paper: paper, code: code, standalone: standalone, ask: ask, inspect: inspect, g6: g6, heredoc: heredoc };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else global.BadaMostikStudio = api;
 })(typeof window !== "undefined" ? window : typeof globalThis !== "undefined" ? globalThis : this);

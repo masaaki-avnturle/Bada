@@ -33,7 +33,7 @@
   var K = req("BadaMostik", "../../bada_meeting/src/mostik.js");
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
   var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js"), Council = req("BadaMostikCouncil", "./council.js"), Tech = req("BadaMostikTechniques", "./techniques.js"), Evolve = req("BadaMostikEvolve", "./evolve.js"), Agent = req("BadaMostikAgent", "./agent.js"), Quantum = req("BadaMostikQuantum", "./quantum.js"), Vision = req("BadaMostikVision", "./vision.js"), Penrose = req("BadaMostikPenrose", "./penrose.js"), Yamaguchi = req("BadaMostikYamaguchi", "./yamaguchi.js"), Studio = req("BadaMostikStudio", "./studio.js"), Family = req("BadaMostikFamily", "./family.js"), Company = req("BadaMostikCompany", "./company.js");
-  var VERSION = "2.25.0", BRAID = [1, 1, 1];
+  var VERSION = "2.26.0", BRAID = [1, 1, 1];
   // 利用者の 2 つのリポジトリ (Bada・tuplenetwork) の目録。場所・表題・説明の 1 行だけ (tools/make-catalog.js が作る)
   var CATALOG = global.BADA_REPO_CATALOG || (typeof require === "function" && typeof module !== "undefined" && module.exports ? require("../vendor/repo_catalog.json") : { items: [], made_from: {} });
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)
@@ -129,6 +129,50 @@
   }
 
   /* ───────────── BadaClaude: アプリ本体の製作 ───────────── */
+  /* アプリの説明文を、擬似量子のプログラム src/describe.bada で作る。
+   * プログラムは、Bada QuantOS の擬似量子カーネル (bada_quantos の qkInterpret。変更なし) で実行する。
+   * カーネルは文字を扱えないので、カーネルが決めるのは、基底の順番 (= 文の順番) と、文に入る数。文そのものは、プログラムの「#文」の行にある
+   * → { ok, text, sentences: [{ket, text, values}], program (let を足したもの), source, output, check: {visited, distinct, closed, superposed, amplitude}, error } */
+  function describeSource() {
+    if (global.BADA_MOSTIK_DESCRIBE) return global.BADA_MOSTIK_DESCRIBE;
+    if (typeof require === "undefined") throw new Error("説明文のプログラムが同梱されていません");
+    return require("fs").readFileSync(require("path").join(__dirname, "describe.bada"), "utf8");
+  }
+  function appDescription(vars) {
+    var src = describeSource(), table = {}, v = VERSION.split(".").map(Number), nb = CATALOG.items.filter(function (x) { return x.repo === "Bada"; }).length;
+    src.replace(/^#文 (\|[01]+⟩) (.+)$/gm, function (_, ket, s) { table[ket] = s; return ""; });
+    var given = { v1: v[0], v2: v[1], v3: v[2], plugins: plugins().length, kinds: Kinds.LIST.length, roles: Company.roles().length, bada: nb, tuple: CATALOG.items.length - nb, samples: Vision.samples().length, glyphs: Studio.GLYPHS.length, equations: Yamaguchi.EQUATIONS.length, theories: Yamaguchi.THEORIES.length, problems: Yamaguchi.PROBLEMS.length, geometries: Yamaguchi.GEOMETRIES.length, kernel_qubits: 8, grover_qubits: Quantum.MAX_QUBITS };
+    Object.keys(vars || {}).forEach(function (k) { given[k] = vars[k]; });
+    var program = Object.keys(given).map(function (k) { return "let " + k + " = " + Number(given[k]); }).join("\n") + "\n" + src, output = Family.quantos(program), lines = String(output).split("\n");
+    var res = { ok: false, text: "", sentences: [], program: program, source: src, output: output, values: given, check: { visited: 0, distinct: 0, closed: false, superposed: 0, amplitude: null } }, pend = [], seen = {}, i = 0;
+    var bad = lines.filter(function (l) { return /^!! /.test(l); })[0]; if (bad) { res.error = bad.slice(3); return res; }
+    while (i < lines.length) {
+      var mp = lines[i].match(/^print → (.+)$/), kets = [];
+      if (mp) { pend.push(mp[1]); i++; continue; }
+      while (i < lines.length && /^  \|[01]+⟩ /.test(lines[i])) { kets.push(lines[i].trim().split(" ")); i++; }
+      if (!kets.length) { i++; continue; }
+      if (kets.length > 1) { res.check.superposed = kets.length; res.check.amplitude = kets.every(function (k) { return k[1] === kets[0][1]; }) ? kets[0][1] : null; continue; }
+      var ket = kets[0][0];
+      if (seen[ket]) { res.check.closed = ket === res.sentences[0].ket && res.sentences.length === Object.keys(table).length; continue; }
+      seen[ket] = true; if (table[ket] == null) { res.error = "基底 " + ket + " に、文が割り当てられていません"; return res; }
+      var vals = pend, k2 = 0, need = (table[ket].match(/\{\}/g) || []).length; pend = [];
+      if (need !== vals.length) { res.error = "基底 " + ket + " の文は、数が " + need + " 個要りますが、print は " + vals.length + " 個でした"; return res; }
+      res.sentences.push({ ket: ket, text: table[ket].replace(/\{\}/g, function () { return vals[k2++]; }), values: vals });
+    }
+    res.check.visited = res.sentences.length; res.check.distinct = Object.keys(seen).length;
+    res.text = res.sentences.map(function (s) { return s.text; }).join("\n");
+    res.ok = res.check.visited === Object.keys(table).length && res.check.closed && res.check.superposed === Object.keys(table).length && res.check.amplitude != null;
+    return res;
+  }
+  function appDescriptionText(mode) {
+    var d = appDescription();
+    if (/^(プログラム|program|source)$/.test(mode || "")) return d.source + "\n# (BadaMostik が、この上に足す行: " + Object.keys(d.values).map(function (k) { return "let " + k + " = " + d.values[k]; }).join("; ") + ")";
+    if (d.error) return "説明文を作れません: " + d.error;
+    return ["BadaMostik の説明文 (擬似量子のプログラム describe.bada を、Bada QuantOS の擬似量子カーネルで実行して、並べたもの):", ""].concat(d.sentences.map(function (s) { return (/^(基底|ket)$/.test(mode || "") ? s.ket + " " : "") + s.text; }), ["",
+      "点検: 基底 " + d.check.visited + " 個を、1 回ずつ通った。" + (d.check.closed ? "最後に、はじめの基底に戻った。" : "はじめの基底に戻らなかった。") + "H を 4 回かけると、基底 " + d.check.superposed + " 個が、" + (d.check.amplitude != null ? "同じ振幅 " + d.check.amplitude : "違う振幅") + " で並んだ。→ " + (d.ok ? "合っている" : "合っていない"),
+      "(/quantum 説明 基底 で、文ごとの基底を、/quantum 説明 プログラム で、プログラムを見られます。)",
+      "(カーネルの言語は、文字を扱えません。カーネルが決めているのは、文を並べる順番と、文の中の数だけです。文そのものは、プログラムに書いてある、決まった文です。考えて書いた説明ではなく、超人工知能でもありません。普通の計算機の上の模擬で、本物の量子コンピューターの速さは出ません。)"]).join("\n");
+  }
   var makerCache = null;
   function makerSource() {
     if (makerCache) return makerCache;
@@ -551,7 +595,7 @@
     return ["# 開示 (BadaMostik " + VERSION + " が、持っているもの・していること・していないこと)", "",
       "## これは何か", "", "- 会議の決定から、アプリ本体・ビルド一式・論文・検算の記録を作るアプリです。", "- **超人工知能でも、シンギュラリティーでもありません。** 同梱のエンジンは、どれも言語モデルではなく、決まった規則と計算で動きます。", "- 言語モデルを使うのは、利用者が自分の API キーを入れて「Claude との会議」を選んだときだけです。", "",
       "## 持っているもの", "", "- 結合してあるアプリとエンジン " + Family.MEMBERS.length + " 個: " + Family.MEMBERS.map(function (m) { return m.name; }).join("、"), "- ソースコードの技法 " + Tech.LIST.length + " 個 (見本と検算つき)", "- 企業の役職 " + Company.roles().length + " (規則つき)",
-      "- あなたの 2 つのリポジトリの目録 " + CATALOG.items.length + " 件 (Bada " + nb + " 件・tuplenetwork " + nt + " 件)。**場所・表題・説明の 1 行だけで、論文やソースの本文は持っていません。**", "- 画像の読み取り (図形: 長方形・楕円・菱形・三角形・柱と、それに支えられた舞台。線のグラフ: 周期・消された区間・周期の規則に合わない区間) と、その分析 (画像のエントロピー、規則からのずれと見逃したものの記録、四則演算の全部の組み合わせ、切った区間のエントロピーの模様)。見本の絵 " + Vision.samples().length + " 枚", "- PenroseStudio の図式の計算 (箱と線の絵記号 → アインシュタインの総和)・論文・ソースコード・自動解答と、文章の生成 (Ruby と同じ乱数)・理論の分解・多様体への配置、Yamaguchi Generator (エントロピー H・不変量 Ξ・式と理論の雛形 " + (Yamaguchi.EQUATIONS.length + Yamaguchi.THEORIES.length) + " 個からの選択)。どちらも bada_ruby の原本を移したもの", "- 擬似量子の模擬 (状態ベクトル。量子ビット " + Quantum.MAX_QUBITS + " 個まで) と、Bada QuantOS の擬似量子カーネル (8 個まで)。突き合わせ " + kc.checked + " 件: " + (kc.ok ? "すべて一致" : "不一致 (" + kc.detail + ")"), "",
+      "- あなたの 2 つのリポジトリの目録 " + CATALOG.items.length + " 件 (Bada " + nb + " 件・tuplenetwork " + nt + " 件)。**場所・表題・説明の 1 行だけで、論文やソースの本文は持っていません。**", "- 画像の読み取り (図形: 長方形・楕円・菱形・三角形・柱と、それに支えられた舞台。線のグラフ: 周期・消された区間・周期の規則に合わない区間) と、その分析 (画像のエントロピー、規則からのずれと見逃したものの記録、四則演算の全部の組み合わせ、切った区間のエントロピーの模様)。見本の絵 " + Vision.samples().length + " 枚", "- アプリの説明文を作る、擬似量子のプログラム describe.bada (文 16 個を、4 量子ビットの基底に割り当て、X ゲートでたどった順に並べる。文そのものは、決まった文)", "- PenroseStudio の図式の計算 (箱と線の絵記号 → アインシュタインの総和)・論文・ソースコード・自動解答・絵記号のパレットと、情報生成エンジン (カスプの分岐ごとの文)・文章の生成 (Ruby と同じ乱数)・理論の分解・多様体への配置、Yamaguchi Generator (エントロピー H・不変量 Ξ・式と理論の雛形 " + (Yamaguchi.EQUATIONS.length + Yamaguchi.THEORIES.length) + " 個からの選択)。どちらも bada_ruby の原本を移したもの", "- 擬似量子の模擬 (状態ベクトル。量子ビット " + Quantum.MAX_QUBITS + " 個まで) と、Bada QuantOS の擬似量子カーネル (8 個まで)。突き合わせ " + kc.checked + " 件: " + (kc.ok ? "すべて一致" : "不一致 (" + kc.detail + ")"), "",
       "## この端末に保存しているもの (ブラウザーの保存領域)", "", "- 参考文献 (提出されたレポートの文章)" + (fixed ? "" : ": いま " + REFS.length + " 件"), "- 自己進化で覚えた言葉と、これまでの要望 (40 件まで)" + (fixed ? "" : ": いま第 " + ev.gen + " 世代・" + ev.words + " 個、要望 " + ev.history + " 件"), "- 足した役職、エージェントを止めたかどうか", "- BadaMeeting の会議の記録と設定", "",
       "## 外に送るもの", "", "- **ふだんは、何も送りません。**", "- 「Claude との会議」を選んだときだけ、要望・企画・参考文献の抜粋が api.anthropic.com に送られます (API キーは保存しません)。", "- 生成 AI (F10) を設定したときは、その設定先に、企画が送られます。", "",
       "## していないこと", "", "- 自分を増やすこと、端末の外に働きかけること、利用者の操作を妨げること", "- プログラム自身を書き換えること (自己進化で変わるのは、言葉と技法の結びつきの表だけ)", "- 未来を予知すること、未解決の問題を解くこと", "- 本物の量子コンピューターの計算 (模擬は普通の計算機の上の計算で、速くはなりません)", "- 写真の理解や、物の名前を当てる画像認識 (読めるのは、単純な図形と、線のグラフの、形と位置だけ)", "- 調べた画像の保存や送信", "",
@@ -1369,8 +1413,9 @@
         } }, { id: "penrose", name: "PenroseStudio (図式の計算)", description: "箱と線の絵記号を、テンソルの縮約として自動計算する。/penrose i-[A]-[B]-j A=[[1,2],[3,4]] B=[[5,6],[7,8]]",
         onCommand: function (args) {
           var t = String(args || "").trim();
+          if (/^(パレット|palette)$/.test(t)) return Studio.palette() + "\n(bada_ruby の原本 Bada::Penrose::Palette の表と表示です。この " + Studio.GLYPHS.length + " 個は、絵記号の説明です。BadaMostik の計算で使えるのは、箱・線・縮約・(D)∇・(d)∂・(I)∫・S{}・A{} です。カップ U・キャップ N・= の線は、原本の計算にも入っていないので、説明だけです。)";
           var sub = t.match(/^(論文|paper|コード|code|独立|standalone|解答|ask)\s+([\s\S]+)$/); if (sub) t = sub[2];
-          if (!t) return ["PenroseStudio: ペンローズの図式記法 (箱と線の絵記号) を、アインシュタインの総和として自動計算します (bada_ruby の Bada::Penrose を、JavaScript に移したもの)。", "  箱 [X] がテンソル (名前は 1 文字)、'-' の線で結ぶと縮約、線の端の文字が自由添字です。", "  例: /penrose i-[A]-[B]-j A=[[1,2],[3,4]] B=[[5,6],[7,8]]   (行列の積 → [[19,22],[43,50]])", "  例: /penrose [A]-[B] A=[1,2,3] B=[4,5,6]   (内積 → 32)", "  値を書かなければ、添字の式だけを出します。飾り: (D A m) ∇、(d A m) ∂、(I m) ∫、S{i j} 対称化、A{i j} 反対称化", "  /penrose 論文 <絵記号と値>: 図式と計算結果から、論文 (Markdown + LaTeX) を作ります。", "  /penrose コード <絵記号と値>: 図式を組み立て直して計算する、Ruby のプログラムを作ります (独立 で、bada_ruby なしで動く関数)。", "  /penrose 解答 <絵記号と値>: 何を計算する図式かを、決まった形で答えます。", "(論文は、図式と数値を雛形に埋めたものです。新しい定理や証明は含みません。)"].join("\n");
+          if (!t) return ["PenroseStudio: ペンローズの図式記法 (箱と線の絵記号) を、アインシュタインの総和として自動計算します (bada_ruby の Bada::Penrose を、JavaScript に移したもの)。", "  箱 [X] がテンソル (名前は 1 文字)、'-' の線で結ぶと縮約、線の端の文字が自由添字です。", "  例: /penrose i-[A]-[B]-j A=[[1,2],[3,4]] B=[[5,6],[7,8]]   (行列の積 → [[19,22],[43,50]])", "  例: /penrose [A]-[B] A=[1,2,3] B=[4,5,6]   (内積 → 32)", "  値を書かなければ、添字の式だけを出します。飾り: (D A m) ∇、(d A m) ∂、(I m) ∫、S{i j} 対称化、A{i j} 反対称化", "  /penrose 論文 <絵記号と値>: 図式と計算結果から、論文 (Markdown + LaTeX) を作ります。", "  /penrose コード <絵記号と値>: 図式を組み立て直して計算する、Ruby のプログラムを作ります (独立 で、bada_ruby なしで動く関数)。", "  /penrose 解答 <絵記号と値>: 何を計算する図式かを、決まった形で答えます。", "  /penrose パレット: 絵記号 " + Studio.GLYPHS.length + " 個の一覧 (絵・書き方・意味) を出します。", "(論文は、図式と数値を雛形に埋めたものです。新しい定理や証明は含みません。)"].join("\n");
           var vals = {}, bad = null, drawing = t.replace(/(?:^|\s)(\S)=(\S+)/g, function (_, k, v) { try { vals[k] = JSON.parse(v); } catch (e) { bad = k; } return ""; }).replace(/;/g, "\n").replace(/\s+$/, "");
           if (bad) return "箱 " + bad + " の値を読めません。A=[[1,2],[3,4]] のように、空白を入れずに書いてください。";
           try { var d = Penrose.parse(drawing, vals), e = Penrose.evaluate(d); if (!d.nodes.size) return "箱 [X] が見つかりません。例: /penrose i-[A]-[B]-j";
@@ -1380,9 +1425,12 @@
         } }, { id: "yamaguchi", name: "Yamaguchi Generator (エントロピーで選ぶ生成器)", description: "文のエントロピー H と不変量 Ξ を出し、H に近い式と理論の文を選ぶ。/yamaguchi <文>　/yamaguchi 舞台 (見本の絵の説明文)",
         onCommand: function (args) {
           var t = String(args || "").trim();
-          if (!t) return ["Yamaguchi Generator: 文のシャノンのエントロピー H、大域的部分積分多様体の積分 M、不変量 Ξ = β(H+1, M+1) / log(N+1) を計算し、原本の雛形 (式 " + Yamaguchi.EQUATIONS.length + " 個・理論の文 " + Yamaguchi.THEORIES.length + " 個) から、エントロピーが H にいちばん近いものを選びます (bada_ruby の Bada::Generator を、JavaScript に移したもの)。", "  /yamaguchi <文>: その文を解析します。", "  /yamaguchi " + Vision.samples().join("|") + ": 見本の絵を読み取り、その説明文を、PenroseStudio の図式と合わせて解析します。", "  /yamaguchi 生成 [種=N] [文]: 文の 2 つ続きの単位から、エントロピーが目標に近い文を作ります (文が無ければ、枠組みの語彙から)。", "  /yamaguchi 分解 <文>: ミレニアム問題 7 つへの関連度と、サーストン・ペレルマン多様体への配置を出します。", "  /yamaguchi 論文 <見本>: 見本の絵の説明文と図式から、論文を作ります。", "(選ばれる式は、文の文字の散らばり方で決まります。文の意味を理解して式を導いているのではありません。)"].join("\n");
+          if (!t) return ["Yamaguchi Generator: 文のシャノンのエントロピー H、大域的部分積分多様体の積分 M、不変量 Ξ = β(H+1, M+1) / log(N+1) を計算し、原本の雛形 (式 " + Yamaguchi.EQUATIONS.length + " 個・理論の文 " + Yamaguchi.THEORIES.length + " 個) から、エントロピーが H にいちばん近いものを選びます (bada_ruby の Bada::Generator を、JavaScript に移したもの)。", "  /yamaguchi <文>: その文を解析します。", "  /yamaguchi " + Vision.samples().join("|") + ": 見本の絵を読み取り、その説明文を、PenroseStudio の図式と合わせて解析します。", "  /yamaguchi 生成 [種=N] [文]: 文の 2 つ続きの単位から、エントロピーが目標に近い文を作ります (文が無ければ、枠組みの語彙から)。", "  /yamaguchi 分解 <文>: ミレニアム問題 7 つへの関連度と、サーストン・ペレルマン多様体への配置を出します。", "  /yamaguchi 論文 <見本>: 見本の絵の説明文と図式から、論文を作ります。", "  /yamaguchi 情報 [種=N] <質問> [|| <知識にする文章>]: 情報生成エンジン。質問を多様体に置き、カスプの分岐ごとに文を作り、ミレニアム問題 7 つへ分解します。", "(選ばれる式は、文の文字の散らばり方で決まります。文の意味を理解して式を導いているのではありません。)"].join("\n");
           var mg = t.match(/^(?:生成|text)(?:\s+種=(\d+))?(?:\s+([\s\S]+))?$/);
           if (mg) { var g = Yamaguchi.text({ seed: mg[1] ? Number(mg[1]) : 1, corpus: mg[2] || null }); return ["生成した文: " + g.text, "  種 " + (mg[1] || 1) + "・温度 " + g.temp + " (7 通りのうち、目標にいちばん近いもの)・エントロピー " + g.entropy.toFixed(3) + " (目標 " + g.target.toFixed(3) + "・差 " + g.error.toFixed(3) + ")・不変量 Ξ = " + g.invariant.toFixed(4) + "・訂正したエントロピー " + g.corrected.toFixed(3), "  材料: " + (g.corpus ? "渡された文の、2 つ続きの単位 (日本語は 1 字ずつ)" : "枠組みの語彙 " + Yamaguchi.POOL.length + " 個 (文が無いか、短すぎるため)"), "(乱数は、Ruby の Random と同じ並びです。同じ種と同じ文なら、bada_ruby の原本と同じ文になります。単位を、つながりの回数に従って並べたもので、意味のある文になるとは限りません。)"].join("\n"); }
+          var mi = t.match(/^(?:情報|info)(?:\s+種=(\d+))?\s+([\s\S]+)$/);
+          if (mi) { var qa = mi[2].split(/\s*\|\|\s*/), io = { seed: mi[1] ? Number(mi[1]) : 1, corpus: qa[1] || null }, ir = Yamaguchi.info(qa[0], io);
+            return [Yamaguchi.infoRender(qa[0], io), "", "(種 " + io.seed + "。分岐の文の材料: " + (ir.corpus ? "渡された文章の、2 つ続きの単位" : "枠組みの語彙 " + Yamaguchi.POOL.length + " 個") + "。安定化した目標 H = " + (ir.catastrophe.stabilized_target == null ? "なし" : ir.catastrophe.stabilized_target.toFixed(3)) + "。)", "(bada_ruby の原本 Bada::InfoEngine と同じ計算で、同じ種・同じ質問なら、同じ出力になります。質問の答えを探したり、考えたりは、していません。質問の文字の散らばり方から、3 次方程式 x³ + a x + b = 0 の解 (分岐) を求め、その数だけ、単位を並べた文を作っています。分岐の文は、意味のある文になるとは限りません。関連度は、その問題を解いた、という意味ではありません。)"].join("\n"); }
           var md = t.match(/^(?:分解|decompose)\s+([\s\S]+)$/);
           if (md) { var dc = Yamaguchi.decompose(md[1]), pl = Yamaguchi.place(md[1]); return ["文: " + md[1], "理論の分解 (ミレニアム問題 7 つへの関連度。言葉の重なり + 不変量の近さ × 0.8 + ガンマの結合 × 0.4):"].concat(dc.decomposition.map(function (q, i) { return "  " + (i + 1) + ". " + q.name + " — 関連度 " + q.score.toFixed(3) + " (重なる言葉 " + q.overlap + " 個)"; }), ["サーストン・ペレルマン多様体への配置: " + pl.geometry + " (曲率 " + pl.curvature.toFixed(2) + ")、F = " + pl.perelman_f.toFixed(4) + "、リッチ流は" + (pl.ricci_collapsed ? "有限の時間でつぶれる" : "安定に進む"), "(関連度は、言葉の重なりと数値の近さです。その問題を解いた、という意味ではありません。)"]).join("\n"); }
           var mp = t.match(/^(?:論文|paper)\s+(\S+)$/);
@@ -1393,7 +1441,8 @@
         onCommand: function (args) {
           var t = String(args || "").trim(), ms = t.match(/^(?:探す|search)\s+([\s\S]+)$/);
           if (ms) return quantumText(ms[1]);
-          if (!t) { var kc = kernelCheck(); return ["擬似量子: Bada QuantOS の擬似量子カーネル (量子ビット 8 個まで。H・X・Z・CNOT・state・measure) を、そのまま動かします。", "  例: /quantum qubit q0 q1; H q0; CNOT q0 q1; state   (ベル状態)", "  /quantum 探す <言葉>: 目録 " + CATALOG.items.length + " 件の上で、グローバーの探索を模擬します (BadaMostik の模擬。量子ビット " + Quantum.MAX_QUBITS + " 個まで)。", "  2 つの模擬の突き合わせ " + kc.checked + " 件: " + (kc.ok ? "すべて一致" : "不一致 (" + kc.detail + ")"), "(普通の計算機の上の模擬です。本物の量子コンピューターの速さは出ません。)"].join("\n"); }
+          var mdsc = t.match(/^(?:説明|describe)(?:\s+(\S+))?$/); if (mdsc) return appDescriptionText(mdsc[1]);
+          if (!t) { var kc = kernelCheck(); return ["擬似量子: Bada QuantOS の擬似量子カーネル (量子ビット 8 個まで。H・X・Z・CNOT・state・measure) を、そのまま動かします。", "  例: /quantum qubit q0 q1; H q0; CNOT q0 q1; state   (ベル状態)", "  /quantum 探す <言葉>: 目録 " + CATALOG.items.length + " 件の上で、グローバーの探索を模擬します (BadaMostik の模擬。量子ビット " + Quantum.MAX_QUBITS + " 個まで)。", "  2 つの模擬の突き合わせ " + kc.checked + " 件: " + (kc.ok ? "すべて一致" : "不一致 (" + kc.detail + ")"), "  /quantum 説明: このアプリの説明文を、擬似量子のプログラム (describe.bada) で作ります (説明 基底・説明 プログラム で、中身を見られます)。", "(普通の計算機の上の模擬です。本物の量子コンピューターの速さは出ません。)"].join("\n"); }
           return Family.quantos(t.replace(/\s*;\s*/g, "\n")) + "\n(Bada QuantOS の擬似量子カーネルの出力です。普通の計算機の上の模擬です。)";
         } }, { id: "agent", name: "エージェント (検査官)", description: "会議と成果物を、冷たい口調で例外なく点検する参加者。/agent で説明、/agent 止める、/agent 呼ぶ",
         onCommand: function (args) {
@@ -1431,7 +1480,7 @@
         } }]).concat(Family.plugins({ refs: function () { return REFS.map(function (r) { return { name: r.name, kind: r.kind, text: bare(r.text) }; }); }, tech: Tech }));
   }
 
-  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, refAdd: refAdd, refList: refList, refRemove: refRemove, refClear: refClear, refsReport: refsReport, refsUI: refsUI, requestOf: requestOf, agent: Agent, vision: Vision, penrose: Penrose, yamaguchi: Yamaguchi, studio: Studio, describe: describe, describeText: describeText, visionRead: visionRead, visionText: visionText, quantum: Quantum, quantumSearch: quantumSearch, quantumText: quantumText, kernelCheck: kernelCheck, disclosure: disclosure, repoSearch: repoSearch, catalog: CATALOG, evolve: Evolve, evolveNow: evolveNow, companyTalk: companyTalk, companyActions: companyActions, amendPlan: amendPlan, amendMeeting: amendMeeting, adopt: adopt, company: Company, refHits: refHits, family: Family.MEMBERS, techTalk: techTalk, judgeClaims: judgeClaims, foresee: foresee, foresightAdd: foresightAdd, foresightRemove: foresightRemove, foresightList: foresightList, refTexts: refTexts, agendaFrom: agendaFrom, takeForced: takeForced, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
+  global.BadaMostikLink = { appDescription: appDescription, appDescriptionText: appDescriptionText, VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, refAdd: refAdd, refList: refList, refRemove: refRemove, refClear: refClear, refsReport: refsReport, refsUI: refsUI, requestOf: requestOf, agent: Agent, vision: Vision, penrose: Penrose, yamaguchi: Yamaguchi, studio: Studio, describe: describe, describeText: describeText, visionRead: visionRead, visionText: visionText, quantum: Quantum, quantumSearch: quantumSearch, quantumText: quantumText, kernelCheck: kernelCheck, disclosure: disclosure, repoSearch: repoSearch, catalog: CATALOG, evolve: Evolve, evolveNow: evolveNow, companyTalk: companyTalk, companyActions: companyActions, amendPlan: amendPlan, amendMeeting: amendMeeting, adopt: adopt, company: Company, refHits: refHits, family: Family.MEMBERS, techTalk: techTalk, judgeClaims: judgeClaims, foresee: foresee, foresightAdd: foresightAdd, foresightRemove: foresightRemove, foresightList: foresightList, refTexts: refTexts, agendaFrom: agendaFrom, takeForced: takeForced, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
     priorClaims: priorClaims, priorJudge: priorJudge, sealText: sealText, sealCert: sealCert, claudeCheckSeal: claudeCheckSeal, crossCheck: crossCheck, summary: summary, auditMd: auditMd, deliverables: deliverables, verifyKit: verifyKit, kitNote: kitNote,
     downloads: downloads, askGpt: askGpt, askClaude: askClaude, bootClaude: bootClaude, plugins: plugins };
   if (typeof module !== "undefined" && module.exports) module.exports = global.BadaMostikLink;

@@ -1,6 +1,6 @@
 # encoding: utf-8
 # BadaMostik のテスト用: bada_ruby の原本 (PenroseStudio・Generator) の出力を、tools/ruby-ref.json に書く
-#   ruby -I bada_ruby/lib bada_mostik/tools/make-ruby-ref.rb > bada_mostik/tools/ruby-ref.json
+#   ruby -E UTF-8:UTF-8 -I bada_ruby/lib bada_mostik/tools/make-ruby-ref.rb > bada_mostik/tools/ruby-ref.json
 require "bada"
 require "json"
 g=Bada::Generator.new
@@ -20,4 +20,8 @@ out[:mil]=mtexts.map{|t| m=Bada::Millennium.decompose_theory(t); {t: t, h: m[:qu
 out[:place]=mtexts.map{|t| q=Bada::Thurston.place_entropy(t); {t: t, geometry: q[:geometry], curvature: q[:curvature], f: q[:perelman_f], w: q[:perelman_w], final: q[:ricci_final], collapsed: q[:ricci_collapsed], hn: q[:entropy_normalized]}}
 studio=[["i-[A]-[B]-j",{"A"=>[[1,2],[3,4]],"B"=>[[5,6],[7,8]]},nil],["[A]-[B]",{"A"=>[1,2,3],"B"=>[4,5,6]},"この内積は何か？"],["i-[A]-[B]-j",{},nil],["i-[A]-[B]-j",{"A"=>[[0.053,0],[0,0.629]],"B"=>[[0.691,0],[0,0.213]]},"長い柱 1 本が、下から、円形の舞台を支えている。"],["(D A m) i-[A]-j S{i j}",{"A"=>[[1,2],[3,4]]},"リーマン"],["i-[A]\n   |\n  [B]-j",{"A"=>[[1,2],[3,4]],"B"=>[[5,6],[7,8]]},nil]]
 out[:studio]=studio.map{|d,v,q| s=Bada::Penrose::Studio.new; s.draw(d, values: v); {d: d, v: v, q: q, paper: s.paper(question: q), code: s.code, standalone: s.code(standalone: true), ask: s.ask(q || "これは何を計算している？")}}
+# 2.26.0: 情報生成エンジン (カタストロフィの分岐) と、絵記号のパレット
+out[:cat]=mtexts.map{|t| c=Bada::Catastrophe.decompose(t); {t: t, controls: c[:controls], disc: c[:discriminant], on: c[:on_bifurcation], count: c[:branch_count], branches: c[:branches].map{|b| {index: b[:index], x: b[:x], target_h: b[:target_h], weight: b[:weight]}}}}
+out[:info]=mtexts.each_with_index.flat_map{|t,i| [[i+1,nil,16],[2026,corpus,16],[7,corpus,9]].map{|sd,cp,n| k=cp && Bada::Knowledge.new.ingest(cp); e=Bada::InfoEngine.new(knowledge: k, seed: sd); {t: t, seed: sd, corpus: !cp.nil?, n: n, render: e.render(t, branch_length: n), stab: Bada::InfoEngine.new(knowledge: (cp && Bada::Knowledge.new.ingest(cp)), seed: sd).generate(t, branch_length: n)[:catastrophe][:stabilized_target]}}}
+out[:palette]=Bada::Penrose::Palette.render
 puts JSON.generate(out)

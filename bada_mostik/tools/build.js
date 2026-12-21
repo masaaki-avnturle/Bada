@@ -29,6 +29,7 @@ const linkLibs = [gpt("chat.js"), "window.BadaEngine = (function () {\n" + claud
   // 未知事前エンジンは window.BadaClaude という名前で自分を登録する書き方なので、関数で包んで BadaUnknownPrior という名前で受け取る
   "window.BadaUnknownPrior = (function (self, module) {\n" + fs.readFileSync(path.join(root, "vendor", "unknown_prior_engine.js"), "utf8") + "\nreturn self.BadaClaude;\n})({}, undefined);",
   // BadaClaude が実行する生成プログラムと、作るアプリの決まった部分 (見た目と動作)
+  "var BADA_MOSTIK_DESCRIBE = " + lit(fs.readFileSync(path.join(root, "src", "describe.bada"), "utf8")) + ";",
   "var BADA_MOSTIK_MAKER = " + lit({ bada: fs.readFileSync(path.join(root, "src", "reader.bada"), "utf8") + "\n" + fs.readFileSync(path.join(root, "src", "maker.bada"), "utf8"), js: fs.readFileSync(path.join(root, "src", "app_runtime.js"), "utf8"), css: fs.readFileSync(path.join(root, "src", "app_runtime.css"), "utf8"),
     kinds: Object.fromEntries(fs.readdirSync(path.join(root, "src", "kinds")).filter(f => f.endsWith(".js")).sort().map(f => [f.slice(0, -3), fs.readFileSync(path.join(root, "src", "kinds", f), "utf8")])) }) + ";",
   fs.readFileSync(path.join(root, "src", "kinds.js"), "utf8"),
@@ -49,7 +50,7 @@ const linkLibs = [gpt("chat.js"), "window.BadaEngine = (function () {\n" + claud
   fs.readFileSync(path.join(root, "src", "vision.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "penrose.js"), "utf8"),
   // Yamaguchi Generator の雛形は、bada_ruby の原本から、そのまま取り出す
-  "var BADA_YAMAGUCHI_SRC = " + lit(Object.fromEntries([["generator", "generator.rb"], ["millennium", "millennium.rb"], ["thurston", "thurston.rb"], ["paper", "penrose/paper.rb"], ["codegen", "penrose/codegen.rb"]].map(([k, f]) => [k, fs.readFileSync(path.join(root, "..", "bada_ruby", "lib", "bada", f), "utf8")]))) + ";",
+  "var BADA_YAMAGUCHI_SRC = " + lit(Object.fromEntries([["generator", "generator.rb"], ["millennium", "millennium.rb"], ["thurston", "thurston.rb"], ["paper", "penrose/paper.rb"], ["codegen", "penrose/codegen.rb"], ["palette", "penrose/palette.rb"], ["info", "info_engine.rb"], ["catastrophe", "catastrophe.rb"]].map(([k, f]) => [k, fs.readFileSync(path.join(root, "..", "bada_ruby", "lib", "bada", f), "utf8")]))) + ";",
   fs.readFileSync(path.join(root, "src", "yamaguchi.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "studio.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "family.js"), "utf8"),

@@ -970,8 +970,37 @@ console.log("擬似量子の模擬 (状態ベクトル) と、グローバーの
     const g1 = py.onCommand("生成"), g7 = py.onCommand("生成 種=7 " + ref.corpus.replace(/\n+/g, "")), dz = py.onCommand("分解 ゼータ関数とリーマン予想の素数"), pv = py.onCommand("論文 舞台"), vt3 = L.visionText("舞台");
     ok(g1.indexOf("生成した文: " + ref.text[0].r.text) === 0 && /材料: 枠組みの語彙 33 個/.test(g1) && /材料: 渡された文の、2 つ続きの単位/.test(g7) && /意味のある文になるとは限りません/.test(g7) && /1\. Riemann Hypothesis — 関連度 4\.267 \(重なる言葉 3 個\)/.test(dz) && /その問題を解いた、という意味ではありません/.test(dz) && /^# ペンローズ図式 R_\{i j\} の縮約と理論的分解/.test(pv) && /\[\[0\.036622999999999996, 0\.0\], \[0\.0, 0\.13397699999999998\]\]/.test(pv) && /新しい定理や証明は含みません/.test(pv),
       "/yamaguchi 生成・分解・論文: 文を作り、理論の分解を出し、見本の絵の説明文から論文を作る (どれも、正直な範囲を添える)", g7.slice(0, 300));
-    ok(/生成した文 \(説明文の 2 字のつながりから。種 20・温度 [\d.]+・エントロピー [\d.]+\): /.test(vt3) && /理論の分解と配置: いちばん関連度が高いのは .+ \(関連度 [\d.]+・重なる言葉 0 個\)。サーストン・ペレルマン多様体では S\^2×E/.test(vt3) && L.describe(L.visionRead("舞台")).generated.text === L.describe(L.visionRead("舞台")).generated.text && /論文・ソースコード・自動解答と、文章の生成/.test(L.disclosure()) && !/fetch|XMLHttpRequest|localStorage|document\.|eval\(|new Function|Math\.random/.test(fs.readFileSync(path.join(__dirname, "..", "src", "studio.js"), "utf8") + fs.readFileSync(path.join(__dirname, "..", "src", "yamaguchi.js"), "utf8").replace(/require\("fs"\)[^;]*;/g, "")),
+    ok(/生成した文 \(説明文の 2 字のつながりから。種 20・温度 [\d.]+・エントロピー [\d.]+\): /.test(vt3) && /理論の分解と配置: いちばん関連度が高いのは .+ \(関連度 [\d.]+・重なる言葉 0 個\)。サーストン・ペレルマン多様体では S\^2×E/.test(vt3) && L.describe(L.visionRead("舞台")).generated.text === L.describe(L.visionRead("舞台")).generated.text && /論文・ソースコード・自動解答・絵記号のパレットと、情報生成エンジン \(カスプの分岐ごとの文\)・文章の生成/.test(L.disclosure()) && !/fetch|XMLHttpRequest|localStorage|document\.|eval\(|new Function|Math\.random/.test(fs.readFileSync(path.join(__dirname, "..", "src", "studio.js"), "utf8") + fs.readFileSync(path.join(__dirname, "..", "src", "yamaguchi.js"), "utf8").replace(/require\("fs"\)[^;]*;/g, "")),
       "画像の読み取りの文に、生成した文と、理論の分解・配置を添える (種が決まっているので、毎回同じ)。開示にも載る。通信・保存・DOM・Math.random を使わない");
+  }
+  console.log("情報生成エンジン (カタストロフィの分岐) と、絵記号のパレット (原本と同じ出力)");
+  {
+    const Y = L.yamaguchi, St = L.studio, ref = JSON.parse(fs.readFileSync(path.join(__dirname, "ruby-ref.json"), "utf8")), nz = (a, b) => Math.abs(a - b) < 1e-10;
+    const badC = ref.cat.filter(c => { const j = Y.catastrophe(c.t); return !(j.branch_count === c.count && j.on_bifurcation === c.on && nz(j.discriminant, c.disc) && nz(j.controls[0], c.controls[0]) && nz(j.controls[1], c.controls[1]) && j.branches.every((x, i) => x.index === c.branches[i].index && nz(x.x, c.branches[i].x) && nz(x.target_h, c.branches[i].target_h) && nz(x.weight, c.branches[i].weight))); });
+    ok(ref.cat.length === 4 && badC.length === 0 && Y.cusp(-3, 0).branch_count === 3 && Y.cusp(-3, 0).stable_branches.length === 2 && nz(Y.cusp(-3, 0).branches[1].x, 0) && Y.cusp(1, 0).branch_count === 1 && Y.cusp(-3, 2).on_bifurcation && nz(Y.cusp(-3, 2).discriminant, 0),
+      "カタストロフィの分岐: 文 4 つで、制御 (a, b)・判別式・安定な枝の位置・重み・目標のエントロピーが、原本と同じ。x³ − 3x = 0 は 3 つの解 (安定は 2 つ)、a > 0 は 1 つ、4a³ + 27b² = 0 は分岐点の上", badC.map(c => c.t).join());
+    const badI = ref.info.filter(r => Y.infoRender(r.t, { seed: r.seed, corpus: r.corpus ? ref.corpus : null, length: r.n }) !== r.render || !nz(Y.info(r.t, { seed: r.seed, corpus: r.corpus ? ref.corpus : null, length: r.n }).catastrophe.stabilized_target, r.stab));
+    const i1 = Y.info("ゼータ関数とリーマン予想の素数", { seed: 3 }), g1 = Y.text({ seed: 3, target: i1.branches[0].target_entropy, length: 16 });
+    ok(ref.info.length === 12 && badI.length === 0 && i1.branches.length === 2 && i1.branches[0].text === g1.text && i1.branches[1].text !== Y.text({ seed: 3, target: i1.branches[1].target_entropy, length: 16 }).text && Y.infoRender("ゼータ", { seed: 5 }) === Y.infoRender("ゼータ", { seed: 5 }),
+      "情報生成エンジン: 質問 4 つ × (種と知識の組み合わせ 3 通り) の 12 個で、表示が原本と 1 文字ずつ同じ。安定化した目標も同じ。乱数は、分岐をまたいで続く (2 つ目の分岐は、作り直した乱数の文と違う)", badI.map(r => r.t + r.seed).join());
+    ok(St.palette() === ref.palette && St.GLYPHS.length === 13 && St.GLYPHS.map(g => g.key).join() === "tensor,wire,contraction,metric,cup,cap,delta,epsilon,nabla,partial,integral,symmetrize,antisymmetrize" && St.GLYPHS.every(g => g.glyph.length && g.token && g.name && g.math && g.meaning),
+      "絵記号のパレット: 13 個の表と表示が、原本と 1 文字ずつ同じ (原本のファイルから取り出す)");
+    const pp = L.plugins().filter(p => p.id === "penrose")[0], py = L.plugins().filter(p => p.id === "yamaguchi")[0], q = ref.info[0], oi = py.onCommand("情報 種=" + q.seed + " " + q.t), oc = py.onCommand("情報 種=2026 " + ref.info[1].t + " || " + ref.corpus);
+    ok(oi.indexOf(q.render) === 0 && /質問の答えを探したり、考えたりは、していません/.test(oi) && /枠組みの語彙/.test(oi) && oc.indexOf(ref.info[1].render) === 0 && /渡された文章の、2 つ続きの単位/.test(oc) && pp.onCommand("パレット").indexOf(ref.palette) === 0 && /説明だけです/.test(pp.onCommand("パレット")) && /\/penrose パレット/.test(pp.onCommand("")) && /\/yamaguchi 情報 \[種=N\]/.test(py.onCommand("")) && /情報生成エンジン/.test(L.disclosure()) && L.VERSION === "2.26.0",
+      "/yamaguchi 情報 と /penrose パレット: 原本と同じ出力に、正直な範囲を添える。知識の文章は || のあとに書く。開示にも載る", oi.slice(-200));
+  }
+  console.log("アプリの説明文を作る、擬似量子のプログラム (describe.bada)");
+  {
+    const d = L.appDescription(), src = fs.readFileSync(path.join(__dirname, "..", "src", "describe.bada"), "utf8"), q = L.plugins().filter(p => p.id === "quantum")[0], body = src.split("\n").filter(l => l.trim() && !/^#/.test(l));
+    const gray = [...Array(16)].map((_, i) => "|" + (i ^ (i >> 1)).toString(2).padStart(4, "0") + "⟩");
+    ok(d.ok && !d.error && d.sentences.length === 16 && d.sentences.map(s => s.ket).join() === gray.join() && d.check.visited === 16 && d.check.distinct === 16 && d.check.closed && d.check.superposed === 16 && d.check.amplitude === "0.250" && body.every(l => /^(qubit( q\d)+|[XH] q\d|state|print .+|let \w+ = .+)$/.test(l)) && body.filter(l => /^X /.test(l)).length === 16 && !/measure/.test(body.join("\n")) && !/^!! /m.test(d.output),
+      "describe.bada: 擬似量子カーネルの言語 (qubit・X・H・state・let・print) だけで書いてある。実行すると、16 個の基底を、グレイ符号の順に 1 回ずつ通り、はじめに戻る。H を 4 回かけると、16 個が同じ振幅 0.250 で並ぶ。測定は使わない", JSON.stringify(d.check) + " " + (d.error || ""));
+    const s = k => d.sentences.filter(x => x.ket === k)[0].text, nb = L.catalog.items.filter(x => x.repo === "Bada").length, na = L.catalog.items.length;
+    ok(s("|0000⟩").indexOf("BadaMostik " + L.VERSION + " は、") === 0 && s("|0001⟩").indexOf("会議には、" + L.plugins().length + " 個の部品") === 0 && s("|0011⟩").indexOf("作れるアプリの型は 17 種類") === 0 && s("|0110⟩").indexOf("目録 " + na + " 件 (Bada " + nb + " 件・tuplenetwork " + (na - nb) + " 件)") > 0 && /パレットは 13 個/.test(s("|0101⟩")) && /式 8 個・理論の文 5 個/.test(s("|0100⟩")) && /ミレニアム問題 7 つと、8 つの幾何/.test(s("|1100⟩")) && /基底 16 個を、X ゲート 15 回/.test(s("|1111⟩")) && /超人工知能ではありません/.test(s("|1000⟩")) && !/\{\}/.test(d.text),
+      "説明文の中の数は、カーネルが print で出した、実際の値 (版・部品の数・目録の件数・加算と乗算の結果)。穴 {} は残らない", d.text.slice(0, 200));
+    const d2 = L.appDescription({ plugins: 99, bada: 1, tuple: 2 }), cmd = q.onCommand("説明"), ck = q.onCommand("説明 基底"), cp = q.onCommand("説明 プログラム");
+    ok(/会議には、99 個の部品/.test(d2.text) && /目録 3 件 \(Bada 1 件・tuplenetwork 2 件\)/.test(d2.text) && L.appDescription().text === d.text && cmd.indexOf(d.sentences[0].text) > 0 && !/\|0000⟩ BadaMostik/.test(cmd) && /\|0000⟩ BadaMostik/.test(ck) && /→ 合っている/.test(cmd) && /カーネルが決めているのは、文を並べる順番と、文の中の数だけです/.test(cmd) && /超人工知能でもありません/.test(cmd) && cp.indexOf(src) === 0 && /let plugins = 15/.test(cp) && /\/quantum 説明/.test(q.onCommand("")) && /describe\.bada/.test(L.disclosure()),
+      "数を変えて渡すと、文の数が変わる (足し算もカーネルがする)。同じ値なら、毎回同じ文。/quantum 説明・説明 基底・説明 プログラム で出せて、正直な範囲を添える。開示にも載る", cmd.slice(-300));
   }
   console.log("画像の分析 (エントロピー・見逃した違反・四則演算の全パターン・切った区間の模様)");
   {

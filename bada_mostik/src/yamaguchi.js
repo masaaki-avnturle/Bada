@@ -16,7 +16,7 @@
  */
 (function (global) {
   "use strict";
-  var FILES = { generator: "generator.rb", millennium: "millennium.rb", thurston: "thurston.rb", paper: "penrose/paper.rb", codegen: "penrose/codegen.rb" };
+  var FILES = { generator: "generator.rb", millennium: "millennium.rb", thurston: "thurston.rb", paper: "penrose/paper.rb", codegen: "penrose/codegen.rb", palette: "penrose/palette.rb", info: "info_engine.rb", catastrophe: "catastrophe.rb" };
   // 原本のソース (配布版では埋め込んだ文字列、Node ではファイル) を、書き換えずに読む
   function source(name) { return (global.BADA_YAMAGUCHI_SRC && global.BADA_YAMAGUCHI_SRC[name]) || (typeof require === "function" && typeof module !== "undefined" ? require("fs").readFileSync(require("path").join(__dirname, "..", "..", "bada_ruby", "lib", "bada", FILES[name]), "utf8") : ""); }
   var RB = source("generator");
@@ -74,9 +74,14 @@
   }
   /* 文章の生成 → { text, entropy, temp, target, invariant, corrected, error, corpus (知識を使ったか) }
    * opts: { seed (既定 1), corpus (文章。無ければ、枠組みの語彙から), target (目標のエントロピー), length (既定 24), seedWord } */
-  function text(opts) {
-    opts = opts || {}; var rng = new Random(opts.seed == null ? 1 : opts.seed), kn = opts.corpus ? knowledge(opts.corpus) : null, big = new Map(), length = opts.length || 24;
+  // 生成器の状態 (乱数と、2 字のつながりの表)。原本の Generator と同じく、続けて文を作ると、乱数も表も、前の続きから使う
+  function maker(opts) {
+    opts = opts || {}; var kn = opts.corpus ? knowledge(opts.corpus) : null, big = new Map();
     if (kn) kn.sentences.forEach(function (s) { for (var i = 0; i + 1 < s.tokens.length; i++) { if (!big.has(s.tokens[i])) big.set(s.tokens[i], new Map()); var m = big.get(s.tokens[i]); m.set(s.tokens[i + 1], (m.get(s.tokens[i + 1]) || 0) + 1); } });
+    return { rng: new Random(opts.seed == null ? 1 : opts.seed), kn: kn, big: big };
+  }
+  function text(opts) {
+    opts = opts || {}; var st = opts.state || maker(opts), rng = st.rng, kn = st.kn, big = st.big, length = opts.length || 24;
     var target = opts.target != null ? opts.target : kn && kn.sentences.length ? kn.median : 3.0, usedCorpus = big.size > 0;
     function chain(temp) {
       if (!big.size) { var n = Math.max(Math.ceil(POOL.length * (temp / 3.0)), 2), sub = POOL.slice(0, n), ws = []; for (var i = 0; i < length; i++) ws.push(rng.sample(sub)); return ws; }
@@ -114,6 +119,43 @@
     var g = 1, last = 1, collapsed = false; for (var s = 0; s < 20; s++) { var r = Math.abs(g) < 1e-9 ? 0 : geo.curvature / g; g -= 2 * r * 0.05; if (g <= 0) { collapsed = true; break; } last = g; }
     return { entropy: h, entropy_normalized: hn, invariant: invariant(textIn).invariant, geometry: geo.name, curvature: geo.curvature, kind: geo.kind, perelman_f: f, perelman_w: w, ricci_final: last, ricci_collapsed: collapsed };
   }
-  var api = { source: source, Random: Random, SYMBOLS: SYMBOLS, POOL: POOL, PROBLEMS: PROBLEMS, GEOMETRIES: GEOMETRIES, correct: correct, knowledge: knowledge, text: text, decompose: decompose, place: place, EQUATIONS: EQUATIONS, THEORIES: THEORIES, tokenize: tokenize, shannon: shannon, entropy: entropy, gamma: gamma, beta: beta, invariant: invariant, equation: equation, theory: theory, analyze: analyze };
+  /* カタストロフィ (カスプ) による分岐 — 原本 catastrophe.rb の decompose と同じ計算
+   * V(x) = x⁴/4 + a x²/2 + b x の、つり合いの点 x³ + a x + b = 0 を解き、安定な枝ごとに、目標のエントロピーを決める */
+  function cbrt(x) { return x < 0 ? -Math.pow(-x, 1 / 3) : Math.pow(x, 1 / 3); }
+  function cubicRoots(p, q) {
+    if (Math.abs(p) < 1e-12 && Math.abs(q) < 1e-12) return [0];
+    var disc = -(4 * p * p * p + 27 * q * q);
+    if (disc > 1e-12 && p < 0) { var m = 2 * Math.sqrt(-p / 3), th = Math.acos((3 * q) / (p * m)) / 3; if (th !== th) th = 0; return [0, 1, 2].map(function (k) { return m * Math.cos(th - 2 * Math.PI * k / 3); }).sort(function (x, y) { return x - y; }); }
+    var d = (q / 2) * (q / 2) + (p / 3) * (p / 3) * (p / 3), sq = Math.sqrt(Math.max(d, 0)); return [cbrt(-q / 2 + sq) + cbrt(-q / 2 - sq)];
+  }
+  function cusp(a, b) {
+    var roots = cubicRoots(a, b), br = roots.map(function (x) { var v2 = 3 * x * x + a; return { x: x, stable: v2 > 0, second_derivative: v2 }; }), disc = 4 * a * a * a + 27 * b * b;
+    return { controls: [a, b], branches: br, stable_branches: br.filter(function (x) { return x.stable; }), branch_count: roots.length, on_bifurcation: Math.abs(disc) < 1e-3, discriminant: disc };
+  }
+  function catastrophe(textIn, span) {
+    if (span == null) span = 1.5; var tokens = tokenize(textIn), h = shannon(tokens), vocab = counts(tokens).size, hn = vocab <= 1 ? 0 : h / Math.log2(vocab), xi = invariant(textIn).invariant, pl = place(textIn);
+    var c = cusp(-3 * (0.2 + hn), (xi - 0.05) * 4), stable = c.stable_branches.length ? c.stable_branches : c.branches, total = stable.reduce(function (s, x) { return s + Math.exp(-Math.abs(x.second_derivative)); }, 0) + 1e-9;
+    var branches = stable.map(function (x, i) { return { index: i, x: x.x, target_h: Math.max(h * (1 + span * Math.tanh(x.x / 2)), 0.3), weight: Math.exp(-Math.abs(x.second_derivative)) / total }; });
+    return { entropy: h, invariant: xi, geometry: pl.geometry, perelman_f: pl.perelman_f, controls: c.controls, on_bifurcation: c.on_bifurcation, discriminant: c.discriminant, branch_count: branches.length, branches: branches };
+  }
+  /* 情報生成エンジン — 原本 info_engine.rb の generate と render と同じ流れ
+   * 1. 質問を、サーストン・ペレルマン多様体に置く  2. カスプの安定な枝ごとに、目標のエントロピーで文を作る (乱数は、枝をまたいで続ける)  3. ミレニアム問題 7 つへ分解する
+   * opts: { seed (既定 1), corpus (文章。無ければ、枠組みの語彙から), length (枝ごとの単位の数。既定 16) } */
+  function info(question, opts) {
+    opts = opts || {}; var pl = place(question), dc = catastrophe(question), mil = decompose(question), targets = dc.branches.map(function (b) { return b.target_h; }), st = maker(opts);
+    var branches = dc.branches.map(function (b) { var g = text({ state: st, target: b.target_h, length: opts.length || 16 }); return { index: b.index, equilibrium_x: b.x, weight: b.weight, target_entropy: b.target_h, text: g.text, entropy: g.entropy }; });
+    return { question: String(question), placement: pl, catastrophe: { geometry: dc.geometry, controls: dc.controls, discriminant: dc.discriminant, on_bifurcation: dc.on_bifurcation, branch_count: dc.branch_count, stabilized_target: targets.length ? correct(targets).value : null }, branches: branches, millennium: mil, corpus: st.big.size > 0 };
+  }
+  // 表示の見出しは、原本 info_engine.rb の render から取り出す (無ければ、同じ文字を使う)
+  var INFO_RB = source("info"), INFO_HEAD = (INFO_RB.match(/out << "(── [^"]*)"/) || [])[1] || "── 情報生成エンジン (Thurston–Perelman / Catastrophe / Millennium) ──";
+  function infoRender(question, opts) {
+    var r = info(question, opts), p = r.placement, c = r.catastrophe, m = r.millennium, out = [INFO_HEAD];
+    out.push("【サーストン・ペレルマン多様体】幾何=" + p.geometry + " (曲率" + p.curvature.toFixed(2) + ") · H=" + p.entropy.toFixed(3) + " · Perelman F=" + p.perelman_f.toFixed(4) + " · Ricci" + (p.ricci_collapsed ? "=有限時間特異点(崩壊)" : "→" + p.ricci_final.toFixed(3)));
+    out.push(""); out.push("【カタストロフィ分岐（情報分解の分岐点）】カスプ判別式=" + c.discriminant.toFixed(4) + (c.on_bifurcation ? " (分岐点上!)" : "") + " · 分岐数=" + c.branch_count);
+    r.branches.forEach(function (b) { out.push("  分岐#" + b.index + " (x=" + b.equilibrium_x.toFixed(3) + ", 重み" + b.weight.toFixed(2) + ", 目標H=" + b.target_entropy.toFixed(2) + "): " + b.text); });
+    out.push(""); out.push("【ミレニアム7問への理論分解】起点: " + m.origin); out.push("  主分解先: " + m.dominant); m.decomposition.forEach(function (d) { out.push("  - " + d.theory); });
+    return out.join("\n");
+  }
+  var api = { source: source, Random: Random, SYMBOLS: SYMBOLS, POOL: POOL, PROBLEMS: PROBLEMS, GEOMETRIES: GEOMETRIES, correct: correct, knowledge: knowledge, text: text, decompose: decompose, place: place, maker: maker, cusp: cusp, catastrophe: catastrophe, info: info, infoRender: infoRender, EQUATIONS: EQUATIONS, THEORIES: THEORIES, tokenize: tokenize, shannon: shannon, entropy: entropy, gamma: gamma, beta: beta, invariant: invariant, equation: equation, theory: theory, analyze: analyze };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else global.BadaMostikYamaguchi = api;
 })(typeof window !== "undefined" ? window : typeof globalThis !== "undefined" ? globalThis : this);
