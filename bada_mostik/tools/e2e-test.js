@@ -81,7 +81,7 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
   if (shots) await p.screenshot({ path: path.join(shots, "mostik-3-ai.png") });
   await p.keyboard.press("F10");
   const plugs = await p.evaluate(() => BadaMostikApp.plugins.plugins.map(x => x.id));
-  ok(["gpt", "claude", "prior", "mostik", "agent", "evolve", "company", "dojo", "zeta", "gamma", "family"].every(id => plugs.includes(id)), "プラグインの一覧に 11 ある (検査官・自己進化・役職と、結合した道場・ζ-Entropy・Omega-Gamma・一家を含む)", plugs.join());
+  ok(["gpt", "claude", "prior", "mostik", "quantum", "agent", "evolve", "company", "dojo", "zeta", "gamma", "family"].every(id => plugs.includes(id)), "プラグインの一覧に 12 ある (擬似量子・検査官・自己進化・役職と、結合した道場・ζ-Entropy・Omega-Gamma・一家を含む)", plugs.join());
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mostik-")), appFile = path.join(tmp, "app.html"); fs.writeFileSync(appFile, kit.app);
   const app = await open({ width: 420, height: 800 }); await app.goto("file://" + appFile);
   await app.fill("#title", "田中様"); await app.click("button.primary");
@@ -482,6 +482,11 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
       await p4.setViewportSize({ width: 1280, height: 800 }); await p4.click("#appviewclose");
     }
     {
+      const q7 = await p4.evaluate(() => ({ kc: BadaMostikLink.kernelCheck(), txt: BadaMostikLink.quantumText("反重力"), bell: BadaMostikFamily.quantos("qubit q0 q1\nH q0\nCNOT q0 q1\nstate"), dis: BadaMostikApp.delivery().files["council/disclosure.md"] || "", n: BadaMostikLink.catalog.items.length }));
+      ok(q7.kc.ok && q7.kc.checked === 12 && /\|11⟩ 0\.707/.test(q7.bell) && /グローバーの算法の模擬/.test(q7.txt) && /と、一致/.test(q7.txt) && q7.n > 400 && /^# 開示/.test(q7.dis) && /超人工知能でも、シンギュラリティーでもありません/.test(q7.dis) && c4.length === 0,
+        "擬似量子: 配布版の中で、Bada QuantOS のカーネルと BadaMostik の模擬が一致し、目録 " + q7.n + " 件の上でグローバーの探索を模擬できる。開示 (council/disclosure.md) が成果物に入る (どこにも送らない)", JSON.stringify(q7.kc) + " " + q7.txt.slice(0, 300));
+    }
+    {
       const rp = path.join(tmp, "kondate.txt"); fs.writeFileSync(rp, "レポート: 給食の献立づくりについて\n私たちの調理場では、毎週の献立を紙で作っている。\n献立ごとに、材料の分量を人数に合わせて換算する必要がある。\n献立のレシピは 4 人分で書かれているので、120 人分の分量に直すのに時間がかかる。\n栄養士は、献立の分量を単位ごとに換算した表を作っている。\n調理場は朝 6 時に開く。\n");
       const p6 = await open(); await p6.setInputFiles("#reportfile", rp); await p6.waitForSelector("#reflist li");
       const note6 = await p6.evaluate(() => document.getElementById("log").textContent), st6 = await p6.evaluate(() => BadaMostikLink.evolve.status());
@@ -507,7 +512,7 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
     // 結合した GPT 関係のアプリ: 会議のコマンドとして、実ブラウザーで動く
     const fam = async (pg, text) => { await send(pg, text); await pg.waitForTimeout(400); return lastLocal(pg); };
     const fj = await fam(p4, "/dojo ベル状態を作って"), fq = await fam(p4, "/dojo 予測 qubit q0 q1 H"), fg = await fam(p4, "/gamma 家計のグラフを作りたい"), fz = await fam(p4, "/zeta 散布図とは何か"), ff = await fam(p4, "/family");
-    ok(/② 意図解析[\s\S]*intent = bell[\s\S]*\|00⟩ 0\.707[\s\S]*\|11⟩ 0\.707/.test(fj) && /自己注意の行の合計: 1\.000 1\.000 1\.000 1\.000/.test(fq) && /\(重なり 1\) 技法「グラフの目盛り」[\s\S]*これは AGI ではありません/.test(fg) && /資料が投稿されていないため/.test(fz) && /結合してあるもの \(9 個\)[\s\S]*● BadaGPT道場[\s\S]*● ζ-Entropy BadaGPT[\s\S]*● Omega-Gamma Agent/.test(ff),
+    ok(/② 意図解析[\s\S]*intent = bell[\s\S]*\|00⟩ 0\.707[\s\S]*\|11⟩ 0\.707/.test(fj) && /自己注意の行の合計: 1\.000 1\.000 1\.000 1\.000/.test(fq) && /\(重なり 1\) 技法「グラフの目盛り」[\s\S]*これは AGI ではありません/.test(fg) && /資料が投稿されていないため/.test(fz) && /結合してあるもの \(10 個\)[\s\S]*● BadaGPT道場[\s\S]*● ζ-Entropy BadaGPT[\s\S]*● Omega-Gamma Agent/.test(ff),
       "結合した GPT 関係のアプリが、会議のコマンドで動く: /dojo (6 段階の開示・次トークン予測)、/gamma (ガンマ漸化の注意)、/zeta (参考文献の質問応答)、/family (一覧)", [fj, fq, fg, fz, ff].map(t => t.slice(0, 40)).join(" | "));
     const p5 = await open(), c5 = await mock(p5, "runtime"); await p5.evaluate(() => { document.getElementById("ai0key").value = "sk-ant-e2e"; }); await send(p5, "星の動きを眺めるプラネタリウムがほしい"); await delivered(p5); const r5 = await info(p5);
     ok(c5.length === 9 && /試運転で実行時エラー: .*starMap is not defined/.test(c5[8].body.messages[0].content) && !/starMap/.test(r5.html) && r5.council && r5.council.ok && r5.ok && r5.kit && r5.logs.some(t => /手直し 1[\s\S]*試運転で実行時エラー/.test(t)) && !(await p5.$("#trialframe")) && calls.length === 8,

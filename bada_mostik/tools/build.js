@@ -39,11 +39,13 @@ const linkLibs = [gpt("chat.js"), "window.BadaEngine = (function () {\n" + claud
   fs.readFileSync(path.join(root, "src", "pdf.js"), "utf8"),
   // GPT 関係のアプリの結合: 元のソースを、文字列のまま持つ (family.js が、使うときに関数の中で組み立てる)
   "var BADA_FAMILY_SRC = " + lit({ dojo: (fs.readFileSync(path.join(root, "..", "bada_gpt_dojo", "index.html"), "utf8").match(/<script>([\s\S]*)<\/script>/) || ["", ""])[1],
+    quantos: (fs.readFileSync(path.join(root, "..", "bada_quantos", "index.html"), "utf8").match(/\nfunction qkInterpret\(src\)\{[\s\S]*?\n\}\n/) || [""])[0],
     zeta: fs.readFileSync(path.join(root, "vendor", "zeta_engine.js"), "utf8"), responder: fs.readFileSync(path.join(root, "vendor", "zeta_responder.js"), "utf8") }) + ";",
   "var BADA_REPO_CATALOG = " + lit(JSON.parse(fs.readFileSync(path.join(root, "vendor", "repo_catalog.json"), "utf8"))) + ";",
   fs.readFileSync(path.join(root, "src", "techniques.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "evolve.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "agent.js"), "utf8"),
+  fs.readFileSync(path.join(root, "src", "quantum.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "family.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "company.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "council.js"), "utf8"),

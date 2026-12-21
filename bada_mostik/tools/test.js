@@ -430,8 +430,8 @@ console.log("いろいろな型のアプリ: 型の選び方と、アプリの�
       /\(重なり 1\) 技法「グラフの目盛り」/.test(g1) && /\(重なり 1\) 技法「お金の計算」/.test(g1) && /答え: 技法「グラフの目盛り」/.test(g1) && /答え: これは AGI でも ChatGPT でもありません/.test(g2) && /重みは一様です/.test(g3) && /これは AGI ではありません/.test(g1) && F.overlap("これはAGIなの", ["agi"]) === 1 && F.overlap("magic", ["agi"]) === 0,
       "Omega-Gamma Agent を結合 (Python から移した): ガンマ漸化 Γ(s+1) = s·Γ(s) の注意の重みが、元の式のとおりになる。/gamma で、技法集と知識片に順位を付けて答える。AGI ではないと答える", g1.slice(0, 260));
     const fam = cmd("family", ""), dfm = L.deliverables(hold("タスク管理アプリを作りたい"), null, { checkScript }), cfm = JSON.parse(dfm.files["audit/certificate.json"]);
-    ok(/結合してあるもの \(9 個\)/.test(fam) && ["BadaGPT", "BadaClaude", "未知事前エンジン", "BadaGPT道場", "ζ-Entropy BadaGPT", "Omega-Gamma Agent", "技法集", "Claude との会議"].every(n => fam.includes("● " + n + " — ")) && /言語モデルは「Claude との会議」\(利用者の API キー\) だけです/.test(fam) && /「Bada AGI」という名前のアプリは、リポジトリに見つかりませんでした/.test(fam) &&
-      cfm.engines.map(e => e.id).join() === "mostik,gpt,claude,prior,dojo,zeta,gamma,tech,council" && dfm.audit.ok && L.verifyKit(dfm.files).ok && L.family.length === 9,
+    ok(/結合してあるもの \(10 個\)/.test(fam) && ["BadaGPT", "BadaClaude", "未知事前エンジン", "BadaGPT道場", "ζ-Entropy BadaGPT", "Omega-Gamma Agent", "Bada QuantOS の擬似量子カーネル", "技法集", "Claude との会議"].every(n => fam.includes("● " + n + " — ")) && /言語モデルは「Claude との会議」\(利用者の API キー\) だけです/.test(fam) && /「Bada AGI」という名前のアプリは、リポジトリに見つかりませんでした/.test(fam) &&
+      cfm.engines.map(e => e.id).join() === "mostik,gpt,claude,prior,dojo,zeta,gamma,quantos,tech,council" && dfm.audit.ok && L.verifyKit(dfm.files).ok && L.family.length === 10,
       "/family で、結合してあるエンジンの一覧が出る (言語モデルは Claude との会議だけ、と書く)。証明書にも一覧が入り、封印が合う");
     // 企業の役職ごとの審議と決裁 (稟議)
     const Co = L.company; Co.clearCustom(); L.refClear();
@@ -632,7 +632,7 @@ ok(!da.audit.ok && failedIds(da.audit) === "G8" && JSON.parse(da.files["audit/ce
 
 console.log("相談の窓口 (プラグイン)");
 const P = L.plugins(), byId = id => P.filter(p => p.id === id)[0], ctx = { msgs: meetings[0].msgs }, early = { msgs: meetings[0].msgs.slice(0, 3) };
-ok(P.map(p => p.id).join() === "gpt,claude,prior,mostik,agent,evolve,company,dojo,zeta,gamma,family" && P.every(p => p.name && p.description && p.onCommand), "11 のプラグイン: /gpt /claude /prior /mostik /agent /evolve /company と、結合した /dojo /zeta /gamma /family");
+ok(P.map(p => p.id).join() === "gpt,claude,prior,mostik,quantum,agent,evolve,company,dojo,zeta,gamma,family" && P.every(p => p.name && p.description && p.onCommand), "12 のプラグイン: /gpt /claude /prior /mostik /quantum /agent /evolve /company と、結合した /dojo /zeta /gamma /family");
 ok(/BadaGPT につながっています/.test(byId("gpt").onCommand("", ctx)) && /BadaClaude につながっています/.test(byId("claude").onCommand("")), "引数なしで使い方");
 ok(/まだ決定していません/.test(byId("gpt").onCommand("検算", early)) && /7 \/ 7 項目が一致[\s\S]*○ G1 実装工数[\s\S]*weeks := \[/.test(byId("gpt").onCommand("検算", ctx)), "/gpt 検算: 決定の前後");
 ok(/1\.64493406685/.test(byId("gpt").onCommand("ζ(2)", ctx)), "/gpt ζ(2)");
@@ -835,16 +835,16 @@ console.log("エージェント (検査官): 会議と成果物の点検");
 console.log("リポジトリ (Bada・tuplenetwork) の目録と、エージェントの参照");
 {
   const cat = L.catalog, nb = cat.items.filter(x => x.repo === "Bada").length, nt = cat.items.filter(x => x.repo === "tuplenetwork").length;
-  ok(nb >= 40 && nt >= 30 && cat.items.every(x => x.path && x.title && x.title.length <= 80 && x.text.length <= 160) && cat.made_from.tuplenetwork && JSON.stringify(cat).length < 40000, "目録: Bada " + nb + " 件・tuplenetwork " + nt + " 件。場所・表題・説明の 1 行だけ (本文は入っていない)");
+  ok(nb >= 300 && nt >= 50 && cat.items.every(x => x.path && x.title && x.title.length <= 80 && x.text.length <= 160) && cat.made_from.tuplenetwork && JSON.stringify(cat).length < 150000 && cat.items.some(x => /\.tex$/.test(x.path)) && cat.items.some(x => /\/README\.md$/.test(x.path)), "目録: Bada " + nb + " 件・tuplenetwork " + nt + " 件。場所・表題・説明の 1 行だけ (本文は入っていない)");
   const h1 = L.repoSearch("反重力のアプリを作りたい", 5), h2 = L.repoSearch("ゼータ関数の解析アプリを作りたい", 3), h3 = L.repoSearch("Bada 言語の IDE", 3);
-  ok(h1.length > 0 && h1.every(h => h.words.includes("反重力")) && h1.some(h => h.repo === "tuplenetwork") && h2.some(h => /zeta/.test(h.path)) && h3[0].repo === "Bada" && h3[0].path === "bada_gui_ide/", "目録を探す: 長い語の一部 (反重力) でも見つかり、2 つのリポジトリの両方から、重なる言葉の多い順に出る", JSON.stringify([h1, h2, h3].map(x => x.map(h => h.repo + "/" + h.path))));
+  ok(h1.length > 0 && h1[0].words.includes("反重力") && h1.every(h => h.words.some(w => /重力/.test(w))) && h1.some(h => h.repo === "tuplenetwork") && h1.some(h => h.repo === "Bada") && new Set(h1.map(h => h.title)).size === h1.length && h1.some(h => h.also > 0) && h2.some(h => h.words.includes("ゼータ")) && h3[0].repo === "Bada" && /bada_gui_ide/.test(h3[0].path), "目録を探す: 長い語の一部 (反重力) でも見つかり、2 つのリポジトリの両方から、重なる言葉の多い順に出る", JSON.stringify([h1, h2, h3].map(x => x.map(h => h.repo + "/" + h.path))));
   ok(L.repoSearch("", 5).length === 0 && L.repoSearch("xyzzy qqq", 5).length === 0 && L.repoSearch("ゼータ", 2).length === 2, "重なる言葉が無ければ、何も出さない (件数の上限も守る)");
   const mtZ = hold("ゼータ関数の解析アプリを作りたい"), dZ = L.deliverables(mtZ, null, { checkScript }), refs = dZ.agent.findings.filter(x => x.level === "参照");
-  ok(refs.length >= 1 && refs.length <= 3 && dZ.agent.counts.ref === refs.length && refs.some(x => /^tuplenetwork\//.test(x.where)) && /■ 参照 \(あなたのリポジトリ Bada・tuplenetwork の目録/.test(dZ.agent.turn.text) && /\| 参照 \| tuplenetwork\//.test(dZ.files["council/agent.md"]), "エージェントは、要望と言葉が重なる目録の項目を「参照」として添える (成果物の記録にも入る)", JSON.stringify(refs));
+  ok(refs.length >= 1 && refs.length <= 3 && dZ.agent.counts.ref === refs.length && refs.every(x => /^(Bada|tuplenetwork)\//.test(x.where) && /ゼータ/.test(x.text)) && /■ 参照 \(あなたのリポジトリ Bada・tuplenetwork の目録/.test(dZ.agent.turn.text) && /\| 参照 \| (Bada|tuplenetwork)\//.test(dZ.files["council/agent.md"]), "エージェントは、要望と言葉が重なる目録の項目を「参照」として添える (成果物の記録にも入る)", JSON.stringify(refs));
   const noRef = L.agent.inspect({ final: true, checks: [], stamps: [{ name: "経理", stamp: "承認", remark: "" }], related: [{ repo: "Bada", path: "x/", title: "t", words: ["w"] }] });
   ok(noRef.verdict === "適合" && noRef.counts.ref === 1 && noRef.counts.err === 0 && noRef.counts.dev === 0, "「参照」は、判定に数えない");
   const plug = L.plugins().filter(p => p.id === "agent")[0], out = plug.onCommand("調べる 反重力");
-  ok(/目録を調べました。「反重力」と言葉が重なるものは、\d+ 件です。/.test(out) && /tuplenetwork\/(pdf|yamaguchi_framework)\//.test(out) && /本文は読んでいません/.test(out) && /Omega-Gamma Agent/.test(out) && /ありません/.test(plug.onCommand("調べる xyzzy")) && /目録 \d+ 件を持っています/.test(plug.onCommand("")), "/agent 調べる <言葉>: 目録を探して、場所と表題を出す (本文は読んでいないと断る)", out.slice(0, 300));
+  ok(/目録を調べました。「反重力」と言葉が重なるものは、\d+ 件です。/.test(out) && /(Bada|tuplenetwork)\//.test(out) && /本文は読んでいません/.test(out) && /Omega-Gamma Agent/.test(out) && /ありません/.test(plug.onCommand("調べる xyzzy")) && /目録 \d+ 件を持っています/.test(plug.onCommand("")), "/agent 調べる <言葉>: 目録を探して、場所と表題を出す (本文は読んでいないと断る)", out.slice(0, 300));
 }
 
 console.log("会議のまとめ (1 ページの HTML)");
@@ -861,6 +861,39 @@ console.log("会議のまとめ (1 ページの HTML)");
   const dR = L.deliverables(mtM, null, { checkScript, adopt: ["division"] });
   ok(dR.files["council/summary.html"].includes('<section id="revision">') && /人数を 2 人から 3 人にする/.test(dR.files["council/summary.html"]) && /8\.2 週間・3 人/.test(dR.files["council/summary.html"]), "改訂案を採用したときは、まとめに「採用した改訂案」が出て、数値は改訂のあとのものになる");
   ok(L.deliverables(mtM, null, { checkScript, summary: false }).files["council/summary.html"] === undefined, "opts.summary = false で、まとめを作らないこともできる");
+}
+
+console.log("擬似量子の模擬 (状態ベクトル) と、グローバーの探索");
+{
+  const Q = L.quantum, near = (x, y, e) => Math.abs(x - y) < (e || 1e-9);
+  const b = Q.make(2); Q.H(b, 0); Q.CNOT(b, 0, 1);
+  ok(near(b.a[0], Math.SQRT1_2) && near(b.a[3], Math.SQRT1_2) && near(b.a[1], 0) && near(b.a[2], 0) && near(Q.norm(b), 1), "ベル状態: H と CNOT で (|00⟩ + |11⟩)/√2 になる");
+  const z = Q.make(3); Q.X(z, 2); Q.H(z, 2); Q.Z(z, 2); Q.H(z, 2);
+  ok(near(z.a[0], 1) && near(Q.norm(z), 1), "X・H・Z・H を掛けると |000⟩ に戻る (HZH = X)");
+  let allOk = true, detail = [];
+  for (const [n, marked] of [[2, [3]], [3, [5]], [4, [2, 9]], [6, [0]], [9, [7, 100, 311]], [10, [1023]], [12, [17]]]) { const g = Q.grover(n, marked); if (!(g.agree && near(g.norm, 1, 1e-9) && g.p > 0.9 && g.p > g.uniform)) allOk = false; detail.push(n + ":" + g.iterations + ":" + g.p.toFixed(4)); }
+  ok(allOk && Q.grover(2, [1]).iterations === 1 && near(Q.grover(2, [1]).p, 1) && Q.grover(10, [5]).iterations === 25, "グローバーの探索: 量子ビット 2〜12 個で、模擬の確率が理論の値 sin²((2k+1)θ) と一致し、印の項目が 9 割以上で出る (N = 4 は 1 回で確実、N = 1024 は 25 回)", detail.join(" "));
+  const none = Q.grover(5, []), half = Q.grover(3, [0, 1, 2, 3, 4, 5]), dup = Q.grover(4, [3, 3, 99, -1]);
+  ok(none.M === 0 && none.iterations === 0 && none.p === 0 && half.iterations === 0 && near(half.p, 0.75) && dup.M === 1, "印が無ければ探索しない。印が多すぎて反復すると確率が下がるときは、反復しない。重なった番号や範囲の外の番号は数えない");
+  let threw = 0; try { Q.make(15); } catch (e) { threw++; } try { Q.make(0); } catch (e) { threw++; } try { Q.CNOT(Q.make(2), 1, 1); } catch (e) { threw++; }
+  ok(threw === 3, "量子ビットは 1〜14 個。範囲の外や、制御と標的が同じ CNOT は、例外にする");
+  // Bada QuantOS の擬似量子カーネルとの突き合わせ
+  const Fam = require("../src/family.js"), bell = Fam.quantos("qubit q0 q1\nH q0\nCNOT q0 q1\nstate");
+  ok(/\|00⟩ 0\.707/.test(bell) && /\|11⟩ 0\.707/.test(bell) && !/\|01⟩/.test(bell) && /!! /.test(Fam.quantos("H q0")), "結合した Bada QuantOS の擬似量子カーネルが動く (ベル状態。宣言の無い量子ビットはエラー)", bell);
+  let g2 = true; for (let t = 0; t < 4; t++) { const ka = Q.parseKernel(Fam.quantos(Q.grover2Program(t)), 2); if (!(near(Math.abs(ka[t]), 1, 1e-3) && [0, 1, 2, 3].every(i => i === t || near(ka[i], 0, 1e-3)))) g2 = false; }
+  const kc = L.kernelCheck();
+  ok(g2 && kc.ok && kc.checked === 12 && !kc.detail, "2 量子ビットのグローバーは、H・X・Z・CNOT だけのプログラムにして、Bada QuantOS のカーネルでも動かす (印 4 通りとも、印の番号が確実に出る)。重ね合わせ (1〜8 量子ビット) も、2 つの模擬で一致する", JSON.stringify(kc));
+  // 目録の上での探索
+  const qs = L.quantumSearch("反重力のアプリを作りたい", 5), txt = L.quantumText("反重力のアプリを作りたい");
+  ok(qs.entries === L.catalog.items.length && qs.N >= qs.entries && qs.N < 2 * qs.entries && qs.M > 0 && qs.agree && qs.p > 0.9 && qs.p > qs.uniform * 5 && qs.iterations >= 1 && qs.top.length > 0 && qs.top[0].words.includes("反重力") && near(qs.top[0].p * qs.M, qs.p), "目録の探索: 言葉が重なる項目に印を付けて模擬すると、印の項目が出る確率が上がり、理論の値と一致する", JSON.stringify({ n: qs.n, M: qs.M, k: qs.iterations, p: qs.p, u: qs.uniform }));
+  ok(/グローバーの算法の模擬/.test(txt) && /理論の値 sin²\(\(2k\+1\)θ\) = [\d.]+% と、一致/.test(txt) && /突き合わせ 12 件: すべて一致/.test(txt) && /本物の量子コンピューターの速さは出ません/.test(txt) && /目録 \d+ 件を全部見ています/.test(txt) && /印が無いので、探索はしません/.test(L.quantumText("xyzzy")), "探索の説明に、検算の結果と、模擬であること (速くはならない・印を付けるのは普通の照合) を書く", txt.slice(0, 300));
+  const pq = L.plugins().filter(p => p.id === "quantum")[0], pa = L.plugins().filter(p => p.id === "agent")[0];
+  ok(/\|11⟩ 0\.707/.test(pq.onCommand("qubit q0 q1; H q0; CNOT q0 q1; state")) && /グローバーの算法の模擬/.test(pq.onCommand("探す ゼータ")) && /突き合わせ 12 件: すべて一致/.test(pq.onCommand("")) && /グローバーの算法の模擬/.test(pa.onCommand("量子 ゼータ")), "/quantum <プログラム> でカーネルを動かし、/quantum 探す・/agent 量子 で目録を探索する");
+  // 開示
+  const dis = pa.onCommand("開示");
+  ok(/^# 開示/.test(dis) && /超人工知能でも、シンギュラリティーでもありません/.test(dis) && /本文は持っていません/.test(dis) && /ふだんは、何も送りません/.test(dis) && /## していないこと/.test(dis) && /## 確かめていないこと/.test(dis) && /結合してあるアプリとエンジン 10 個/.test(dis) && /いま \d+ 件/.test(dis), "/agent 開示: 持っているもの・保存しているもの・外に送るもの・していないこと・確かめていないことを、すべて並べる", dis.slice(0, 200));
+  const mtQ = hold("ゼータ関数の解析アプリを作りたい"), dQ = L.deliverables(mtQ, null, { checkScript }), dQ2 = L.deliverables(mtQ, null, { checkScript }), df = dQ.files["council/disclosure.md"];
+  ok(/^# 開示/.test(df) && !/いま \d+ 件/.test(df) && /## この会議での擬似量子の探索/.test(df) && /グローバーの算法の模擬/.test(df) && dQ.certificate.agent.quantum_search.agree && dQ.certificate.agent.quantum_search.kernel.ok && dQ.certificate.files["council/disclosure.md"] && dQ.sha256 === dQ2.sha256 && L.verifyKit(dQ.files).ok && dQ.audit.ok, "成果物に council/disclosure.md (開示と、この会議での探索の結果) が入り、証明書にも記録される。同じ会議なら、同じ成果物になる");
 }
 
 councilTests().then(() => { console.log("\n" + pass + " passed, " + fail + " failed"); process.exit(fail ? 1 : 0); }, e => { console.error(e); process.exit(1); });

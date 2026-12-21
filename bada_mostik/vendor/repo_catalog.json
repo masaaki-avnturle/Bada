@@ -377,6 +377,2226 @@
    "text": ""
   },
   {
+   "repo": "Bada",
+   "path": "Kauffman_omega/toy_ide_pkg/README.md",
+   "title": "toy_ide_pkg (hypothesis engine — safe, concrete)",
+   "text": "This package generates exploratory hypothesis documents (LaTeX), SymPy stubs,"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_gui_ide/zonebrowser-app/README.md",
+   "title": "ZoneBrowser — ウルトラネットワーク専用ブラウザ (ネイティブ アプリ)",
+   "text": "zone:// ウルトラネットワーク WWW の専用ブラウザ ZoneBrowser を、"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_ruby/mobile/README.md",
+   "title": "Bada XP — ChatGPT モバイルアプリ（ダウンロード／APK）",
+   "text": "Bada XP（ChatGPT 分派）を スマホアプリ として持ち運べるようにしたものです。中身は"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_silent_vim/vimbada/README.md",
+   "title": "vimbada — a vim written in Bada, its C binaries, bada.vim , and the Xcode embed",
+   "text": "This is the editor side of Bada self-hosting: the modal vim editor (insert"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_webos/apps/al/README.md",
+   "title": "AL — Laevatein AI / Machine OS (codename AL )",
+   "text": "A Full-Metal-Panic-themed simulation , with all libraries written in the"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_webos/apps/beta/README.md",
+   "title": "beta — Beta function, difference-equation factorization, zeta links (in Bada)",
+   "text": "Put p = 2, q = 2 into the Beta function and run the algorithms for each"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_webos/apps/discover/README.md",
+   "title": "discover — mathematical pattern-discovery apps, in Bada",
+   "text": "Three discovery apps whose maths is written in the Bada language ( lib/ .bada )."
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_webos/apps/eqgen/README.md",
+   "title": "eqgen — generate the equation group from Euler's zeta & beta (in Bada)",
+   "text": "Based on the report's middle pages:"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_webos/apps/jonesmobius/README.md",
+   "title": "jonesmobius — are the Beta/Zeta equations Jones-polynomial Möbius equations?",
+   "text": "A Bada analyzer that tests each equation for Möbius form"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_webos/apps/transport/README.md",
+   "title": "transport — \"Integrate of theorem\" equation generator + manifold video (Bada)",
+   "text": "Based on the system_transport.pdf report's middle pages, where"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_webos/eqvideo/README.md",
+   "title": "eqvideo — equation-group 3D animation video dictionary (in Bada)",
+   "text": "A dictionary of the zeta/beta equation-group manifolds , each shown as a"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_webos/hologram/README.md",
+   "title": "hologram — project the equation-group videos onto a Hologram Display",
+   "text": "Built from the report \"Hologram Display\" (Yamaguchi) . Takes the"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_webos/kaleido/README.md",
+   "title": "kaleido — top-down kaleidoscope (万華鏡) of the equation-group videos",
+   "text": "Takes the manifold animations from eqvideo and transport (10 surfaces,"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_webos/slideshow/README.md",
+   "title": "slideshow — all the equation-group graphs as a flash-transition video",
+   "text": "Plays every equation group from the report corpus as a slide, each a live"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_webos/superpose/README.md",
+   "title": "superpose — all the equation-group videos overlaid into one",
+   "text": "What do you get if you superimpose all the videos ? This takes the 10"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_webos/topdown/README.md",
+   "title": "topdown — each equation group's domain as a flat 2D top-down video",
+   "text": "Takes all the equation-group graphs (the same 12 used by the slideshow) and"
+  },
+  {
+   "repo": "Bada",
+   "path": "bada_webos/winport/README.md",
+   "title": "WinPort — Windows → Quantum, via the Reviser",
+   "text": "Generate Ruby on Rails source in Bada , rewrite Windows 10 → Windows"
+  },
+  {
+   "repo": "Bada",
+   "path": "bio_medicine/emacskeys_win/include/README.md",
+   "title": "include",
+   "text": "Headers or API notes (none required for this Python package)."
+  },
+  {
+   "repo": "Bada",
+   "path": "bio_medicine/emacskeys_win/usr/README.md",
+   "title": "emacskeys_win",
+   "text": "This package provides per-application Emacs-like keybindings on Windows (ctypes-based)."
+  },
+  {
+   "repo": "Bada",
+   "path": "bio_medicine/omega_apriori_cpu/README.md",
+   "title": "Ω-Apriori Core — 未知事前エンジン CPU",
+   "text": "omega_tomograph の テロメア分裂細胞の原理 を起点に、"
+  },
+  {
+   "repo": "Bada",
+   "path": "bio_medicine/omega_apriori_injector/README.md",
+   "title": "Ω-Apriori Injector — 署名付きAIプラグインSDK",
+   "text": "omega_apriori_cpu の 未知事前エンジンAI（進化させたゲノム） を、"
+  },
+  {
+   "repo": "Bada",
+   "path": "bio_medicine/omega_attach_station/README.md",
+   "title": "Ω-Attach Station — 上のアプリを「任意のアプリ」へ付加する統合生成器",
+   "text": "bio_medicine の未知事前エンジン＋プラグイン(8種)を ECDSA 署名付きバンドル にし、"
+  },
+  {
+   "repo": "Bada",
+   "path": "bio_medicine/omega_biofeedback/README.md",
+   "title": "Ω-Biofeedback Oracle — 生成的バイオフィードバック・サウンドアート",
+   "text": "未知事前エンジン（Γ大域的部分積分多様体の LUT ファブリック）が、入力（意図テキスト・基音・"
+  },
+  {
+   "repo": "Bada",
+   "path": "bio_medicine/omega_codegen/README.md",
+   "title": "Ω-Apriori CodeGen — AIソースコード生成器",
+   "text": "omega_apriori_cpu の 未知事前エンジン(進化LUTファブリック) を、合成可能な"
+  },
+  {
+   "repo": "Bada",
+   "path": "bio_medicine/omega_function_foundry/README.md",
+   "title": "Ω-Function Foundry — 自己進化FPGAから「任意の機能」を生成し任意アプリへ付加",
+   "text": "ユーザ定義の 複数の任意関数 を、それぞれ未知事前エンジンの FPGA(LUTファブリック) として"
+  },
+  {
+   "repo": "Bada",
+   "path": "bio_medicine/omega_host_app/README.md",
+   "title": "Ω-Host App — 生成FPGAを付加して機能拡張する「任意アプリ」デモ",
+   "text": "普通の メモ帳/エディタ （＝任意アプリの代表）に、生成FPGA（未知事前エンジン）を 付加 し、"
+  },
+  {
+   "repo": "Bada",
+   "path": "bio_medicine/omega_patternforge/README.md",
+   "title": "Ω-PatternForge — テロメア分裂限界で生成するパターンマッチAI",
+   "text": "analyze/GammaFunction.pdf の Γ大域的部分積分多様体 e^{−x log x} に基づき、"
+  },
+  {
+   "repo": "Bada",
+   "path": "bio_medicine/omega_self_evolve/README.md",
+   "title": "Ω-SelfEvolve — 自己進化できるソースコード＋一意の機能(UID)",
+   "text": "analyze/GammaFunction.pdf の Γ大域的部分積分多様体 に基づき、 テロメア分裂で自己進化 する"
+  },
+  {
+   "repo": "Bada",
+   "path": "bio_medicine/omega_telepathy/README.md",
+   "title": "Ω-Telepathy — 概念BCI「思考タイピング」シミュレータ",
+   "text": "Neuralink の \"Telepathy\"（思考でカーソル/入力を操作する脳-コンピュータ・インターフェース＝BCI）の"
+  },
+  {
+   "repo": "Bada",
+   "path": "bio_medicine/omega_telomere_forge/README.md",
+   "title": "Ω-Telomere Forge — Γ多様体テロメア自己進化 → FPGA鍛造 → 付加",
+   "text": "analyze/GammaFunction.pdf の Γ大域的部分積分多様体 ∫Γ(γ)′dx_m = 2e^{−x log x} を起点に、"
+  },
+  {
+   "repo": "Bada",
+   "path": "bio_medicine/omega_thermal_trace/README.md",
+   "title": "Ω-Thermal Trace — 体内/脳の熱エネルギー流トレース（概念シミュレーション）",
+   "text": "analyze/GammaFunction.pdf の Γ大域的部分積分多様体 ∫Γ(γ)′dx_m = 2e^{−x log x} を、"
+  },
+  {
+   "repo": "Bada",
+   "path": "bio_medicine/omega_tomograph/README.md",
+   "title": "Ω-Tomograph — Γ大域的部分積分多様体 概念トモグラフ",
+   "text": "analyze/GammaFunction.pdf （山口理論）の ガンマ関数の大域的部分積分多様体"
+  },
+  {
+   "repo": "Bada",
+   "path": "bio_medicine/omega_widget/README.md",
+   "title": "Ω-Apriori Widget — 任意アプリに「貼るだけ」で付加する完成ウィジェット",
+   "text": "これまでの機能（未知事前エンジン＋プラグイン）を、 単一の自己完結ファイル omega-attach.js にまとめた"
+  },
+  {
+   "repo": "Bada",
+   "path": "chatGPT/toy_chatgpt_pkg/README.md",
+   "title": "toy_chatgpt_pkg",
+   "text": "参照した「ChatGPT-like」教育用トイ実装一式を生成します。実運用を意図したものではなく、概念の"
+  },
+  {
+   "repo": "Bada",
+   "path": "create_theory/toy_ide_pkg/README.md",
+   "title": "toy_ide_pkg (hypothesis engine — safe, concrete)",
+   "text": "This package generates exploratory hypothesis documents (LaTeX), SymPy stubs,"
+  },
+  {
+   "repo": "Bada",
+   "path": "omega_causal_pkg/usr/share/omega/README.md",
+   "title": "Omega causal package (with decomposer+generator)",
+   "text": "Use bin/chat_assistant.py --interactive to load a report and ask natural-language questions."
+  },
+  {
+   "repo": "Bada",
+   "path": "omega_entropy_pkg/usr/share/omega/README.md",
+   "title": "Omega Entropy QA Package",
+   "text": "Tools generated:"
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/202312308.tex",
+   "title": "Hilbert manifold and Seedist of Categories theorem Surface of deprivation and On",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/202407010500.tex",
+   "title": "Thurston Perelman manifold construct with eternal space",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/Bada#.tex",
+   "title": "Artificial Intelligence and TupleSpace of ultranetwork",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/GutTheory.tex",
+   "title": "Zeta function astimate with prime number and number theory differential geometry",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/Heisenberg.tex",
+   "title": "Neipia and Pai number of relation of equations",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/Jones_multiple_equation.tex",
+   "title": "Jones多項式からの各株式発行からの需要と供給、 株価の分配関数、多項式からナスダックへの金融機構の 株式発行のマクロとミクロの波及と流れ",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/Kalabi-Yau.tex",
+   "title": "M theory equal with AdS5 manifold, Gamma function escort into Beta function",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/acasicrecorde.tex",
+   "title": "行動による人が持っている情報ネットワークの 可能性の発見と再構築、情報空間 によるモデル",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/anbrade.tex",
+   "title": "Abandust judgement on economy strategiest built with acceptant of movement Money",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/ansent.tex",
+   "title": "Inspectable theorem in rotate of each dimension symmetry broken in world tree em",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/antigravity.tex",
+   "title": "慣性の法則と、回転体による反重力 タイミングとともに、別ベクトルとして重力を加える法則",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/antigravityufodriver.tex",
+   "title": "反重力発生装置の各構成物質",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/atomofstoneheavy.tex",
+   "title": "Fiber of layzerium in amalugam and stephany of parm in antigravity from electric",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/ayanikkilove.tex",
+   "title": "Space Ideal theory and replaced from time essence to space categories.",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/ayasan3.tex",
+   "title": "無と時間、空間、そしてものごとの相対性",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/ayasan_from_letter_to_me.tex",
+   "title": "Ordinary differential manifold deconstinuace with global manifold of estimate me",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/biologicaleulerequation.tex",
+   "title": "放射性物質吸収体とRNA干渉としてのオイラーの公式",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/cafe.tex",
+   "title": "Library of akashic recode",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/caostics.tex",
+   "title": "Euler product estrade from Heisenberg Non-commutative with deprivate equation",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/cercit.tex",
+   "title": "重力波分解での電磁場発電所",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/chemistry1.tex",
+   "title": "Amino medicine architect with non-controll from out of pressure",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/daycareaimed.tex",
+   "title": "Oneselves legs walk to day care and archieved with be get jobs. This aimed socie",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/dazanier.tex",
+   "title": "空間概念の量子化",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/deconstruct.tex",
+   "title": "Deconstruct Dimension of category theorem",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/definition_mercy.tex",
+   "title": "Hologram of heaven in acasic recode. Zen of mind realize with non thought skill.",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/dorpaminblock2.tex",
+   "title": "Major trancinazer and Miner trancinazer effective result",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/economy.tex",
+   "title": "Economy of gradient flow in zeta function",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/elegant.tex",
+   "title": "M theory equal with AdS5 manifold.",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/encomes.tex",
+   "title": "Entropy on manifold and differential of equation",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/endoor.tex",
+   "title": "３次元多様体のエントロピー量",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/enterstate.tex",
+   "title": "Enterstate into every equation of potential formula on possibility abanstate fro",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/entrade.tex",
+   "title": "Twister made universe to become with trnade and This pdf estrade with Leonald Eu",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/esemon.tex",
+   "title": "Zeta function escimat with beta function of remake formula",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/esgranded.tex",
+   "title": "不完全性定理と完全数、 そして自然法則とそれを表す数式群",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/espresso.tex",
+   "title": "Miss mass consist with other dimension, general relativity theory emerge with th",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/espressomix.tex",
+   "title": "大域的微分多様体を 単体的積分と単体的微分へと 書き換えることにしたレポート",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/esterate.tex",
+   "title": "微分幾何の量子化による大域的切断多様体",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/estimate.tex",
+   "title": "AV and instrance of entracted from actors",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/estimerse.tex",
+   "title": "降圧剤と精神安定剤について、 fitherとmodeluna、amurozipinとcandesaltan、 lonasen、virusによる免疫力の発動、 こ",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/estling_ver.tex",
+   "title": "Euler equation and field of abel manifold Circle element also constructed with s",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/euler.tex",
+   "title": "Euler equation of emperer and neipia number Zeta function represent with Thursto",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/eulerproduct_1.tex",
+   "title": "永遠のエネルギーの数式",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/exactlyfactor.tex",
+   "title": "特殊相対性理論の虚数回転による多様体積分と、 それによる一般相対性理論の再構築理論",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/expose_of_parity.tex",
+   "title": "大域的微分方程式についてのレポート",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/extricet.tex",
+   "title": "Operated formula what about of worked from Global differential equation",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/extruement.tex",
+   "title": "仲人としてのZeta関数が 広中平祐教授とグリーシャ教授の 抽象理論と具象理論としての ヒルベルト空間とサーストン多様体 複素多様体が統一場理論を量子力学におけ",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/farmat.tex",
+   "title": "Farmat have with three number concluded from gamma function of global partial in",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/fate.tex",
+   "title": "�Z����p�̉^�����Əh�����̋��ߕ�",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/fate4.tex",
+   "title": "六星占術の運命星と宿命星の求め方",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/field_theorem.tex",
+   "title": "Differential dimension in quantum level of space emerged with extern of Glois gr",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/fifthdimension2.tex",
+   "title": "Akasic recorde of tuple system",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/fineprotest.tex",
+   "title": "Protest in Whisperd database",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/fundament.tex",
+   "title": "Fundemental group theory and gravity formula",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/gamma_beta_zeta_estimate.tex",
+   "title": "Explain in Global defferential equation and Global integrate equation. Varintegr",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/gamma_mebius.tex",
+   "title": "Gamma function relativity restream into Mebius Klein dimension, Cohomological de",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/globalassembledifferentialequation.tex",
+   "title": "Deprivate Equation, Global assemble equation",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/globaltopology.tex",
+   "title": "M theory and time measure potential equation and qunatum level of space ideality",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/gravity_reverse.tex",
+   "title": "カルーツァ・クライン空間とシュワルツシルト半径 そのまわりのブラックホールのエントロピー値 量子群と重力場方程式における多様体積分",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/heirlcyelement_2.tex",
+   "title": "Non-esgranded theorem and this rerouted theorem",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/incrementaltext.tex",
+   "title": "微分幾何の量子化とゼータ関数、 大域的微分方程式についてのレポート",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/infinityofzen.tex",
+   "title": "誤差関数と3次元多様体、異次元への扉",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/insentdoor.tex",
+   "title": "Three manifold of entropy formula",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/inset.tex",
+   "title": "整数論から代数、そして幾何学",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/inspire_embrased.tex",
+   "title": "実存主義と思考消去",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/instephontose.tex",
+   "title": "Rsa secret data and non commutavie equation, information technology system",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/instrictedfile.tex",
+   "title": "オイラーの定数とガンマ関数、 そして微分幾何の量子化と虚数による逆三角関数、 ベータ関数による場の理論",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/integrate_theorem.tex",
+   "title": "素数分布論と素粒子、ゼータ関数 超対称性理論",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/intemacy.tex",
+   "title": "AdS_5 多様体と別次元の AdS_5 素数と素粒子方程式",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/invisible_straight_love.tex",
+   "title": "Topology theorem from string theory and dualty element of differential structure",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/isdistex.tex",
+   "title": "空間概念の量子化は、光量子仮設を使う",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/lantebert.tex",
+   "title": "Sigunature of operate in deprivation of sign",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/loveletter_from_me.tex",
+   "title": "Recode of song with lyrics on letter with love poem",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/manifacture.tex",
+   "title": "Euler product",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/matrix_file.tex",
+   "title": "AdS_5 and CP violation combinate from zeta function",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/matrix_reloaded.tex",
+   "title": "Secureproduct reloaded from differential manifold of quantum level and different",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/medicinedata.tex",
+   "title": "アカシックレコードでの薬の調合についての証明のレポート",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/mental_trainner.tex",
+   "title": "瞑想法と速読法、そして音読法",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/mutefstea.tex",
+   "title": "Euler product be concerned with prime number being emerged into Dalanversian equ",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/newcommand.tex",
+   "title": "Signal of signature in differential operator",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/newpdfstring.tex",
+   "title": "Time scale measure replaced with space scale volume of global deprivation and in",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/nonthinking.tex",
+   "title": "瞑想法と速読法との関係、そして 見て分かるという状態をつくる",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/nonthinkingmethod.tex",
+   "title": "Zen trainnig and super reading of relate theorem",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/octave74.tex",
+   "title": "坂本龍一先生のアルゴリズムを、見ると",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/ocupationtheophy.tex",
+   "title": "Ocupation theraphy on one's aimed of dream how to decived from play jobs.",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/out.tex",
+   "title": "On a Network of Formal Relations: from Gamma to Zeta",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/placetick.tex",
+   "title": "Recycleにおいての塩化ビニルの ナトリウムフェノキシド, ナトリウムプロパノキシドでの分解",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/placetick_recycle.tex",
+   "title": "Recycleにおいての塩化ビニルの ナトリウムプロパノキシドでの分解",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/placetick_recycle2.tex",
+   "title": "Recycleにおいての塩化ビニルの分解について",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/plan1210.tex",
+   "title": "Sheaf of equation and magic integral manifold beta function mention to qunatum l",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/projectsurface.tex",
+   "title": "Circle function and imaginary number, Euler equation from weak electric and stro",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/proofAdS5manifold.tex",
+   "title": "AdS_5 manifold is proofed from complex of union equations",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/quantum_computer.tex",
+   "title": "Quantum Computer in a certain theorem",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/quantumleveldifferentialstraighter.tex",
+   "title": "一般座標変換によるD-braneの種数の層の重ね合わせ 微分幾何の量子化と大域的微分多様体 層の切断方程式",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/realexisttheory.tex",
+   "title": "The real existed theory analized with reference of books.",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/reductivethinkgetchild_1.tex",
+   "title": "アカシックレコードに滞在している 未来の私の子どもから微分幾何の量子化の 計算方法を教えてもらった結果の大域的微分多様体を 単体的積分と単体的微分へと 進化させ",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/reductivityget.tex",
+   "title": "嶋本淑子さんとの関係から 微分幾何の量子化の 計算方法がわかり、それが大域的微分多様体を 単体的積分と単体的微分へと 進化させることにしたきっかけのレポート",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/reflection.tex",
+   "title": "医学と暦、易学",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/refrent_exist_theoerm.tex",
+   "title": "Instrance of acknowleged from refrent existed of humanity theorem and reality of",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/rejume.tex",
+   "title": "DNA of Universe and human being entrance with zeta function",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/review.tex",
+   "title": "成りたい自分に近づくために",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/rotatedimension_emerge_gravity.tex",
+   "title": "UFOでの準同型写像の回転体でのブラックホール 重力場エネルギーに対する電磁気力",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/samplechoice.tex",
+   "title": "Time measure of global scale revearsed with space measure of variable metric",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/singularity.tex",
+   "title": "時間計量の微分変数についての大域的微小量の表し方",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/stemfunction.tex",
+   "title": "Global topology transport from monotonicity and singularity of complex manifold.",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/stepdezaprate.tex",
+   "title": "Global integral and deprivation equation escourt with step function of element e",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/strategy.tex",
+   "title": "安心していける政府と銀行、通信会社の樹立",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/stringtheory.tex",
+   "title": "Secure product and quantum level equation",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/symmetry.tex",
+   "title": "Symmetry construct of Space mechanism",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/system_compute_differential_integral.tex",
+   "title": "大域的偏微分と大域的多重積分、 大域的部分積についてのレポート",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/tripofokinawa.tex",
+   "title": "My first journy of Okinawa trip",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/vector.tex",
+   "title": "Vector Operator",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/virtualmachine_surface.tex",
+   "title": "WSL are replaced with Brigde level of surface Windows and Linux native code of b",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/weak_electrice_theory.tex",
+   "title": "Weak electric theory is inverted with possibility equation",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/zen_interlude_of_prayist.tex",
+   "title": "Plants and human being rebuilt with essence of bloud being freeze for zen and ne",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/zeta_euler.tex",
+   "title": "数学と数がオイラーの定数から生まれた",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/reports/zetafunction_to_primenuber.tex",
+   "title": "Global Integral manifold equal with oneselves being devided with logment element",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "Kauffman_omega/toy_ide_pkg/out33.tex",
+   "title": "Generated hypothesis from caostics.pdf (Hypothesis)",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "create_theory/out.tex",
+   "title": "Generated hypothesis from explorerfiles.pdf (Hypothesis)",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "create_theory/out2.tex",
+   "title": "Generated hypothesis from caostics.pdf (Hypothesis)",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "create_theory/out5.tex",
+   "title": "Generated hypothesis from extracaffe.pdf (Hypothesis)",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "omega_libmrg_full_pkg/explorerfiles.tex",
+   "title": "無と時間、空間、そしてものごとの相対性",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "omegaoriginal/Bada#.tex",
+   "title": "Artificial Intelligence and TupleSpace of ultranetwork",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/202312308.tex",
+   "title": "Hilbert manifold and Seedist of Categories theorem Surface of deprivation and On",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/202407010500.tex",
+   "title": "Thurston Perelman manifold construct with eternal space",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/Bada#.tex",
+   "title": "Artificial Intelligence and TupleSpace of ultranetwork",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/GutTheory.tex",
+   "title": "Zeta function astimate with prime number and number theory differential geometry",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/Heisenberg.tex",
+   "title": "Neipia and Pai number of relation of equations",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/Jones_multiple_equation.tex",
+   "title": "Jones多項式からの各株式発行からの需要と供給、 株価の分配関数、多項式からナスダックへの金融機構の 株式発行のマクロとミクロの波及と流れ",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/Kalabi-Yau.tex",
+   "title": "M theory equal with AdS5 manifold, Gamma function escort into Beta function",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/acasicrecorde.tex",
+   "title": "行動による人が持っている情報ネットワークの 可能性の発見と再構築、情報空間 によるモデル",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/anbrade.tex",
+   "title": "Abandust judgement on economy strategiest built with acceptant of movement Money",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/ansent.tex",
+   "title": "Inspectable theorem in rotate of each dimension symmetry broken in world tree em",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/antigravity.tex",
+   "title": "慣性の法則と、回転体による反重力 タイミングとともに、別ベクトルとして重力を加える法則",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/antigravityufodriver.tex",
+   "title": "反重力発生装置の各構成物質",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/atomofstoneheavy.tex",
+   "title": "Fiber of layzerium in amalugam and stephany of parm in antigravity from electric",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/ayanikkilove.tex",
+   "title": "Space Ideal theory and replaced from time essence to space categories.",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/ayasan3.tex",
+   "title": "無と時間、空間、そしてものごとの相対性",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/ayasan_from_letter_to_me.tex",
+   "title": "Ordinary differential manifold deconstinuace with global manifold of estimate me",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/biologicaleulerequation.tex",
+   "title": "放射性物質吸収体とRNA干渉としてのオイラーの公式",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/cafe.tex",
+   "title": "Library of akashic recode",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/caostics.tex",
+   "title": "Euler product estrade from Heisenberg Non-commutative with deprivate equation",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/cercit.tex",
+   "title": "重力波分解での電磁場発電所",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/chemistry1.tex",
+   "title": "Amino medicine architect with non-controll from out of pressure",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/dalia.tex",
+   "title": "Magic operate with dalia function system",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/dalia_meload.tex",
+   "title": "M dimension from catastrophe theory built with M manifold stream from space idea",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/daycareaimed.tex",
+   "title": "Oneselves legs walk to day care and archieved with be get jobs. This aimed socie",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/dazanier.tex",
+   "title": "空間概念の量子化",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/deconstruct.tex",
+   "title": "Deconstruct Dimension of category theorem",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/definition_mercy.tex",
+   "title": "Hologram of heaven in acasic recode. Zen of mind realize with non thought skill.",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/dorpaminblock2.tex",
+   "title": "Major trancinazer and Miner trancinazer effective result",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/economy.tex",
+   "title": "Economy of gradient flow in zeta function",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/elegant.tex",
+   "title": "M theory equal with AdS5 manifold.",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/encomes.tex",
+   "title": "Entropy on manifold and differential of equation",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/endoor.tex",
+   "title": "３次元多様体のエントロピー量",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/enterstate.tex",
+   "title": "Enterstate into every equation of potential formula on possibility abanstate fro",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/entrade.tex",
+   "title": "Twister made universe to become with trnade and This pdf estrade with Leonald Eu",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/esemon.tex",
+   "title": "Zeta function escimat with beta function of remake formula",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/esgranded.tex",
+   "title": "不完全性定理と完全数、 そして自然法則とそれを表す数式群",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/espresso.tex",
+   "title": "Miss mass consist with other dimension, general relativity theory emerge with th",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/espressomix.tex",
+   "title": "大域的微分多様体を 単体的積分と単体的微分へと 書き換えることにしたレポート",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/estemetal.tex",
+   "title": "Euler function",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/esterate.tex",
+   "title": "微分幾何の量子化による大域的切断多様体",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/estimate.tex",
+   "title": "AV and instrance of entracted from actors",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/estimerse.tex",
+   "title": "降圧剤と精神安定剤について、 fitherとmodeluna、amurozipinとcandesaltan、 lonasen、virusによる免疫力の発動、 こ",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/estling_ver.tex",
+   "title": "Euler equation and field of abel manifold Circle element also constructed with s",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/eulerproduct_1.tex",
+   "title": "永遠のエネルギーの数式",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/exactlyfactor.tex",
+   "title": "特殊相対性理論の虚数回転による多様体積分と、 それによる一般相対性理論の再構築理論",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/expose_of_parity.tex",
+   "title": "大域的微分方程式についてのレポート",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/extricet.tex",
+   "title": "Operated formula what about of worked from Global differential equation",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/extruement.tex",
+   "title": "仲人としてのZeta関数が 広中平祐教授とグリーシャ教授の 抽象理論と具象理論としての ヒルベルト空間とサーストン多様体 複素多様体が統一場理論を量子力学におけ",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/farmat.tex",
+   "title": "Farmat have with three number concluded from gamma function of global partial in",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/fate.tex",
+   "title": "�Z����p�̉^�����Əh�����̋��ߕ�",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/fate4.tex",
+   "title": "六星占術の運命星と宿命星の求め方",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/fctl.tex",
+   "title": "Dimensions from D-brane is global cut manifold assemble with being group theory",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/field_theorem.tex",
+   "title": "Differential dimension in quantum level of space emerged with extern of Glois gr",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/fifthdimension2.tex",
+   "title": "Akasic recorde of tuple system",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/fineprotest.tex",
+   "title": "Protest in Whisperd database",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/fundament.tex",
+   "title": "Fundemental group theory and gravity formula",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/gamma_beta_zeta_estimate.tex",
+   "title": "Explain in Global defferential equation and Global integrate equation. Varintegr",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/gamma_mebius.tex",
+   "title": "Gamma function relativity restream into Mebius Klein dimension, Cohomological de",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/globalassembledifferentialequation.tex",
+   "title": "Deprivate Equation, Global assemble equation",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/globaltopology.tex",
+   "title": "M theory and time measure potential equation and qunatum level of space ideality",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/gravity_reverse.tex",
+   "title": "カルーツァ・クライン空間とシュワルツシルト半径 そのまわりのブラックホールのエントロピー値 量子群と重力場方程式における多様体積分",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/heirlcyelement_2.tex",
+   "title": "Non-esgranded theorem and this rerouted theorem",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/incrementaltext.tex",
+   "title": "微分幾何の量子化とゼータ関数、 大域的微分方程式についてのレポート",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/infinityofzen.tex",
+   "title": "誤差関数と3次元多様体、異次元への扉",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/insentdoor.tex",
+   "title": "Three manifold of entropy formula",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/inset.tex",
+   "title": "整数論から代数、そして幾何学",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/inspire_embrased.tex",
+   "title": "実存主義と思考消去",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/instephontose.tex",
+   "title": "Rsa secret data and non commutavie equation, information technology system",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/instrictedfile.tex",
+   "title": "オイラーの定数とガンマ関数、 そして微分幾何の量子化と虚数による逆三角関数、 ベータ関数による場の理論",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/integrate_theorem.tex",
+   "title": "素数分布論と素粒子、ゼータ関数 超対称性理論",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/intemacy.tex",
+   "title": "AdS_5 多様体と別次元の AdS_5 素数と素粒子方程式",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/invisible_straight_love.tex",
+   "title": "Topology theorem from string theory and dualty element of differential structure",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/isdistex.tex",
+   "title": "空間概念の量子化は、光量子仮設を使う",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/lantebert.tex",
+   "title": "Sigunature of operate in deprivation of sign",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/loveletter_from_me.tex",
+   "title": "Recode of song with lyrics on letter with love poem",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/matrix_file.tex",
+   "title": "AdS_5 and CP violation combinate from zeta function",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/matrix_reloaded.tex",
+   "title": "Secureproduct reloaded from differential manifold of quantum level and different",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/medicinedata.tex",
+   "title": "アカシックレコードでの薬の調合についての証明のレポート",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/mental_trainner.tex",
+   "title": "瞑想法と速読法、そして音読法",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/mistery.tex",
+   "title": "Beta function reveal with global differential manifold.",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/mutefstea.tex",
+   "title": "Euler product be concerned with prime number being emerged into Dalanversian equ",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/newcommand.tex",
+   "title": "Signal of signature in differential operator",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/newpdfstring.tex",
+   "title": "Time scale measure replaced with space scale volume of global deprivation and in",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/nonthinking.tex",
+   "title": "瞑想法と速読法との関係、そして 見て分かるという状態をつくる",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/nonthinkingmethod.tex",
+   "title": "Zen trainnig and super reading of relate theorem",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/octave74.tex",
+   "title": "坂本龍一先生のアルゴリズムを、見ると",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/ocupationtheophy.tex",
+   "title": "Ocupation theraphy on one's aimed of dream how to decived from play jobs.",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/placetick.tex",
+   "title": "Recycleにおいての塩化ビニルの ナトリウムフェノキシド, ナトリウムプロパノキシドでの分解",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/placetick_recycle.tex",
+   "title": "Recycleにおいての塩化ビニルの ナトリウムプロパノキシドでの分解",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/placetick_recycle2.tex",
+   "title": "Recycleにおいての塩化ビニルの分解について",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/plan1210.tex",
+   "title": "Sheaf of equation and magic integral manifold beta function mention to qunatum l",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/projectsurface.tex",
+   "title": "Circle function and imaginary number, Euler equation from weak electric and stro",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/proofAdS5manifold.tex",
+   "title": "AdS_5 manifold is proofed from complex of union equations",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/quantum_computer.tex",
+   "title": "Quantum Computer in a certain theorem",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/quantumleveldifferentialstraighter.tex",
+   "title": "一般座標変換によるD-braneの種数の層の重ね合わせ 微分幾何の量子化と大域的微分多様体 層の切断方程式",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/realexisttheory.tex",
+   "title": "The real existed theory analized with reference of books.",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/reductivethinkgetchild_1.tex",
+   "title": "アカシックレコードに滞在している 未来の私の子どもから微分幾何の量子化の 計算方法を教えてもらった結果の大域的微分多様体を 単体的積分と単体的微分へと 進化させ",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/reductivityget.tex",
+   "title": "嶋本淑子さんとの関係から 微分幾何の量子化の 計算方法がわかり、それが大域的微分多様体を 単体的積分と単体的微分へと 進化させることにしたきっかけのレポート",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/reflection.tex",
+   "title": "医学と暦、易学",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/refrent_exist_theoerm.tex",
+   "title": "Instrance of acknowleged from refrent existed of humanity theorem and reality of",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/rejume.tex",
+   "title": "DNA of Universe and human being entrance with zeta function",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/review.tex",
+   "title": "成りたい自分に近づくために",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/rotatedimension_emerge_gravity.tex",
+   "title": "UFOでの準同型写像の回転体でのブラックホール 重力場エネルギーに対する電磁気力",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/samplechoice.tex",
+   "title": "Time measure of global scale revearsed with space measure of variable metric",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/singularity.tex",
+   "title": "時間計量の微分変数についての大域的微小量の表し方",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/stemfunction.tex",
+   "title": "Global topology transport from monotonicity and singularity of complex manifold.",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/stepdezaprate.tex",
+   "title": "Global integral and deprivation equation escourt with step function of element e",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/strategy.tex",
+   "title": "安心していける政府と銀行、通信会社の樹立",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/stringtheory.tex",
+   "title": "Secure product and quantum level equation",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/symmetry.tex",
+   "title": "Symmetry construct of Space mechanism",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/system_compute_differential_integral.tex",
+   "title": "大域的偏微分と大域的多重積分、 大域的部分積についてのレポート",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/tripofokinawa.tex",
+   "title": "My first journy of Okinawa trip",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/vector.tex",
+   "title": "Vector Operator",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/virtualmachine_surface.tex",
+   "title": "WSL are replaced with Brigde level of surface Windows and Linux native code of b",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/visto.tex",
+   "title": "M theory in monopolity of extra dimension Symmetry theory",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/weak_electrice_theory.tex",
+   "title": "Weak electric theory is inverted with possibility equation",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/zen_interlude_of_prayist.tex",
+   "title": "Plants and human being rebuilt with essence of bloud being freeze for zen and ne",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/zeta_euler.tex",
+   "title": "数学と数がオイラーの定数から生まれた",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/zetafunction_to_primenuber.tex",
+   "title": "Global Integral manifold equal with oneselves being devided with logment element",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "sokudoku/reports/zetasystem.tex",
+   "title": "Neipa number escourt zeta function to estimate Euler product with global manifol",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/202407010500.tex",
+   "title": "Thurston Perelman manifold construct with eternal space",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/GutTheory.tex",
+   "title": "Zeta function astimate with prime number and number theory differential geometry",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/Jones_multiple_equation.tex",
+   "title": "Jones多項式からの各株式発行からの需要と供給、 株価の分配関数、多項式からナスダックへの金融機構の 株式発行のマクロとミクロの波及と流れ",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/Kalabi-Yau.tex",
+   "title": "M theory equal with AdS5 manifold, Gamma function escort into Beta function",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/acasicrecorde.tex",
+   "title": "行動による人が持っている情報ネットワークの 可能性の発見と再構築、情報空間 によるモデル",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/anbrade.tex",
+   "title": "Abandust judgement on economy strategiest built with acceptant of movement Money",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/ansent.tex",
+   "title": "Inspectable theorem in rotate of each dimension symmetry broken in world tree em",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/antigravity.tex",
+   "title": "慣性の法則と、回転体による反重力 タイミングとともに、別ベクトルとして重力を加える法則",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/antigravityufodriver.tex",
+   "title": "反重力発生装置の各構成物質",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/ayasan3.tex",
+   "title": "無と時間、空間、そしてものごとの相対性",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/biologicaleulerequation.tex",
+   "title": "放射性物質吸収体とRNA干渉としてのオイラーの公式",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/cercit.tex",
+   "title": "重力波分解での電磁場発電所",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/chemistry1.tex",
+   "title": "Amino medicine architect with non-controll from out of pressure",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/dalia_meload.tex",
+   "title": "M dimension from catastrophe theory built with M manifold stream from space idea",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/daycareaimed.tex",
+   "title": "Oneselves legs walk to day care and archieved with be get jobs. This aimed socie",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/definition_mercy.tex",
+   "title": "Hologram of heaven in acasic recode. Zen of mind realize with non thought skill.",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/dorpaminblock2.tex",
+   "title": "Major trancinazer and Miner trancinazer effective result",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/economy.tex",
+   "title": "Economy of gradient flow in zeta function",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/emerge_from_time.tex",
+   "title": "空間概念の量子化",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/endoor.tex",
+   "title": "３次元多様体のエントロピー量",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/enterstate.tex",
+   "title": "Enterstate into every equation of potential formula on possibility abanstate fro",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/esemon.tex",
+   "title": "Zeta function escimat with beta function of remake formula",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/esgranded.tex",
+   "title": "不完全性定理と完全数、 そして自然法則とそれを表す数式群",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/espresso.tex",
+   "title": "Miss mass consist with other dimension, general relativity theory emerge with th",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/estemetal.tex",
+   "title": "Euler function",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/esterate.tex",
+   "title": "微分幾何の量子化による大域的切断多様体",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/estimate.tex",
+   "title": "AV and instrance of entracted from actors",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/estling_ver.tex",
+   "title": "Euler equation and field of abel manifold Circle element also constructed with s",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/expose_of_parity.tex",
+   "title": "大域的微分方程式についてのレポート",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/extricet.tex",
+   "title": "Operated formula what about of worked from Global differential equation",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/extruement.tex",
+   "title": "仲人としてのZeta関数が 広中平祐教授とグリーシャ教授の 抽象理論と具象理論としての ヒルベルト空間とサーストン多様体 複素多様体が統一場理論を量子力学におけ",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/farmat.tex",
+   "title": "Farmat have with three number concluded from gamma function of global partial in",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/fate.tex",
+   "title": "�Z����p�̉^�����Əh�����̋��ߕ�",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/fate4.tex",
+   "title": "六星占術の運命星と宿命星の求め方",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/fctl.tex",
+   "title": "Dimensions from D-brane is global cut manifold assemble with being group theory",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/field_theorem.tex",
+   "title": "Differential dimension in quantum level of space emerged with extern of Glois gr",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/fifthdimension2.tex",
+   "title": "Akasic recorde of tuple system",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/fineprotest.tex",
+   "title": "Protest in Whisperd database",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/fundament.tex",
+   "title": "Fundemental group theory and gravity formula",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/gamma_mebius.tex",
+   "title": "Gamma function relativity restream into Mebius Klein dimension, Cohomological de",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/global_equation.tex",
+   "title": "Explain in Global defferential equation and Global integrate equation. Varintegr",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/globaltopology.tex",
+   "title": "M theory and time measure potential equation and qunatum level of space ideality",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/gravity_reverse.tex",
+   "title": "カルーツァ・クライン空間とシュワルツシルト半径 そのまわりのブラックホールのエントロピー値 量子群と重力場方程式における多様体積分",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/heirlcyelement_2.tex",
+   "title": "Non-esgranded theorem and this rerouted theorem",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/incrementaltext.tex",
+   "title": "微分幾何の量子化とゼータ関数、 大域的微分方程式についてのレポート",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/infinityofzen.tex",
+   "title": "誤差関数と3次元多様体、異次元への扉",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/insentdoor.tex",
+   "title": "Three manifold of entropy formula",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/inset.tex",
+   "title": "整数論から代数、そして幾何学",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/inspire_embrased.tex",
+   "title": "実存主義と思考消去",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/instephontose.tex",
+   "title": "Rsa secret data and non commutavie equation, information technology system",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/instrictedfile.tex",
+   "title": "オイラーの定数とガンマ関数、 そして微分幾何の量子化と虚数による逆三角関数、 ベータ関数による場の理論",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/integrate_theorem.tex",
+   "title": "素数分布論と素粒子、ゼータ関数 超対称性理論",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/intemacy.tex",
+   "title": "AdS_5 多様体と別次元の AdS_5 素数と素粒子方程式",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/invisible_straight_love.tex",
+   "title": "Topology theorem from string theory and dualty element of differential structure",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/isdistex.tex",
+   "title": "空間概念の量子化は、光量子仮設を使う",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/lantebert.tex",
+   "title": "Sigunature of operate in deprivation of sign",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/loveletter_from_me.tex",
+   "title": "Recode of song with lyrics on letter with love poem",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/matrix_file.tex",
+   "title": "AdS_5 and CP violation combinate from zeta function",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/medicinedata.tex",
+   "title": "アカシックレコードでの薬の調合についての証明のレポート",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/mental_trainner.tex",
+   "title": "瞑想法と速読法、そして音読法",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/newcommand.tex",
+   "title": "Signal of signature in differential operator",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/nonthinking.tex",
+   "title": "瞑想法と速読法との関係、そして 見て分かるという状態をつくる",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/nonthinkingmethod.tex",
+   "title": "Zen trainnig and super reading of relate theorem",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/octave74.tex",
+   "title": "坂本龍一先生のアルゴリズムを、見ると",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/ocupationtheophy.tex",
+   "title": "Ocupation theraphy on one's aimed of dream how to decived from play jobs.",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/placetick_recycle.tex",
+   "title": "Recycleにおいての塩化ビニルの ナトリウムプロパノキシドでの分解",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/placetick_recycle2.tex",
+   "title": "Recycleにおいての塩化ビニルの分解について",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/placetick_recycle_1.tex",
+   "title": "Recycleにおいての塩化ビニルの ナトリウムフェノキシド, ナトリウムプロパノキシドでの分解",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/plan1210.tex",
+   "title": "Sheaf of equation and magic integral manifold beta function mention to qunatum l",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/projectsurface.tex",
+   "title": "Circle function and imaginary number, Euler equation from weak electric and stro",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/proofAdS5manifold.tex",
+   "title": "AdS_5 manifold is proofed from complex of union equations",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/realexisttheory.tex",
+   "title": "The real existed theory analized with reference of books.",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/reductivethinkgetchild.tex",
+   "title": "大域的微分多様体を 単体的積分と単体的微分へと 書き換えることにしたレポート",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/reflection.tex",
+   "title": "医学と暦、易学",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/refrent_exist_theoerm.tex",
+   "title": "Instrance of acknowleged from refrent existed of humanity theorem and reality of",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/rejume.tex",
+   "title": "DNA of Universe and human being entrance with zeta function",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/rotatedimension_emerge_gravity.tex",
+   "title": "UFOでの準同型写像の回転体でのブラックホール 重力場エネルギーに対する電磁気力",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/samplechoice.tex",
+   "title": "Time measure of global scale revearsed with space measure of variable metric",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/stepdezaprate.tex",
+   "title": "Global integral and deprivation equation escourt with step function of element e",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/strategy.tex",
+   "title": "安心していける政府と銀行、通信会社の樹立",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/stringtheory.tex",
+   "title": "Secure product and quantum level equation",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/system_compute_differential_integral.tex",
+   "title": "大域的偏微分と大域的多重積分、 大域的部分積についてのレポート",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/templateA_tex.tex",
+   "title": "Euler product estrade from Heisenberg Non-commutative with deprivate equation",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/tripofokinawa.tex",
+   "title": "My first journy of Okinawa trip",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/virtualmachine_surface.tex",
+   "title": "WSL are replaced with Brigde level of surface Windows and Linux native code of b",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/visto.tex",
+   "title": "M theory in monopolity of extra dimension Symmetry theory",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/weak_electrice_theory.tex",
+   "title": "Weak electric theory is inverted with possibility equation",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/zen_interlude_of_prayist.tex",
+   "title": "Plants and human being rebuilt with essence of bloud being freeze for zen and ne",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/zeta_euler.tex",
+   "title": "数学と数がオイラーの定数から生まれた",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/zetafunction_to_primenuber.tex",
+   "title": "Global Integral manifold equal with oneselves being devided with logment element",
+   "text": ""
+  },
+  {
+   "repo": "Bada",
+   "path": "system_lang/reports/zetasystem.tex",
+   "title": "Neipa number escourt zeta function to estimate Euler product with global manifol",
+   "text": ""
+  },
+  {
    "repo": "tuplenetwork",
    "path": "pdf/caostics.pdf",
    "title": "ベータ函数と大域的微分多様体の解明",
@@ -591,6 +2811,144 @@
    "path": "yamaguchi_framework/what_preserves_zero_collected_papers_en.pdf",
    "title": "English Edition — What Preserves Zero: Collected Papers, Volumes I–XV (第一〜十五巻の英語",
    "text": "Yamaguchi Framework 論文集"
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/anbrade2.pdf",
+   "title": "anbrade2",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/antigravity.pdf",
+   "title": "antigravity",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/antigravityufodriver.pdf",
+   "title": "antigravityufodriver",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/atomofstoneheavy.pdf",
+   "title": "atomofstoneheavy",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/biologicaleulerequation.pdf",
+   "title": "biologicaleulerequation",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/category_stream.pdf",
+   "title": "category_stream",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/definition_mercy.pdf",
+   "title": "definition_mercy",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/dessrtist.pdf",
+   "title": "dessrtist",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/drive.pdf",
+   "title": "drive",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/encrypted.pdf",
+   "title": "encrypted",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/excellemtfile.pdf",
+   "title": "excellemtfile",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/explorerfiles.pdf",
+   "title": "explorerfiles",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/extreamfile.pdf",
+   "title": "extreamfile",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/fifthdimension2.pdf",
+   "title": "fifthdimension2",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/hologramdisplay.pdf",
+   "title": "hologramdisplay",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/instrictfolder.pdf",
+   "title": "instrictfolder",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/loveletter_from_me.pdf",
+   "title": "loveletter_from_me",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/newcommand.pdf",
+   "title": "newcommand",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/octave74.pdf",
+   "title": "octave74",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/resternate.pdf",
+   "title": "resternate",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/secretdata.pdf",
+   "title": "secretdata",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/textformula2.pdf",
+   "title": "textformula2",
+   "text": ""
+  },
+  {
+   "repo": "tuplenetwork",
+   "path": "pdf/whisperdtest.pdf",
+   "title": "whisperdtest",
+   "text": ""
   },
   {
    "repo": "tuplenetwork",

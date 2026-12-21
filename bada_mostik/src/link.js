@@ -32,8 +32,8 @@
   var B = req("BadaEngine", "../../bada_claude/src/engine.js"), Lab = req("BadaLab", "../../bada_claude/src/lab.js");
   var K = req("BadaMostik", "../../bada_meeting/src/mostik.js");
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
-  var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js"), Council = req("BadaMostikCouncil", "./council.js"), Tech = req("BadaMostikTechniques", "./techniques.js"), Evolve = req("BadaMostikEvolve", "./evolve.js"), Agent = req("BadaMostikAgent", "./agent.js"), Family = req("BadaMostikFamily", "./family.js"), Company = req("BadaMostikCompany", "./company.js");
-  var VERSION = "2.20.0", BRAID = [1, 1, 1];
+  var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js"), Council = req("BadaMostikCouncil", "./council.js"), Tech = req("BadaMostikTechniques", "./techniques.js"), Evolve = req("BadaMostikEvolve", "./evolve.js"), Agent = req("BadaMostikAgent", "./agent.js"), Quantum = req("BadaMostikQuantum", "./quantum.js"), Family = req("BadaMostikFamily", "./family.js"), Company = req("BadaMostikCompany", "./company.js");
+  var VERSION = "2.21.0", BRAID = [1, 1, 1];
   // 利用者の 2 つのリポジトリ (Bada・tuplenetwork) の目録。場所・表題・説明の 1 行だけ (tools/make-catalog.js が作る)
   var CATALOG = global.BADA_REPO_CATALOG || (typeof require === "function" && typeof module !== "undefined" && module.exports ? require("../vendor/repo_catalog.json") : { items: [], made_from: {} });
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)
@@ -460,10 +460,55 @@
   }
   function repoSearch(query, k) {
     var q = String(query || ""); if (!q.trim()) return [];
-    return Family.gammaRank(q, catKb(), 3).filter(function (r) { return r.overlap > 0; }).slice(0, k || 5).map(function (r) {
+    var seen = {}, uniq = [];
+    Family.gammaRank(q, catKb(), 3).filter(function (r) { return r.overlap > 0; }).forEach(function (r) { var t = r.item.item.title; if (seen[t]) { seen[t].also++; return; } seen[t] = r; r.also = 0; uniq.push(r); });      // 同じ表題 (同じ論文が複数のフォルダーにある) は、1 つにまとめる
+    return uniq.slice(0, k || 5).map(function (r) {
       var ql = q.toLowerCase(), hit = r.item.keys.filter(function (w) { return ql.indexOf(w.toLowerCase()) >= 0; }), ws = hit.filter(function (w, i) { var wl = w.toLowerCase(); return !hit.some(function (v, j) { var vl = v.toLowerCase(); return j !== i && vl !== wl && vl.indexOf(wl) >= 0; }) && hit.map(function (v) { return v.toLowerCase(); }).indexOf(wl) === i; });      // 見せるのは、いちばん長い言葉だけ
-      return { repo: r.item.item.repo, path: r.item.item.path, title: r.item.item.title, text: r.item.item.text, words: ws, weight: r.weight };
+      return { repo: r.item.item.repo, path: r.item.item.path, title: r.item.item.title, text: r.item.item.text, words: ws, weight: r.weight, also: r.also };
     });
+  }
+  /* 擬似量子の探索: 目録の項目に番号を付け、要望と言葉が重なる項目に印を付けて、グローバーの探索を模擬する。
+   * 印を付けるのは普通の言葉の照合で、模擬は普通の計算機の上の計算 (速くはならない)。模擬で得た確率は、理論の値と突き合わせる
+   * → { n, N, entries, M, iterations, p, theory, agree, uniform, each, gain, top: [{repo, path, title, words, p}], kernel: {ok, checked} } */
+  var KERNEL = null;
+  // Bada QuantOS の擬似量子カーネルとの突き合わせ: 2 量子ビットのグローバー (印 4 通り) と、H を並べた重ね合わせ (1〜8 量子ビット) → {ok, checked, detail}
+  function kernelCheck() {
+    if (KERNEL) return KERNEL;
+    var bad = [], n = 0, close = function (a, b) { for (var i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 6e-4) return false; return true; };      // カーネルは、小数 3 桁で表示する
+    try {
+      for (var t = 0; t < 4; t++) { var out = Family.quantos(Quantum.grover2Program(t)), ka = Quantum.parseKernel(out, 2), g = Quantum.grover(2, [t]); n++; if (/!!/.test(out) || Math.abs(Math.abs(ka[t]) - 1) > 6e-4 || Math.abs(g.p - 1) > 1e-9) bad.push("2 量子ビットのグローバー (印 " + t + ")"); }
+      for (var q = 1; q <= 8; q++) { var names = []; for (var i = 0; i < q; i++) names.push("q" + i); var o2 = Family.quantos(["qubit " + names.join(" ")].concat(names.map(function (x) { return "H " + x; }), ["state"]).join("\n")), mine = Quantum.make(q); for (var j = 0; j < q; j++) Quantum.H(mine, j); n++; if (!close(Quantum.parseKernel(o2, q), mine.a)) bad.push("重ね合わせ (" + q + " 量子ビット)"); }
+    } catch (e) { bad.push("カーネルが動かなかった: " + (e && e.message ? e.message : e)); }
+    return (KERNEL = { ok: !bad.length, checked: n, detail: bad.join("、") });
+  }
+  function quantumSearch(query, k) {
+    var kb = catKb(), q = String(query || ""), marked = []; kb.forEach(function (x, i) { if (q.trim() && Family.overlap(q, x.keys) > 0) marked.push(i); });
+    var n = Math.max(1, Math.ceil(Math.log2(Math.max(2, kb.length)))), g = Quantum.grover(n, marked), top = repoSearch(q, k || 5);
+    return { n: n, N: g.N, entries: kb.length, M: g.M, iterations: g.iterations, p: g.p, theory: g.theory, agree: g.agree, uniform: g.uniform, each: g.each, gain: g.uniform ? g.p / g.uniform : 0, gates: g.gates,
+      top: top.map(function (h) { return { repo: h.repo, path: h.path, title: h.title, words: h.words, also: h.also, p: g.each }; }), kernel: kernelCheck() };
+  }
+  function pc(x) { return (x * 100).toFixed(x < 0.1 ? 2 : 1) + "%"; }
+  function quantumText(query) {
+    var r = quantumSearch(query, 5);
+    if (!r.M) return "擬似量子の探索: 目録 " + r.entries + " 件に、「" + String(query).trim() + "」と言葉が重なるものはありません (印が無いので、探索はしません)。";
+    return ["擬似量子の探索 (グローバーの算法の模擬): 「" + String(query).trim() + "」",
+      "  量子ビット " + r.n + " 個 (番号 " + r.N + " 通り)・目録 " + r.entries + " 件・印の付いた項目 " + r.M + " 件・反復 " + r.iterations + " 回・ゲート " + r.gates + " 個",
+      "  印の付いた項目が出る確率: " + pc(r.uniform) + " (反復の前) → " + pc(r.p) + " (反復のあと。" + (r.gain >= 1.005 ? r.gain.toFixed(1) + " 倍" : "変わらない") + ")",
+      "  検算: 理論の値 sin²((2k+1)θ) = " + pc(r.theory) + " と、" + (r.agree ? "一致" : "不一致") + "。Bada QuantOS の擬似量子カーネルとの突き合わせ " + r.kernel.checked + " 件: " + (r.kernel.ok ? "すべて一致" : "不一致 (" + r.kernel.detail + ")")]
+      .concat(r.top.map(function (h, i) { return "  " + (i + 1) + ". " + h.repo + "/" + h.path + " — " + h.title + (h.also ? " (同じ表題が、ほかに " + h.also + " か所)" : "") + " [重なる言葉: " + h.words.join("・") + "・1 件あたり " + pc(h.p) + "]"; }),
+        ["(普通の計算機の上の模擬です。印を付けるのは普通の言葉の照合で、目録 " + r.entries + " 件を全部見ています。本物の量子コンピューターの速さは出ません。並べる順は、Omega-Gamma Agent の順位付けです。)"]).join("\n");
+  }
+  /* 開示: BadaMostik が、何を持ち、何を保存し、何を外に送り、何をしていないかを、すべて並べる */
+  function disclosure(fixed) {
+    var nb = CATALOG.items.filter(function (x) { return x.repo === "Bada"; }).length, nt = CATALOG.items.length - nb, ev = Evolve.status(), kc = kernelCheck();
+    return ["# 開示 (BadaMostik " + VERSION + " が、持っているもの・していること・していないこと)", "",
+      "## これは何か", "", "- 会議の決定から、アプリ本体・ビルド一式・論文・検算の記録を作るアプリです。", "- **超人工知能でも、シンギュラリティーでもありません。** 同梱のエンジンは、どれも言語モデルではなく、決まった規則と計算で動きます。", "- 言語モデルを使うのは、利用者が自分の API キーを入れて「Claude との会議」を選んだときだけです。", "",
+      "## 持っているもの", "", "- 結合してあるアプリとエンジン " + Family.MEMBERS.length + " 個: " + Family.MEMBERS.map(function (m) { return m.name; }).join("、"), "- ソースコードの技法 " + Tech.LIST.length + " 個 (見本と検算つき)", "- 企業の役職 " + Company.roles().length + " (規則つき)",
+      "- あなたの 2 つのリポジトリの目録 " + CATALOG.items.length + " 件 (Bada " + nb + " 件・tuplenetwork " + nt + " 件)。**場所・表題・説明の 1 行だけで、論文やソースの本文は持っていません。**", "- 擬似量子の模擬 (状態ベクトル。量子ビット " + Quantum.MAX_QUBITS + " 個まで) と、Bada QuantOS の擬似量子カーネル (8 個まで)。突き合わせ " + kc.checked + " 件: " + (kc.ok ? "すべて一致" : "不一致 (" + kc.detail + ")"), "",
+      "## この端末に保存しているもの (ブラウザーの保存領域)", "", "- 参考文献 (提出されたレポートの文章)" + (fixed ? "" : ": いま " + REFS.length + " 件"), "- 自己進化で覚えた言葉と、これまでの要望 (40 件まで)" + (fixed ? "" : ": いま第 " + ev.gen + " 世代・" + ev.words + " 個、要望 " + ev.history + " 件"), "- 足した役職、エージェントを止めたかどうか", "- BadaMeeting の会議の記録と設定", "",
+      "## 外に送るもの", "", "- **ふだんは、何も送りません。**", "- 「Claude との会議」を選んだときだけ、要望・企画・参考文献の抜粋が api.anthropic.com に送られます (API キーは保存しません)。", "- 生成 AI (F10) を設定したときは、その設定先に、企画が送られます。", "",
+      "## していないこと", "", "- 自分を増やすこと、端末の外に働きかけること、利用者の操作を妨げること", "- プログラム自身を書き換えること (自己進化で変わるのは、言葉と技法の結びつきの表だけ)", "- 未来を予知すること、未解決の問題を解くこと", "- 本物の量子コンピューターの計算 (模擬は普通の計算機の上の計算で、速くはなりません)", "",
+      "## 確かめていないこと", "", "- 出来たアプリを、実際の端末 (Android・Windows・Ubuntu) で動かすこと", "- 稟議の条件への対応が済んだかどうか、改訂で増やした人を手配できるかどうか", "- 目録の「参照」の内容が、要望に合っているかどうか (言葉の重なりで選んでいる)", "- 「Claude との会議」が、実物の API で最後まで動くこと (模擬の応答でのテストだけ)", ""].join("\n");
   }
   /* 企業の役職ごとの審議 (稟議)。company.js の規則に渡す材料を集める */
   function techSummary(t) { return t ? { found: t.found, names: t.matches.map(function (m) { return m.name; }), checked: t.matches.every(function (m) { return m.checked; }) } : null; }
@@ -997,6 +1042,7 @@
     if (comp) { files["council/ringi.md"] = Company.ringi(comp, requestOf(meeting), rep.plan); files["council/actions.md"] = Company.actionsMd(comp.actions, requestOf(meeting), rep.plan); files["paper/paper.md"] += companySection(comp); }
     var ag = comp && Agent.enabled() && !(opts && opts.agent === false) ? Agent.inspect({ final: true, checks: rep.checks, stamps: comp.stamps, kind: made && made.ok ? { name: made.kind.name, cannot: (made.kind.cannot || []).map(function (x) { return x.word || x; }), fallback: !!made.kind.fallback } : made ? { name: "Mostik の雛形", cannot: [], fallback: true } : null,
       council: cn ? { used: true, ok: cn.ok === true, reduced: cn.reduced === true } : null, revision: revision, evolution: evo, related: repoSearch(requestOf(meeting), 3) }) : null;      // エージェント (検査官) の最終の点検
+    if (ag) { var qs = quantumSearch(requestOf(meeting), 3); files["council/disclosure.md"] = disclosure(true) + "\n## この会議での擬似量子の探索\n\n```\n" + quantumText(requestOf(meeting)) + "\n```\n"; ag.quantum = { n: qs.n, N: qs.N, entries: qs.entries, marked: qs.M, iterations: qs.iterations, p: qs.p, theory: qs.theory, agree: qs.agree, kernel: qs.kernel }; }
     if (ag) { files["council/agent.md"] = Agent.md(ag, requestOf(meeting)); files["paper/paper.md"] += "\n## エージェント (検査官) の点検\n\n検算・稟議・製作の結果を、決まった規則で「異常」「逸脱」「未確認」に分けて並べた。異常 " + ag.counts.err + " 件・逸脱 " + ag.counts.dev + " 件・未確認 " + ag.counts.unk + " 件で、判定は「" + ag.verdict + "」である。これは冷たい口調の参加者として書いたもので、人工知能が考えたものではない。記録は `council/agent.md` にある。\n"; }
     if (cn) { files["council/discussion.md"] = Council.minutes(cn, requestOf(meeting)); files["paper/paper.md"] += councilSection(cn); }
     if (!(opts && opts.summary === false)) files["council/summary.html"] = summaryHtml({ request: requestOf(meeting), rep: rep, name: d.name, source: d.source, title: madeInfo(files["index.html"]).title, comp: comp, agent: ag, evo: evo, tech: tech, revision: revision, council: cn, files: Object.keys(files).sort() });      // 会議のまとめ (1 ページ)
@@ -1011,7 +1057,7 @@
       revision: revision ? { adopted: revision.map(function (r) { return { role: r.role, change: r.change, before: r.before, after: r.after }; }), note: "稟議の指摘を受けて、企画の数値を改訂した。会議の発言の文面は、改訂の前のままである。", file: "council/revision.md" } : null,
       company: comp ? { decision: comp.decision, counts: comp.counts, stamps: comp.stamps.map(function (s) { return { id: s.id, role: s.name, stamp: s.stamp }; }), file: "council/ringi.md",
         followups: comp.actions.map(function (x) { return { role: x.role, stamp: x.stamp, owner: x.owner, action: x.action, done: null, trial: x.whatif ? { change: x.whatif.change, before: x.whatif.before, after: x.whatif.after, resolved: x.whatif.resolved } : null }; }), followups_file: "council/actions.md" } : null,
-      agent: ag ? { verdict: ag.verdict, counts: ag.counts, findings: ag.findings, note: "検算と稟議の結果を、決まった規則で並べたもの。人工知能の判断ではない。", file: "council/agent.md" } : null,
+      agent: ag ? { verdict: ag.verdict, counts: ag.counts, findings: ag.findings, quantum_search: ag.quantum, disclosure: "council/disclosure.md", note: "検算と稟議の結果を、決まった規則で並べたもの。人工知能の判断ではない。", file: "council/agent.md" } : null,
       evolution: evo ? { generation: evo.generation, learned_words: evo.words, used_here: evo.used, note: "提出されたレポートから、技法に結びつく言葉を覚えたもの。プログラムの書き換えや、言語モデルの学習ではない。", file: "council/evolution.md" } : null,
       engines: Family.MEMBERS.map(function (m) { return { id: m.id, name: m.name, from: m.from }; }),
       techniques: tech ? tech.matches.map(function (m) { return { id: m.id, name: m.name, matched: m.words, checked: m.checked }; }) : null,
@@ -1264,18 +1310,27 @@
           var rep = crossCheck(shim(ctx)); if (!rep) return null;
           return [summary(rep), "", "| 番号 | 項目 | 結果 |", "|:--|:--|:--|"].concat(rep.checks.map(function (c) { return "| " + c.id + " | " + c.title + " | " + (c.ok ? "○ 一致" : "× 不一致") + " |"; })).join("\n");
         } }
-    ].concat([{ id: "agent", name: "エージェント (検査官)", description: "会議と成果物を、冷たい口調で例外なく点検する参加者。/agent で説明、/agent 止める、/agent 呼ぶ",
+    ].concat([{ id: "quantum", name: "擬似量子", description: "Bada QuantOS の擬似量子カーネルでプログラムを動かす。/quantum qubit q0 q1; H q0; CNOT q0 q1; state　/quantum 探す <言葉>",
+        onCommand: function (args) {
+          var t = String(args || "").trim(), ms = t.match(/^(?:探す|search)\s+([\s\S]+)$/);
+          if (ms) return quantumText(ms[1]);
+          if (!t) { var kc = kernelCheck(); return ["擬似量子: Bada QuantOS の擬似量子カーネル (量子ビット 8 個まで。H・X・Z・CNOT・state・measure) を、そのまま動かします。", "  例: /quantum qubit q0 q1; H q0; CNOT q0 q1; state   (ベル状態)", "  /quantum 探す <言葉>: 目録 " + CATALOG.items.length + " 件の上で、グローバーの探索を模擬します (BadaMostik の模擬。量子ビット " + Quantum.MAX_QUBITS + " 個まで)。", "  2 つの模擬の突き合わせ " + kc.checked + " 件: " + (kc.ok ? "すべて一致" : "不一致 (" + kc.detail + ")"), "(普通の計算機の上の模擬です。本物の量子コンピューターの速さは出ません。)"].join("\n"); }
+          return Family.quantos(t.replace(/\s*;\s*/g, "\n")) + "\n(Bada QuantOS の擬似量子カーネルの出力です。普通の計算機の上の模擬です。)";
+        } }, { id: "agent", name: "エージェント (検査官)", description: "会議と成果物を、冷たい口調で例外なく点検する参加者。/agent で説明、/agent 止める、/agent 呼ぶ",
         onCommand: function (args) {
           var t = String(args || "").trim();
           if (/^(止める|off)$/.test(t)) { Agent.setEnabled(false); return "承知しました。私は席を外します。点検の記録 (council/agent.md) も、成果物に入らなくなります。戻すときは /agent 呼ぶ。"; }
           var mq = t.match(/^(?:調べる|search)\s+([\s\S]+)$/);
-          if (mq) { var hs = repoSearch(mq[1], 6); return hs.length ? ["目録を調べました。「" + mq[1].trim() + "」と言葉が重なるものは、" + hs.length + " 件です。"].concat(hs.map(function (h, i) { return "  " + (i + 1) + ". " + h.repo + "/" + h.path + " — " + h.title + (h.text ? " (" + h.text.slice(0, 60) + ")" : "") + " [重なる言葉: " + h.words.join("・") + "]"; }), ["(目録は、Bada " + CATALOG.items.filter(function (x) { return x.repo === "Bada"; }).length + " 件・tuplenetwork " + CATALOG.items.filter(function (x) { return x.repo === "tuplenetwork"; }).length + " 件の、場所・表題・説明の 1 行だけです。本文は読んでいません。順位は、結合してある Omega-Gamma Agent の計算です。)"]).join("\n") : "目録に、「" + mq[1].trim() + "」と言葉が重なるものは、ありません。"; }
+          if (mq) { var hs = repoSearch(mq[1], 6); return hs.length ? ["目録を調べました。「" + mq[1].trim() + "」と言葉が重なるものは、" + hs.length + " 件です。"].concat(hs.map(function (h, i) { return "  " + (i + 1) + ". " + h.repo + "/" + h.path + " — " + h.title + (h.text ? " (" + h.text.slice(0, 60) + ")" : "") + (h.also ? " (同じ表題が、ほかに " + h.also + " か所)" : "") + " [重なる言葉: " + h.words.join("・") + "]"; }), ["(目録は、Bada " + CATALOG.items.filter(function (x) { return x.repo === "Bada"; }).length + " 件・tuplenetwork " + CATALOG.items.filter(function (x) { return x.repo === "tuplenetwork"; }).length + " 件の、場所・表題・説明の 1 行だけです。本文は読んでいません。順位は、結合してある Omega-Gamma Agent の計算です。)"]).join("\n") : "目録に、「" + mq[1].trim() + "」と言葉が重なるものは、ありません。"; }
+          var mz = t.match(/^(?:量子|quantum)\s+([\s\S]+)$/);
+          if (mz) return quantumText(mz[1]);
+          if (/^(開示|disclosure)$/.test(t)) return disclosure();
           if (/^(呼ぶ|on)$/.test(t)) { Agent.setEnabled(true); return "戻りました。次の会議から、点検を再開します。外れは、1 つも見逃しません。"; }
           return ["エージェント (検査官): " + (Agent.enabled() ? "会議に出ています" : "席を外しています (/agent 呼ぶ で戻る)"), "",
             "私は、会議と成果物を点検します。製作の前に 1 回、出来上がったあとに 1 回。検算に合わないものと差し戻しは「異常」、条件が付いたものと要望どおりでないものは「逸脱」、だれも確かめていないものは「未確認」として、すべて並べます。", "",
             "正直に申し上げます。私は人工知能ではありません。超人工知能でも、シンギュラリティーでもありません。すでに出ている検算と稟議の結果を、決まった規則で並べているだけです。口調は、そういう人物として書かれたものです (BadaMostik のための独自の人物で、映画の登場人物の名前や台詞は使っていません)。",
             "自分を増やすこと・端末の外に働きかけること・あなたの操作を妨げることは、しません。その機能がありません。", "",
-            "あなたの 2 つのリポジトリ (Bada・tuplenetwork) の目録 " + CATALOG.items.length + " 件を持っています (場所・表題・説明の 1 行だけ。本文は持っていません)。要望と言葉が重なるものを、点検のときに「参照」として添えます。", "", "/agent 調べる <言葉> (目録を探す)　/agent 止める (席を外す)　/agent 呼ぶ (戻る)"].join("\n");
+            "あなたの 2 つのリポジトリ (Bada・tuplenetwork) の目録 " + CATALOG.items.length + " 件を持っています (場所・表題・説明の 1 行だけ。本文は持っていません)。要望と言葉が重なるものを、点検のときに「参照」として添えます。", "", "/agent 調べる <言葉> (目録を探す)　/agent 量子 <言葉> (擬似量子の探索の模擬)　/agent 開示 (持っているもの・していないことを、すべて並べる)　/agent 止める　/agent 呼ぶ"].join("\n");
         } }, { id: "evolve", name: "自己進化", description: "提出されたレポートから、技法に結びつく言葉を覚える。/evolve で世代と覚えた言葉、/evolve 実行、/evolve 戻す、/evolve 消す",
         onCommand: function (args) {
           var t = String(args || "").trim(), names = {}; Tech.LIST.forEach(function (x) { names[x.id] = x.name; });
@@ -1297,7 +1352,7 @@
         } }]).concat(Family.plugins({ refs: function () { return REFS.map(function (r) { return { name: r.name, kind: r.kind, text: bare(r.text) }; }); }, tech: Tech }));
   }
 
-  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, refAdd: refAdd, refList: refList, refRemove: refRemove, refClear: refClear, refsReport: refsReport, refsUI: refsUI, requestOf: requestOf, agent: Agent, repoSearch: repoSearch, catalog: CATALOG, evolve: Evolve, evolveNow: evolveNow, companyTalk: companyTalk, companyActions: companyActions, amendPlan: amendPlan, amendMeeting: amendMeeting, adopt: adopt, company: Company, refHits: refHits, family: Family.MEMBERS, techTalk: techTalk, judgeClaims: judgeClaims, foresee: foresee, foresightAdd: foresightAdd, foresightRemove: foresightRemove, foresightList: foresightList, refTexts: refTexts, agendaFrom: agendaFrom, takeForced: takeForced, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
+  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, refAdd: refAdd, refList: refList, refRemove: refRemove, refClear: refClear, refsReport: refsReport, refsUI: refsUI, requestOf: requestOf, agent: Agent, quantum: Quantum, quantumSearch: quantumSearch, quantumText: quantumText, kernelCheck: kernelCheck, disclosure: disclosure, repoSearch: repoSearch, catalog: CATALOG, evolve: Evolve, evolveNow: evolveNow, companyTalk: companyTalk, companyActions: companyActions, amendPlan: amendPlan, amendMeeting: amendMeeting, adopt: adopt, company: Company, refHits: refHits, family: Family.MEMBERS, techTalk: techTalk, judgeClaims: judgeClaims, foresee: foresee, foresightAdd: foresightAdd, foresightRemove: foresightRemove, foresightList: foresightList, refTexts: refTexts, agendaFrom: agendaFrom, takeForced: takeForced, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
     priorClaims: priorClaims, priorJudge: priorJudge, sealText: sealText, sealCert: sealCert, claudeCheckSeal: claudeCheckSeal, crossCheck: crossCheck, summary: summary, auditMd: auditMd, deliverables: deliverables, verifyKit: verifyKit, kitNote: kitNote,
     downloads: downloads, askGpt: askGpt, askClaude: askClaude, bootClaude: bootClaude, plugins: plugins };
   if (typeof module !== "undefined" && module.exports) module.exports = global.BadaMostikLink;

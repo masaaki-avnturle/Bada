@@ -20,6 +20,7 @@
   function source(name) {
     if (SRC && SRC[name]) return SRC[name];
     var fs = require("fs"), path = require("path");               // Node (テスト) では、ファイルから読む
+    if (name === "quantos") { var k = fs.readFileSync(path.join(__dirname, "..", "..", "bada_quantos", "index.html"), "utf8").match(/\nfunction qkInterpret\(src\)\{[\s\S]*?\n\}\n/); return k ? k[0] : ""; }
     if (name === "dojo") { var m = fs.readFileSync(path.join(__dirname, "..", "..", "bada_gpt_dojo", "index.html"), "utf8").match(/<script>([\s\S]*)<\/script>/); return m ? m[1] : ""; }
     return fs.readFileSync(path.join(__dirname, "..", "vendor", name === "zeta" ? "zeta_engine.js" : "zeta_responder.js"), "utf8");
   }
@@ -47,6 +48,8 @@
     cache.dojo = f(doc, { addEventListener: function () { }, removeEventListener: function () { }, document: doc, localStorage: store }, store, function (fn) { try { fn(); } catch (e) { } return 0; }, function () { return 0; }, function () { }, function () { }, { userAgent: "", clipboard: null }, { hash: "", search: "", href: "" });
     return cache.dojo;
   }
+  // Bada QuantOS の擬似量子カーネル (qkInterpret)。元のソースから、その関数だけを書き換えずに取り出して動かす
+  function quantos(program) { if (!cache.quantos) cache.quantos = new Function(source("quantos") + "\nreturn qkInterpret;")(); return cache.quantos(String(program || "")); }
   function zeta() { return cache.zeta || (cache.zeta = new Function(source("zeta") + "\nreturn Bada;")()); }
   function responder() { return cache.responder || (cache.responder = new Function("module", source("responder") + "\nreturn Responder;")(undefined)); }
 
@@ -89,6 +92,7 @@
     { id: "dojo", name: "BadaGPT道場", from: "bada_gpt_dojo", role: "応答の 6 段階 (トークン化 → 意図 → 計画 → 生成 → 検証 → 応答) の開示、アプリ錬成、量子 Bada" },
     { id: "zeta", name: "ζ-Entropy BadaGPT", from: "bio_medicine/omega_badagpt (別ブランチ)", role: "参考文献の文を ζ-Zipf の重みで検索して、質問に答える。Claude との会議に、要望に関連する箇所を渡す" },
     { id: "gamma", name: "Omega-Gamma Agent", from: "omega_gamma_agent_pkg (別ブランチ。Python から移した)", role: "ガンマ関数の漸化を注意の重みにして、技法集と知識片に順位を付ける" },
+    { id: "quantos", name: "Bada QuantOS の擬似量子カーネル", from: "bada_quantos", role: "量子ビット 8 個までの状態を、H・X・Z・CNOT で模擬する。BadaMostik の擬似量子の模擬の、突き合わせの相手" },
     { id: "tech", name: "技法集", from: "bada_mostik/src/techniques.js", role: "ソースコードの技法 (見本と検算つき) を、要望の言葉で選ぶ" },
     { id: "council", name: "Claude との会議", from: "bada_mostik/src/council.js", role: "利用者の API キーで Claude を呼び、3 つの役で議論して、アプリを作る (言語モデルはこれだけ)" }
   ];
@@ -141,7 +145,7 @@
     return r.keys.length ? r.hits.filter(function (h) { return h.sc > 0; }).map(function (h) { return { s: h.s, src: h.src }; }) : [];
   }
 
-  var api = { MEMBERS: MEMBERS, dojo: dojo, zeta: zeta, responder: responder, gammaRank: gammaRank, gammaAsk: gammaAsk, overlap: overlap, plugins: plugins, relevant: relevant };
+  var api = { MEMBERS: MEMBERS, quantos: quantos, dojo: dojo, zeta: zeta, responder: responder, gammaRank: gammaRank, gammaAsk: gammaAsk, overlap: overlap, plugins: plugins, relevant: relevant };
   global.BadaMostikFamily = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
