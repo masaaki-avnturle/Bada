@@ -632,7 +632,7 @@ ok(!da.audit.ok && failedIds(da.audit) === "G8" && JSON.parse(da.files["audit/ce
 
 console.log("相談の窓口 (プラグイン)");
 const P = L.plugins(), byId = id => P.filter(p => p.id === id)[0], ctx = { msgs: meetings[0].msgs }, early = { msgs: meetings[0].msgs.slice(0, 3) };
-ok(P.map(p => p.id).join() === "gpt,claude,prior,mostik,quantum,agent,evolve,company,dojo,zeta,gamma,family" && P.every(p => p.name && p.description && p.onCommand), "12 のプラグイン: /gpt /claude /prior /mostik /quantum /agent /evolve /company と、結合した /dojo /zeta /gamma /family");
+ok(P.map(p => p.id).join() === "gpt,claude,prior,mostik,vision,quantum,agent,evolve,company,dojo,zeta,gamma,family" && P.every(p => p.name && p.description && p.onCommand), "13 のプラグイン: /gpt /claude /prior /mostik /vision /quantum /agent /evolve /company と、結合した /dojo /zeta /gamma /family");
 ok(/BadaGPT につながっています/.test(byId("gpt").onCommand("", ctx)) && /BadaClaude につながっています/.test(byId("claude").onCommand("")), "引数なしで使い方");
 ok(/まだ決定していません/.test(byId("gpt").onCommand("検算", early)) && /7 \/ 7 項目が一致[\s\S]*○ G1 実装工数[\s\S]*weeks := \[/.test(byId("gpt").onCommand("検算", ctx)), "/gpt 検算: 決定の前後");
 ok(/1\.64493406685/.test(byId("gpt").onCommand("ζ(2)", ctx)), "/gpt ζ(2)");
@@ -894,6 +894,38 @@ console.log("擬似量子の模擬 (状態ベクトル) と、グローバーの
   ok(/^# 開示/.test(dis) && /超人工知能でも、シンギュラリティーでもありません/.test(dis) && /本文は持っていません/.test(dis) && /ふだんは、何も送りません/.test(dis) && /## していないこと/.test(dis) && /## 確かめていないこと/.test(dis) && /結合してあるアプリとエンジン 10 個/.test(dis) && /いま \d+ 件/.test(dis), "/agent 開示: 持っているもの・保存しているもの・外に送るもの・していないこと・確かめていないことを、すべて並べる", dis.slice(0, 200));
   const mtQ = hold("ゼータ関数の解析アプリを作りたい"), dQ = L.deliverables(mtQ, null, { checkScript }), dQ2 = L.deliverables(mtQ, null, { checkScript }), df = dQ.files["council/disclosure.md"];
   ok(/^# 開示/.test(df) && !/いま \d+ 件/.test(df) && /## この会議での擬似量子の探索/.test(df) && /グローバーの算法の模擬/.test(df) && dQ.certificate.agent.quantum_search.agree && dQ.certificate.agent.quantum_search.kernel.ok && dQ.certificate.files["council/disclosure.md"] && dQ.sha256 === dQ2.sha256 && L.verifyKit(dQ.files).ok && dQ.audit.ok, "成果物に council/disclosure.md (開示と、この会議での探索の結果) が入り、証明書にも記録される。同じ会議なら、同じ成果物になる");
+  console.log("画像の読み取り (図形・周期グラフ → 言葉)");
+  {
+    const V = L.vision, D = V.draw, rd = n => V.analyze(V.sample(n)), txt = r => r.sentences.map(s => s.text).join(""), mk = f => { const c = V.canvas(320, 240); f(c); return V.analyze(c); };
+    const st = rd("舞台"), sp = st.sentences[0].parts;
+    ok(st.ok && st.kind === "shapes" && st.objects.length === 2 && txt(st) === "長い柱 1 本が、下から、円形の舞台を支えている。" && sp.subject === "柱" && sp.object === "舞台" && sp.omod === "円形の" && sp.predicate === "支えている" && sp.count === 1 && st.relations[0].predicate === "支える" && st.objects[0].stage && st.objects[1].long,
+      "円形の舞台が、下の長い柱で支えられている絵: 1 つの塊を、楕円と柱に分けて、「支える」の関係にする (主語・目的語・述語を分けて持つ)", txt(st));
+    const two = mk(c => { D.ellipse(c, 160, 40, 120, 22); D.rect(c, 80, 70, 92, 230); D.rect(c, 228, 70, 240, 230); }), one = mk(c => { D.ellipse(c, 160, 40, 120, 22); D.rect(c, 155, 66, 165, 230); }), legs = mk(c => { D.ellipse(c, 160, 40, 120, 22); D.rect(c, 80, 40, 92, 230); D.rect(c, 228, 40, 240, 230); });
+    ok(two.relations.length === 2 && /円形の舞台を支えている/.test(txt(two)) && one.relations.length === 1 && txt(one) === "長い柱 1 本が、下から、円形の舞台を支えている。" && txt(legs) === "長い柱 2 本が、下から、円形の舞台を支えている。", "柱が離れて描かれていても、2 本でも、舞台を支える関係として読む", txt(two) + " | " + txt(one) + " | " + txt(legs));
+    const dia = rd("菱形"), dio = rd("菱形の輪郭");
+    ok(txt(dia) === "中央に、菱形の四角形が 1 つある。" && dia.objects[0].error < 0.05 && !dia.objects[0].hollow && txt(dio) === "中央に、輪郭だけの、菱形の四角形が 1 つある。" && dio.objects[0].hollow && /角が、上下左右に 4 つ/.test(dia.objects[0].basis) && dia.words.includes("四角形"), "菱形の四角形: 塗ってあっても、輪郭だけでも読む (行と列の幅が、直線で増えて減る)", txt(dia) + txt(dio));
+    const names = [c => D.ellipse(c, 80, 60, 40, 40), c => D.ellipse(c, 160, 120, 90, 40), c => D.rect(c, 100, 60, 200, 160), c => D.rect(c, 60, 100, 260, 150), c => D.diamond(c, 250, 180, 40, 40), c => { for (let y = 0; y < 100; y++) D.rect(c, 160 - (y >> 1), 60 + y, 160 + (y >> 1), 60 + y); }, c => { for (let y = 0; y < 100; y++) D.rect(c, 160 - ((99 - y) >> 1), 60 + y, 160 + ((99 - y) >> 1), 60 + y); }].map(f => { const r = mk(f); return r.objects[0].name + "@" + r.objects[0].pos; }).join();
+    ok(names === "円@左上,横に長い楕円@中央,正方形@中央,横に細長い長方形@中央,菱形の四角形@右下,三角形@中央,逆さの三角形@中央", "円・楕円・正方形・長方形・菱形・三角形を区別し、場所 (左上・中央・右下) を言う", names);
+    const per = rd("周期"), w40 = mk(c => D.curve(c, x => 120 - 30 * Math.sin(2 * Math.PI * x / 40), 10, 310)), line = mk(c => D.curve(c, x => 30 + x / 2, 10, 310));
+    ok(per.kind === "graph" && per.graph.T === 56 && Math.abs(per.graph.periods - 5) < 0.1 && Math.abs(per.graph.amp - 60) < 3 && !per.graph.erased.length && !per.graph.violations.length && per.graph.axes.x && per.graph.axes.y && /すべての部分が、周期の規則に、合っている/.test(txt(per)) && w40.graph.T === 40 && !w40.graph.axes.x && line.kind === "shapes",
+      "周期グラフ: 軸を除いて周期を読む (56 画素・40 画素)。まっすぐな線は、グラフとみなさない", JSON.stringify(per.graph) + " " + (w40.graph && w40.graph.T) + " " + line.kind);
+    const er = rd("消去"), e0 = er.graph.erased[0];
+    ok(er.graph.T === 56 && er.graph.erased.length === 1 && e0.from === 150 && e0.to === 215 && e0.kind === "空白" && e0.restorable === 66 && !er.graph.violations.length && /周期グラフの一部が、線がなくなって、消されている。/.test(txt(er)) && /残っている部分が、周期の規則に、合っている/.test(txt(er)) && /消された理由.*画像からは分かりません/.test(er.note),
+      "周期グラフが消されている絵: 消された区間 (x = 150〜215) を見つけ、残りが周期の規則に合うこと、消された列を規則から描き直せることを言う。消された理由は分からないと書く", JSON.stringify(er.graph.erased));
+    const bl = rd("塗りつぶし"), vi = rd("違反"), v0 = vi.graph.violations[0];
+    ok(bl.graph.erased.length === 1 && bl.graph.erased[0].kind === "塗りつぶし" && bl.graph.erased[0].from === 150 && bl.graph.erased[0].to === 215 && /塗りつぶされて、消されている/.test(txt(bl)) && vi.graph.T === 56 && vi.graph.violations.length === 1 && v0.from >= 148 && v0.to <= 202 && v0.columns > 40 && !vi.graph.erased.length && /周期の規則に、違反している/.test(txt(vi)) && !/合っている/.test(txt(vi)),
+      "塗りつぶして消した区間と、周期の規則 y(x+T) = y(x) に合わない区間を、区別して見つける (外れた区間があっても、周期は 56 画素と読む)", JSON.stringify(bl.graph.erased) + JSON.stringify(vi.graph.violations));
+    const s = V.sample("消去"), inv = { w: s.w, h: s.h, g: s.g.map(v => 255 - v) }, rgba = { width: s.w, height: s.h, data: new Uint8ClampedArray(s.w * s.h * 4) };
+    for (let i = 0; i < s.g.length; i++) { rgba.data[4 * i] = s.g[i] ? 255 : 200; rgba.data[4 * i + 1] = s.g[i] ? 255 : 0; rgba.data[4 * i + 2] = s.g[i] ? 0 : 0; rgba.data[4 * i + 3] = 255; }
+    ok(JSON.stringify(V.analyze(inv).graph) === JSON.stringify(er.graph) && JSON.stringify(V.analyze(rgba).graph) === JSON.stringify(er.graph), "黒地に白い線でも、色つき (黄色の地に赤い線・RGBA) でも、同じ読み取りになる");
+    let seed = 7; const noise = { w: 120, h: 90, g: new Uint8Array(120 * 90).map(() => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) >> 23) }, blank = V.analyze(V.canvas(64, 64)), ph = V.analyze(noise);
+    ok(!blank.ok && /何も描かれていません/.test(blank.note) && !ph.ok && ph.kind === "photo" && /図として読めません/.test(ph.note) && /図として読めません/.test(V.text(ph)), "白紙と、線と地に分けられない画像 (写真のようなもの) は、読めないと言う", ph.note);
+    const vt = L.visionText("消去"), vs = L.visionText("舞台"), pv = L.plugins().filter(p => p.id === "vision")[0], src = fs.readFileSync(path.join(__dirname, "..", "src", "vision.js"), "utf8");
+    ok(/^見本「消去」/.test(vt) && /言葉の仕組み: 主語「一部」 ← 修飾「周期グラフの」／述語「消されている」/.test(vt) && /画像の根拠: x = 150〜215 の 66 列/.test(vt) && /目録 \(Bada・tuplenetwork \d+ 件\) で、読み取った言葉/.test(vt) && /物の名前を当てる画像認識ではありません/.test(vt) && /どこにも送らず、保存もしません/.test(vt) && /言葉の仕組み: 主語「柱」 ← 修飾「長い」 ← 数「1 本」／目的語「舞台」 ← 修飾「円形の」／述語「支えている」/.test(vs),
+      "読み取りの文に、言葉の仕組み (主語・修飾・目的語・述語)・画像の根拠・目録で重なるもの・正直な範囲を添える", vt.slice(0, 500));
+    ok(/\/vision 舞台/.test(pv.onCommand("")) && /読めないもの: 写真/.test(pv.onCommand("")) && /人工知能の画像認識ではありません/.test(pv.onCommand("")) && /菱形の四角形が 1 つある/.test(pv.onCommand("菱形")) && /という見本はありません/.test(pv.onCommand("ない絵")) && /画像の読み取り \(図形/.test(L.disclosure()) && /写真の理解や、物の名前を当てる画像認識/.test(L.disclosure()) && !/fetch|XMLHttpRequest|localStorage|document\.|eval\(|new Function/.test(src),
+      "/vision: 使い方・見本・読めないものを言う。開示にも載る。vision.js は、通信・保存・DOM・eval を使わない");
+  }
 }
 
 councilTests().then(() => { console.log("\n" + pass + " passed, " + fail + " failed"); process.exit(fail ? 1 : 0); }, e => { console.error(e); process.exit(1); });

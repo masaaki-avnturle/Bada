@@ -32,8 +32,8 @@
   var B = req("BadaEngine", "../../bada_claude/src/engine.js"), Lab = req("BadaLab", "../../bada_claude/src/lab.js");
   var K = req("BadaMostik", "../../bada_meeting/src/mostik.js");
   var U = req("BadaUnknownPrior", "../vendor/unknown_prior_engine.js");
-  var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js"), Council = req("BadaMostikCouncil", "./council.js"), Tech = req("BadaMostikTechniques", "./techniques.js"), Evolve = req("BadaMostikEvolve", "./evolve.js"), Agent = req("BadaMostikAgent", "./agent.js"), Quantum = req("BadaMostikQuantum", "./quantum.js"), Family = req("BadaMostikFamily", "./family.js"), Company = req("BadaMostikCompany", "./company.js");
-  var VERSION = "2.21.0", BRAID = [1, 1, 1];
+  var Kinds = req("BadaMostikKinds", "./kinds.js"), Pk = req("BadaMostikPackager", "./packager.js"), Pdf = req("BadaMostikPdf", "./pdf.js"), Council = req("BadaMostikCouncil", "./council.js"), Tech = req("BadaMostikTechniques", "./techniques.js"), Evolve = req("BadaMostikEvolve", "./evolve.js"), Agent = req("BadaMostikAgent", "./agent.js"), Quantum = req("BadaMostikQuantum", "./quantum.js"), Vision = req("BadaMostikVision", "./vision.js"), Family = req("BadaMostikFamily", "./family.js"), Company = req("BadaMostikCompany", "./company.js");
+  var VERSION = "2.22.0", BRAID = [1, 1, 1];
   // 利用者の 2 つのリポジトリ (Bada・tuplenetwork) の目録。場所・表題・説明の 1 行だけ (tools/make-catalog.js が作る)
   var CATALOG = global.BADA_REPO_CATALOG || (typeof require === "function" && typeof module !== "undefined" && module.exports ? require("../vendor/repo_catalog.json") : { items: [], made_from: {} });
   // 計算式 (bada_meeting/src/agents.js の estimate と同じ値を、別に書いたもの)
@@ -498,16 +498,28 @@
       .concat(r.top.map(function (h, i) { return "  " + (i + 1) + ". " + h.repo + "/" + h.path + " — " + h.title + (h.also ? " (同じ表題が、ほかに " + h.also + " か所)" : "") + " [重なる言葉: " + h.words.join("・") + "・1 件あたり " + pc(h.p) + "]"; }),
         ["(普通の計算機の上の模擬です。印を付けるのは普通の言葉の照合で、目録 " + r.entries + " 件を全部見ています。本物の量子コンピューターの速さは出ません。並べる順は、Omega-Gamma Agent の順位付けです。)"]).join("\n");
   }
+  /* 画像の読み取り: 見本の名前か、画素 ({w, h, data} か {w, h, g}) を、形と関係の言葉に直す。目録で言葉が重なるものも添える */
+  function visionRead(src) { var img = typeof src === "string" ? Vision.sample(src) : src; return img ? Vision.analyze(img) : null; }
+  function visionText(src, label) {
+    var r = visionRead(src); if (!r) return "「" + src + "」という見本はありません。見本: " + Vision.samples().join("・");
+    var head = typeof src === "string" ? "見本「" + src + "」(" + Vision.sample(src).title + ")" : "画像" + (label ? "「" + label + "」" : ""), L = [head + " を読み取りました。", Vision.text(r)];
+    if (r.ok) {
+      var hs = repoSearch(r.words.join(" "), 3);
+      if (hs.length) L.push("", "目録 (Bada・tuplenetwork " + CATALOG.items.length + " 件) で、読み取った言葉 (" + r.words.join("・") + ") と重なるもの:", hs.map(function (h, i) { return "  " + (i + 1) + ". " + h.repo + "/" + h.path + " — " + h.title + " [重なる言葉: " + h.words.join("・") + "]"; }).join("\n"));
+      L.push("", "(画素を数えて、決まった規則で形を決めています。物の名前を当てる画像認識ではありません。画像は、この端末の中だけで調べ、どこにも送らず、保存もしません。)");
+    }
+    return L.join("\n");
+  }
   /* 開示: BadaMostik が、何を持ち、何を保存し、何を外に送り、何をしていないかを、すべて並べる */
   function disclosure(fixed) {
     var nb = CATALOG.items.filter(function (x) { return x.repo === "Bada"; }).length, nt = CATALOG.items.length - nb, ev = Evolve.status(), kc = kernelCheck();
     return ["# 開示 (BadaMostik " + VERSION + " が、持っているもの・していること・していないこと)", "",
       "## これは何か", "", "- 会議の決定から、アプリ本体・ビルド一式・論文・検算の記録を作るアプリです。", "- **超人工知能でも、シンギュラリティーでもありません。** 同梱のエンジンは、どれも言語モデルではなく、決まった規則と計算で動きます。", "- 言語モデルを使うのは、利用者が自分の API キーを入れて「Claude との会議」を選んだときだけです。", "",
       "## 持っているもの", "", "- 結合してあるアプリとエンジン " + Family.MEMBERS.length + " 個: " + Family.MEMBERS.map(function (m) { return m.name; }).join("、"), "- ソースコードの技法 " + Tech.LIST.length + " 個 (見本と検算つき)", "- 企業の役職 " + Company.roles().length + " (規則つき)",
-      "- あなたの 2 つのリポジトリの目録 " + CATALOG.items.length + " 件 (Bada " + nb + " 件・tuplenetwork " + nt + " 件)。**場所・表題・説明の 1 行だけで、論文やソースの本文は持っていません。**", "- 擬似量子の模擬 (状態ベクトル。量子ビット " + Quantum.MAX_QUBITS + " 個まで) と、Bada QuantOS の擬似量子カーネル (8 個まで)。突き合わせ " + kc.checked + " 件: " + (kc.ok ? "すべて一致" : "不一致 (" + kc.detail + ")"), "",
+      "- あなたの 2 つのリポジトリの目録 " + CATALOG.items.length + " 件 (Bada " + nb + " 件・tuplenetwork " + nt + " 件)。**場所・表題・説明の 1 行だけで、論文やソースの本文は持っていません。**", "- 画像の読み取り (図形: 長方形・楕円・菱形・三角形・柱と、それに支えられた舞台。線のグラフ: 周期・消された区間・周期の規則に合わない区間)。見本の絵 " + Vision.samples().length + " 枚", "- 擬似量子の模擬 (状態ベクトル。量子ビット " + Quantum.MAX_QUBITS + " 個まで) と、Bada QuantOS の擬似量子カーネル (8 個まで)。突き合わせ " + kc.checked + " 件: " + (kc.ok ? "すべて一致" : "不一致 (" + kc.detail + ")"), "",
       "## この端末に保存しているもの (ブラウザーの保存領域)", "", "- 参考文献 (提出されたレポートの文章)" + (fixed ? "" : ": いま " + REFS.length + " 件"), "- 自己進化で覚えた言葉と、これまでの要望 (40 件まで)" + (fixed ? "" : ": いま第 " + ev.gen + " 世代・" + ev.words + " 個、要望 " + ev.history + " 件"), "- 足した役職、エージェントを止めたかどうか", "- BadaMeeting の会議の記録と設定", "",
       "## 外に送るもの", "", "- **ふだんは、何も送りません。**", "- 「Claude との会議」を選んだときだけ、要望・企画・参考文献の抜粋が api.anthropic.com に送られます (API キーは保存しません)。", "- 生成 AI (F10) を設定したときは、その設定先に、企画が送られます。", "",
-      "## していないこと", "", "- 自分を増やすこと、端末の外に働きかけること、利用者の操作を妨げること", "- プログラム自身を書き換えること (自己進化で変わるのは、言葉と技法の結びつきの表だけ)", "- 未来を予知すること、未解決の問題を解くこと", "- 本物の量子コンピューターの計算 (模擬は普通の計算機の上の計算で、速くはなりません)", "",
+      "## していないこと", "", "- 自分を増やすこと、端末の外に働きかけること、利用者の操作を妨げること", "- プログラム自身を書き換えること (自己進化で変わるのは、言葉と技法の結びつきの表だけ)", "- 未来を予知すること、未解決の問題を解くこと", "- 本物の量子コンピューターの計算 (模擬は普通の計算機の上の計算で、速くはなりません)", "- 写真の理解や、物の名前を当てる画像認識 (読めるのは、単純な図形と、線のグラフの、形と位置だけ)", "- 調べた画像の保存や送信", "",
       "## 確かめていないこと", "", "- 出来たアプリを、実際の端末 (Android・Windows・Ubuntu) で動かすこと", "- 稟議の条件への対応が済んだかどうか、改訂で増やした人を手配できるかどうか", "- 目録の「参照」の内容が、要望に合っているかどうか (言葉の重なりで選んでいる)", "- 「Claude との会議」が、実物の API で最後まで動くこと (模擬の応答でのテストだけ)", ""].join("\n");
   }
   /* 企業の役職ごとの審議 (稟議)。company.js の規則に渡す材料を集める */
@@ -1310,7 +1322,14 @@
           var rep = crossCheck(shim(ctx)); if (!rep) return null;
           return [summary(rep), "", "| 番号 | 項目 | 結果 |", "|:--|:--|:--|"].concat(rep.checks.map(function (c) { return "| " + c.id + " | " + c.title + " | " + (c.ok ? "○ 一致" : "× 不一致") + " |"; })).join("\n");
         } }
-    ].concat([{ id: "quantum", name: "擬似量子", description: "Bada QuantOS の擬似量子カーネルでプログラムを動かす。/quantum qubit q0 q1; H q0; CNOT q0 q1; state　/quantum 探す <言葉>",
+    ].concat([{ id: "vision", name: "画像の読み取り", description: "図を、形と関係の言葉に直す。/vision 舞台　/vision 菱形　/vision 消去 (見本の絵)。自分の画像は「🖼 画像を調べる」から",
+        onCommand: function (args) {
+          var t = String(args || "").trim();
+          if (t) return visionText(t);
+          return ["画像の読み取り: 図を、形と関係の言葉に直し、文の仕組み (主語・修飾・目的語・述語) と、画像の根拠を並べます。", "  見本の絵: " + Vision.samples().map(function (n) { return "/vision " + n; }).join("　"), "  自分の画像: 入力欄の下の「🖼 画像を調べる」から選びます (この端末の中だけで調べ、送らず、保存もしません)。", "",
+            "読めるもの:", "  ● 図形: 長方形・正方形・円・楕円・菱形・三角形・線。上が広く、下が細長いものは「舞台と、それを支える柱」に分けます。", "  ● 線のグラフ: 周期、消された区間 (線がない・塗りつぶされている)、周期の規則 y(x+T) = y(x) に合わない区間。消された区間が、規則から描き直せるかどうか。", "",
+            "読めないもの: 写真、濃淡の多い絵、文字、傾いた菱形、枠で囲んだ図、重なった図形。なぜ消されたか、何を表す図かも、画像からは分かりません。", "(画素を数えて、決まった規則で決めています。人工知能の画像認識ではありません。)"].join("\n");
+        } }, { id: "quantum", name: "擬似量子", description: "Bada QuantOS の擬似量子カーネルでプログラムを動かす。/quantum qubit q0 q1; H q0; CNOT q0 q1; state　/quantum 探す <言葉>",
         onCommand: function (args) {
           var t = String(args || "").trim(), ms = t.match(/^(?:探す|search)\s+([\s\S]+)$/);
           if (ms) return quantumText(ms[1]);
@@ -1352,7 +1371,7 @@
         } }]).concat(Family.plugins({ refs: function () { return REFS.map(function (r) { return { name: r.name, kind: r.kind, text: bare(r.text) }; }); }, tech: Tech }));
   }
 
-  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, refAdd: refAdd, refList: refList, refRemove: refRemove, refClear: refClear, refsReport: refsReport, refsUI: refsUI, requestOf: requestOf, agent: Agent, quantum: Quantum, quantumSearch: quantumSearch, quantumText: quantumText, kernelCheck: kernelCheck, disclosure: disclosure, repoSearch: repoSearch, catalog: CATALOG, evolve: Evolve, evolveNow: evolveNow, companyTalk: companyTalk, companyActions: companyActions, amendPlan: amendPlan, amendMeeting: amendMeeting, adopt: adopt, company: Company, refHits: refHits, family: Family.MEMBERS, techTalk: techTalk, judgeClaims: judgeClaims, foresee: foresee, foresightAdd: foresightAdd, foresightRemove: foresightRemove, foresightList: foresightList, refTexts: refTexts, agendaFrom: agendaFrom, takeForced: takeForced, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
+  global.BadaMostikLink = { VERSION: VERSION, BRAID: BRAID, frac: frac, show: show, roundsTo: roundsTo, inputs: inputs, gptAudit: gptAudit, kitCheck: kitCheck, packages: packages, save: save, claudeMake: claudeMake, chooseKind: chooseKind, readSpec: readSpec, specText: specText, kindLabel: kindLabel, cannotText: cannotText, madeInfo: madeInfo, present: present, refAdd: refAdd, refList: refList, refRemove: refRemove, refClear: refClear, refsReport: refsReport, refsUI: refsUI, requestOf: requestOf, agent: Agent, vision: Vision, visionRead: visionRead, visionText: visionText, quantum: Quantum, quantumSearch: quantumSearch, quantumText: quantumText, kernelCheck: kernelCheck, disclosure: disclosure, repoSearch: repoSearch, catalog: CATALOG, evolve: Evolve, evolveNow: evolveNow, companyTalk: companyTalk, companyActions: companyActions, amendPlan: amendPlan, amendMeeting: amendMeeting, adopt: adopt, company: Company, refHits: refHits, family: Family.MEMBERS, techTalk: techTalk, judgeClaims: judgeClaims, foresee: foresee, foresightAdd: foresightAdd, foresightRemove: foresightRemove, foresightList: foresightList, refTexts: refTexts, agendaFrom: agendaFrom, takeForced: takeForced, isReport: isReport, loadReportFile: loadReportFile, reportExtras: reportExtras, readReport: readReport, reportNote: reportNote, reportOf: reportOf, thoughtKinds: thoughtKinds, thoughtAgenda: thoughtAgenda, wirePack: wirePack, wireUnpack: wireUnpack, kindReason: kindReason, logicCheck: logicCheck, evalExact: evalExact, sampleDeck: sampleDeck, estimateBada: estimateBada, claudeRecompute: claudeRecompute,
     priorClaims: priorClaims, priorJudge: priorJudge, sealText: sealText, sealCert: sealCert, claudeCheckSeal: claudeCheckSeal, crossCheck: crossCheck, summary: summary, auditMd: auditMd, deliverables: deliverables, verifyKit: verifyKit, kitNote: kitNote,
     downloads: downloads, askGpt: askGpt, askClaude: askClaude, bootClaude: bootClaude, plugins: plugins };
   if (typeof module !== "undefined" && module.exports) module.exports = global.BadaMostikLink;

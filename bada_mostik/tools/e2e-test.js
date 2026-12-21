@@ -81,7 +81,7 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
   if (shots) await p.screenshot({ path: path.join(shots, "mostik-3-ai.png") });
   await p.keyboard.press("F10");
   const plugs = await p.evaluate(() => BadaMostikApp.plugins.plugins.map(x => x.id));
-  ok(["gpt", "claude", "prior", "mostik", "quantum", "agent", "evolve", "company", "dojo", "zeta", "gamma", "family"].every(id => plugs.includes(id)), "プラグインの一覧に 12 ある (擬似量子・検査官・自己進化・役職と、結合した道場・ζ-Entropy・Omega-Gamma・一家を含む)", plugs.join());
+  ok(["gpt", "claude", "prior", "mostik", "vision", "quantum", "agent", "evolve", "company", "dojo", "zeta", "gamma", "family"].every(id => plugs.includes(id)), "プラグインの一覧に 13 ある (画像の読み取り・擬似量子・検査官・自己進化・役職と、結合した道場・ζ-Entropy・Omega-Gamma・一家を含む)", plugs.join());
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mostik-")), appFile = path.join(tmp, "app.html"); fs.writeFileSync(appFile, kit.app);
   const app = await open({ width: 420, height: 800 }); await app.goto("file://" + appFile);
   await app.fill("#title", "田中様"); await app.click("button.primary");
@@ -485,6 +485,16 @@ const delivered = p => p.waitForFunction(() => BadaMostikApp.meeting().delivered
       const q7 = await p4.evaluate(() => ({ kc: BadaMostikLink.kernelCheck(), txt: BadaMostikLink.quantumText("反重力"), bell: BadaMostikFamily.quantos("qubit q0 q1\nH q0\nCNOT q0 q1\nstate"), dis: BadaMostikApp.delivery().files["council/disclosure.md"] || "", n: BadaMostikLink.catalog.items.length }));
       ok(q7.kc.ok && q7.kc.checked === 12 && /\|11⟩ 0\.707/.test(q7.bell) && /グローバーの算法の模擬/.test(q7.txt) && /と、一致/.test(q7.txt) && q7.n > 400 && /^# 開示/.test(q7.dis) && /超人工知能でも、シンギュラリティーでもありません/.test(q7.dis) && c4.length === 0,
         "擬似量子: 配布版の中で、Bada QuantOS のカーネルと BadaMostik の模擬が一致し、目録 " + q7.n + " 件の上でグローバーの探索を模擬できる。開示 (council/disclosure.md) が成果物に入る (どこにも送らない)", JSON.stringify(q7.kc) + " " + q7.txt.slice(0, 300));
+    }
+    {
+      const pngs = await p4.evaluate(() => { const V = BadaMostikLink.vision, mk = n => { const s = V.sample(n), cv = document.createElement("canvas"); cv.width = s.w * 2; cv.height = s.h * 2; const cx = cv.getContext("2d"), im = cx.createImageData(s.w * 2, s.h * 2);
+        for (let y = 0; y < s.h * 2; y++) for (let x = 0; x < s.w * 2; x++) { const v = s.g[(y >> 1) * s.w + (x >> 1)], i = 4 * (y * s.w * 2 + x); im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; } cx.putImageData(im, 0, 0); return cv.toDataURL("image/png").split(",")[1]; }; return { stage: mk("舞台"), dia: mk("菱形"), gone: mk("消去") }; });
+      const files = Object.keys(pngs).map(k => { const f = path.join(tmp, k + ".png"); fs.writeFileSync(f, Buffer.from(pngs[k], "base64")); return f; }), reqs = []; p4.on("request", r => { if (!/^(data|blob|file):/.test(r.url())) reqs.push(r.url()); });
+      await p4.setInputFiles("#imagefile", files); await p4.waitForFunction(() => /画像「gone\.png」 を読み取りました/.test(document.getElementById("log").textContent));
+      const lg = await p4.evaluate(() => document.getElementById("log").textContent);
+      const bad = path.join(tmp, "bad.png"); fs.writeFileSync(bad, "not an image"); await p4.setInputFiles("#imagefile", bad); await p4.waitForFunction(() => /「bad\.png」は、画像として開けませんでした/.test(document.getElementById("log").textContent));
+      ok(/画像「stage\.png」 を読み取りました。[\s\S]*長い柱 1 本が、下から、円形の舞台を支えている。/.test(lg) && /画像「dia\.png」 を読み取りました。[\s\S]*中央に、菱形の四角形が 1 つある。/.test(lg) && /周期グラフの一部が、線がなくなって、消されている。/.test(lg) && /言葉の仕組み: 主語「柱」/.test(lg) && /どこにも送らず、保存もしません/.test(lg) && reqs.length === 0 && c4.length === 0,
+        "画像を調べる: 「🖼 画像を調べる」から PNG を 3 枚選ぶと、舞台と柱・菱形・消された周期グラフを言葉に直す (640×480 を縮めて読む。通信なし)。画像でないファイルは、開けないと言う", lg.slice(-900) + " " + reqs.join());
     }
     {
       const rp = path.join(tmp, "kondate.txt"); fs.writeFileSync(rp, "レポート: 給食の献立づくりについて\n私たちの調理場では、毎週の献立を紙で作っている。\n献立ごとに、材料の分量を人数に合わせて換算する必要がある。\n献立のレシピは 4 人分で書かれているので、120 人分の分量に直すのに時間がかかる。\n栄養士は、献立の分量を単位ごとに換算した表を作っている。\n調理場は朝 6 時に開く。\n");
