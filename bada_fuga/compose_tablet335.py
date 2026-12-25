@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Requiem BADA — Tablet Sessions CCCXXXV · L'aureola accordata · G3 / radicata · G 45 Hz / profonda · A1 / alla tastiera · G3 / intonata · re minore / ancorata · G 195 Hz / elevata · A4 437 Hz / celeste · 195 / 395 Hz / alta · 580 Hz / concolore · la 437 Hz / relativa · 195 / 437 Hz / lirica · la 437 Hz / sospesa · 300 Hz (tablet209 を、楽譜から作り直した 13 の版)
+Requiem BADA — Tablet Sessions CCCXXXV · L'aureola accordata · G3 / radicata · G 45 Hz / profonda · A1 / alla tastiera · G3 / intonata · re minore / ancorata · G 195 Hz / elevata · A4 437 Hz / celeste · 195 / 395 Hz / alta · 580 Hz / concolore · la 437 Hz / relativa · 195 / 437 Hz / lirica · la 437 Hz / sospesa · 300 Hz / grave · 55 / 195 Hz (tablet209 を、楽譜から作り直した 14 の版)
   依頼: 「A4の209tabletの楽曲も、オーケストラの3Gで合わせて、オーケストラの調律の曲も、お願いします。」
         「オーケストラのバイオリンの3Gで、音を合わせて、tablet309の楽曲も、お願いします。」「tablet209です。」
         「1Aで、tablet209を、お願いします。」 (聞き返しへの答え: 声を A1 まで低くする)
@@ -17,10 +17,13 @@ Requiem BADA — Tablet Sessions CCCXXXV · L'aureola accordata · G3 / radicata
         「楽器195Hzで、声を437Hzに、声を437Hzに、楽器も437Hzで、初めは、楽器を捨てて、声が女性の雰囲気に、声を437Hzで、楽器も437Hzにすると、オペラと楽器のトラック18とトラック8の音が良く、声が捨てていて、オペラの声が良く、全て分かっていると思うので、よろしくお願いします。」
         「150から300Hzの下を消して、高音に聞こえる300Hzを、低音になっているのを、低音が高音になっている音を、言いたいことが分かっている!と思うので、お願いします!」
         「声は、低音がほどほど良く、高音がきついと、声が楽器の音では、低音と高音が聞こえが悪く、楽器を、分かると思うので、私の声を真面に、お願いします。」
+        「tablet209の音で、195Hzの楽器を、声がこの周波数帯を相対した、437Hzが195Hzに合わせて、195Hzの、声が55Hz以下であることに、マイク関係なくて分かっていると思うので、お願いします。」
+        「矛盾していますが、声の周波数帯が55Hz以下であり、この矛盾を、195Hzの色に合わせて、解決してください。」
   曲の形は、tablet209 (CCIX、compose_tablet209.py) のまま: 3 つの音だけ、楽器は何も加えない。光輪の声を 2 回 (0.55)、トラック 18 を 3 回 (0.5 / 0.45)、
     トラック 8 を 4 度上げて全部と続き (0.5 / 0.4)。176 小節。全体の残響も tablet209 と同じ (5 秒、0.4)。LA437 の版と G195LA437 の版は、トラック 18 を 4 度下げ、トラック 8 を録音の高さで鳴らして、200 小節。
     LIRICA437 の版は、LA437 の版と同じ並びで、初めの 1 分だけ、トラック 18 を鳴らさない (声だけで始まる)
     SOSPESA300 の版は、LIRICA437 の版と同じ並びで、曲の全体から 260 Hz (C4) から下を消して、声の間は、楽器を半分の大きさにする
+    GRAVE195 の版は、G195 の版と同じ並び (176 小節) で、声の間は、楽器を半分の大きさにする。声の段だけ、低い所を弱めずに通す (60 Hz ではなく 25 Hz から下を落として、111 Hz より下を左右の真ん中に置く)
   声は、tablet209 の音から拾い直した声 (extract_voice209.py)。光輪の声の元の音は、手元に無い
   読み (私の判断):
     G3 の版   「オーケストラのバイオリンの 3G」 = A4 を 442 Hz にして、純正の 5 度を 2 つ下の G3 = 196.44 Hz。3 つの音を数セントずつ移して、そこへそろえる
@@ -80,7 +83,19 @@ Requiem BADA — Tablet Sessions CCCXXXV · L'aureola accordata · G3 / radicata
               SOTTO_T = 466 秒から SOTTO_F = 12 秒かけて)。「高音がきつい」ので、声は大きくしない (fixed_peak は LIRICA437 の版と同じ 1.990。声は同じ音、同じ大きさ)。
               「私の声を真面に」 = 声が、まともに聞こえるように、と読んだ。声は変えていない。終わりの段 (声のいない段) の後ろの半分は、低い帯を消すと 3〜6 dB 小さくなって、
               12:19 の節の切れ目が −47.8 dB になった。FINE_T = 720 秒から FINE_F = 10 秒かけて、fine = 3.2 dB 戻す。帯の端、楽器を下げる量、終わりの段の戻し方は、量った値を見て私が決めた (言葉には無い)
-  量った値 (mp4 の音): G3 の版 平均 −22.6 dB・山 −5.0 dB、G45 の版 平均 −22.6 dB・山 −4.5 dB、RE の版 平均 −22.6 dB・山 −4.9 dB、G195 の版 平均 −22.6 dB・山 −5.0 dB、A437 の版 平均 −22.6 dB・山 −3.5 dB、A395 の版 平均 −22.6 dB・山 −4.7 dB、D580 の版 平均 −22.6 dB・山 −4.3 dB、LA437 の版 平均 −22.6 dB・山 −4.0 dB、G195LA437 の版 平均 −22.6 dB・山 −5.4 dB。どれも、初めの音から終わりの音までに、−45 dB より静かな 0.5 秒の窓は 0 個
+    GRAVE195 の版 2 つの言葉が届いた (2 つ目は、作っている間に)。「tablet209の音で、195Hzの楽器を」 = 楽器は G195 の版の写し (G3 = 195.00 Hz の格子。_g195)、並びも G195 の版 (176 小節)。
+              「声がこの周波数帯を相対した、437Hzが195Hzに合わせて」 = 437 Hz の格子の A4 のあたりにいた声を、楽器と同じ 195 Hz の所へ合わせる。声の中心の音を G3 = 195.00 Hz に置く。
+              「195Hzの、声が55Hz以下であることに」 = その声の基音が、55 Hz より下にあるように (195 Hz の 2 オクターヴ下は 48.75 Hz。同じ G)。「マイク関係なくて」 = マイクや小さいスピーカーが通さないことは、気にしない、と読んだ。
+              「矛盾していますが、声の周波数帯が55Hz以下であり、この矛盾を、195Hzの色に合わせて、解決してください。」 = 声が 195 Hz にあることと、55 Hz より下にあることの食い違いを、基音と色に分けて解く、と読んだ:
+              基音は 55 Hz より下 (中心は G1 = 48.75 Hz)、色 (言葉の聞こえる音) は、その 4 倍の 195 Hz (G3)。「色」は音の名前のこと (LA437 の版の聞き返しの答え) で、4 倍は同じ名前の音。
+              声は make_voice335c.py に A4=437.7602 NOTE=50,53,55,57 SPOSTA=1 CASA=55:12 (D3・F3・G3・A3 から選ぶ。G3 へ引く重さは A395 の版と同じ。同じ言葉の声を、1 オクターヴ下と 2 オクターヴ下に重ねる。
+              2 オクターヴ下が基音で、36.52・43.43・48.75・54.72 Hz。A3 より上は、基音が 55 Hz を超えるので使わない)。
+              声の段だけ、synth.py が落とし始める低い端を、60 Hz から vlo = 25 Hz に下げて (60 Hz のままだと、48.75 Hz は −5.2 dB)、vcentro = 111.1 Hz より下を、左右に同じ時刻で置く (残響にも送らない)。
+              synth.py は、録音を、右だけ 9 ms 遅らせて置く。48.75 Hz では 158 度で、左右を足すと消える。111.1 Hz は、9 ms がちょうど 1 周になる高さ。
+              声の間は、楽器を sotto = 0.5 倍に (SOSPESA300 の版と同じ作り。トラック 18 の 1 回目は全体、トラック 8 の続きは sotto_t = 402 秒から SOTTO_F = 12 秒かけて)。SOSPESA300 の版の言葉を受けた、私の判断。
+              声のつまみは 1.07 (声の強さの 66〜68% が 40〜60 Hz にあるので、大きい。曲の中の声の A 特性の大きさを、G195 の版の声にそろえた: −29.7 dB と −31.7 dB。G195 の版は −30.1 dB と −32.0 dB)。fixed_peak は 1.990。
+              鍵盤では、195 Hz は G3 (196.0 Hz) のすぐ下、55 Hz は A1 ちょうどで、その 1 音下の G1 は 49.0 Hz。基音の重さ、低い端、分け目は、量った値を見て私が決めた (言葉には無い)
+  量った値 (mp4 の音): G3 の版 平均 −22.6 dB・山 −5.0 dB、G45 の版 平均 −22.6 dB・山 −4.5 dB、RE の版 平均 −22.6 dB・山 −4.9 dB、G195 の版 平均 −22.6 dB・山 −5.0 dB、A437 の版 平均 −22.6 dB・山 −3.5 dB、A395 の版 平均 −22.6 dB・山 −4.7 dB、D580 の版 平均 −22.6 dB・山 −4.3 dB、LA437 の版 平均 −22.6 dB・山 −4.0 dB、G195LA437 の版 平均 −22.6 dB・山 −5.4 dB、GRAVE195 の版 平均 −22.6 dB・山 −4.7 dB。どれも、初めの音から終わりの音までに、−45 dB より静かな 0.5 秒の窓は 0 個
     RE の版の、声と土台の濁りの指数 (README の量り方。曲の音で): 1 回目 × トラック 18 は 0.374 → 0.171、2 回目 × トラック 8 は 0.379 → 0.146 (土台どうしは 0.272)。
       曲の全体で、ニ短調の 7 つの音の上にある強さは 68% → 78%。いちばん近い調は、F 長調 0.71 から D 短調 0.88 に
     A437 の版の濁りの指数: 1 回目 × トラック 18 は 0.374 → 0.168、2 回目 × トラック 8 は 0.378 → 0.189 (元の声の値は G195 の版で量った)。声は A4 に半分ほどの時間いて (45% と 52%)、
@@ -104,14 +119,21 @@ Requiem BADA — Tablet Sessions CCCXXXV · L'aureola accordata · G3 / radicata
       段を別に鳴らして、LIRICA437 の版の段に同じふるいを掛けたものと比べると、声は 1.0000 倍 (合わない分 −70 dB)、トラック 18 の 1 回目は 0.5000 倍、トラック 8 の続きは 466 秒まで 1.0000 倍・482 秒から 0.5000 倍、
       トラック 18 の後半は 716 秒まで 1.0000 倍・734 秒から 1.4437 倍 (+3.19 dB)。ほかの段は 1.0000 倍。濁りの指数は 0.152 と 0.122 (LIRICA437 の版は 0.142 と 0.118)。曲の全体のいちばん近い調は A 短調 0.82 (低い音が消えて、下がった)。
       mp4 は 13 分 27 秒、28.44 MiB。平均 −24.3 dB、山 −6.6 dB、−45 dB より静かな 0.5 秒の窓は 0 個 (いちばん静かな窓は −44.7 dB、12:19)
+    GRAVE195 の版: 伸びた G の間で (mp4 の音)、基音 48.75 Hz は、左 −27.8・右 −30.4・左右を足して −29.0 dB。色 195.00 Hz は、左 −27.7・右 −28.2・足して −30.1 dB (ほぼ同じ強さ)。基音の左右の位相の差は 2 度。
+      先に作った形 (基音の重さ 4、声の段は 60 Hz から落として、右を 9 ms 遅らせる。届けていない) では、基音は、左 −26.3・右 −29.4 dB、位相の差 146 度で、足すと −37.1 dB だった。
+      伸びた音の間の高さ (位相の進みで): 基音 36.52・43.43・48.75・54.72 Hz、色 146.09・173.71・194.99・218.89 Hz。声だけの所 (524〜600 秒) で、10 ms おきに高さを読むと (下の端 30 Hz)、中央 53.8 Hz、55 Hz より下が 88%、60 Hz より下が 100%。
+      声の濁りの目安 (400〜4300 Hz の帯の強さが、25〜100 Hz で揺れる深さ) は 0.151 と 0.146 (tablet209 の声 0.353、A1 の版の声 0.350、LA437 の版の声 0.067)。
+      声 − 楽器 (A 特性) は +7.5 dB と +5.3 dB (G195 の版は +1.4 dB と −0.7 dB)。濁りの指数は 0.152 と 0.218 (G195 の版は 0.374 と 0.378)。曲の全体で、ニ短調の 7 つの音の上にある強さは 80% (G195 の版は 68%)。
+      段を別に鳴らして G195 の版と比べると、トラック 18 の 1 回目は 0.5000 倍、トラック 8 の続きは 402 秒まで 1.0000 倍・420 秒から 0.5000 倍、ほかの段は 1.0000 倍。
+      mp4 は 11 分 51 秒、28.00 MiB。平均 −22.6 dB、山 −4.7 dB、−45 dB より静かな 0.5 秒の窓は 0 個 (いちばん静かな窓は −41.2 dB、10:06)。基音 (36.5〜54.7 Hz) は、小さいスピーカーでは鳴らない
     G195 の版の調律: 残響を掛ける前のトラック 8 だけの所で、G3 の近くの山の頂は 195.17 Hz (重心は 195.00 Hz から +1.2 セント)
     全体の残響は、決まった 1 つの響きで、音の高さごとに細かい山と谷がある。伸びた音が数セント動くと、乗る山が替わって、大きさが 0.2〜1 dB 変わる。それで、fixed_peak は版ごとに量って決める
     調律は、トラック 8 だけの所で、狙いから +0.2 セント (まとまり 0.76)。トラック 18 は、高さが揺れている録音で、読みが定まらない (まとまり 0.26〜0.29)。声は話す声で、格子が無い
   耳では確かめていない (測定だけ)
-  tablet209 と違う所 (13 の版に共通):
+  tablet209 と違う所 (14 の版に共通):
     音の無い所を作らない早入り (PRE_*)。声の終わりと次のトラックの間に、音が切れる所が 3 つあった (1.0 秒、20.0 秒、1.5 秒)
     仕上げは、歪ませない仕上げ (linear_master)。平均を −22.5 dB のあたりに (tablet209 は柔らかい頭打ちを通して、平均 −16.6 dB、山 0 dB)。SOSPESA300 の版だけ、平均 −24.3 dB (声を LIRICA437 の版と同じ大きさに保った)
-  使い方: NOTA=G3 python compose_tablet335.py <wav のフォルダ> [score_tablet335.json]      (NOTA=G45 で 45 Hz の G の版、NOTA=A1 で A1 の版、NOTA=G3T で鍵盤の G3 の版、NOTA=RE で調を合わせた版、NOTA=G195 で 195 Hz の G の版、NOTA=A437 で 437 Hz の音階の版、NOTA=A395 で 395 Hz の声の版、NOTA=D580 で 580 Hz の音階の版、NOTA=LA437 で楽器の調を移した版、NOTA=G195LA437 で 2 つの調律を両方保った版、NOTA=LIRICA437 で初めを声だけにした版、NOTA=SOSPESA300 で低い音を消して声を前に出した版)
+  使い方: NOTA=G3 python compose_tablet335.py <wav のフォルダ> [score_tablet335.json]      (NOTA=G45 で 45 Hz の G の版、NOTA=A1 で A1 の版、NOTA=G3T で鍵盤の G3 の版、NOTA=RE で調を合わせた版、NOTA=G195 で 195 Hz の G の版、NOTA=A437 で 437 Hz の音階の版、NOTA=A395 で 395 Hz の声の版、NOTA=D580 で 580 Hz の音階の版、NOTA=LA437 で楽器の調を移した版、NOTA=G195LA437 で 2 つの調律を両方保った版、NOTA=LIRICA437 で初めを声だけにした版、NOTA=SOSPESA300 で低い音を消して声を前に出した版、NOTA=GRAVE195 で声の基音を 55 Hz より下に置いた版)
     wav のフォルダ: G3 の版は voce209_g3.wav・track18_g3.wav・track08_g3.wav、G45 の版は _g45、G3T の版は _g3t、G195 の版は _g195 の名前の 3 つ
                    (どれも accorda.py copia で作った、調律を合わせた写し。移すセントは、下の CENTS が出す値)
                    A1 の版は voce209_a1.wav (make_voice335.py で作った低い声)・track18.wav・track08.wav (届いた mp3 をそのまま wav に)
@@ -124,9 +146,12 @@ Requiem BADA — Tablet Sessions CCCXXXV · L'aureola accordata · G3 / radicata
                    G195LA437 の版は voce209_la437_1.wav・voce209_la437_2.wav (LA437 の版と同じ声)・track18_g195.wav・track08_g195.wav (G195 の版と同じ写し)。この版も、node と Bada の CLI が要る
                    LIRICA437 の版は、LA437 の版と同じ 4 つ (voce209_la437_1.wav・voce209_la437_2.wav・track18_a437.wav・track08_a437.wav)。この版も、node と Bada の CLI が要る
                    SOSPESA300 の版も、同じ 4 つ。この版も、node と Bada の CLI が要る。低い帯は、synth.py が、楽譜の meta の lowcut を読んで消す
-    楽譜の隣に、空の bank_empty.json を置く ({"notes": {}} だけ)
+                   GRAVE195 の版は voce209_grave195_1.wav・voce209_grave195_2.wav (make_voice335c.py に A4=437.7602 NOTE=50,53,55,57 SPOSTA=1 CASA=55:12)・track18_g195.wav・track08_g195.wav (G195 の版と同じ写し)。node は要らない。
+                     声の段の低い所は、synth.py が、楽譜の録音の段の lo と centro を読んで通す
+    楽譜の隣に、空の bank_empty.json を置く ({"recordings": {}, "samples": []} だけ)
     NOTA=G3 CENTS=1 python compose_tablet335.py x   → 写しを作る時のセントだけを出す
-    SOLO=basi NOTA=RE python compose_tablet335.py <wav のフォルダ> score_basi.json   → 土台の 2 つのトラックだけの楽譜 (声の wav は要らない)。synth.py で鳴らして、make_voice335b.py に渡す (NOTA=A437・A395・D580・LA437・G195LA437・LIRICA437 でも同じ)
+    SOLO=basi NOTA=RE python compose_tablet335.py <wav のフォルダ> score_basi.json   → 土台の 2 つのトラックだけの楽譜 (声の wav は要らない)。synth.py で鳴らして、make_voice335b.py に渡す (NOTA=A437・A395・D580・LA437・G195LA437・LIRICA437 でも同じ。NOTA=GRAVE195 は make_voice335c.py に渡す)。
+      声の間に楽器を半分にする版 (SOSPESA300・GRAVE195) でも、土台だけの楽譜では、楽器を半分にしない
 """
 import sys, os, json
 WDIR = os.path.abspath(sys.argv[1]); OUT = sys.argv[2] if len(sys.argv) > 2 else 'score_tablet335.json'
@@ -135,7 +160,7 @@ from compose import *
 import compose
 E = lambda k, d: float(os.environ.get(k, d))
 NOTA = os.environ.get('NOTA', 'G3')
-if NOTA not in ('G3', 'G45', 'A1', 'G3T', 'RE', 'G195', 'A437', 'A395', 'D580', 'LA437', 'G195LA437', 'LIRICA437', 'SOSPESA300'): sys.exit('NOTA は G3 か G45 か A1 か G3T か RE か G195 か A437 か A395 か D580 か LA437 か G195LA437 か LIRICA437 か SOSPESA300')
+if NOTA not in ('G3', 'G45', 'A1', 'G3T', 'RE', 'G195', 'A437', 'A395', 'D580', 'LA437', 'G195LA437', 'LIRICA437', 'SOSPESA300', 'GRAVE195'): sys.exit('NOTA は G3 か G45 か A1 か G3T か RE か G195 か A437 か A395 か D580 か LA437 か G195LA437 か LIRICA437 か SOSPESA300 か GRAVE195')
 SOLO = os.environ.get('SOLO', '')                           # SOLO=basi で、土台の 2 つのトラックだけの楽譜を出す (声を作る道具 make_voice335b.py に渡す、土台の音のため)
 BANKP = os.path.join(os.path.dirname(os.path.abspath(OUT)), 'bank_empty.json')
 S1, S2, S3, S4, TOTAL = 0, 52, 100, 150, 176
@@ -182,6 +207,8 @@ V = {'G3': dict(c=C_G3, lento=False, suf='_g3', fix='1.995'),
      'LIRICA437': dict(c=C_A437, cv=0.0, gv='0.45', lento=False, suf='_a437', fix='1.990'),   # 初めは声だけ: 調律・調・声・写しは、10 本目と同じ (声も楽器も 4A = 437 Hz の格子)。違うのは、初めの 1 分にトラック 18 を鳴らさないことと、そこの声の大きさ
      'SOSPESA300': dict(c=C_A437, cv=0.0, gv='0.45', lento=False, suf='_a437', fix='1.990', taglia=(285.0, 262.0), sotto=0.5, fine=3.2),   # 低い帯を消して、声を前に: 曲の並びと声は 12 本目と同じ。仕上げの前に、曲の全体から、262 Hz (C4 のすぐ上) から下を消して、285 Hz (D4 のすぐ下) から上を残す (synth.py の lowcut)。
                                                                                                                              #   声の間は、楽器を 0.5 倍に。全体の大きさ (fixed_peak) は 12 本目と同じ = 声の大きさは 12 本目のまま
+     'GRAVE195': dict(c=C_G195, cv=0.0, gv='1.07', lento=False, suf='_g195', fix='1.99', sotto=0.5, sotto_t=402.0, vlo=25.0, vcentro=111.1),    # 声の基音を 55 Hz より下に置いた版: 2 つのトラックは 195 Hz の G の調律 (6 本目と同じ写し)。声は、G3 = 195.00 Hz を中心に置いて、1 オクターヴ下と 2 オクターヴ下 (基音。36.5〜54.7 Hz) に同じ声を重ねて作り直した声 (make_voice335c.py)。
+                                                                                                                             #   声の間は、楽器を 0.5 倍に (トラック 8 の続きは 402 秒から)。声の段だけ、落とし始める低い端を 25 Hz に下げて (vlo)、111.1 Hz より下を左右の真ん中に置く (vcentro)
      'A1': dict(c=None, lento=False, suf='', fix='1.978')}[NOTA]
 CV, C18, C08 = ((round(V['c'] - ORA[k], 2) if V['c'] is not None else 0.0) for k in ('v', 't18', 't08'))   # 写しを作る時に移すセント
 if 'cv' in V: CV = V['cv']
@@ -192,8 +219,8 @@ if NOTA == 'G195LA437':                                      # 検算: 2 つの�
     assert abs(float(BADA['c18']) - C18) < 0.005 and abs(float(BADA['c08']) - C08) < 0.005 and abs(float(BADA['c_gakki']) - C_G195) < 1e-4 and abs(float(BADA['c_koe']) - C_A437) < 1e-4, (BADA, C18, C08)
     assert abs(float(BADA['d_cents']) - (C_G195 - C_A437)) < 1e-4 and (SM18, SM08) == (-5, 0), BADA
 if os.environ.get('CENTS'): print('%.2f %.2f %.2f' % (CV, C18, C08)); sys.exit(0)
-RV, R18, R08 = ({'A1': 'voce209_a1', 'RE': 'voce209_re1', 'A437': 'voce209_a437_1', 'A395': 'voce209_a395_1', 'D580': 'voce209_d580_1', 'LA437': 'voce209_la437_1', 'G195LA437': 'voce209_la437_1', 'LIRICA437': 'voce209_la437_1', 'SOSPESA300': 'voce209_la437_1'}.get(NOTA, 'voce209' + V['suf'])), 'track18' + V['suf'], 'track08' + V['suf']
-RV2 = {'RE': 'voce209_re2', 'A437': 'voce209_a437_2', 'A395': 'voce209_a395_2', 'D580': 'voce209_d580_2', 'LA437': 'voce209_la437_2', 'G195LA437': 'voce209_la437_2', 'LIRICA437': 'voce209_la437_2', 'SOSPESA300': 'voce209_la437_2'}.get(NOTA, RV)                 # 2 回目の声。声を音階の音に置いた版だけ、1 回目と別の声 (その時に鳴っている土台に合わせて、節を選び直すので)
+RV, R18, R08 = ({'A1': 'voce209_a1', 'RE': 'voce209_re1', 'A437': 'voce209_a437_1', 'A395': 'voce209_a395_1', 'D580': 'voce209_d580_1', 'LA437': 'voce209_la437_1', 'G195LA437': 'voce209_la437_1', 'LIRICA437': 'voce209_la437_1', 'SOSPESA300': 'voce209_la437_1', 'GRAVE195': 'voce209_grave195_1'}.get(NOTA, 'voce209' + V['suf'])), 'track18' + V['suf'], 'track08' + V['suf']
+RV2 = {'RE': 'voce209_re2', 'A437': 'voce209_a437_2', 'A395': 'voce209_a395_2', 'D580': 'voce209_d580_2', 'LA437': 'voce209_la437_2', 'G195LA437': 'voce209_la437_2', 'LIRICA437': 'voce209_la437_2', 'SOSPESA300': 'voce209_la437_2', 'GRAVE195': 'voce209_grave195_2'}.get(NOTA, RV)                 # 2 回目の声。声を音階の音に置いた版だけ、1 回目と別の声 (その時に鳴っている土台に合わせて、節を選び直すので)
 KV, K18, K08 = (2 ** (-c / 1200.0) for c in (CV, C18, C08))  # 写しの長さの倍率 (低く移した写しは、長い)
 SC = KV if V['lento'] else 1.0                               # 曲の時間の倍率。テープの速さごと大きく下げる版は、曲も同じだけゆっくりにして、tablet209 の形を保つ
 BPM = 60.0 / SC
@@ -216,14 +243,15 @@ if NOTA in ('LIRICA437', 'SOSPESA300'):
     #   (声は、48 秒のあたりから自分で大きくなる。2 倍のまま 60 秒まで行くと、54 秒の 1 秒が、曲の中でいちばん大きくなった。量って、40 秒から戻すことにした)
     FORM = [(RV, KV, 4 * 2, G_V * (APRI_X - 1.0), 0, 0.0, (APRI_T + APRI_F - 4 * 2 * SC) / KV, 0.0, dict(fout=APRI_T + APRI_F - APRI_V)), FORM[0],
             (R18, K18, APRI_T / SC, 0.5, SM18, T0 + D18, 149.1 - D18, 0.0, dict(fin=APRI_F))] + FORM[2:]
-SOTTO_T, SOTTO_F = 466.0, 12.0                               # 13 本目 (声の間は、楽器を小さく): トラック 8 の続きを小さくし始める秒 (2 回目の声が入る 6 秒前)、小さくするのにかける秒
-if 'sotto' in V:
-    # 声の間は、楽器を V['sotto'] 倍 (0.5 倍 = −6.0 dB) に。声が、楽器の音の中で、低い所も高い所も聞こえるように。声は変えない (同じ声を、12 本目と同じ大きさで)
-    #   トラック 18 の 1 回目 (FORM[2]) は、鳴っている間ずっと声の後ろなので、全体を小さく。
-    #   トラック 8 の続き (FORM[6]) は、声が入る前に 40 秒ほど 1 人で鳴る。同じ録音を、同じ時刻にもう 1 本重ねて、声が入る所 (SOTTO_T 秒から SOTTO_F 秒かけて) で、重ねた分を消す
-    k = V['sotto']; r, K, beat, g, sm, o, L, pre = FORM[6]
+SOTTO_T, SOTTO_F = V.get('sotto_t', 466.0), 12.0                               # 13 本目と 14 本目 (声の間は、楽器を小さく): トラック 8 の続きを小さくし始める秒 (2 回目の声が入る 6 秒前。13 本目は 466 秒、14 本目は V の sotto_t = 402 秒)、小さくするのにかける秒
+if 'sotto' in V and SOLO != 'basi':                          # SOLO=basi (声を作る時の土台) は、楽器を小さくする前の大きさで出す
+    # 声の間は、楽器を V['sotto'] 倍 (0.5 倍 = −6.0 dB) に。声が、楽器の音の中で、低い所も高い所も聞こえるように。13 本目は、声は変えない (同じ声を、12 本目と同じ大きさで)。14 本目は、作り直した声の後ろで、同じ作り
+    #   トラック 18 の 1 回目 (FORM[i18]) は、鳴っている間ずっと声の後ろなので、全体を小さく。
+    #   トラック 8 の続き (FORM[i08]) は、声が入る前に 40 秒ほど 1 人で鳴る。同じ録音を、同じ時刻にもう 1 本重ねて、声が入る所 (SOTTO_T 秒から SOTTO_F 秒かけて) で、重ねた分を消す
+    i18, i08 = (2, 6) if len(FORM) == 8 else (1, 5)           # トラック 18 の 1 回目と、トラック 8 の続きの位置 (初めを声だけにした版は、重ねた声の分が頭に 1 つ多い)
+    k = V['sotto']; r, K, beat, g, sm, o, L, pre = FORM[i08]
     L2 = (SOTTO_T + SOTTO_F - (beat - pre) * SC) * RATE(sm) / K - pre * SC * RATE(sm) / K    # 重ねた分の、元の録音の秒 (SOTTO_T + SOTTO_F 秒に終わる長さ)
-    FORM = FORM[:2] + [FORM[2][:3] + (FORM[2][3] * k,) + FORM[2][4:]] + FORM[3:6] + [(r, K, beat, g * (1.0 - k), sm, o, L2, pre, dict(fout=SOTTO_F)), (r, K, beat, g * k, sm, o, L, pre)] + FORM[7:]
+    FORM = FORM[:i18] + [FORM[i18][:3] + (FORM[i18][3] * k,) + FORM[i18][4:]] + FORM[i18 + 1:i08] + [(r, K, beat, g * (1.0 - k), sm, o, L2, pre, dict(fout=SOTTO_F)), (r, K, beat, g * k, sm, o, L, pre)] + FORM[i08 + 1:]
 FINE_T, FINE_F = 720.0, 10.0                                 # 13 本目 (終わりの段の後ろの半分を戻す): 大きくし始める秒 (12:00)、大きくするのにかける秒
 if 'fine' in V:
     # 終わりの段 (トラック 18 の後半。声のいない段) の後ろの半分は、低い音が多くて、低い帯を消すと V['fine'] dB (量って 3.2 dB。前の半分は 1.5 dB) 小さくなる。
@@ -325,6 +353,14 @@ elif NOTA == 'SOSPESA300':
            ('III. 437 Hz の光輪の声 (2 回目) とトラック 8 の続き', '光輪の声をもう一度。トラック 8 の続き (100 秒から) は、声の後ろに、半分の大きさで。終わりは、また声だけになる'), SEC234[2]]
     FOOT = ['曲の並びは tablet209 のまま (光輪の声を 2 回、トラック 18 を 3 回、トラック 8 の全部と続き)。初めの 1 分だけ、トラック 18 を鳴らさない。200 小節。',
             '曲の全体から、260 Hz (C4) から下を消した (残るいちばん低い音は、292 Hz の D4)。声の間は、楽器を半分の大きさに。声は変えていない。楽器は何も加えない。これは音楽で、薬ではない。']
+elif NOTA == 'GRAVE195':
+    TITLE = 'Requiem BADA — CCCXXXV · L\'aureola grave · 55 / 195 Hz'
+    SUBT = '光輪の声の基音を、55 Hz より下に。声の色は、2 オクターヴ上の 195 Hz に。楽器は G = 195 Hz の調律。♩=60'
+    T_V, T_18, T_08 = '基音は 55 Hz より下 (G1 = 48.75 Hz のあたり)。色は、その 4 倍の 195 Hz のあたりに', '実音。調律を 18.3 セント下げて', '実音、4 度上げて。調律を 9.0 セント下げて'
+    SEC = [('I. 55 Hz より下の光輪の声とトラック 18 (♩=60)', '声の基音を 55 Hz より下に (G1 = 48.75 Hz のあたり)。言葉の色は、その 4 倍の 195 Hz のあたりに。トラック 18 は、声の後ろに、半分の大きさで'),
+           SEC234[0], ('III. 55 Hz より下の光輪の声 (2 回目) とトラック 8 の続き', '光輪の声をもう一度。トラック 8 の続き (100 秒から) は、声の後ろに、半分の大きさで。終わりは、声だけになる'), SEC234[2]]
+    FOOT = [FORMA + '調律は G3 = 195.00 Hz。声の間は、楽器を半分の大きさに。',
+            '声 = 言葉の形と抑揚を写して作り直したもの。基音は 36.5〜54.7 Hz。その 2 倍と、4 倍 (146〜219 Hz) に、同じ声。楽器は何も加えない。これは音楽で、薬ではない。176 小節。']
 elif NOTA == 'G45':
     TITLE = 'Requiem BADA — CCCXXXV · L\'aureola radicata · G 45 Hz'
     SUBT = 'tablet209 の 3 つの音を、45 Hz の G を起点にした調律に、テープの速さごと下げて。楽器なし。♩=55'
@@ -359,8 +395,10 @@ def post(P, events, ex):
         # 長さ・位置・立ち上がり・消え際は、写しの秒に直して渡す (写しは K 倍の長さ)。消え際の長さは tablet209 と同じ決め方 (150 秒より長い録音は 6 秒、ほかは 10 秒)
         fin, fout = 6.0 * K, (6.0 if L > 150 else 10.0) * K
         if opt: fin, fout = (opt[0][k] * RATE(sm) if k in opt[0] else v for k, v in (('fin', fin), ('fout', fout)))   # 12 本目の初め: 入りと消え際を、曲の秒で決める (写しの秒に直す。半音を付けた録音は RATE 倍の速さで進む)
+        # 14 本目: 声の段だけ、synth.py が落とし始める低い方の端を下げて (60 Hz → 25 Hz。声の基音が 55 Hz より下にあるので)、111 Hz より下の帯は、左右に同じ時刻で置く (右の 9 ms の遅れを付けない。残響にも送らない)
+        kw = dict(lo=V['vlo'], centro=V['vcentro']) if 'vlo' in V and rid in (RV, RV2) else {}
         add('REC', beat - pre, (L + p) * K / RATE(sm) / SC, 0, g, None, src=os.path.join(WDIR, rid + '.wav'), off=round((o - p) * K, 5), fin=round(fin, 4), fout=round(fout, 4),
-            semis=sm, rid=rid + '.wav', tag='%s — %s' % (NAMES[rid], T_V if rid in (RV, RV2) else (T_08 if rid == R08 else T_18)))
+            semis=sm, rid=rid + '.wav', tag='%s — %s' % (NAMES[rid], T_V if rid in (RV, RV2) else (T_08 if rid == R08 else T_18)), **kw)
 
 # 全体の大きさ (fixed_peak): 山を −3 dB より下に、平均を −22.5 dB のあたりに (量って決めた)。仕上げは、歪ませない仕上げ (linear_master。tablet209 は柔らかい頭打ちを通していた)
 META = {'style': 'recsampler', 'bank': BANKP, 'rec_order': [RV] + ([RV2] if RV2 != RV else []) + [R18, R08], 'piano_decay': 2.6, 'reverb': [5.0, 2.0, 0.4], 'linear_master': True, 'fixed_peak': E('FIXPEAK', V['fix']),

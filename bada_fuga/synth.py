@@ -797,18 +797,19 @@ def sampler_tone(midi, dur, vel, rid, rel=0.35, sr=SR):
     return y * vel
 
 _SAMPLES = {}
-def sample_clip(path, off, dur, sr=SR, fin=0.03, fout=None):
-    """録音の抜粋: 60 Hz 以下と 8 kHz 以上を落とし、入りと終わりをフェード"""
-    if path not in _SAMPLES:
+def sample_clip(path, off, dur, sr=SR, fin=0.03, fout=None, lo=60.0):
+    """録音の抜粋: 60 Hz 以下と 8 kHz 以上を落とし、入りと終わりをフェード (lo で、落とし始める低い方の端を変えられる。楽譜の録音の段の lo)"""
+    key = path if lo == 60.0 else (path, float(lo))
+    if key not in _SAMPLES:
         y, fs = sf.read(path, dtype='float32')
         if y.ndim == 2: y = y.mean(axis=1)
         if fs != sr:
             from scipy.signal import resample_poly
             y = resample_poly(y, sr, fs).astype(np.float32)
         from scipy.signal import butter, sosfilt
-        y = sosfilt(butter(2, [60.0, 8000.0], btype='bandpass', fs=sr, output='sos'), y).astype(np.float32)
-        _SAMPLES[path] = y / (np.sqrt((y ** 2).mean()) + 1e-9) * 0.1
-    y = _SAMPLES[path][int(off * sr):int((off + dur) * sr)].copy()
+        y = sosfilt(butter(2, [float(lo), 8000.0], btype='bandpass', fs=sr, output='sos'), y).astype(np.float32)
+        _SAMPLES[key] = y / (np.sqrt((y ** 2).mean()) + 1e-9) * 0.1
+    y = _SAMPLES[key][int(off * sr):int((off + dur) * sr)].copy()
     fi, fo = int(min(fin, dur / 3) * sr), int((min(1.5, dur / 4) if fout is None else min(fout, dur / 2)) * sr)
     y[:fi] *= np.linspace(0, 1, fi); y[-fo:] *= np.linspace(1, 0, fo)
     return y
@@ -1156,7 +1157,7 @@ def main(score='score.json', out='fuga.wav'):
             continue
         if ex['v'] == 'REC':
             ratio = 2 ** (ex.get('semis', 0) / 12.0)            # 移調はテープのように速さごと変える
-            y = sample_clip(os.path.join(base_dir, ex['src']), ex['off'], ex['d'] * ratio, fin=ex.get('fin', 0.03), fout=ex.get('fout')) * ex.get('gain', 1.0)
+            y = sample_clip(os.path.join(base_dir, ex['src']), ex['off'], ex['d'] * ratio, fin=ex.get('fin', 0.03), fout=ex.get('fout'), lo=ex.get('lo', 60.0)) * ex.get('gain', 1.0)
             if ratio != 1.0: y = np.interp(np.arange(int(len(y) / ratio)) * ratio, np.arange(len(y)), y).astype(np.float32)
             if ex.get('pshift'):                            # 速さを変えない移調 (歌声)
                 import librosa
@@ -1164,6 +1165,11 @@ def main(score='score.json', out='fuga.wav'):
             if 'pshift' in ex:                              # 歌声: 子音などの突出したピークだけを柔らかく抑える
                 lim = 4.0 * float(np.sqrt((y ** 2).mean()) + 1e-9); y = (lim * np.tanh(y / lim)).astype(np.float32)
             i0 = int(ex['t'] * SR); i1 = min(i0 + len(y), N); dl = int(0.009 * SR)
+            if ex.get('centro') and not ex.get('wet_only'):  # 低い所は真ん中に: centro (Hz) より下の帯は、左右に同じ時刻で置いて、残響にも送らない (とても低い音が、右の 9 ms の遅れで、左右で逆の向きになって、足すと消えるのを防ぐ)。
+                from scipy.signal import butter, sosfilt     #   上の帯は、いつもの通り。分け方は、2 次のバターワースを 2 回ずつ (低い帯と高い帯を足すと、強さは元のまま)。響きだけの段 (wet_only) と、音を忠実に鳴らす段 (faithful) には掛けない
+                sl, sh = (butter(2, float(ex['centro']), btype=bt, fs=SR, output='sos') for bt in ('lowpass', 'highpass'))
+                yb = sosfilt(sl, sosfilt(sl, y.astype(np.float64))).astype(np.float32); y = sosfilt(sh, sosfilt(sh, y.astype(np.float64))).astype(np.float32)
+                HL[i0:i1] += yb[:i1 - i0] * 0.707; HR[i0:i1] += yb[:i1 - i0] * 0.707
             if ex.get('dry'):                               # 残響なし: 乾いた声をそのまま前に
                 HL[i0:i1] += y[:i1 - i0] * 0.707; HR[i0:i1] += y[:i1 - i0] * 0.707
                 continue
