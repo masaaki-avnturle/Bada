@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-tablet209 の光輪の声を、土台の曲の調 (ニ短調) の音に置き直す (CCCXXXV の「調を合わせた版」の声)
+tablet209 の光輪の声を、土台の曲の調 (ニ短調) の音に置き直す (CCCXXXV の「調を合わせた版」の声。調律と高さを替えて、「437 Hz の音階の版」の声も)
   使い方: python make_voice335b.py <拾い直した声の wav (extract_voice209.py の出力)> <出す wav> [節の記録を置く npz] [土台の音の wav (曲の時間のまま)] [声が曲の中で始まる秒]
   光輪の声は、話す声の抑揚のまま動いていて、どの調の音にも乗っていない (CCVIII で ト長調へ寄せたのは、伸ばした音だけ)。土台のトラック 18 とトラック 8 は ニ短調。
   声の高さを、土台の曲でいちばん濁らない 5 つの音 (D・F・G・A・C = ニ短調の 5 音) の上に置き直す。声の高さのあたり (D3〜D4) は、そのまま:
@@ -23,7 +23,7 @@ tablet209 の光輪の声を、土台の曲の調 (ニ短調) の音に置き直
   言葉と速さは、元のまま (時間は動かさない)。声の形 (フォルマント) も、元のまま。元の声そのものではなく、作り直した声
   環境変数: NOTE (50,53,55,57,60,62 = D3 F3 G3 A3 C4 D4)、SPOSTA (読んだ高さを動かす半音。0)、ALFA (1)、LISCIO_S (0.6 秒)、PENA (80)、PASSO (8)、MINDUR (0.5 秒)、LEGA (0.08 秒)、
             G5 (0.45)、G8 (0.35)、BETA (32)、ANTICIPO (0.4 秒。声の響きが後に残るので)、GRAV (1.5。0 で、主和音を置かない)、TONICA (2:1,5:0.7,9:0.7 = 音の名前の番号: 強さ)、
-            SECCO=1 (節だけを決めて、音は作らない)
+            SECCO=1 (節だけを決めて、音は作らない)、A4 (基準の A4 の Hz。440。NOTE の番号は、この基準の格子の上の音)
   量った値 (CCCXXXV の 2 つの声。1 回目は曲の 8 秒から、2 回目は 408 秒から鳴る。土台の音は、SOLO=basi の楽譜を synth.py で鳴らしたもの):
     節         1 回目: 音 65 個、長さの中央 2.33 秒 (いちばん長い 12.1 秒)。隣の音へ 52%、4〜5 半音 44%、7 半音より広い 5%。D3 20%・F3 36%・G3 20%・A3 23%・C4 1%・D4 1%
                2 回目: 音 74 個、長さの中央 1.72 秒 (いちばん長い 12.1 秒)。隣の音へ 55%、4〜5 半音 42%、7 半音より広い 3%。D3 28%・F3 35%・G3 9%・A3 26%・D4 2%
@@ -34,6 +34,14 @@ tablet209 の光輪の声を、土台の曲の調 (ニ短調) の音に置き直
                選び方を変えて比べた値 (落ち着きの罰を付ける前の作り。BETA 0・8・32・128): 1 回目 0.246・0.208・0.162・0.143、2 回目 0.164・0.155・0.140・0.119
     声の質     帯ごとの強さは、150 Hz から上で、元の声から 1.5 dB 以内。130 Hz より下は、元の声より 8〜10 dB 小さい。標本の飛び 0 個。rms −24.1 dB (元の声と同じ)
     作り直し   2 回作って、同じ音 (md5 が同じ)。土台の音の大きさを変えても、節は変わらない (土台は、音の名前の割合と、いる・いないだけを見る)
+  437 Hz の音階の版 (CCCXXXV の 7 本目) の声: 同じ決め方に A4=437 NOTE=62,65,67,69,72,74 SPOSTA=15 を渡す (格子を 4A = 437.00 Hz に。読んだ抑揚を 15 半音上げて、D4・F4・G4・A4・C5・D5 から選ぶ)。
+    土台の音は、SOLO=basi NOTA=A437 の楽譜を synth.py で鳴らしたもの (土台も 437.00 Hz の格子)
+    節         1 回目: 音 59 個、長さの中央 2.39 秒 (いちばん長い 17.0 秒)。隣の音へ 41%、4〜5 半音 50%、7 半音より広い 9%。D4 1%・F4 16%・G4 12%・A4 45%・C5 11%・D5 14%
+               2 回目: 音 65 個、長さの中央 2.02 秒 (いちばん長い 17.0 秒)。隣の音へ 39%、4〜5 半音 59%、7 半音より広い 2%。D4 3%・F4 13%・G4 7%・A4 52%・C5 8%・D5 17%
+    高さ       伸びた音 (45 個 / 50 個) のスペクトルの山は、3 声とも、決めた高さから 0.4 セント以内。437.00 Hz の格子からのずれ 0.0 セント、まとまり 0.88 / 0.88
+    濁りの指数  (曲の中の音で): 1 回目 × トラック 18 は 0.374 → 0.168、2 回目 × トラック 8 は 0.378 → 0.189。声が A4 に長くいるので、調を合わせた版 (0.171 と 0.146) より、2 回目が高い
+    声の質     300 Hz から上の 5 帯のうち 4 つは、元の声から 1 dB 以内。600〜1200 Hz は 3.7 dB 強い。300 Hz より下は、ほとんど無い。標本の飛び 0 個。rms −24.1 dB
+    作り直し   空のフォルダで作り直して、同じ音 (md5 が同じ)。A4 を渡さない時 (440 Hz) の音は、前のまま (調を合わせた版の 2 つの声を作り直して、md5 が同じ)
   限り: 抑揚の読みは、元の声では確かめようが無い (別の読み方 harvest の有声のこまとは、±1 半音で 62% が合う)。節は、抑揚に「ゆるく」沿うだけ。
         5 つの音・重さ・罰の値は、量った値を見て私が決めたもの。耳では確かめていない
 """
@@ -46,6 +54,7 @@ NOTE = [float(v) for v in os.environ.get('NOTE', '50,53,55,57,60,62').split(',')
 SPOSTA, PENA, MINDUR, LEGA, G5, G8 = E('SPOSTA', '0'), E('PENA', '80'), E('MINDUR', '0.5'), E('LEGA', '0.08'), E('G5', '0.45'), E('G8', '0.35')
 BETA, ANTICIPO = E('BETA', '32'), E('ANTICIPO', '0.4')
 ALFA, PASSO, LISCIO_S = E('ALFA', '1'), E('PASSO', '8'), E('LISCIO_S', '0.6')
+RIF = E('A4', '440')                                         # 基準の A4 (Hz)。読む時も、鳴らす時も、土台の音の名前を読む時も、この格子で
 GRAV = E('GRAV', '1.5')                                        # 土台のいない所で、主和音 (TONICA) を土台の代わりに置く重さ (0 で、置かない)
 TONICA = {int(k): float(v) for k, v in (u.split(':') for u in os.environ.get('TONICA', '2:1,5:0.7,9:0.7').split(','))}   # ニ短調の主和音: D、F、A (音の名前の番号: 強さ)
 CW, CH, CF = 8192, 2756, 16384                               # 土台の音の名前を読む窓: 0.74 秒、0.25 秒おき (11025 Hz で)
@@ -69,7 +78,7 @@ def spettro(x):
 
 def leggi(x, lam=0.35):
     """主の声の高さ (MIDI、20 ms おき) と、声のあるこま。3 声の倍音の櫛の強さを、時間の向きにつなぐ"""
-    X, lv = spettro(x); cand = np.arange(LO, HI + 1e-9, STEP); f = 440.0 * 2.0 ** ((cand - 69.0) / 12.0); S = np.zeros((len(cand), X.shape[1])); bw = SR / float(NF)
+    X, lv = spettro(x); cand = np.arange(LO, HI + 1e-9, STEP); f = RIF * 2.0 ** ((cand - 69.0) / 12.0); S = np.zeros((len(cand), X.shape[1])); bw = SR / float(NF)
     for mult, g, nh in ((1.0, 1.0, 10), (QUINTA, 0.45, 7), (2.0, 0.35, 5)):
         for h in range(1, nh + 1):
             fr = f * mult * h; ok = fr < 3600.0; k = fr / bw; k0 = np.floor(k).astype(int); a = k - k0
@@ -86,7 +95,7 @@ def leggi(x, lam=0.35):
 def croma(y):
     """土台の音の名前ごとの強さ (0.25 秒おき、12 個。とがらせて、足して 1) と、大きさ"""
     nfr = 1 + len(y) // CH; yp = np.concatenate([np.zeros(CW // 2), y, np.zeros(CW + CH)]); w = sg.get_window('hann', CW)
-    f = np.arange(CF // 2 + 1) * SR / float(CF); ok = (f >= 98.0) & (f <= 2100.0); mm = 69.0 + 12.0 * np.log2(f[ok] / 440.0); pc = np.round(mm).astype(int) % 12
+    f = np.arange(CF // 2 + 1) * SR / float(CF); ok = (f >= 98.0) & (f <= 2100.0); mm = 69.0 + 12.0 * np.log2(f[ok] / RIF); pc = np.round(mm).astype(int) % 12
     g = np.exp(-0.5 * ((mm - np.round(mm)) / 0.25) ** 2)                                        # 半音の真ん中に近い所を重く (幅 25 セント)
     M = np.zeros((12, ok.sum())); M[pc, np.arange(ok.sum())] = g; C = np.empty((nfr, 12)); lv = np.empty(nfr)
     for a in range(0, nfr, 100):
@@ -144,7 +153,7 @@ if __name__ == '__main__':
     mq = N[q][np.clip(np.searchsorted(t20, t5, side='right') - 1, 0, len(q) - 1)]                   # 5 ms おきの段々
     nl = int(round(LEGA / (FP / 1000.0))) | 1; kl = sg.windows.hann(nl + 2)[1:-1]; kl /= kl.sum(); h = nl // 2
     mp = np.convolve(np.concatenate([np.full(h, mq[0]), mq, np.full(h, mq[-1])]), kl, 'valid')      # 音の変わり目を LEGA 秒でつなぐ
-    f0n = 440.0 * 2.0 ** ((mp - 69.0) / 12.0)
+    f0n = RIF * 2.0 ** ((mp - 69.0) / 12.0)
     if os.environ.get('SECCO'): out = None                   # 節だけを決めて、音は作らない (量るために)
     SP = mv.forma(x, nfr) if out else None; fr = np.arange(mv.NFFT // 2 + 1) * FS / float(mv.NFFT)
     AP = np.ascontiguousarray(np.tile(np.sqrt(np.clip(np.interp(fr, mv.APER[0], mv.APER[1]), 1e-6, 0.98))[None, :], (nfr, 1))) if out else None
@@ -161,6 +170,6 @@ if __name__ == '__main__':
     print('読んだ高さ: 中央 %.1f (%s のあたり)、5〜95%% は %.1f〜%.1f (MIDI) | 節: 音 %d 個、長さの中央 %.2f 秒 (いちばん短い %.2f 秒)、読みから動かした量の平均 %.0f セント'
           % (np.median(m[act]), nome(np.median(m[act])), np.percentile(m[act], 5), np.percentile(m[act], 95), len(seg), np.median(seg), seg.min(), 100.0 * float((ww * np.abs(c - N[q])).sum())))
     if A is not None:
-        wg = w * g; near = np.abs(c[None, :] - N[:, None]).argmin(0); print('土台との合い方 (ぶつかり − 協和。土台のいるこまの平均): 選んだ節 %+.3f | 抑揚に近い音だけで選ぶと %+.3f | いつも D3 なら %+.3f | 土台のいるこま %.0f%%'
-              % ((wg * A[q, np.arange(len(q))]).sum() / wg.sum(), (wg * A[near, np.arange(len(q))]).sum() / wg.sum(), (wg * A[0]).sum() / wg.sum(), 100.0 * (ww * g).sum()))
+        wg = w * g; near = np.abs(c[None, :] - N[:, None]).argmin(0); print('土台との合い方 (ぶつかり − 協和。土台のいるこまの平均): 選んだ節 %+.3f | 抑揚に近い音だけで選ぶと %+.3f | いつも %s なら %+.3f | 土台のいるこま %.0f%%'
+              % ((wg * A[q, np.arange(len(q))]).sum() / wg.sum(), (wg * A[near, np.arange(len(q))]).sum() / wg.sum(), nome(N[0]), (wg * A[0]).sum() / wg.sum(), 100.0 * (ww * g).sum()))
     print('音ごとの時間 (声の大きさで重み): ' + '、'.join('%s %.0f%%' % (nome(n), 100.0 * ww[N[q] == n].sum()) for n in N) + ' | %.1f 秒、rms %.1f dB、山 %.3f' % (len(y) / float(FS), 20 * np.log10(rms(y) + 1e-12), float(np.abs(y).max())))
