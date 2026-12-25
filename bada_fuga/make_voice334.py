@@ -5,6 +5,7 @@
         「歌声を4Aで合わせて、全部4Aで、tablet334をお願いします」「3Gでも、お願いします」 (1 音の版: 歌声の全部の音を、1 つの高さに)
         「A4の摂る音階、3Gの摂る音階でお願いします」 (音階の版: 節は歌ったまま、歌の音を、音階の音に)
         「歌声無しの、4Aと3Gの摂る音階もお願いします」 (歌声なしの版: 音階の版から、歌声だけを抜く)
+        「5Aで、お願いします。」「歌声は、省いてください。」「声があるのも、お願いします。」 (A5 の版: 音階の版と同じ作りで、声は A5 のあたり)
   元: 動画 00088 の音 (歌とギター、2 分 23 秒) から extract_voice.py で取り出した歌声 (基音の中央値 188 Hz) と、歌声以外 (ギター)
   読み方 (こちらの判断):
     「ダミ声ではなく」= 声を濁らせるものを使わない。CCCXXXIII の初めの版の声 (make_voice333.py) にあった、息の多い発声・囁きの層・倍音の声の層・柔らかい圧縮・長い響き・低い所の持ち上げは、どれも使わない。
@@ -22,6 +23,22 @@
     「歌声無しの、4A と 3G の摂る音階も」= 音階の版 2 本から、歌声だけを抜く。SENZA=1 を付けると、作った歌声を足さずに、歌声以外 (ギター) と、ギターへ戻した漏れだけを書く。
         音階の版の中で鳴っているギターと、同じ音 (音階の版の音から、作った歌声を引いたものとの差は −96.5 dB)。NOTA と SCALA は、この音に関わらない (A4 の版と G3 の版で、同じギター)。
         元の歌声も、作った歌声も、入れない
+    「5A で」「声があるのも」= 主音が A の音階で、声は A5 のあたり (NOTA=A5 SCALA=A,B,C,D,E,F#,G LIVELLO=1)。音階は A4 の版と同じ。節の中央が A5 にいちばん近くなるのは、歌った高さの 2 オクターヴ上 (F♯4〜G6、中央 741 Hz)。
+        2 オクターヴ上げると、歌った高さで読んだ響きの形を、まばらな倍音で読むことになる。そのまま作ると、次の 3 つが起きた (量った):
+          強さが、歌った強さについて行かない: 50 ms ごとの大きさの、元の歌との差の散らばりが 10.4 dB (A4 の版は 4.1、G3 の版は 1.4)。C6 から上の音は、基音が響きの谷に落ちて 6〜14 dB 小さく、F♯5 より下の音は 4 dB 大きい
+          高い音ほど、2 kHz より上が目立つ: 聞こえの重みを掛けた「上の側 ÷ 下の側」が、歌ったオクターヴの声より、F♯5〜B5 で 8 dB、C6 から上で 14〜27 dB 大きい (きつく聞こえるおそれがある)
+          基音より下に、響きの山が残る: そこには倍音が無いので、雑音だけが鳴る。強さを合わせるために持ち上げると、F♯6・G6 では、こまの力の −8 dB (中央)。声と同じくらいの大きさになる
+        そこで LIVELLO=1 では、こまごとに、同じ響きの形を歌ったオクターヴで鳴らした声 (目当て。G3 の版の歌声と、同じ音になる) に合わせる:
+          聞こえの力 (倍音の所の力に、ISO 226:2003 の 60 phon の等ラウドネス曲線の重みを掛けて足したもの) を、1.6 kHz より下の側と 2.6 kHz より上の側に分けて (間は、なだらかに)、それぞれを目当てと同じにする。
+            足したものが聞こえの強さ、比が明るさ。直しは、25 ms でならす
+          基音より下を落とす (基音の 0.75 倍から下げ始めて、0.5 倍より下は 40 dB)
+          倍音の間の雑音 (非周期成分) の割合を、目当てより大きくしない
+          全体の大きさは、目当ての声を元の歌の大きさに合わせる倍率を、そのまま掛ける (歌声の rms は、目当てより 1.4 dB 小さくなる。聞こえの重みを掛けた大きさは同じ)
+        声は、どの高さでも基音が主になる。C6 から上は、ほとんど基音だけの、笛のような音 (2 番目の倍音は、F♯4〜B5 で基音の 15〜19 dB 下、C6〜E6 で 24 dB 下、F♯6・G6 で 33 dB 下。LIVELLO なしでは、C6〜E6 で 9 dB 下、F♯6・G6 で 4 dB 下)。
+        歌のいちばん高い所は、歌ったオクターヴで作った声でも倍音が少なく (2 番目の倍音は基音の 18 dB 下、3 番目は 33 dB 下)、明るさをその声に合わせるので、基音が 1.5 kHz まで上がると、その上にはほとんど何も残らない。
+        人の高い歌声には、ふつう、もっと倍音がある (比べて量ってはいない)。倍音を残すなら、下の側と上の側の境 (X_LO・X_HI) を、2 番目の倍音より上に上げる手がある (試していない)。
+        言葉は、高い音ほど聞き分けにくい (母音を分ける響きの山を、まばらな倍音では読めない。人の高い歌声でも同じ)
+        LIVELLO を付けない時と、オクターヴを移さない時 (G3 の版) は、何も変わらない (A4 の版の歌とギターの音、歌声だけの音、歌声なしの版のギターが、前と 1 ビットも違わないことを確かめた)
   取り出した歌声には、ギターの伸ばした高い音 (G4・C5・D5・D#5・F5・G5 あたりの、倍音の少ない音) が漏れている。高さを 1 本だけ読む読み方 (pyin など) は、歌よりその音を追うことがある
     (女声にすると、歌っていない C6 の音が鳴る)。そこで、次の 2 つをする:
     高さの読み  倍音の櫛で読む (85〜420 Hz、10 セント刻み)。候補の高さごとに、その倍音の所の山を足し、倍音の間の山を引く。
@@ -62,6 +79,17 @@
           作った声の高さを読み直すと、音階の音にとどまるこまのうち、決めた高さから ±20 セント以内は A4 で 91.3%、G3 で 93.7% (stonemask)。いちばん近い音階の音から ±20 セント以内は A4 で 95.9%、G3 で 97.8%、
           オクターヴ違いは A4 で 1.5%、G3 で 0.3% (pyin)。標本の飛びは 0 個。波の山と rms の差は、A4 で 20.3 dB、G3 で 20.6 dB。
           元の歌には、裏声へ 1 オクターヴ跳ぶ所がある (G4 あたりの、倍音のとても少ない音。7 半音より大きい跳びが 13 個)。そこは、歌ったとおりに跳ぶ (80 ms で移る)
+  A5 の版で量ったもの (作った歌声だけの音で。LIVELLO=1):
+          決めた高さは、こまの 86.9% が音階の音の上、13.1% が音から音へ移る途中。音階の外の音にとどまる所は 0。F♯4〜G6 (中央 741 Hz)。C6 から上にいるのは 17.9 秒 (歌のあるこまの 20%)。
+          作った声の高さを読み直すと、音階の音にとどまるこまのうち、決めた高さから ±20 セント以内は 90.3% (stonemask)。いちばん近い音階の音から ±20 セント以内は 94.4%、オクターヴ違いは 0.2% (pyin)。
+          標本の飛びは 0 個。波の山と rms の差は 19.7 dB
+          目当ての声との差 (50 ms ごと、歌のこま 1494 個): 聞こえの強さは、散らばり 1.0 dB (±3 dB の外は 1%)。明るさ (上の側 ÷ 下の側) は、散らばり 1.4 dB。高さの帯 (半オクターヴ) ごとの中央は、どれも ±0.6 dB 以内
+          元の歌との差: そのままの大きさで、散らばり 2.2 dB、相関 0.91。聞こえの重みを掛けると、散らばり 1.5 dB、相関 0.96 (LIVELLO なしでは、10.4 dB と 0.25)
+          帯ごとの大きさ (全体に対して): 2〜4 kHz は −19.5 dB、4〜5.5 kHz は −22.5 dB (A4 の版は −20.2 と −23.7。LIVELLO なしの A5 は −15.1 と −19.0)
+          倍音でない音 (響きを付けない声で、同じ音にとどまるこまの力に対して。半オクターヴの帯ごとの中央): 基音より下は −48〜−69 dB。倍音の間は −33〜−43 dB。
+            倍音の間の値は、声のこまの非周期成分をほぼ 0 にして作っても、0〜3 dB しか下がらない。大部分は雑音ではなく、量る窓 (93 ms) の中で声の大きさが動く分。雑音の分は、差から見積もって −36 dB より下
+          こまごとの直し (5 / 50 / 95%): 下の側 −3.3 / +4.5 / +34.7 dB、上の側 −7.5 / +0.3 / +8.4 dB、雑音 −11.8 / −1.8 / 0 dB。直しの限り (−30〜+50 dB) に当たったこまは 0.6%
+          聞こえの重みの選び方で、全体の大きさの見え方は変わる: ISO 226 の 60 phon では目当てと同じ (−27.6 と −27.8 dB)。A 特性では目当てより 1.5 dB 大きく、K 特性では 0.7 dB 小さい
   歌声なしの版で量ったもの (SENZA=1 で書いた音に、歌が残っていないか。耳ではなく、量って):
           歌のあるこまで、歌の倍音のまわり (150 Hz〜3 kHz) にある力の割合は 40.2%。歌の高さを時間でずらした物差しでは 41〜50% (平均 43.8%)。歌の倍音の所に、力は集まっていない。
           歌の大きい所 (歌のこまの上 3 分の 1) では 24.2% で、物差しより小さい: 歌声を取り出す時に、歌の倍音の所のギターが、4 dB ほど削られている。
@@ -71,8 +99,9 @@
           歌が E♭ (318 Hz) を歌っている 133.92 秒に、0.08 秒より速く立ち上がる音で (800 は 318 の整数倍ではない)、歌が止まる 135.80〜135.92 秒にも鳴っているので、歌以外の側の音と読んだ。
           そのあと歌が C (267 Hz) を歌うと、その 3 番と 6 番の倍音が、この音と同じ高さになる。そこに歌の倍音がどれだけ混ざっているかは、量り分けられない
   これは音楽で、薬ではない
-  使い方: [NOTA=…] [SCALA=…] [SKIP=…] [OTTAVA=…] [SENZA=1] python make_voice334.py <取り出した歌声.wav> <歌声以外.wav> <出力.wav (歌声 + ギター、ステレオ)> [歌声だけの出力.wav] [高さの記録.npy] [ギターへ戻した漏れ.wav]
+  使い方: [NOTA=…] [SCALA=…] [SKIP=…] [OTTAVA=…] [LIVELLO=1] [SENZA=1] python make_voice334.py <取り出した歌声.wav> <歌声以外.wav> <出力.wav (歌声 + ギター、ステレオ)> [歌声だけの出力.wav] [高さの記録.npy] [ギターへ戻した漏れ.wav]
           音階の版: NOTA=A4 SCALA=A,B,C,D,E,F#,G (または NOTA=G3 SCALA=G,A,B,C,D,E,F#) と、上の SKIP と OTTAVA
+          A5 の版: NOTA=A5 SCALA=A,B,C,D,E,F#,G LIVELLO=1 と、上の SKIP と OTTAVA (歌声だけの出力の隣に、目当ての声 …_rif.wav も書く)
           歌声なしの版: 音階の版と同じものに、SENZA=1 を足す (出力は、ギターだけ)
           1 音の版: NOTA=A4 (または NOTA=G3) SKIP=132.2-132.5。初めの版: NOTA= (空。SKIP も OTTAVA も付けない)
 """
@@ -87,6 +116,7 @@ SKIP = [tuple(float(u) for u in q.split('-')) for q in os.environ.get('SKIP', ''
 OTTAVA = [tuple(float(u) for u in q.split('-')) for q in os.environ.get('OTTAVA', '').split(',') if q]    # 1 オクターヴ低く読んだ所 (録音の秒、「始まり-終わり」をコンマで並べる): 読みを 2 倍にする。量って分かっている読み違い
 SENZA = os.environ.get('SENZA', '') not in ('', '0')        # 歌声なしの版: 作った歌声を入れずに、ギター (歌声以外) と、ギターへ戻した漏れだけを書く。音階の版の中で鳴っているギターと、同じ音
 SCALA = [q for q in os.environ.get('SCALA', '').split(',') if q]      # 音階の音の名前 (例: A,B,C,D,E,F,G)。書くと、歌の節を残して、歌の音をこの音階の音に合わせる (NOTA は、主音と、声の高さの目当て)
+LIVELLO = os.environ.get('LIVELLO', '') not in ('', '0')    # 音階の版で、オクターヴを移す時だけ: 聞こえの強さ・明るさ・雑音の割合を、こまごとに、歌ったオクターヴで作った声と同じにする (A5 の版)
 SWITCH = E('SWITCH', '8.0')                                 # 音階の版だけ: 音階の音を乗り換える損 (こま × 半音)。半音となりの音は 80 ms、全音となりの音は 40 ms より長く続く時にだけ、乗り換える
 GLIDE = E('GLIDE', '0.08')                                  # 音階の版だけ: 音から音へ移る時間 (秒)
 SEMIS = E('SEMIS', '12.0')                                  # 初めの版だけ: 1 オクターヴ上
@@ -99,6 +129,11 @@ TILT_G = E('TILT_G', '1.0')                                 # 明るさの持ち
 TILT_U = E('TILT_U', '0.5')                                 # 声の無いこま (子音や息) での、持ち上げの割合
 TILT = [(0, 0.0), (900, 0.0), (1500, 4.0), (2300, 10.0), (4200, 11.0), (6000, 7.0), (7500, 3.0), (9000, -6.0), (11000, -30.0), (22050, -30.0)]      # 明るさ: (Hz, dB)。声を移した後の周波数で
 APMAX = [(0, 0.03), (2500, 0.03), (5000, 0.10), (7000, 0.25), (9000, 0.60), (22050, 1.0)]                                                         # 非周期成分の上の限り: (Hz, 割合)
+ISO_F = [20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500]      # LIVELLO だけ: 聞こえの重みの元。ISO 226:2003 の
+ISO_60 = [109.51, 104.23, 99.08, 94.18, 89.96, 85.94, 82.05, 78.65, 75.56, 72.47, 69.86, 67.53, 65.39, 63.45, 62.05, 60.81, 59.89, 60.01, 62.15, 63.19, 59.96, 57.26, 56.42, 57.57, 60.89, 66.36, 71.66, 73.16, 68.63]      # 60 phon の等ラウドネス曲線 (Hz、dB。規格の式から計算した値)
+X_LO, X_HI = E('X_LO', '1600'), E('X_HI', '2600')           # LIVELLO だけ: 下の側と上の側の境 (Hz)。間は、なだらかに分ける。A5 の版のいちばん高い基音 (G6 = 1568 Hz) は、下の側
+G_MIN, G_MAX = E('G_MIN', '-30'), E('G_MAX', '50')          # LIVELLO だけ: こまごとの直しの限り (dB)
+SOTTO = E('SOTTO', '40')                                    # LIVELLO だけ: 基音より下を落とす深さ (dB)。基音の 0.75 倍から下げ始めて、0.5 倍より下は、この深さ
 FMIN, FMAX = 85.0, 420.0                                    # 元の歌の高さを探す範囲 (Hz)
 S_LO, S_HI = E('S_LO', '0.05'), E('S_HI', '0.30')           # 櫛の点数 (強いこまを 1 として): 0.05 より上のこまを音の候補にし、山が 0.30 に届く音だけを歌とする
 LOWH = E('LOWH', '0.3')                                     # 基音 (または 3 番か 5 番の倍音) の山に要る高さ (いちばん高い倍音の山に対して。平方根の目盛り)
@@ -258,6 +293,45 @@ def smooth_sp(sp, v, sr):
 def curve(points, fhz):
     return np.interp(fhz, [p[0] for p in points], [p[1] for p in points])
 
+def peso(f):
+    """聞こえの重み (力の倍率。1 kHz で 1): 60 phon の等ラウドネス曲線の逆さ"""
+    return 10 ** ((60.0 - np.interp(np.log10(np.clip(f, ISO_F[0], ISO_F[-1])), np.log10(ISO_F), ISO_60)) / 10.0)
+
+def alto(f):
+    """上の側に入れる割合 (X_LO より下は 0、X_HI より上は 1。間は、周波数の対数でまっすぐ)"""
+    return np.clip(np.log2(np.maximum(f, 1.0) / X_LO) / np.log2(X_HI / X_LO), 0.0, 1.0)
+
+def forza(S, fhz, f0, fmax=9000.0):
+    """こまごとの聞こえの力: 高さ f0 で鳴らした時の、倍音の所の力 (響きの形 S を、倍音の所で読む) に、聞こえの重みを掛けて足す。下の側と上の側 (声の無いこまは 0)"""
+    n, nb = S.shape; df = fhz[1] - fhz[0]; lo = np.zeros(n); hi = np.zeros(n); idx = np.where(f0 > 0)[0]
+    if not len(idx): return lo, hi
+    H = np.arange(1, int(fmax // f0[idx].min()) + 1)[None, :] * f0[idx][:, None]; x = np.minimum(H / df, nb - 1.001); i0 = np.floor(x).astype(int); a = x - i0
+    s = (S[idx[:, None], i0] * (1 - a) + S[idx[:, None], i0 + 1] * a) * (H <= fmax) * peso(H); c = alto(H)
+    lo[idx] = f0[idx] * (s * (1 - c)).sum(1); hi[idx] = f0[idx] * (s * c).sum(1)
+    return lo, hi
+
+def liscia(g, v, k=5):
+    """声の続く区間の中だけ、k こま (25 ms) の平均でならす"""
+    out = g.copy()
+    for a, b in runs(v):
+        if b - a >= k: out[a:b] = np.convolve(np.pad(g[a:b], (k // 2, k // 2), mode='edge'), np.ones(k) / k, mode='valid')
+    return out
+
+def livello(spn, apn, f0n, v, fhz, okt):
+    """オクターヴを移した声 (高さ f0n) の響きの形と非周期成分を、こまごとに直す。目当ては、同じ響きの形を、歌ったオクターヴ (f0n を okt だけ戻した高さ) で鳴らした時:
+    下の側と上の側の聞こえの力を、目当てと同じに (上の側 ÷ 下の側 = 明るさ、足したもの = 強さ)。基音より下 (倍音の無い所) を落とす。倍音の間の雑音の割合を、目当てより大きくしない"""
+    fref = np.where(v, f0n / 2 ** (okt / 12.0), 0.0); per = 1.0 - apn ** 2; lr, hr = forza(spn * per, fhz, fref); cf = alto(fhz)[None, :]; glo = np.zeros(len(f0n)); ghi = np.zeros(len(f0n)); sp1 = spn
+    d10 = lambda a, b: 10 * np.log10(np.maximum(a, 1e-30) / np.maximum(b, 1e-30))
+    for _ in range(4):                                                                                                                       # 下の側の直しは、境の所で上の側にも少し掛かるので、4 回くり返して合わせる
+        ln, hn = forza(sp1 * per, fhz, f0n); glo = np.clip(glo + np.where(v, d10(lr, ln), 0.0), G_MIN, G_MAX); ghi = np.clip(ghi + np.where(v, d10(hr, hn), 0.0), G_MIN, G_MAX)
+        gl, gh = liscia(glo, v), liscia(ghi, v); sp1 = spn * 10 ** ((gl[:, None] * (1 - cf) + gh[:, None] * cf) / 10.0)
+    r = np.log2(np.maximum(fhz[None, :], 1.0) / np.maximum(f0n[:, None], 1.0)); t = np.clip((r + 1.0) / (1.0 + np.log2(0.75)), 0.0, 1.0)                # 基音より下: 0.75 倍で 0 dB、0.5 倍より下で −SOTTO dB
+    sp1 = sp1 * np.where(v[:, None], 10 ** (-SOTTO * (1 - t) / 10.0), 1.0)
+    ln, hn = forza(sp1 * per, fhz, f0n); w = peso(fhz)[None, :]; nr = (spn * apn ** 2 * w).sum(1) * (fhz[1] - fhz[0]); nn = (sp1 * apn ** 2 * w).sum(1) * (fhz[1] - fhz[0])      # 雑音の力 (聞こえの重みを掛けて): 目当てと、直した後
+    kn = liscia(np.where(v, np.minimum(0.0, d10(nr * (ln + hn), nn * (lr + hr))), 0.0), v); ap1 = np.where(v[:, None], np.maximum(apn * 10 ** (kn[:, None] / 20.0), 0.001), apn)
+    A['liv'] = dict(glo=gl[v], ghi=gh[v], kn=kn[v], top=float(np.mean((glo[v] >= G_MAX - 0.01) | (ghi[v] >= G_MAX - 0.01))), bot=float(np.mean((glo[v] <= G_MIN + 0.01) | (ghi[v] <= G_MIN + 0.01))))
+    return fref, sp1, ap1
+
 def limpida(x, sr, f0r):
     """声の側の音 x (モノラル) と、読んだ高さ f0r (5 ms ごと) → 澄んだ女性の歌声 (モノラル、乾いた音)"""
     x = sosfiltfilt(butter(4, 70, 'high', fs=sr, output='sos'), x); x = sosfiltfilt(butter(6, 7500, 'low', fs=sr, output='sos'), x)      # 8 kHz より上は雑音なので、読む前に落とす
@@ -275,12 +349,16 @@ def limpida(x, sr, f0r):
     tilt = TILT_G * curve(TILT, fhz); gain = np.where(v[:, None], (10 ** (tilt / 10.0))[None, :], (10 ** (np.where(tilt > 0, TILT_U * tilt, tilt) / 10.0))[None, :])
     spn = (sp[:, lo] * (1 - w) + sp[:, hi] * w) * gain
     apn = ap[:, lo] * (1 - w) + ap[:, hi] * w; apn = np.where(v[:, None], np.minimum(apn, curve(APMAX, fhz)[None, :]), apn)
-    y = pw.synthesize(np.ascontiguousarray(f0n), np.ascontiguousarray(spn), np.ascontiguousarray(apn), sr, frame_period=5.0)
-    hop = int(0.05 * sr); n = len(y) // hop; rms = np.array([np.sqrt((y[i * hop:(i + 1) * hop] ** 2).mean()) for i in range(n)])               # ゲート: 歌っていない所を柔らかく閉じる
-    g = np.convolve((rms > GATE * np.percentile(rms, 97)).astype(float), np.ones(5) / 5, mode='same'); y = y * np.interp(np.arange(len(y)), (np.arange(n) + 0.5) * hop, g)
-    y = sosfiltfilt(butter(2, 100, 'high', fs=sr, output='sos'), y); y = sosfiltfilt(butter(2, 9000, 'low', fs=sr, output='sos'), y)
+    def suona(f0x, spx, apx):
+        y = pw.synthesize(np.ascontiguousarray(f0x), np.ascontiguousarray(spx), np.ascontiguousarray(apx), sr, frame_period=5.0)
+        hop = int(0.05 * sr); n = len(y) // hop; rms = np.array([np.sqrt((y[i * hop:(i + 1) * hop] ** 2).mean()) for i in range(n)])           # ゲート: 歌っていない所を柔らかく閉じる
+        g = np.convolve((rms > GATE * np.percentile(rms, 97)).astype(float), np.ones(5) / 5, mode='same'); y = y * np.interp(np.arange(len(y)), (np.arange(n) + 0.5) * hop, g)
+        y = sosfiltfilt(butter(2, 100, 'high', fs=sr, output='sos'), y); return sosfiltfilt(butter(2, 9000, 'low', fs=sr, output='sos'), y)
     A['f0n'] = f0n
-    return y
+    if LIVELLO and SCALA and A['okt'] != 0:                                                                                                  # オクターヴを移す時: 歌ったオクターヴで作った声 (目当て) も作って、こまごとに、それに合わせる
+        fref, sp1, ap1 = livello(spn, apn, f0n, v, fhz, A['okt']); A['yref'] = suona(fref, spn, apn)
+        return suona(f0n, sp1, ap1)
+    return suona(f0n, spn, apn)
 
 def reverb(y, sr, seed):
     """短く、小さい響き (左右で別のもの)。乾いた声は真ん中に"""
@@ -299,8 +377,11 @@ def main(voice, inst, out, out_voice=None, out_f0=None, out_leak=None):
     f1 = pw.stonemask(np.ascontiguousarray(v0), np.ascontiguousarray(fc), np.arange(n5) * 0.005, sr)                                         # 細かく合わせる (櫛の読みから 0.7 半音より離れたら、櫛の値のまま)
     f0r = np.where((fc > 0) & (f1 > 0) & (np.abs(12 * np.log2(np.maximum(f1, 1e-6) / np.maximum(fc, 1e-6))) < 0.7), f1, fc)
     vpart, leak = split_stem(v0, sr, f0r, A['cons'] & (f0r <= 0)); r0 = np.sqrt((vpart ** 2).mean())
-    y = reverb(limpida(vpart, sr, f0r), sr, 334); y = y * (r0 / np.sqrt((y ** 2).mean()))                                                    # 歌声の大きさを、元の歌 (声の側) に合わせる
+    y = reverb(limpida(vpart, sr, f0r), sr, 334)
+    if 'yref' in A: yr = reverb(A['yref'], sr, 334); k = r0 / np.sqrt((yr ** 2).mean()); y = y * k; A['yref'] = yr * k                          # LIVELLO: 目当ての声を元の歌の大きさに合わせる倍率を、作った歌声にも掛ける (聞こえの強さが、目当てと同じになる)
+    else: y = y * (r0 / np.sqrt((y ** 2).mean()))                                                                                            # 歌声の大きさを、元の歌 (声の側) に合わせる
     if out_voice: sf.write(out_voice, y.astype(np.float32), sr)
+    if out_voice and 'yref' in A: sf.write(out_voice.replace('.wav', '_rif.wav'), A['yref'].astype(np.float32), sr)                          # 確かめるための音: 目当ての声 (歌ったオクターヴで作った声)
     g, sr3 = sf.read(inst); assert sr3 == sr; g = (g.mean(axis=1) if g.ndim > 1 else g).astype(np.float64)
     bp = butter(4, [60, 8000], 'band', fs=sr, output='sos'); g = sosfiltfilt(bp, g); leak = sosfiltfilt(bp, leak)
     if out_leak: sf.write(out_leak, leak.astype(np.float32), sr)
@@ -323,6 +404,10 @@ def main(voice, inst, out, out_voice=None, out_f0=None, out_leak=None):
           A['notes'], A['kept'], A['fill'], A['ext'], A['drop'], A['oct'], A['jit0'], A['jit1']))
     if not NOTA and not SCALA: print('音程: 伸ばした音 %.1f 秒: 半音の真ん中からのずれの中央 %.0f セント → %.0f セント' % (A['steady'], A['dev0'], A['dev1']))
     print('大きさ: 取り出した歌声 %.1f dB = 声の側 %.1f dB + ギターの漏れ %.1f dB + 捨てた音 | 作った歌声 %.1f dB、ギター %.1f dB、合わせて %.1f dB、peak %.2f' % (db(v0), db(vpart), db(leak), db(y), db(g), db(z), np.abs(z).max()))
+    if 'liv' in A:
+        q = A['liv']; pc = lambda x: tuple(np.percentile(x, [5, 50, 95]))
+        print('歌ったオクターヴの声に合わせる (こまごとの直し、5/50/95%%): 下の側 %+.1f / %+.1f / %+.1f dB、上の側 %+.1f / %+.1f / %+.1f dB、雑音 %+.1f / %+.1f / %+.1f dB | 限りに当たったこま: 上 %.1f%%、下 %.1f%% | 目当ての声 %.1f dB → 作った歌声 %.1f dB' % (
+              *pc(q['glo']), *pc(q['ghi']), *pc(q['kn']), 100 * q['top'], 100 * q['bot'], db(A['yref']), db(y)))
     if SENZA: print('歌声なし: 書き出したのは、ギター (歌声以外) と、ギターへ戻した漏れだけ (%.1f dB)。作った歌声は入れていない' % db(z))
 
 if __name__ == '__main__':
