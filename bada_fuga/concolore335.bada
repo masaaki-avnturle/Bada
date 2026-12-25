@@ -1,0 +1,188 @@
+# ============================================================
+# concolore335.bada -- Requiem BADA CCCXXXV の 10 本目「L'aureola concolore」の数字を出す
+#
+# 依頼: 「Code内の擬似量子コンピューターの量子プログラミング言語Badaで、楽器が195Hzで、
+#         声を437Hzと、楽器と声の差を合わせて、楽器を声の437Hzと色を同じにして、
+#         tablet209をお願いします。」 (聞き返しへの答え: 楽器の調を A に移す)
+#
+# 動かし方: node ../bada_gui_ide/cli/bada-cli.js run concolore335.bada
+#   "@ 名前 値" の行を、台本 compose_tablet335.py (NOTA=LA437) が読む。
+#
+# していること:
+#   1. 調律の差   楽器は G3 = 195 Hz の調律、声は A4 = 437 Hz。同じ格子で比べた差を出す
+#   2. 調の差     楽器の調の主音 (D) と、声の中心の音 (A) の差を出して、近い方へ移す
+#   3. テープの量 トラックごとに、移す半音と、調律のセントを出す
+#   4. 曲の形     録音が長くなる分、段落の小節を置き直す (tablet209 の長さを入れると、
+#                 tablet209 の小節がそのまま出る決め方)
+#   5. 擬似量子の回路で確かめる
+#                 1 量子ビットに H・位相・H を掛けると、|0> の確率は cos^2(位相 / 2)。
+#                 2 つの音の位相の差を入れると、うなりの強さと同じ式になる。
+#                 合わせる前は確率が 0 まで落ち、合わせた後は 1 のまま、を量って台帳に書く
+#
+# 擬似量子の実行系は、ふつうの計算機の上で動く状態ベクトルのシミュレータ。
+# ここで出る数字は、ふつうの計算と同じ値 (台本が Python で検算する)。音は作らない。
+# ============================================================
+
+def pot(x, y) { return exp(log(x) * y) }
+def log2(x) { return log(x) / log(2) }
+def giu(x) { return x - ((x % 1) + 1) % 1 }                # 切り下げ
+def su(x) { return 0 - giu(0 - x) }                        # 切り上げ
+def tondo(x, n) { k := pot(10, n); return giu(x * k + 0.5) / k }
+def cents(f, g) { return 1200 * log2(f / g) }
+def semitono(n) { return pot(2, n / 12) }
+
+print("================================================================")
+print("concolore335 -- 楽器 (G3 = 195 Hz) と声 (A4 = 437 Hz) の差を合わせる")
+print("================================================================")
+
+# ---- 届いた数字と、量ってある値 -------------------------------------
+# (台帳に書く値は、いちど名前に束ねてから書く。行の頭が [ の文は、前の行の式の添字として読まれるため)
+g3_gakki := 195.0              # 楽器の調律: 鍵盤の 3 番目の G
+a4_koe   := 437.0              # 声の中心の音
+ora18    := 9.5                # トラック 18 の今の調律 (A4 = 440 Hz の格子からのセント。量った値)
+ora08    := 0.2                # トラック 8 の今の調律
+pc_gakki := 2                  # 楽器の調の主音: D (量ると、2 つのトラックは ニ短調。トラック 8 は 4 度上げて使っていた)
+pc_koe   := 9                  # 声の中心の音: A
+semi18_209 := 0                # tablet209 での半音: トラック 18 は録音のまま
+semi08_209 := 5                # トラック 8 は 4 度上げて
+fatto1 := ["input", g3_gakki, a4_koe, ora18, ora08]
+fatto1 >> tuplespace
+
+# ---- 1. 調律の差 ----------------------------------------------------
+a4_gakki := g3_gakki * semitono(14)          # 楽器の格子の A4 (G3 の 14 半音上)
+g3_koe   := a4_koe / semitono(14)            # 声の格子の G3
+d_hz     := a4_koe - a4_gakki
+d_cents  := cents(a4_koe, a4_gakki)
+c_griglia := cents(a4_koe, 440.0)            # 合わせた格子: A4 = 437 Hz (A4 = 440 Hz の格子からのセント)
+print("")
+print("1. 調律の差")
+print("   楽器の格子の A4      :", f5(a4_gakki), "Hz")
+print("   声の A4              :", f5(a4_koe), "Hz")
+print("   差                   :", f5(d_hz), "Hz =", f5(d_cents), "セント")
+print("   声の格子の G3        :", f5(g3_koe), "Hz (楽器の G3 は 195 Hz から", f5(g3_koe - g3_gakki), "Hz)")
+fatto2 := ["tuning", d_hz, d_cents, c_griglia]
+fatto2 >> tuplespace
+
+# ---- 2. 調の差 ------------------------------------------------------
+su_semi  := ((pc_koe - pc_gakki) % 12 + 12) % 12          # 上へ移すなら
+giu_semi := su_semi - 12                                   # 下へ移すなら
+mossa := su_semi
+if (abs(giu_semi) < abs(su_semi)) { mossa := giu_semi }
+print("")
+print("2. 調の差")
+print("   主音 D を A へ       : 上へ", su_semi, "半音、下へ", abs(giu_semi), "半音。近い方 =", mossa, "半音")
+fatto3 := ["key", pc_gakki, pc_koe, mossa]
+fatto3 >> tuplespace
+
+# ---- 3. テープの量 --------------------------------------------------
+semi18 := semi18_209 + mossa
+semi08 := semi08_209 + mossa
+c18 := tondo(c_griglia - ora18, 2)           # 写しを作る時のセント (半音の分は、鳴らす時に付ける)
+c08 := tondo(c_griglia - ora08, 2)
+k18 := pot(2, (0 - c18) / 1200)              # 写しの長さの倍率
+k08 := pot(2, (0 - c08) / 1200)
+print("")
+print("3. テープの量")
+print("   トラック 18          : 半音", semi18, "、調律", f5(c18), "セント (あわせて", f5(semi18 * 100 + c18), "セント)")
+print("   トラック 8           : 半音", semi08, "、調律", f5(c08), "セント (録音の高さ。tablet209 では 4 度上げていた)")
+fatto4 := ["tape", semi18, c18, semi08, c08]
+fatto4 >> tuplespace
+
+# ---- 4. 曲の形 ------------------------------------------------------
+# 録音の長さ (秒。tablet209 の台本の値)
+l_voce := 198.5
+l18    := 149.1
+l08    := 249.2
+l08b   := 149.2                # トラック 8 の続き (100 秒から)
+l18b   := 89.1                 # トラック 18 の後半 (60 秒から)
+pre8   := 4                    # トラック 8 を早く入れる拍 (1 拍 = 1 秒)
+
+# 段落の小節を、鳴る長さから決める。1 小節 = 4 拍 = 4 秒
+def forma(d18, d08, d18b) {
+    s2  := 52                                        # 声 (8 秒から 198.5 秒) の終わりに、トラック 8 が入る
+    t8a := 4 * s2 - pre8                             # トラック 8 の入り (秒)
+    t8z := t8a + d08                                 # トラック 8 の終わり
+    b18 := giu((t8z - d18) / 4)                      # トラック 18 の 2 回目: トラック 8 と一緒に終わる小節
+    s3  := su((t8z + 8) / 4)                         # トラック 8 が終わって 8 秒より後の、初めの小節
+    s4  := s3 + 50                                   # 声の 2 回目 (2 小節あとから 198.5 秒) が終わる所
+    tot := su((4 * (s4 + 2) + d18b + 4) / 4)         # トラック 18 の後半が終わって、4 秒より後
+    return [s2, b18, s3, s4, tot]
+}
+def durata(l, k, semi) { return l * k / semitono(semi) }   # 鳴る長さ (秒)
+
+# 検算: tablet209 の長さを入れると、tablet209 の小節 (52・60・100・150・176) が出る
+f209 := forma(durata(l18, 1, semi18_209), durata(l08, 1, semi08_209), durata(l18b, 1, semi18_209))
+print("")
+print("4. 曲の形")
+print("   tablet209 の長さで   :", f209, "(tablet209 は 52・60・100・150・176)")
+ok209 := f209[0] == 52 && f209[1] == 60 && f209[2] == 100 && f209[3] == 150 && f209[4] == 176
+
+d18  := durata(l18, k18, semi18)
+d08  := durata(l08, k08, semi08)
+d18b := durata(l18b, k18, semi18)
+f := forma(d18, d08, d18b)
+print("   鳴る長さ (秒)        : トラック 18", f5(d18), "、トラック 8", f5(d08), "、トラック 18 の後半", f5(d18b))
+print("   移した後の小節       :", f, "(1 小節 = 4 秒。全体", 4 * f[4], "秒)")
+fatto5 := ["form", f[0], f[1], f[2], f[3], f[4]]
+fatto5 >> tuplespace
+
+# ---- 5. 擬似量子の回路で確かめる ------------------------------------
+# H・位相・H: |0> の確率 = cos^2(位相 / 2)。2 つの音の位相の差 = 2π × (Hz の差) × 秒
+pi := 3.141592653589793
+def interferenza(fase) {
+    q := qubit(1)
+    q := H(q, 0)
+    q := Rz(q, fase, 0)
+    q := H(q, 0)
+    m := Measure(q)                                  # 測った確率を、台帳に書く
+    return m[0]
+}
+def minimo(dhz, sec, passi) {                        # sec 秒の間の、|0> の確率のいちばん小さい値
+    lo := 1
+    i := 0
+    while (i <= passi) {
+        p := interferenza(2 * pi * dhz * sec * i / passi)
+        if (p < lo) { lo := p }
+        i := i + 1
+    }
+    return lo
+}
+periodo := 1 / abs(d_hz)                             # うなりの 1 回の長さ (秒)
+p_prima := minimo(d_hz, periodo, 16)                 # 合わせる前: 楽器の A4 と声の A4
+p_dopo  := minimo(0, periodo, 16)                    # 合わせた後: 同じ格子
+print("")
+print("5. 擬似量子の回路 (H・位相・H)")
+print("   うなりの 1 回の長さ  :", f5(periodo), "秒 (差", f5(abs(d_hz)), "Hz)")
+print("   合わせる前の確率     : いちばん小さい時", f5(p_prima), "(2 つの音が打ち消す時がある)")
+print("   合わせた後の確率     : いちばん小さい時", f5(p_dopo), "(ずれない)")
+# 調の色: 主音の差を、半音 1 つ = 円の 12 分の 1 の位相として同じ回路に入れる
+c_prima := interferenza(2 * pi * (pc_koe - pc_gakki) / 12)
+c_dopo  := interferenza(2 * pi * ((pc_koe - (pc_gakki + mossa)) % 12) / 12)
+print("   調の色 (主音の位相)  : 合わせる前", f5(c_prima), "、合わせた後", f5(c_dopo))
+fatto6 := ["check", p_prima, p_dopo, c_prima, c_dopo]
+fatto6 >> tuplespace
+
+# ---- 台本が読む行 ---------------------------------------------------
+print("")
+print("@ a4", f5(a4_koe))
+print("@ a4_gakki", f5(a4_gakki))
+print("@ d_hz", f5(d_hz))
+print("@ d_cents", f5(d_cents))
+print("@ griglia", f5(c_griglia))
+print("@ mossa", mossa)
+print("@ semi18", semi18)
+print("@ semi08", semi08)
+print("@ c18", f5(c18))
+print("@ c08", f5(c08))
+print("@ s2", f[0])
+print("@ b18", f[1])
+print("@ s3", f[2])
+print("@ s4", f[3])
+print("@ totale", f[4])
+print("@ ok209", ok209)
+print("@ p_prima", f5(p_prima))
+print("@ p_dopo", f5(p_dopo))
+print("@ c_prima", f5(c_prima))
+print("@ c_dopo", f5(c_dopo))
+print("@ ledger", len(tuplespace))
+print("================================================================")

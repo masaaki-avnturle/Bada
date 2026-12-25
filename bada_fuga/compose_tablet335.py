@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Requiem BADA — Tablet Sessions CCCXXXV · L'aureola accordata · G3 / radicata · G 45 Hz / profonda · A1 / alla tastiera · G3 / intonata · re minore / ancorata · G 195 Hz / elevata · A4 437 Hz / celeste · 195 / 395 Hz / alta · 580 Hz (tablet209 を、楽譜から作り直した 9 つの版)
+Requiem BADA — Tablet Sessions CCCXXXV · L'aureola accordata · G3 / radicata · G 45 Hz / profonda · A1 / alla tastiera · G3 / intonata · re minore / ancorata · G 195 Hz / elevata · A4 437 Hz / celeste · 195 / 395 Hz / alta · 580 Hz / concolore · la 437 Hz (tablet209 を、楽譜から作り直した 10 の版)
   依頼: 「A4の209tabletの楽曲も、オーケストラの3Gで合わせて、オーケストラの調律の曲も、お願いします。」
         「オーケストラのバイオリンの3Gで、音を合わせて、tablet309の楽曲も、お願いします。」「tablet209です。」
         「1Aで、tablet209を、お願いします。」 (聞き返しへの答え: 声を A1 まで低くする)
@@ -12,8 +12,9 @@ Requiem BADA — Tablet Sessions CCCXXXV · L'aureola accordata · G3 / radicata
         「後、声も、同じく、A4でお願いします。」「437Hzの音階に合わせて、tablet209をお願いします。」
         「声も、全部に、195HzのGで、楽器を調律して、200HzのAで調律で、tablet209をお願いします。」 (同じ言葉が、390Hz、395Hz と数字を替えて届いた。395Hz の時は「楽器も、395Hzの音で、周りを5Hzで、… 全部にして」と続いた)
         「570Hzで、音階を、tablet209、お願いします。」「530Hzで、お願いします。」「570Hzで、合っていると思うので、お願いします。」「580HzのAで、お願いします。」
+        「Code内の擬似量子コンピューターの量子プログラミング言語Badaで、楽器が195Hzで、声を437Hzと、楽器と声の差を合わせて、楽器を声の437Hzと色を同じにして、tablet209をお願いします。」 (聞き返しへの答え: 楽器の調を A に移す)
   曲の形は、tablet209 (CCIX、compose_tablet209.py) のまま: 3 つの音だけ、楽器は何も加えない。光輪の声を 2 回 (0.55)、トラック 18 を 3 回 (0.5 / 0.45)、
-    トラック 8 を 4 度上げて全部と続き (0.5 / 0.4)。176 小節。全体の残響も tablet209 と同じ (5 秒、0.4)
+    トラック 8 を 4 度上げて全部と続き (0.5 / 0.4)。176 小節。全体の残響も tablet209 と同じ (5 秒、0.4)。LA437 の版だけ、トラック 18 を 4 度下げ、トラック 8 を録音の高さで鳴らして、200 小節
   声は、tablet209 の音から拾い直した声 (extract_voice209.py)。光輪の声の元の音は、手元に無い
   読み (私の判断):
     G3 の版   「オーケストラのバイオリンの 3G」 = A4 を 442 Hz にして、純正の 5 度を 2 つ下の G3 = 196.44 Hz。3 つの音を数セントずつ移して、そこへそろえる
@@ -40,7 +41,15 @@ Requiem BADA — Tablet Sessions CCCXXXV · L'aureola accordata · G3 / radicata
               580.00 Hz がちょうど D5 になるように、3 つの音の調律を 21.74 セント下げる (A4 は 434.51 Hz、G3 は 193.56 Hz)。土台はテープの写し。
               声は make_voice335b.py に A4=434.5091 NOTE=69,72,74,77,79,81 SPOSTA=20 (A4・C5・D5・F5・G5・A5 から選ぶ。引かなくても、D5 に 53% と 60% の時間いる)。
               声のつまみは 0.42 (A 特性の大きさを、G195 の版の声にそろえた)
-  量った値 (mp4 の音): G3 の版 平均 −22.6 dB・山 −5.0 dB、G45 の版 平均 −22.6 dB・山 −4.5 dB、RE の版 平均 −22.6 dB・山 −4.9 dB、G195 の版 平均 −22.6 dB・山 −5.0 dB、A437 の版 平均 −22.6 dB・山 −3.5 dB、A395 の版 平均 −22.6 dB・山 −4.7 dB、D580 の版 平均 −22.6 dB・山 −4.3 dB。どれも、初めの音から終わりの音までに、−45 dB より静かな 0.5 秒の窓は 0 個
+    LA437 の版 「楽器が 195 Hz で、声を 437 Hz と、楽器と声の差を合わせて」 = 楽器の調律 (G3 = 195.00 Hz。4A は 437.76 Hz) を、声の 4A = 437.00 Hz の格子に合わせる (3.01 セント下げる。G3 は 194.66 Hz になる)。
+              「楽器を声の 437 Hz と色を同じにして」は、聞き返して「楽器の調を A に移す」の答えをもらった: 楽器の調の中心 (ニ短調の D) を、声の中心の A に移す。近い方の、下へ 5 半音 (上へは 7 半音)。
+              トラック 18 は、鳴らす時に 4 度下げる (テープなので、速さも 0.74 倍)。トラック 8 は、もともと イ短調の録音なので、4 度上げるのをやめて、録音の高さで鳴らす。写しは A437 の版と同じ (_a437)。
+              この差の計算 (調律の差、移す半音、テープの量、段落の小節) は、Bada のプログラム concolore335.bada に書いて、bada_gui_ide の実行系で動かす (下の bada())。台本は、その数字を読んで使い、自分の計算と比べる。
+              擬似量子の実行系は、ふつうの計算機の上のシミュレータで、出る数字は、ふつうの計算と同じ。プログラムの中の回路 (H・位相・H) は、差が無くなったことの確かめで、音には何もしない。
+              楽器がゆっくりになるので、並びは tablet209 のまま、段落の小節を置き直す (II・III・IV の頭は 52・116・166 小節、全体 200 小節。トラック 18 の 2 回目は 63 小節目)。決め方は concolore335.bada の forma()。
+              声は make_voice335b.py に A4=437 NOTE=64,67,69,72,74,76 SPOSTA=15 TONICA=9:1,0:0.7,4:0.7 (E4・G4・A4・C5・D5・E5 = イ短調の 5 つの音。1 回目だけ CASA=69:3)。2 回目は、曲の 472 秒から。
+              声のつまみは 0.45 (A437 の版と同じ。曲の中の声の A 特性の大きさは、A437 の版の声と 0.3 dB 以内)
+  量った値 (mp4 の音): G3 の版 平均 −22.6 dB・山 −5.0 dB、G45 の版 平均 −22.6 dB・山 −4.5 dB、RE の版 平均 −22.6 dB・山 −4.9 dB、G195 の版 平均 −22.6 dB・山 −5.0 dB、A437 の版 平均 −22.6 dB・山 −3.5 dB、A395 の版 平均 −22.6 dB・山 −4.7 dB、D580 の版 平均 −22.6 dB・山 −4.3 dB、LA437 の版 平均 −22.6 dB・山 −4.0 dB。どれも、初めの音から終わりの音までに、−45 dB より静かな 0.5 秒の窓は 0 個
     RE の版の、声と土台の濁りの指数 (README の量り方。曲の音で): 1 回目 × トラック 18 は 0.374 → 0.171、2 回目 × トラック 8 は 0.379 → 0.146 (土台どうしは 0.272)。
       曲の全体で、ニ短調の 7 つの音の上にある強さは 68% → 78%。いちばん近い調は、F 長調 0.71 から D 短調 0.88 に
     A437 の版の濁りの指数: 1 回目 × トラック 18 は 0.374 → 0.168、2 回目 × トラック 8 は 0.378 → 0.189 (元の声の値は G195 の版で量った)。声は A4 に半分ほどの時間いて (45% と 52%)、
@@ -49,14 +58,17 @@ Requiem BADA — Tablet Sessions CCCXXXV · L'aureola accordata · G3 / radicata
       声は 395 Hz に半分ほどの時間いる (51% と 47%)。伸びた音の山の頂は 395.00 Hz。土台の G4 (390 Hz) との 5 Hz のうなりは、帯の強さの揺れで中央 1.0 dB、5 度上の声と土台の D5 の 7.5 Hz は中央 2.4 dB
     D580 の版の濁りの指数: 1 回目 × トラック 18 は 0.374 → 0.158、2 回目 × トラック 8 は 0.378 → 0.121。曲の全体のいちばん近い調は D 短調 0.97。
       声だけの所で、580 Hz の近くの山の頂は 579.99 Hz と 580.01 Hz。声は高い (435〜869 Hz) ので、言葉の母音は聞き分けにくくなるはず
+    LA437 の版の濁りの指数: 1 回目 × トラック 18 は 0.141、2 回目 × トラック 8 の続きは 0.118 (A437 の版の声のままを、移した楽器の上に置くと 0.240 と 0.156。元の声は 0.367 と 0.346)。
+      移した楽器は、どの所も A 短調に読める (型との相関 0.73〜0.81)。曲の全体のいちばん近い調は A 短調 0.93。声だけを鳴らした音で、437 Hz の近くの山の頂は 436.97 Hz。
+      mp4 は 13 分 27 秒、28.52 MiB (映像 164k)。終わりの音 (779.5 秒) のあと、27.5 秒かけて消える
     G195 の版の調律: 残響を掛ける前のトラック 8 だけの所で、G3 の近くの山の頂は 195.17 Hz (重心は 195.00 Hz から +1.2 セント)
     全体の残響は、決まった 1 つの響きで、音の高さごとに細かい山と谷がある。伸びた音が数セント動くと、乗る山が替わって、大きさが 0.2〜1 dB 変わる。それで、fixed_peak は版ごとに量って決める
     調律は、トラック 8 だけの所で、狙いから +0.2 セント (まとまり 0.76)。トラック 18 は、高さが揺れている録音で、読みが定まらない (まとまり 0.26〜0.29)。声は話す声で、格子が無い
   耳では確かめていない (測定だけ)
-  tablet209 と違う所 (9 つの版に共通):
+  tablet209 と違う所 (10 の版に共通):
     音の無い所を作らない早入り (PRE_*)。声の終わりと次のトラックの間に、音が切れる所が 3 つあった (1.0 秒、20.0 秒、1.5 秒)
     仕上げは、歪ませない仕上げ (linear_master)。平均を −22.5 dB のあたりに (tablet209 は柔らかい頭打ちを通して、平均 −16.6 dB、山 0 dB)
-  使い方: NOTA=G3 python compose_tablet335.py <wav のフォルダ> [score_tablet335.json]      (NOTA=G45 で 45 Hz の G の版、NOTA=A1 で A1 の版、NOTA=G3T で鍵盤の G3 の版、NOTA=RE で調を合わせた版、NOTA=G195 で 195 Hz の G の版、NOTA=A437 で 437 Hz の音階の版、NOTA=A395 で 395 Hz の声の版、NOTA=D580 で 580 Hz の音階の版)
+  使い方: NOTA=G3 python compose_tablet335.py <wav のフォルダ> [score_tablet335.json]      (NOTA=G45 で 45 Hz の G の版、NOTA=A1 で A1 の版、NOTA=G3T で鍵盤の G3 の版、NOTA=RE で調を合わせた版、NOTA=G195 で 195 Hz の G の版、NOTA=A437 で 437 Hz の音階の版、NOTA=A395 で 395 Hz の声の版、NOTA=D580 で 580 Hz の音階の版、NOTA=LA437 で楽器の調を移した版)
     wav のフォルダ: G3 の版は voce209_g3.wav・track18_g3.wav・track08_g3.wav、G45 の版は _g45、G3T の版は _g3t、G195 の版は _g195 の名前の 3 つ
                    (どれも accorda.py copia で作った、調律を合わせた写し。移すセントは、下の CENTS が出す値)
                    A1 の版は voce209_a1.wav (make_voice335.py で作った低い声)・track18.wav・track08.wav (届いた mp3 をそのまま wav に)
@@ -64,9 +76,11 @@ Requiem BADA — Tablet Sessions CCCXXXV · L'aureola accordata · G3 / radicata
                    A437 の版は voce209_a437_1.wav・voce209_a437_2.wav (make_voice335b.py に A4=437 NOTE=62,65,67,69,72,74 SPOSTA=15 を渡して作った声)・track18_a437.wav・track08_a437.wav
                    A395 の版は voce209_a395_1.wav・voce209_a395_2.wav (make_voice335b.py に A4=437.7602 NOTE=62,65,67,69,72,74 SPOSTA=13 CASA=67:12 ALZA=67:22.0542)・track18_g195.wav・track08_g195.wav (G195 の版と同じ写し)
                    D580 の版は voce209_d580_1.wav・voce209_d580_2.wav (make_voice335b.py に A4=434.5091 NOTE=69,72,74,77,79,81 SPOSTA=20)・track18_d580.wav・track08_d580.wav
+                   LA437 の版は voce209_la437_1.wav・voce209_la437_2.wav (make_voice335b.py に A4=437 NOTE=64,67,69,72,74,76 SPOSTA=15 TONICA=9:1,0:0.7,4:0.7。1 回目だけ CASA=69:3)・track18_a437.wav・track08_a437.wav (A437 の版と同じ写し)。
+                     この版だけ、node と ../bada_gui_ide/cli/bada-cli.js が要る (Bada のプログラムを動かす。BADA_CLI で、別の場所の CLI を渡せる)
     楽譜の隣に、空の bank_empty.json を置く ({"notes": {}} だけ)
     NOTA=G3 CENTS=1 python compose_tablet335.py x   → 写しを作る時のセントだけを出す
-    SOLO=basi NOTA=RE python compose_tablet335.py <wav のフォルダ> score_basi.json   → 土台の 2 つのトラックだけの楽譜 (声の wav は要らない)。synth.py で鳴らして、make_voice335b.py に渡す (NOTA=A437・A395・D580 でも同じ)
+    SOLO=basi NOTA=RE python compose_tablet335.py <wav のフォルダ> score_basi.json   → 土台の 2 つのトラックだけの楽譜 (声の wav は要らない)。synth.py で鳴らして、make_voice335b.py に渡す (NOTA=A437・A395・D580・LA437 でも同じ)
 """
 import sys, os, json
 WDIR = os.path.abspath(sys.argv[1]); OUT = sys.argv[2] if len(sys.argv) > 2 else 'score_tablet335.json'
@@ -75,10 +89,27 @@ from compose import *
 import compose
 E = lambda k, d: float(os.environ.get(k, d))
 NOTA = os.environ.get('NOTA', 'G3')
-if NOTA not in ('G3', 'G45', 'A1', 'G3T', 'RE', 'G195', 'A437', 'A395', 'D580'): sys.exit('NOTA は G3 か G45 か A1 か G3T か RE か G195 か A437 か A395 か D580')
+if NOTA not in ('G3', 'G45', 'A1', 'G3T', 'RE', 'G195', 'A437', 'A395', 'D580', 'LA437'): sys.exit('NOTA は G3 か G45 か A1 か G3T か RE か G195 か A437 か A395 か D580 か LA437')
 SOLO = os.environ.get('SOLO', '')                           # SOLO=basi で、土台の 2 つのトラックだけの楽譜を出す (声を作る道具 make_voice335b.py に渡す、土台の音のため)
 BANKP = os.path.join(os.path.dirname(os.path.abspath(OUT)), 'bank_empty.json')
 S1, S2, S3, S4, TOTAL = 0, 52, 100, 150, 176
+B18, SM18, SM08 = S2 + 8, 0, 5                                # トラック 18 の 2 回目が入る小節、鳴らす時に付ける半音 (トラック 18 は録音のまま、トラック 8 は 4 度上げて)
+
+def bada(nome):
+    """Bada のプログラムを、擬似量子の実行系 (bada_gui_ide の CLI。node で動く) で動かして、「@ 名前 値」の行を読む"""
+    import subprocess, shutil
+    qui = os.path.dirname(os.path.abspath(__file__)); node = shutil.which('node')
+    cli = os.environ.get('BADA_CLI', os.path.join(qui, '..', 'bada_gui_ide', 'cli', 'bada-cli.js'))
+    if not node or not os.path.exists(cli): sys.exit('NOTA=LA437 は、Bada の実行系が要る (node と bada_gui_ide/cli/bada-cli.js)')
+    r = subprocess.run([node, cli, 'run', os.path.join(qui, nome)], capture_output=True, text=True)
+    if r.returncode != 0 or 'error' in (r.stdout + r.stderr): sys.exit('Bada のプログラムが止まった: ' + (r.stdout + r.stderr)[-400:])
+    return dict(ln[2:].split(None, 1) for ln in r.stdout.splitlines() if ln.startswith('@ '))
+
+if NOTA == 'LA437':                                          # 10 本目: 段落の小節と、鳴らす時の半音は、Bada のプログラム concolore335.bada が出す
+    BADA = bada('concolore335.bada')
+    if BADA.get('ok209') != 'true': sys.exit('concolore335.bada の検算 (tablet209 の長さで tablet209 の小節が出ること) が通らない')
+    S2, B18, S3, S4, TOTAL = (int(BADA[k]) for k in ('s2', 'b18', 's3', 's4', 'totale'))
+    SM18, SM08 = int(BADA['semi18']), int(BADA['semi08'])
 T0 = 4096 / 44100.0                                          # 届いた mp3 を wav にすると、トラックの頭に 4096 標本が付く (tablet209 の時の音には無い)。同じ位置で鳴らすため、そこから読む (量った: 曲の音とのずれが 0 標本になる)
 G1_440 = 440.0 * 2 ** (-38 / 12.0)                           # A4 = 440 Hz の平均律の G1 = 49.00 Hz (G3 は 196.00 Hz)
 G_VIOLINO = 442.0 * 4.0 / 9.0                                # オーケストラのバイオリンの G3: A4 = 442 Hz から、純正の 5 度を 2 つ下 (A4 → D4 → G3) = 196.44 Hz
@@ -99,12 +130,16 @@ V = {'G3': dict(c=C_G3, lento=False, suf='_g3', fix='1.995'),
      'A437': dict(c=C_A437, cv=0.0, gv='0.45', lento=False, suf='_a437', fix='1.927'),    # 4A = 437 Hz の音階: 土台を 11.84 セント下げる。声は、その音階の A4 のあたりの音に作り直した声 (写しにはしない)
      'A395': dict(c=C_G195, cv=0.0, gv='0.47', lento=False, suf='_g195', fix='1.966'),    # 2 つのトラックは 195 Hz の G の調律 (6 本目と同じ写し)。声は、中心の音を 395.00 Hz に置いて作り直した声 (写しにはしない)
      'D580': dict(c=C_D580, cv=0.0, gv='0.42', lento=False, suf='_d580', fix='1.787'),    # 580 Hz が鍵盤の音 (D5 = 土台の調の主音) になる音階: 土台を 21.74 セント下げる。声は、580 Hz を中心に、その音階の音に作り直した声
+     'LA437': dict(c=C_A437, cv=0.0, gv='0.45', lento=False, suf='_a437', fix='2.008'),   # 楽器の調を、声の中心の A (437 Hz) に移す: 土台は 7 本目と同じ写し (4A = 437 Hz の格子)。鳴らす時に、トラック 18 を 4 度下げ、トラック 8 は録音の高さで。声は、437 Hz を中心に イ短調の音に作り直した声
      'A1': dict(c=None, lento=False, suf='', fix='1.978')}[NOTA]
 CV, C18, C08 = ((round(V['c'] - ORA[k], 2) if V['c'] is not None else 0.0) for k in ('v', 't18', 't08'))   # 写しを作る時に移すセント
 if 'cv' in V: CV = V['cv']
+if NOTA == 'LA437':                                          # 検算: Bada の出した数字と、ここで計算した数字が同じこと
+    assert abs(float(BADA['c18']) - C18) < 0.005 and abs(float(BADA['c08']) - C08) < 0.005 and abs(float(BADA['griglia']) - C_A437) < 1e-4, (BADA, C18, C08, C_A437)
+    assert abs(float(BADA['d_cents']) - (C_A437 - C_G195)) < 1e-4 and (SM18, SM08) == (-5, 0), BADA
 if os.environ.get('CENTS'): print('%.2f %.2f %.2f' % (CV, C18, C08)); sys.exit(0)
-RV, R18, R08 = ({'A1': 'voce209_a1', 'RE': 'voce209_re1', 'A437': 'voce209_a437_1', 'A395': 'voce209_a395_1', 'D580': 'voce209_d580_1'}.get(NOTA, 'voce209' + V['suf'])), 'track18' + V['suf'], 'track08' + V['suf']
-RV2 = {'RE': 'voce209_re2', 'A437': 'voce209_a437_2', 'A395': 'voce209_a395_2', 'D580': 'voce209_d580_2'}.get(NOTA, RV)                 # 2 回目の声。声を音階の音に置いた版だけ、1 回目と別の声 (その時に鳴っている土台に合わせて、節を選び直すので)
+RV, R18, R08 = ({'A1': 'voce209_a1', 'RE': 'voce209_re1', 'A437': 'voce209_a437_1', 'A395': 'voce209_a395_1', 'D580': 'voce209_d580_1', 'LA437': 'voce209_la437_1'}.get(NOTA, 'voce209' + V['suf'])), 'track18' + V['suf'], 'track08' + V['suf']
+RV2 = {'RE': 'voce209_re2', 'A437': 'voce209_a437_2', 'A395': 'voce209_a395_2', 'D580': 'voce209_d580_2', 'LA437': 'voce209_la437_2'}.get(NOTA, RV)                 # 2 回目の声。声を音階の音に置いた版だけ、1 回目と別の声 (その時に鳴っている土台に合わせて、節を選び直すので)
 KV, K18, K08 = (2 ** (-c / 1200.0) for c in (CV, C18, C08))  # 写しの長さの倍率 (低く移した写しは、長い)
 SC = KV if V['lento'] else 1.0                               # 曲の時間の倍率。テープの速さごと大きく下げる版は、曲も同じだけゆっくりにして、tablet209 の形を保つ
 BPM = 60.0 / SC
@@ -115,10 +150,10 @@ NAMES = {RV: '光輪の声 (tablet209 から拾った声)', RV2: '光輪の声 (
 #   次のトラックを、同じ録音の少し前から早く入れて、つなぐ。tablet209 で鳴っていた時刻には、同じ所が鳴る (トラック 8 の 1 回目だけは、頭から鳴らすので、全体が 4 拍早い)
 PRE_8, PRE_8B, PRE_18 = 4.0, 36.0, 8.0
 #       (録音, 写しの倍率, 始まりの拍, つまみ, 半音, 元の録音の中の位置 (秒), 元の録音の長さ (秒), 同じ録音の前から早く入る拍)
-FORM = [(RV, KV, 4 * 2, G_V, 0, 0.0, 198.5, 0.0), (R18, K18, 4 * 4, 0.5, 0, T0, 149.1, 0.0),                       # I: 光輪の声 + トラック 18
-        (R08, K08, 4 * S2 - PRE_8, 0.5, 5, T0, 249.2, 0.0), (R18, K18, 4 * (S2 + 8), 0.45, 0, T0, 149.1, 0.0),     # II: トラック 8 (4 度上げて、全部) + トラック 18 (2 回目)
-        (RV2, KV, 4 * (S3 + 2), G_V, 0, 0.0, 198.5, 0.0), (R08, K08, 4 * (S3 + 2), 0.4, 5, T0 + 100.0, 149.2, PRE_8B),  # III: 声 (2 回目) + トラック 8 の続き
-        (R18, K18, 4 * (S4 + 2), 0.45, 0, T0 + 60.0, 89.1, PRE_18)]                                                # IV: トラック 18 の後半
+FORM = [(RV, KV, 4 * 2, G_V, 0, 0.0, 198.5, 0.0), (R18, K18, 4 * 4, 0.5, SM18, T0, 149.1, 0.0),                       # I: 光輪の声 + トラック 18
+        (R08, K08, 4 * S2 - PRE_8, 0.5, SM08, T0, 249.2, 0.0), (R18, K18, 4 * B18, 0.45, SM18, T0, 149.1, 0.0),     # II: トラック 8 (4 度上げて、全部) + トラック 18 (2 回目)
+        (RV2, KV, 4 * (S3 + 2), G_V, 0, 0.0, 198.5, 0.0), (R08, K08, 4 * (S3 + 2), 0.4, SM08, T0 + 100.0, 149.2, PRE_8B),  # III: 声 (2 回目) + トラック 8 の続き
+        (R18, K18, 4 * (S4 + 2), 0.45, SM18, T0 + 60.0, 89.1, PRE_18)]                                                # IV: トラック 18 の後半
 FORMA = '曲の形は tablet209 のまま (光輪の声を 2 回、トラック 18 を 3 回、トラック 8 を 4 度上げて全部と続き)。'
 SEC234 = [('II. トラック 8 とトラック 18', 'トラック 8 (4 度上げて、全部) に、トラック 18 をもう一度'),
           ('III. 光輪の声 (2 回目) とトラック 8 の続き', '光輪の声をもう一度、トラック 8 の続き (100 秒から)'),
@@ -176,6 +211,15 @@ elif NOTA == 'D580':
            SEC234[0], ('III. 580 Hz の光輪の声 (2 回目) とトラック 8 の続き', '光輪の声をもう一度。今度は、トラック 8 の続き (100 秒から) の音に合わせて選んだ節で'), SEC234[2]]
     FOOT = [FORMA + '調律は、D5 を 580.00 Hz に (440 Hz の調律より 21.74 セント低い)。',
             '声 = 言葉の形と抑揚を写して、580 Hz のあたりの音階の音 (D・F・G・A・C) に作り直したもの。楽器は何も加えない。これは音楽で、薬ではない。176 小節。']
+elif NOTA == 'LA437':
+    TITLE = 'Requiem BADA — CCCXXXV · L\'aureola concolore · la 437 Hz'
+    SUBT = '楽器 (2 つのトラック) の調を、声の中心の A (437 Hz) に移して。音は何も足さない。♩=60'
+    T_V, T_18, T_08 = '437 Hz を中心に、イ短調の音で置き直して', '実音。4 度下げて、調律を 21.3 セント下げて', '実音、録音の高さで。調律を 12.0 セント下げて'
+    SEC = [('I. 437 Hz の光輪の声とトラック 18 (♩=60)', '光輪の声を、437 Hz のあたりへ (言葉と速さは、そのまま)。トラック 18 は、4 度下げて イ短調に'),
+           ('II. トラック 8 とトラック 18', 'トラック 8 (録音の高さ = イ短調、全部) に、トラック 18 をもう一度'),
+           ('III. 437 Hz の光輪の声 (2 回目) とトラック 8 の続き', '光輪の声をもう一度。今度は、トラック 8 の続き (100 秒から) の音に合わせて選んだ節で'), SEC234[2]]
+    FOOT = ['曲の並びは tablet209 のまま (光輪の声を 2 回、トラック 18 を 3 回、トラック 8 の全部と続き)。楽器が 4 度低く、ゆっくりになるので、200 小節。',
+            '楽器と声の差は、Bada のプログラムで計算した (調律は 4A = 437.00 Hz に、調は ニ短調から イ短調に)。楽器は何も加えない。これは音楽で、薬ではない。']
 elif NOTA == 'G45':
     TITLE = 'Requiem BADA — CCCXXXV · L\'aureola radicata · G 45 Hz'
     SUBT = 'tablet209 の 3 つの音を、45 Hz の G を起点にした調律に、テープの速さごと下げて。楽器なし。♩=55'
@@ -196,7 +240,7 @@ def add(v, beat, dbeats, m, gain, label=None, **kw): extras.append(dict(v=v, bea
 
 def build():
     P = Piece(TOTAL)
-    LOOP = ['Dm', 'Bb', 'F', 'C']
+    LOOP = ['Am', 'F', 'C', 'G'] if NOTA == 'LA437' else ['Dm', 'Bb', 'F', 'C']   # 画面の和音の名前 (tablet209 の画面の繰り返し。楽器の調を移した版は、同じだけ移す)
     for q in range(TOTAL * BPB): P.harm[q] = LOOP[(q // BPB) % 4]
     for k in range(TOTAL): P.tempo[k] = BPM; P.dyn[k] = 0.5
     for v in VOICES: P.rest_bars(v, 0, TOTAL)
