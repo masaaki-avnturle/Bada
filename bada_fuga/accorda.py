@@ -12,6 +12,7 @@
           録音の全体       00088 のギター (歌声を取り出した残り) +3.5 (0.35)、00087 のギター +2.2 (0.23)、12/18 の鍵盤 −1.8 (0.92)
   使ったのは、歌の段のトラック 18 とドローンだけ (compose_tablet334.py の CENT。テープのように、速さごと移す)。ギターと鍵盤は弾いた音のまま、歌のいない段も移していない
   使い方: python accorda.py <wav> [始まりの秒 終わりの秒] [<wav> ...]
+          python accorda.py copia <元の wav> <写しの wav> <セント>      # テープの写し: 速さごと、高さをそのセントだけ移す (CCCXXXV の G3 の版と 45 Hz の G の版で使う)
 """
 import sys
 import numpy as np, soundfile as sf
@@ -50,7 +51,15 @@ def measure(path, a=None, b=None):
     h, _ = np.histogram(D, bins=np.arange(-50, 51, 10), weights=W); h = 100 * h / max(h.sum(), 1e-12)
     return mode, r, mean, h, len(D)
 
+def copia(src, dst, cents):
+    """テープの写し: 速さごと、高さを cents セントだけ移す (標本の取り直しは soxr の VHQ)。長さは 2^(−cents/1200) 倍になる"""
+    import soxr
+    x, sr = sf.read(src, always_2d=True, dtype='float32'); r = 2.0 ** (cents / 1200.0)
+    y = soxr.resample(x, sr * r, sr, quality='VHQ').astype(np.float32); sf.write(dst, y, sr, subtype='FLOAT')
+    print('%s → %s: %+.2f セント (速さ %.6f 倍)、%.3f 秒 → %.3f 秒' % (src.split('/')[-1], dst.split('/')[-1], cents, r, len(x) / sr, len(y) / sr))
+
 if __name__ == '__main__':
+    if len(sys.argv) == 5 and sys.argv[1] == 'copia': copia(sys.argv[2], sys.argv[3], float(sys.argv[4])); sys.exit(0)
     args = [q for q in sys.argv[1:] if q != 'measure']; i = 0
     if not args: print(__doc__)
     while i < len(args):
