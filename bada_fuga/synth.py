@@ -1266,6 +1266,13 @@ def main(score='score.json', out='fuga.wav'):
         Lw = fftconvolve(L if SEND is None else L + SEND[0], irL)[:N].astype(np.float32); Rw = fftconvolve(R if SEND is None else R + SEND[1], irR)[:N].astype(np.float32)
         mixL = L + wet * Lw * 3.0 + HL; mixR = R + wet * Rw * 3.0 + HR
     st = np.stack([mixL, mixR], axis=1)
+    CUT = d.get('meta', {}).get('lowcut')                         # 低い帯を消す (meta の lowcut): 仕上げの前に、曲の全体 (残響も入れて) から、低い帯を消す。pass = 残す側の端の Hz (ここから上は、そのまま)、
+    if CUT:                                                       #   stop = 消す側の端の Hz (ここから下を消す)、rp = 残す側の波の深さ (dB。0.1)、rs = 消す側で下げる量 (dB。45)。楕円の高域通過で、次数は、この 4 つから決まる。
+        from scipy.signal import ellipord, ellip, sosfilt         #   あとにだけ響く形 (音の前には、何も出ない)。山 (peak) は、消したあとの音で量る
+        rp, rs = float(CUT.get('rp', 0.1)), float(CUT.get('rs', 45.0)); n, wn = ellipord(CUT['pass'], CUT['stop'], rp, rs, fs=SR)
+        sos = ellip(n, rp, rs, wn, 'highpass', fs=SR, output='sos')
+        for c in range(st.shape[1]): st[:, c] = sosfilt(sos, st[:, c].astype(np.float64)).astype(st.dtype)
+        print('lowcut: 残す端 %.1f Hz、消す端 %.1f Hz、次数 %d' % (CUT['pass'], CUT['stop'], n))
     peak = np.abs(st).max()
     norm = float(d.get('meta', {}).get('fixed_peak') or peak)     # 長い曲を分割して合成するときは、同じ基準で正規化する
     st = st / norm * 0.89
