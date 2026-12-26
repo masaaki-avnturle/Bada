@@ -171,9 +171,19 @@
     <label for="pnDefs">箱に入れる値 (Bada)</label>
     <textarea id="pnDefs" rows="5" spellcheck="false"></textarea>
     <div class="row">
-      <label for="pnSrc">絵記号</label><input type="text" id="pnSrc" style="flex:1; min-width:200px" spellcheck="false"/>
+      <label for="pnSrc">絵記号</label><textarea id="pnSrc" rows="3" style="flex:1; min-width:200px; white-space:pre" spellcheck="false"></textarea>
       <button class="act" id="pnRun">▶ 描いて計算</button>
       <button class="act sub" id="pnToCon">コンソールへ</button>
+    </div>
+    <p class="dim">Ctrl+Enter で実行。箱の真下に縦線 <code>|</code> を引くと上下の箱を縮約します (2 次元の描画)。</p>
+    <div class="row">
+      <label for="pnQ">Studio</label><input type="text" id="pnQ" style="flex:1; min-width:200px" value="この図式は何を計算しているか？"/>
+      <button class="act sub" data-studio="ask">自動解答</button>
+      <button class="act sub" data-studio="paper">論文</button>
+      <button class="act sub" data-studio="bada">コード (Bada)</button>
+      <button class="act sub" data-studio="loops">コード (素のループ)</button>
+      <button class="act sub" data-studio="ruby">コード (Ruby)</button>
+      <button class="act sub" data-studio="report">レポート一式</button>
     </div>
   </div>
   <div id="pnOut" class="outbox"></div>
@@ -248,6 +258,19 @@ ring x, y, z order lp          # 多項式の変数と単項式順序 (lp / dp /
       <tr><td><code>S{i j}</code> / <code>A{i j}</code></td><td>対称化・反対称化の棒</td></tr>
       <tr><td><code>[K]</code> / <code>penrose(K)</code></td><td>結び目。交点を 4 本足の箱 <code>R = A·‖ + A⁻¹·≍</code>、閉じる線を <code>μ</code> を挟んだ輪とするテンソル網。縮約するとブラケット多項式</td></tr>
     </table>
+    <p><b>Penrose Studio</b> (Ruby 版 <code>Bada::Penrose::Studio</code> の移植): 描く → 自動計算 → 自動解答 → 論文 → ソースコード。</p>
+    <table class="ref">
+      <tr><th>関数</th><th>意味</th></tr>
+      <tr><td><code>studio(絵, [["A", 値], …])</code></td><td>図式を描く (<code>penrose</code> と同じ)。箱の値を対のリストで渡せる。縦線 <code>|</code> を含む複数行の絵は Ruby 版の Canvas と同じ読み方をする</td></tr>
+      <tr><td><code>render(d)</code> / <code>glyphs()</code></td><td>図式を文字の絵に戻す / 絵記号パレットを文字で</td></tr>
+      <tr><td><code>ask(d, 質問)</code></td><td>自動解答</td></tr>
+      <tr><td><code>paper(d, 質問, 題)</code></td><td>論文 (Markdown + LaTeX)</td></tr>
+      <tr><td><code>code(d)</code> / <code>code(d, "loops")</code> / <code>code(d, "ruby")</code></td><td>ソースコード生成: Bada / <code>penrose</code> を使わない for の入れ子 / Ruby 版でそのまま動く <code>Diagram.build</code></td></tr>
+      <tr><td><code>report(d, 質問)</code></td><td>計算・解答・論文・コードの一式</td></tr>
+      <tr><td><code>diagram()</code>, <code>tensor(d, "A", 2, 値)</code>, <code>contract(d, ["A", 2], ["B", 1])</code>, <code>free(d, ["A", 1], "i")</code>, <code>nabla</code> / <code>partial(d, "A", "m")</code>, <code>integral(d, "m")</code>, <code>symmetrize</code> / <code>antisymmetrize(d, "i", "j")</code></td><td>図式を組み立てる DSL (足の番号は 1 始まり)</td></tr>
+      <tr><td><code>derivative1d(標本, h)</code></td><td>等間隔の標本の差分による微分</td></tr>
+      <tr><td><code>entropy(文)</code>, <code>xi(文)</code>, <code>thurston(文)</code>, <code>millennium(文)</code></td><td>論文が使う量: Shannon エントロピー、多様体不変量 Ξ、配置される幾何、7 問への分解の点数</td></tr>
+    </table>
     <p class="dim">関数: <code>penrose(絵記号 | 結び目)</code>, <code>compute(d)</code> / <code>pen(絵記号)</code>, <code>einsum(d)</code>, <code>legs(d)</code>, <code>draw(d)</code>, <code>palette()</code>, <code>eps(n)</code>。比較: <code>a &lt;=&gt; b</code>, <code>same(c)</code>, <code>rel(c)</code>, <code>why(c)</code>。</p>
   </div>
 
@@ -292,7 +315,8 @@ ring x, y, z order lp          # 多項式の変数と単項式順序 (lp / dp /
       <li>Jones・Alexander・絡み数・Gauss 積分は向きが要るので、<code>e</code> を含まない閉じた組みひもに対してだけ計算します。切った後の図式にはブラケットを使います。</li>
       <li>結び目表の語は 7 交点までの素な結び目といくつかの絡み目です。Alexander 多項式と行列式は表の値と一致することをテストで確かめていますが、鏡像のどちらを載せるかは文献により異なります。</li>
       <li>グレブナー基底は有理数係数の Buchberger 算法で、教育用の規模を想定しています。</li>
-      <li>Penrose の絵記号は 1 行の文字で描きます (Ruby 版にある縦線 <code>|</code> の 2 次元配置は、添字名を書く <code>[A:i k]</code> の形で代えています)。微分の輪は平坦な座標での偏微分で、<code>∇</code> と書いても接続 (Christoffel 記号) は入りません。結び目のテンソル網は紐 6 本までです。</li>
+      <li>微分の輪は平坦な座標での偏微分で、<code>∇</code> と書いても接続 (Christoffel 記号) は入りません。結び目のテンソル網は紐 6 本までです。</li>
+      <li>Penrose Studio の「自動解答」と「論文」の理論的分解は、Ruby 版と同じ式 (質問文の Shannon エントロピーとキーワードの一致から点数を付ける) をそのまま移したもので、図式の数学的内容から導いた定理ではありません。計算結果・方程式・生成コードの部分は厳密です。</li>
       <li>比較オブジェクトが結び目について言えるのは「不変量が異なるので別物」か「調べた不変量では区別できない」のどちらかで、後者は同じ結び目であることの証明ではありません。</li>
     </ul>
   </div>
@@ -1790,13 +1814,13 @@ function twistOf(K, what){ K = toKnot(K); needBraid(K, what); return K; }
   defBI("check", (I, cond, label) => { I.emit(truthy(cond) ? "ok" : "err", (truthy(cond) ? "✔ " : "✘ ") + (label === undefined ? "確認" : show(label, I))); return null; });
   /* ── 図形 ── */
   /* ── Penrose の絵記号 ── */
-  const toDiag = (I, d) => { if (d instanceof PDiag) return d; if (d instanceof Knot) return new PDiag("", null, d); if (typeof d === "string") return new PDiag(d, penParse(d)); throw bErr("絵記号 (文字列) か結び目が必要です (実際: " + typeName(d) + ")"); };
-  defBI("penrose", (I, d) => toDiag(I, d));
+  const toDiag = (I, d) => penDiagOf(I, d);
+  defBI("penrose", (I, d, values) => penDiagOf(I, d, values));
   defBI("compute", (I, d) => tensorOut(toDiag(I, d).evaluate(I).T));
   defBI("pen", (I, d) => tensorOut(toDiag(I, d).evaluate(I).T));
   defBI("einsum", (I, d) => toDiag(I, d).einsum(I));
   defBI("legs", (I, d) => toDiag(I, d).evaluate(I).labels);
-  defBI("tensor", (I, v) => tensorOf(v));
+  defBI("tensor", (I, v, name, legs, value) => { if (!(v instanceof PDiag)) return tensorOf(v); if (!v.model || v.src) throw bErr("diagram() で作った図式が必要です"); if (typeof name !== "string") throw bErr("箱の名前は文字列で書きます"); if (pmNode(v.model, name) >= 0) throw bErr("箱 " + name + " は既に置かれています"); v.model.nodes.push({ name, legs: toInt(legs, "足の本数") }); if (value !== undefined) v.values.set(name, value); return null; });
   defBI("eps", (I, n) => tensorOut(leviCivita(toInt(n))));
   defBI("palette", (I) => { I.emit("svg", paletteSVG()); return null; });
   /* ── 比較オブジェクト ── */
@@ -2100,16 +2124,23 @@ function penroseKnotValue(K){
 }
 /* 絵記号の値 (図式オブジェクト) */
 class PDiag {
-  constructor(src, ast, knot){ this.src = src; this.ast = ast; this.knot = knot || null; }
+  constructor(src, ast, knot){ this.src = src; this.ast = ast; this.knot = knot || null; this.model = null; this.values = new Map(); }
+  lookup(I, name){ if (this.values.has(name)) return this.values.get(name); const sc = I.globals.find(name); return sc ? sc.v.get(name) : I.polyVars.has(name) ? pVar(name) : undefined; }
+  bound(I, name){ return this.values.has(name) || !!I.globals.find(name); }
   evaluate(I){
     if (this.knot) return { labels: [], T: Tensor.scalar(penroseKnotValue(this.knot)) };
-    return penEval(this.ast, { lookup: name => { const sc = I.globals.find(name); return sc ? sc.v.get(name) : I.polyVars.has(name) ? pVar(name) : undefined; }, coords: I.ringVars, auto: 0 });
+    let order = null; if (this.model){ const a = pmAst(this.model); this.ast = a.ast; order = a.order; }
+    let r = penEval(this.ast, { lookup: name => this.lookup(I, name), coords: I.ringVars, auto: this.model ? 100 : 0 });
+    if (order) r = ltPermute(r, order.filter(l => r.labels.indexOf(l) >= 0).concat(r.labels.filter(l => order.indexOf(l) < 0)));   /* Ruby 版と同じ出力の順 */
+    return r;
   }
   einsum(I){
     if (this.knot){ const ps = penroseKnotNetwork(this.knot); return ps.map(q => q.name + "_{" + q.labels.join(" ") + "}").join(" ") + " / δ → ⟨K⟩"; }
-    const r = this.evaluate(I); return penEinsum(this.ast) + " → R" + (r.labels.length ? "_{" + r.labels.join(" ") + "}" : " (スカラー)");
+    const r = this.evaluate(I);
+    if (this.model){ const rs = pmResolve(this.model); return this.model.decos.map(pmDecoLabel).concat(this.model.nodes.map((n, i) => n.name + "_{" + rs.assign[i].join(" ") + "}")).join(" ") + " → R_{" + r.labels.join(" ") + "}"; }
+    return penEinsum(this.ast) + " → R" + (r.labels.length ? "_{" + r.labels.join(" ") + "}" : " (スカラー)");
   }
-  toString(){ return "絵記号〈" + (this.knot ? "結び目のテンソル網: " + this.knot.wordStr() : this.src) + "〉"; }
+  toString(){ return "絵記号〈" + (this.knot ? "結び目のテンソル網: " + this.knot.wordStr() : this.src ? this.src.split("\n").join(" / ") : "Diagram: " + this.model.nodes.map(n => "[" + n.name + "]").join("─")) + "〉"; }
 }
 /* 絵記号の図 (SVG) */
 function penDraw(D, I){
@@ -2242,6 +2273,422 @@ function cmpStr(c, I){
   if (c.rows.length) s += " | " + c.rows.map(r => r[0] + (r[1] ? " ✓" : " ✗")).join(", ");
   return s + (c.note ? " | " + c.note : "") + "〉";
 }
+
+/* ───────── 14. Penrose Studio (bada_ruby/lib/bada/penrose の移植) ─────────
+ * Canvas (縦線 | を含む 2 次元の描画) / Diagram (組み立て DSL) / Evaluator /
+ * Studio (描く → 計算 → 自動解答 → 論文 → ソースコード) と、Studio が使う
+ * Entropy・Special・Manifold・Thurston・Millennium を Ruby 版と同じ式で移す。 */
+
+/* ── Diagram: 節 (箱)・線 (縮約)・自由な足・飾り (∇ ∂ ∫ 対称化) ── */
+function pmNew(){ return { nodes: [], wires: [], frees: [], decos: [] }; }
+function pmNode(m, name, need){
+  const i = m.nodes.findIndex(n => n.name === name);
+  if (i < 0 && need) throw bErr("図式に箱 " + name + " がありません (tensor(d, \"" + name + "\", 足の本数) で置きます)");
+  return i;
+}
+/* Ruby の Diagram#resolve と同じ添字の割り当て: 線は k1, k2, …  余った足は f1, f2, … */
+function pmResolve(m){
+  const assign = m.nodes.map(n => new Array(n.legs).fill(null));
+  const set = (slot, name) => { if (slot[1] < 0 || slot[1] >= assign[slot[0]].length) throw bErr("箱 " + m.nodes[slot[0]].name + " に " + (slot[1] + 1) + " 番目の足はありません"); assign[slot[0]][slot[1]] = name; };
+  m.wires.forEach((w, i) => { set(w[0], "k" + (i + 1)); set(w[1], "k" + (i + 1)); });
+  const output = []; m.frees.forEach(f => { set(f[0], f[1]); output.push(f[1]); });
+  let auto = 0; assign.forEach(legs => legs.forEach((l, k) => { if (l === null){ legs[k] = "f" + (++auto); output.push(legs[k]); } }));
+  const integral = m.decos.filter(d => d.type === "integral").map(d => d.label);
+  return { assign, output: output.filter(l => integral.indexOf(l) < 0), integral };
+}
+function pmDecoLabel(d){
+  return d.type === "nabla" ? "∇_" + d.label : d.type === "partial" ? "∂_" + d.label : d.type === "integral" ? "∫·d" + d.label : (d.type === "sym" ? "Sym(" : "Asym(") + d.labels.join(",") + ")";
+}
+function pmAst(m){
+  const r = pmResolve(m), wrapped = new Set();
+  const items = m.nodes.map((n, i) => ({ t: "box", name: n.name, legs: r.assign[i] }));
+  m.decos.forEach(d => {
+    if (d.type === "nabla" || d.type === "partial"){
+      let i = m.nodes.findIndex((n, k) => n.name === d.target && !wrapped.has(k));
+      if (i < 0){ items.push({ t: "d", cov: d.type === "nabla", body: { t: "prod", items: [{ t: "box", name: d.target, legs: null }] }, label: d.label }); return; }
+      wrapped.add(i); items[i] = { t: "d", cov: d.type === "nabla", body: { t: "prod", items: [items[i]] }, label: d.label };
+    } else if (d.type === "integral") items.push({ t: "ones", label: d.label });
+    else { if (d.labels.length !== 2) throw bErr("対称化・反対称化は 2 本の線に掛けます"); items.push({ t: "sym", anti: d.type === "antisym", labels: d.labels }); }
+  });
+  if (!items.length) throw bErr("図式に箱がありません");
+  return { ast: { t: "prod", items }, order: r.output };
+}
+/* 1 行の絵記号 (拡張文法) の構文木から Diagram を起こす。平らな縮約だけが対象 */
+function pmFromAst(ast){
+  const m = pmNew(), slots = new Map(), bad = () => { throw bErr("この図式は和・積分・入れ子の輪を含むので、箱と線だけの Diagram (Ruby 版の形) には直せません"); };
+  const addBox = b => { const ls = b.rlegs || b.legs || []; m.nodes.push({ name: b.name, legs: ls.length }); const i = m.nodes.length - 1; ls.forEach((l, k) => { if (!slots.has(l)) slots.set(l, []); slots.get(l).push([i, k]); }); };
+  const walk = nd => {
+    if (nd.t === "box") addBox(nd);
+    else if (nd.t === "prod") nd.items.forEach(walk);
+    else if (nd.t === "ones") m.decos.push({ type: "integral", label: nd.label });
+    else if (nd.t === "sym") m.decos.push({ type: nd.anti ? "antisym" : "sym", labels: nd.labels });
+    else if (nd.t === "d" && nd.body.items.length === 1 && nd.body.items[0].t === "box"){ addBox(nd.body.items[0]); m.decos.push({ type: nd.cov ? "nabla" : "partial", target: nd.body.items[0].name, label: nd.label }); }
+    else bad();
+  };
+  walk(ast);
+  slots.forEach((ss, l) => { if (ss.length === 2) m.wires.push([ss[0], ss[1]]); });
+  slots.forEach((ss, l) => { if (ss.length === 1) m.frees.push([ss[0], l]); });
+  return m;
+}
+
+/* ── Canvas: 描かれた図 (文字の絵) を読む。Ruby 版と同じ約束 ──
+ *   [X] は箱 / 横線 - で結ぶと縮約 / 箱の真下の縦線 | で上下の箱を縮約 /
+ *   線の端の文字は自由添字 / (D X m) ∇  (d X m) ∂  (I m) ∫  S{i j}  A{i j} */
+function penCanvasParse(drawing){
+  const m = pmNew(), blank = s => s.replace(/[^\n]/g, " ");
+  let text = String(drawing);
+  const take = (re, f) => { text = text.replace(re, (...a) => { f(a); return blank(a[0]); }); };
+  take(/\(\s*(D|∇)\s+\[?([^\s\[\]()]+)\]?\s+([^\s()]+)\s*\)/g, a => m.decos.push({ type: "nabla", target: a[2], label: a[3] }));
+  take(/\(\s*(d|∂)\s+\[?([^\s\[\]()]+)\]?\s+([^\s()]+)\s*\)/g, a => m.decos.push({ type: "partial", target: a[2], label: a[3] }));
+  take(/\(\s*(I|∫)\s+([^\s()]+)\s*\)/g, a => m.decos.push({ type: "integral", label: a[2] }));
+  take(/S\{([^}]*)\}/g, a => m.decos.push({ type: "sym", labels: a[1].split(/[\s,]+/).filter(Boolean) }));
+  take(/A\{([^}]*)\}/g, a => m.decos.push({ type: "antisym", labels: a[1].split(/[\s,]+/).filter(Boolean) }));
+  const lines = text.split("\n"), boxes = [], conns = [];
+  lines.forEach((line, row) => {
+    const toks = []; let i = 0;
+    while (i < line.length){
+      const ch = line[i];
+      if (ch === "["){
+        const j = line.indexOf("]", i); if (j < 0) throw bErr("絵記号: [ が閉じていません");
+        const name = line.slice(i + 1, j).trim(); if (!name || /[:\s]/.test(name)) throw bErr("絵記号: 縦線 | を使う 2 次元の描画では、箱は [A] のように名前だけを書きます");
+        const b = { box: true, name, left: i, right: j, row, node: -1 }; toks.push(b); boxes.push(b); i = j + 1;
+      } else if (/[A-Za-z0-9α-ωΑ-Ω]/.test(ch)){ let j = i; while (j < line.length && /[A-Za-z0-9α-ωΑ-Ω]/.test(line[j])) j++; toks.push({ box: false, name: line.slice(i, j), left: i, right: j - 1 }); i = j; }
+      else i++;
+    }
+    for (let k = 0; k + 1 < toks.length; k++){
+      const a = toks[k], b = toks[k + 1], gap = line.slice(a.right + 1, b.left);
+      if (!gap.length || !/^[-─]+$/.test(gap)) continue;
+      if (a.box && b.box) conns.push(["cc", a, b]); else if (a.box) conns.push(["cf", a, b.name]); else if (b.box) conns.push(["cf", b, a.name]);
+    }
+  });
+  boxes.forEach(top => {                                   /* 縦線: 箱の真下に | が続き、その先に箱がある */
+    for (let col = top.left; col <= top.right; col++){
+      let r = top.row + 1, seen = false;
+      while (r < lines.length && (lines[r][col] === "|" || lines[r][col] === "│")){ seen = true; r++; }
+      if (!seen) continue;
+      const bottom = boxes.find(b => b.row === r && b.left <= col && col <= b.right);
+      if (bottom){ conns.push(["cc", top, bottom]); break; }
+    }
+  });
+  const nodeOf = b => { if (b.node < 0){ m.nodes.push({ name: b.name, legs: 0 }); b.node = m.nodes.length - 1; } return b.node; };
+  conns.forEach(c => { nodeOf(c[1]); if (c[0] === "cc") nodeOf(c[2]); });
+  boxes.forEach(b => { if (b.node < 0 && !m.decos.some(d => d.target === b.name)){ throw bErr("絵記号: 箱 [" + b.name + "] がどの線にもつながっていません"); } });
+  conns.forEach(c => {
+    const a = c[1].node, la = m.nodes[a].legs++;
+    if (c[0] === "cc"){ const b = c[2].node, lb = m.nodes[b].legs++; m.wires.push([[a, la], [b, lb]]); } else m.frees.push([[a, la], c[2]]);
+  });
+  return m;
+}
+/* Canvas.render: Diagram を文字の絵に戻す */
+function penRender(D, I){
+  if (D.knot) return "結び目のテンソル網: " + D.knot.wordStr();
+  const r0 = D.evaluate(I); let m = D.model;
+  if (!m){ try { m = pmFromAst(D.ast); } catch (e){ if (!(e && e.bada)) throw e; return D.src + "\n  出力 (自由添字): " + r0.labels.join(", "); } }
+  const r = pmResolve(m), deco = m.decos.map(pmDecoLabel), line = m.nodes.map(n => "[" + n.name + "]").join("─");
+  return (deco.length ? deco.join(" ") + "  " : "") + line + "\n  添字: " + m.nodes.map((n, i) => n.name + ":" + r.assign[i].join(",")).join("  ") + "\n  出力 (自由添字): " + r0.labels.join(", ");
+}
+function penDiagOf(I, d, values){
+  let D;
+  if (d instanceof PDiag) D = d;
+  else if (d instanceof Knot) D = new PDiag("", null, d);
+  else if (typeof d === "string"){
+    if (/[|│]/.test(d)){ D = new PDiag(d, null); D.model = penCanvasParse(d); }
+    else D = new PDiag(d, penParse(d));
+  } else throw bErr("絵記号 (文字列) か結び目が必要です (実際: " + typeName(d) + ")");
+  if (values !== undefined && values !== null){
+    toList(values).forEach(pr => { if (!Array.isArray(pr) || pr.length !== 2 || typeof pr[0] !== "string") throw bErr("箱の値は [[\"A\", 値], [\"B\", 値]] の形で渡します"); D.values.set(pr[0], pr[1]); });
+  }
+  return D;
+}
+
+/* ── Entropy / Special / Manifold / Thurston / Millennium (Ruby 版と同じ式) ── */
+const Theory = (() => {
+  const TOKEN_RE = /[A-Za-z0-9_]+|[\u4E00-\u9FFF\u3040-\u309F\u30A0-\u30FF]/g;
+  const tokenize = text => String(text).match(TOKEN_RE) || [];
+  const freqOf = tokens => { const f = new Map(); tokens.forEach(t => f.set(t, (f.get(t) || 0) + 1)); return f; };
+  const shannon = tokens => { if (!tokens.length) return 0; let h = 0; freqOf(tokens).forEach(v => { const p = v / tokens.length; h -= p * Math.log2(p); }); return h; };
+  const distribution = tokens => Array.from(freqOf(tokens)).map(([t, c]) => [t, c / tokens.length]).sort((a, b) => b[1] - a[1]);
+  const normalized = tokens => { const v = new Set(tokens).size; return v <= 1 ? 0 : shannon(tokens) / Math.log2(v); };
+  const LG = 7, LC = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  function gamma(x){                                       /* Lanczos 近似 (g = 7, n = 9) */
+    if (x === 0) return Infinity;
+    if (x < 0.5) return Math.PI / (Math.sin(Math.PI * x) * gamma(1 - x));
+    x -= 1; let a = LC[0]; const t = x + LG + 0.5;
+    for (let i = 1; i < LG + 2; i++) a += LC[i] / (x + i);
+    return Math.sqrt(2 * Math.PI) * Math.pow(t, x + 0.5) * Math.exp(-t) * a;
+  }
+  const logGamma = x => Math.log(Math.abs(gamma(x)));
+  const beta = (p, q) => Math.exp(logGamma(p) + logGamma(q) - logGamma(p + q));
+  const zetaGauge = (p, q, x) => { const lx = Math.log(x); return Math.abs(lx) < 1e-15 ? Infinity : beta(p, q) / lx; };   /* ζ = β(p,q)/log x */
+  const xLogX = x => x <= 0 ? 0 : x * Math.log(x);
+  const element = x => { if (x <= 1) return 1; const xl = xLogX(x); return Math.abs(xl) < 1e-9 ? 1 : 1 / (xl * xl); };   /* 1/(x log x)² */
+  const integral = dist => dist.reduce((s, pr, i) => s + pr[1] * element(i + 2), 0);
+  function invariant(text){
+    const tokens = Array.isArray(text) ? text : tokenize(text), h = shannon(tokens), m = integral(distribution(tokens)), n = tokens.length;
+    return { entropy: h, manifoldIntegral: m, extent: n, beta: beta(h + 1, m + 1), invariant: zetaGauge(h + 1, m + 1, n + 1) };
+  }
+  const xi = text => invariant(text).invariant;
+  const GEOMETRIES = [["S^3", 1.0, "spherical"], ["H^1×E^1", -0.5, "mixed"], ["E^1", 0.0, "flat"], ["S^1×E^1", 0.3, "mixed"], ["S^2×E^1", 0.6, "mixed"], ["H^1×S^1", -0.3, "mixed"], ["H^1", -1.0, "hyperbolic"], ["S^2×E", 0.5, "mixed"]];
+  function perelmanF(dist, k){
+    const ps = dist.map(d => d[1]), fs = ps.map(p => -Math.log(p)); let f = 0;
+    ps.forEach((p, i) => { const g2 = i < ps.length - 1 ? Math.pow(fs[i + 1] - fs[i], 2) : 0; f += (k + g2) * p * element(i + 2); });
+    return f;
+  }
+  function perelmanW(dist, k, tau){
+    const ps = dist.map(d => d[1]), fs = ps.map(p => -Math.log(p)), n = ps.length; let w = 0;
+    ps.forEach((p, i) => { const g2 = i < n - 1 ? Math.pow(fs[i + 1] - fs[i], 2) : 0; w += ((tau === undefined ? 1 : tau) * (k + g2) + fs[i] - n) * p; });
+    return w;
+  }
+  function ricciFlow(k){                                   /* dg/dt = -2k/g, g0 = 1, dt = 0.05, 20 歩 */
+    let g = 1; const traj = [g];
+    for (let s = 0; s < 20; s++){ const r = Math.abs(g) < 1e-9 ? 0 : k / g; g -= 2 * r * 0.05; if (g <= 0) break; traj.push(g); }
+    return { trajectory: traj, final: traj[traj.length - 1], collapsed: g <= 0 };
+  }
+  function placeEntropy(text){
+    const tokens = tokenize(text), dist = distribution(tokens), hn = normalized(tokens);
+    const geo = GEOMETRIES[Math.max(0, Math.min(GEOMETRIES.length - 1, Math.floor(hn * GEOMETRIES.length)))], flow = ricciFlow(geo[1]);
+    return { entropy: shannon(tokens), entropyNormalized: hn, invariant: xi(tokens), geometry: geo[0], curvature: geo[1], kind: geo[2], perelmanF: perelmanF(dist, geo[1]), perelmanW: perelmanW(dist, geo[1]), ricciFinal: flow.final, ricciCollapsed: flow.collapsed };
+  }
+  const PROBLEMS = [
+    { key: "riemann", name: "Riemann Hypothesis", field: "解析的数論", keywords: "zeta riemann prime gamma beta critical zeros リーマン ゼータ 素数 ガンマ 臨界", signature: "ζ(s) = β(p,q)/log x = x log x, Γ(p)Γ(q)/Γ(p+q)", link: "ζ(s)=β(p,q)/log x のゲージそのもので、Γ の部分積分が臨界線を与える" },
+    { key: "hodge", name: "Hodge Conjecture", field: "代数幾何・コホモロジー", keywords: "hodge cohomology cohom dbrane brane sheaf cycle projection ホッジ コホモロジー 代数 層 サイクル", signature: "cohom D_χ(M)[I_m], D-brane isotopy, sheaf of manifold, double integrate of projection", link: "コホモロジー類 cohom D_χ(M) が D-brane のアイソトピーとして多様体上に実現される" },
+    { key: "poincare", name: "Poincaré Conjecture (解決)", field: "幾何学的トポロジー", keywords: "poincare thurston perelman ricci flow geometriz sphere ポアンカレ サーストン ペレルマン リッチ 幾何化 多様体 トポロジー", signature: "d/dt g_ij = -2 R_ij, Thurston Perelman manifold, S^3 geometrization", link: "Ricci 流 d/dt g_ij = -2R_ij が大域的多様体を S^3 へ幾何化する（ペレルマンにより解決）" },
+    { key: "yang_mills", name: "Yang–Mills Existence & Mass Gap", field: "場の量子論", keywords: "yang mills gauge quantum group mass gap quark gluon ヤン ミルズ ゲージ 質量 量子 クォーク 場", signature: "⊕(iℏ∇)^⊕L, quantum group, vector of constance for zeta function, quarks levels", link: "ゲージ作用素 ⊕(iℏ∇)^⊕L の質量ギャップが ζ の量子群スペクトルとして現れる" },
+    { key: "navier_stokes", name: "Navier–Stokes Existence & Smoothness", field: "偏微分方程式・流体", keywords: "navier stokes flow smooth turbulence viscous gradient laplacian ナビエ ストークス 流体 滑らか 乱流 粘性", signature: "global partial differential equation, integrate of cut, -Δv + ∇_i∇_j v", link: "大域的部分微分方程式の滑らかさが Ricci 流型の ∬1/(x log x)² 正則化で保たれる" },
+    { key: "p_np", name: "P vs NP", field: "計算複雑性", keywords: "complexity computation entropy shannon information polynomial 計算 複雑 エントロピー 情報 多項式 シャノン", signature: "Shannon entropy H = -Σ p log p, manifold entropy invariant Ξ", link: "探索の困難さがシャノンエントロピー H と多様体不変量 Ξ の分解可能性として定式化される" },
+    { key: "bsd", name: "Birch–Swinnerton-Dyer Conjecture", field: "数論・楕円曲線", keywords: "birch swinnerton dyer elliptic curve lfunction rank バーチ 楕円曲線 楕円 階数 数論", signature: "L(E,s) at s=1, Γ-factor, rank of elliptic curve, β(p,q)/log x gauge", link: "楕円曲線の L 関数 L(E,1) が Γ 因子つき β(p,q)/log x ゲージの階数として分解される" }
+  ];
+  const sigCache = new Map(), sigInvariant = p => { if (!sigCache.has(p.key)) sigCache.set(p.key, xi(p.signature)); return sigCache.get(p.key); };
+  function decompose(text){
+    const raw = String(text).toLowerCase(), tokens = tokenize(raw), xq = xi(tokens);
+    const scored = PROBLEMS.map(p => {
+      const overlap = p.keywords.split(" ").filter(k => raw.indexOf(k.toLowerCase()) >= 0).length, xp = sigInvariant(p);
+      const coupling = zetaGauge(xq + 1, xp + 1, 2 + Math.abs(xq - xp)), score = overlap + 0.8 / (1 + Math.abs(xq - xp)) + 0.4 * coupling;
+      return { key: p.key, name: p.name, field: p.field, score, overlap, invariant: xp, coupling,
+        theory: p.name + "：ガンマ関数 Γ の大域的部分積分多様体 ∬1/(x·log x)² を起点に、" + p.link + "。(関連度 " + score.toFixed(3) + ", Ξ=" + xp.toFixed(3) + ")" };
+    }).sort((a, b) => b.score - a.score);
+    return { questionEntropy: shannon(tokens), questionInvariant: xq, origin: "Γ → ∬ 1/(x·log x)² （ガンマ関数における大域的部分積分多様体）", dominant: scored[0].name, decomposition: scored };
+  }
+  return { tokenize, shannon, distribution, normalized, gamma, beta, zetaGauge, xLogX, element, integral, invariant, xi, GEOMETRIES, perelmanF, perelmanW, ricciFlow, placeEntropy, PROBLEMS, decompose };
+})();
+
+/* ── Studio: 描く → 自動計算 → 自動解答 → 論文 → ソースコード ── */
+function penNested(T){ const v = tensorOut(T), f = x => x instanceof Mat ? "[" + x.a.map(r => "[" + r.map(p => pStr(p)).join(", ") + "]").join(", ") + "]" : Array.isArray(x) ? "[" + x.map(f).join(", ") + "]" : show(x); return f(v); }
+function penAnswerValue(r){ return r.labels.length ? penNested(r.T) : pStr(r.T.data[0]) + " (スカラー)"; }
+function penHasNode(ast, pred){ let hit = false; const w = nd => { if (!nd || hit) return; if (pred(nd)) hit = true; (nd.items || []).forEach(w); if (nd.body) w(nd.body); if (nd.e) w(nd.e); (nd.terms || []).forEach(t => w(t.term)); }; w(ast); return hit; }
+function penNotes(D){
+  if (D.knot) return ["交点を 4 本足の箱 R = A·‖ + A⁻¹·≍、閉じる線を μ を挟んだ輪として縮約し、δ = −A² − A⁻² で割った (Kauffman ブラケット)。"];
+  const notes = [];
+  if (penHasNode(D.ast, n => n.t === "d")){
+    const co = []; penHasNode(D.ast, n => { if (n.t === "d" && n.coords) n.coords.forEach(c => { if (co.indexOf(c) < 0) co.push(c); }); return false; });
+    notes.push("微分の輪は座標 (" + co.join(", ") + ") で実際に偏微分した (Ruby 版は構造的に保持するだけ)。");
+    if (penHasNode(D.ast, n => n.t === "d" && n.cov)) notes.push("∇ は平坦な座標での偏微分として評価している (接続の項は入らない)。");
+  }
+  if (penHasNode(D.ast, n => n.t === "ones")) notes.push("(I 添字) は単位測度に対する総和として積分した。");
+  if (penHasNode(D.ast, n => n.t === "I")) notes.push("∫ は多項式の積分として厳密に計算した。");
+  return notes;
+}
+function penAsk(D, I, question){
+  const r = D.evaluate(I), es = D.einsum(I), dec = Theory.decompose(String(question) + " " + es);
+  const out = ["── ペンローズ図式 自動解答 (Bada 結) ──", "図式: " + es, "計算結果: " + penAnswerValue(r), "質問: " + question, "",
+    "解答: この図式は " + (r.labels.length ? "自由添字 " + r.labels.join(",") + " を持つテンソル" : "スカラー") + "を、結ばれた線（縮約）に沿ったアインシュタイン総和として計算する。",
+    "主たる理論的背景は " + dec.dominant + "（ガンマ関数の大域的部分積分多様体を起点）。"];
+  penNotes(D).forEach(n => out.push("注: " + n));
+  return out.join("\n");
+}
+function penLatex(s){
+  return s.replace(/→/g, "\\;\\to\\;").replace(/_\{([^}]*)\}/g, (_, a) => "_{" + a.split(/\s+/).join("") + "}").replace(/∇/g, "\\nabla ").replace(/∂/g, "\\partial ").replace(/∫/g, "\\int ").replace(/⟨K⟩/g, "\\langle K\\rangle").replace(/δ/g, "\\delta ").replace(/μ/g, "\\mu ").replace(/ε/g, "\\varepsilon ").replace(/⁻¹/g, "^{-1}").replace(/−/g, "-").replace(/\(スカラー\)/g, "");
+}
+function penPaper(D, I, question, title){
+  const r = D.evaluate(I), es = D.einsum(I), topic = question || es;
+  const inv = Theory.invariant(topic), place = Theory.placeEntropy(topic), mil = Theory.decompose(topic);
+  title = title || "ペンローズ図式 " + es.split("→").pop().trim() + " の縮約と理論的分解";
+  const result = r.labels.length ? "テンソル成分:\n\n```\n" + penNested(r.T) + "\n```" : "スカラー値: \\(" + pStr(r.T.data[0]) + "\\)";
+  return ["# " + title, "", "**著者**: Bada 結 Penrose Studio（自動生成） · **起点**: " + mil.origin, "", "## 要旨 (Abstract)", "",
+    "本稿はロジャー・ペンローズの図式記法で描かれたテンソル図", "を自動的に縮約（アインシュタインの総和）し、その結果を山口フレームワークの",
+    "大域的部分積分多様体 \\(\\iint 1/(x\\log x)^2\\) のエントロピー不変量", "\\(\\Xi = " + inv.invariant.toFixed(4) + "\\) の下で解釈する。図式は",
+    "サーストン・ペレルマン多様体 \\(" + place.geometry + "\\)（曲率 " + place.curvature.toFixed(2) + "）", "に配置され、主たる理論分解先は **" + mil.dominant + "** である。", "",
+    "## 1. 図式 (Penrose diagram)", "", "```", penRender(D, I), "```", "", "## 2. 方程式 (Einstein notation)", "", "$$" + penLatex(es) + "$$", "",
+    "縮約された添字は図式上で結ばれた線に対応し、自由添字", "\\(" + r.labels.join(", ") + "\\) が結果の脚（出力）となる。", "", "## 3. 計算結果 (Result)", "", result, "",
+    "## 4. 理論的分解 (Theory decomposition)", "", "ガンマ関数 \\(\\Gamma\\) における大域的部分積分多様体を起点として、本図式は", "クレイ・ミレニアム7問へ次のように分解される：", "",
+    mil.decomposition.slice(0, 3).map(d => "- **" + d.name + "**（関連度 " + d.score.toFixed(3) + "）: " + d.theory).join("\n"), "",
+    "ペレルマンの F-エントロピー汎関数は", "\\(F = \\int (R+|\\nabla f|^2)e^{-f}dV = " + place.perelmanF.toFixed(4) + "\\)", "を与え、リッチ流 \\(\\partial_t g_{ij} = -2R_{ij}\\) の下で",
+    (place.ricciCollapsed ? "有限時間特異点へ収束（幾何化）する" : "安定に発展する") + "。", "", "## 5. 結論 (Conclusion)", "",
+    "描かれたペンローズ図式は機械的に縮約可能であり、その不変量は複素回転体", "（特殊相対性理論のコマ幾何）の可積分系の下で保存される。本手法は図式から", "自動で方程式・厳密解・ソースコードを生成する。", "",
+    "## 参考 (References)", "- R. Penrose, *Applications of negative dimensional tensors* (1971).", "- G. Perelman, *The entropy formula for the Ricci flow* (2002).",
+    "- C. Shannon, *A Mathematical Theory of Communication* (1948).", "- M. Yamaguchi, *TupleSpace / Global Differential Manifold* (reports).", ""].join("\n");
+}
+/* ── CodeGenerator: 図式から動くソースコードを作る (Bada / Bada の素のループ / Ruby) ── */
+function badaLit(v){
+  if (v instanceof Rat) return v.toString();
+  if (typeof v === "number") return String(v);
+  if (typeof v === "string") return '"' + v.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n") + '"';
+  if (v instanceof Poly) return pStr(v);
+  if (v instanceof Mat) return "matrix([" + v.a.map(r => "[" + r.map(p => pStr(p)).join(", ") + "]").join(", ") + "])";
+  if (v instanceof Tensor) return badaLit(tensorOut(v));
+  if (v instanceof Knot) return "braid(" + v.n + ", [" + v.codes().map(c => typeof c === "string" ? '"' + c + '"' : c).join(", ") + "])";
+  if (Array.isArray(v)) return "[" + v.map(badaLit).join(", ") + "]";
+  throw bErr(typeName(v) + " はソースコードに書き出せません");
+}
+function penBoxNames(ast){ const names = []; penHasNode(ast, n => { if (n.t === "box" && names.indexOf(n.name) < 0) names.push(n.name); if (n.t === "I") n.bounds.forEach(b => { const nm = b.replace(/^-/, ""); if (!/^\d/.test(nm) && names.indexOf(nm) < 0) names.push(nm); }); return false; }); return names; }
+function penHeader(D, I, lang){
+  const c = "# ", ls = [c + "Bada 結 Penrose Studio が描かれた図式から自動生成 (" + lang + ")"];
+  if (D.src) ls.push(c + "  " + D.src.split("\n").join(" / "));
+  ls.push(c + "  einsum: " + D.einsum(I));
+  return ls;
+}
+function penRingLine(I){ return I.ringVars.length ? ["ring " + I.ringVars.map(v => VARS[v]).join(", ")] : []; }
+function penCodeBada(D, I){
+  D.evaluate(I);
+  const ls = penHeader(D, I, "Bada").concat(penRingLine(I));
+  if (D.knot) return ls.concat(["K <- " + badaLit(D.knot), "d <- penrose(K)", "print einsum(d)", "print compute(d)", "check(compute(d) == bracket(K), \"テンソル網の縮約 = Kauffman ブラケット\")"]).join("\n") + "\n";
+  if (D.src){
+    penBoxNames(D.ast).forEach(nm => { const v = D.lookup(I, nm); if (v !== undefined && v !== null && !isFn(v) && D.bound(I, nm)) ls.push(nm + " <- " + badaLit(v)); });
+    ls.push("d <- penrose(" + badaLit(D.src) + ")");
+  } else {
+    const m = D.model; ls.push("d <- diagram()");
+    m.nodes.forEach(n => { const v = D.lookup(I, n.name); ls.push("tensor(d, " + badaLit(n.name) + ", " + n.legs + (v !== undefined && v !== null && !isFn(v) ? ", " + badaLit(v) : "") + ")"); });
+    const slot = s => "[" + badaLit(m.nodes[s[0]].name) + ", " + (s[1] + 1) + "]";
+    m.wires.forEach(w => ls.push("contract(d, " + slot(w[0]) + ", " + slot(w[1]) + ")"));
+    m.frees.forEach(f => ls.push("free(d, " + slot(f[0]) + ", " + badaLit(f[1]) + ")"));
+    m.decos.forEach(d => ls.push(d.type === "nabla" || d.type === "partial" ? d.type + "(d, " + badaLit(d.target) + ", " + badaLit(d.label) + ")" : d.type === "integral" ? "integral(d, " + badaLit(d.label) + ")" : (d.type === "sym" ? "symmetrize" : "antisymmetrize") + "(d, " + d.labels.map(badaLit).join(", ") + ")"));
+  }
+  return ls.concat(["print einsum(d)", "print compute(d)"]).join("\n") + "\n";
+}
+/* penrose を使わず、for の入れ子だけでアインシュタイン総和を行う Bada プログラム */
+function penCodeLoops(D, I){
+  if (D.knot) throw bErr("結び目のテンソル網は code(d) (Bada) で書き出します");
+  const res = D.evaluate(I), m = D.model || pmFromAst(D.ast);
+  if (m.decos.some(d => d.type !== "integral")) throw bErr("素のループへの展開は、微分の輪と対称化の棒を含まない縮約が対象です");
+  const r = pmResolve(m), names = new Set(m.nodes.map(n => n.name)), dims = new Map(), ls = penHeader(D, I, "Bada・素のループ").concat(penRingLine(I)), defined = new Set();
+  const lv = l => /^[A-Za-z_]/.test(l) && !names.has(l) && l !== "s" && l !== "R" ? l : "i_" + l;
+  const fac = m.nodes.map((n, i) => {
+    let v = D.lookup(I, n.name); const isEps = (v === undefined || v === null || isFn(v)) && ["ε", "E", "eps"].indexOf(n.name) >= 0;
+    const T = isEps ? leviCivita(n.legs) : tensorOf(v), nm = isEps ? "eps" + n.legs : n.name;
+    r.assign[i].forEach((l, k) => dims.set(l, T.shape[k]));
+    if (!defined.has(nm) && (isEps || D.bound(I, n.name))){ defined.add(nm); ls.push(nm + " <- " + (isEps ? "eps(" + n.legs + ")" : badaLit(v))); }
+    const ix = r.assign[i].map(lv);
+    return !ix.length ? nm : T.shape.length === 2 && !Array.isArray(isEps ? null : v) ? nm + "[" + ix.join(", ") + "]" : nm + ix.map(x => "[" + x + "]").join("");
+  });
+  const outL = res.labels, sumL = Array.from(dims.keys()).filter(l => outL.indexOf(l) < 0);
+  const emitSum = ind => {
+    ls.push(ind + "s <- 0");
+    sumL.forEach((l, k) => ls.push(ind + "  ".repeat(k) + "for " + lv(l) + " in range(1, " + dims.get(l) + ")"));
+    ls.push(ind + "  ".repeat(sumL.length) + "s <- s + " + fac.join(" * "));
+    for (let k = sumL.length - 1; k >= 0; k--) ls.push(ind + "  ".repeat(k) + "end");
+  };
+  const rec = (k, ind, target) => {
+    if (k === outL.length){ emitSum(ind); ls.push(ind + (target ? "push(" + target + ", s)" : "R <- s")); return; }
+    const mine = k === 0 ? "R" : "row" + k;
+    ls.push(ind + mine + " <- []", ind + "for " + lv(outL[k]) + " in range(1, " + dims.get(outL[k]) + ")");
+    rec(k + 1, ind + "  ", mine);
+    ls.push(ind + "end"); if (target) ls.push(ind + "push(" + target + ", " + mine + ")");
+  };
+  rec(0, "", null);
+  if (outL.length === 2) ls.push("R <- matrix(R)");
+  return ls.concat(["print R"]).join("\n") + "\n";
+}
+/* Ruby 版 (Bada::Penrose) でそのまま動く Diagram.build のコード */
+function rubyLit(v){
+  if (v instanceof Rat) return v.isInt() ? v.toString() : "Rational(" + v.n + ", " + v.d + ")";
+  if (typeof v === "number") return String(v);
+  if (v instanceof Poly){ if (pIsConst(v)) return rubyLit(pConstVal(v)); throw bErr("Ruby 版のテンソルは数値成分だけです (多項式 " + pStr(v) + " は書き出せません)"); }
+  if (v instanceof Mat) return "[" + v.a.map(r => "[" + r.map(rubyLit).join(", ") + "]").join(", ") + "]";
+  if (v instanceof Tensor) return rubyLit(tensorOut(v));
+  if (Array.isArray(v)) return "[" + v.map(rubyLit).join(", ") + "]";
+  throw bErr("Ruby 版のテンソルは数値成分だけです (" + typeName(v) + " は書き出せません)");
+}
+function penCodeRuby(D, I){
+  if (D.knot) throw bErr("結び目のテンソル網は Ruby 版にない機能です (code(d) で Bada に書き出します)");
+  D.evaluate(I); const m = D.model || pmFromAst(D.ast), q = s => JSON.stringify(s), slot = s => "[" + q(m.nodes[s[0]].name) + ", " + s[1] + "]";
+  if (new Set(m.nodes.map(n => n.name)).size !== m.nodes.length) throw bErr("Ruby 版の Diagram は同じ名前の箱を 2 つ置けません");
+  const ls = ["# Auto-generated by Bada 結 Penrose Studio from a drawn diagram."];
+  if (D.src) ls.push("#   " + D.src.split("\n").join(" / "));
+  ls.push("#   einsum: " + D.einsum(I), 'require "bada/penrose/diagram"', 'require "bada/penrose/evaluator"', "include Bada::Penrose", "", "diagram = Diagram.build do");
+  m.nodes.forEach(n => {
+    let v = D.lookup(I, n.name); if ((v === undefined || v === null || isFn(v)) && ["ε", "E", "eps"].indexOf(n.name) >= 0) v = leviCivita(n.legs);
+    ls.push("  tensor " + q(n.name) + ", legs: " + n.legs + (v !== undefined && v !== null && !isFn(v) ? ", value: " + rubyLit(v instanceof Knot ? tensorOf(v) : v) : ""));
+  });
+  m.wires.forEach(w => ls.push("  contract " + slot(w[0]) + ", " + slot(w[1])));
+  m.frees.forEach(f => ls.push("  free " + slot(f[0]) + ", " + q(f[1])));
+  m.decos.forEach(d => ls.push(d.type === "nabla" || d.type === "partial" ? "  " + d.type + " " + q(d.target) + ", " + q(d.label) : d.type === "integral" ? "  integral " + q(d.label) : "  " + (d.type === "sym" ? "symmetrize " : "antisymmetrize ") + d.labels.map(q).join(", ")));
+  return ls.concat(["end", "", "result = Evaluator.evaluate(diagram)", "puts result[:einsum]", "p result[:result] || result[:scalar]"]).join("\n") + "\n";
+}
+function penCode(D, I, kind){
+  kind = kind === undefined || kind === null ? "bada" : String(kind).toLowerCase();
+  if (kind === "bada") return penCodeBada(D, I);
+  if (kind === "loops" || kind === "standalone" || kind === "素") return penCodeLoops(D, I);
+  if (kind === "ruby") return penCodeRuby(D, I);
+  throw bErr('code の種類は "bada" / "loops" / "ruby" のどれかです');
+}
+function penReport(D, I, question){
+  const r = D.evaluate(I);
+  return ["════════ 入力された絵記号 (Penrose diagram) ════════", D.knot ? D.knot.toString() : D.src || penRender(D, I).split("\n")[0], "",
+    "════════ 自動計算 (auto-compute) ════════", penRender(D, I), "einsum: " + D.einsum(I), "結果: " + penAnswerValue(r), "",
+    "════════ 自動解答 (auto-answer) ════════", penAsk(D, I, question || "この図式は何を計算しているか？"), "",
+    "════════ 論文 (auto paper, Markdown+LaTeX) ════════", penPaper(D, I, question), "",
+    "════════ 生成ソースコード (Bada) ════════", penCodeBada(D, I)].join("\n");
+}
+/* Palette.render: 絵記号パレットを文字で */
+const PEN_GLYPHS = [
+  ["tensor", ["┌───┐", "│ T │", "└───┘"], "[T]", "テンソル (tensor box)", "T^{..}_{..}", "箱から出る線が添字。線の本数 = 階数。"],
+  ["wire", ["─────"], "-", "添字線 (index wire)", "index", "1本の線は1つの添字。"],
+  ["contraction", ["[A]─[B]"], "[A]-[B]", "縮約 (contraction)", "A^{.k} B_{k.} = Σ_k", "2つの線を繋ぐと、その添字で総和（縮約）。"],
+  ["metric", ["┌───┐", "│ g │", "└───┘"], "[g]", "計量 (metric)", "g_{μν}", "添字の上げ下げに使う対称テンソル。"],
+  ["cup", ["╰───╯"], "[g:i j] / 切り口 e", "カップ (raise index)", "g^{μν}", "線を折り返して添字を上げる。結び目では切り口の上半分。"],
+  ["cap", ["╭───╮"], "[g:i j] / 切り口 e", "キャップ (lower index)", "g_{μν}", "線を折り返して添字を下げる。結び目では切り口の下半分。"],
+  ["delta", ["──δ──"], "i-[δ]-j", "クロネッカー δ (identity wire)", "δ^μ_ν", "まっすぐな線は恒等（クロネッカーのデルタ）。δ <- eye(n)。"],
+  ["epsilon", ["┌───┐", "│ ε │", "└─╲─┘"], "[ε:a b c]", "レヴィ・チヴィタ ε (antisymmetric)", "ε_{μνρ...}", "完全反対称テンソル。行列式・余因子・外積。"],
+  ["nabla", ["  ╭─∇─╮ ", "  │ ▢ │ ", "  ╰───╯ ", "    │   "], "(D X m)", "共変微分 ∇ (covariant derivative ring)", "∇_μ T", "オペランドを囲む輪。下に出る1本の線が微分の添字 μ。"],
+  ["partial", ["  ╭─∂─╮ ", "  │ ▢ │ ", "  ╰───╯ ", "    │   "], "(d X m)", "偏微分 ∂", "∂_μ f", "輪に ∂ を入れた偏微分。ring の座標で厳密に微分する。"],
+  ["integral", ["⌠      ", "⎮ ▢ dμ ", "⌡      "], "(I X x a b) / (I m)", "積分 ∫", "∫ T dμ", "オペランドを積分記号で囲む。(I m) は添字 m を縮約的に積む。"],
+  ["symmetrize", ["═════", "[ T ]"], "S{i j}", "対称化 (symmetriser bar)", "T_{(μν)}", "線束を横切る太いバー = 添字の対称化。"],
+  ["antisymmetrize", ["≋≋≋≋≋", "[ T ]"], "A{i j}", "反対称化 (antisymmetriser bar)", "T_{[μν]}", "波線のバー = 添字の反対称化。"],
+  ["crossing", ["  ╲ ╱  ", "  [R]  ", "  ╱ ╲  "], "penrose(K)", "交点 R (crossing)", "R = A·‖ + A⁻¹·≍", "結び目の交点は 4 本足の箱。閉じる線は μ を挟んだ輪。"]
+];
+function penGlyphsText(){
+  const out = ["╔══════════════════════════════════════════════════════════════╗", "║  ロジャー・ペンローズ 絵記号パレット  (Penrose graphical)      ║", "╚══════════════════════════════════════════════════════════════╝"];
+  PEN_GLYPHS.forEach(g => { out.push("", "● " + g[3] + "   [" + g[0] + "]   描画トークン: " + JSON.stringify(g[2]), "    " + g[4]); g[1].forEach(l => out.push("      " + l)); out.push("    → " + g[5]); });
+  out.push("", "描画の約束: 行に [A]-[B] と書くと A と B を縮約。両端の小文字/数字は自由添字。", "  例:  i-[A]-[B]-j   ⇒  A_{i k1} B_{k1 j} → R_{i j}  (行列積)", "  縦線: 箱の真下に | を引くと、上下の箱を縮約。");
+  return out.join("\n");
+}
+(function(){
+  const dg = (I, d) => penDiagOf(I, d), str = (x, what) => { if (typeof x !== "string") throw bErr(what + " は文字列で書きます"); return x; };
+  const builder = d => { if (!(d instanceof PDiag) || !d.model || d.src) throw bErr("diagram() で作った図式が必要です"); return d; };
+  const slotOf = (d, s) => { s = toList(s); if (s.length !== 2) throw bErr("足は [\"箱の名前\", 番号] で指します"); return [pmNode(d.model, str(s[0], "箱の名前"), true), toInt(s[1], "足の番号") - 1]; };
+  defBI("studio", (I, d, values) => penDiagOf(I, d, values));
+  defBI("render", (I, d) => penRender(dg(I, d), I));
+  defBI("ask", (I, d, q) => penAsk(dg(I, d), I, q === undefined ? "この図式は何を計算しているか？" : show(q, I)));
+  defBI("paper", (I, d, q, title) => penPaper(dg(I, d), I, q === undefined || q === null ? null : show(q, I), title === undefined ? null : show(title, I)));
+  defBI("code", (I, d, kind) => penCode(dg(I, d), I, kind));
+  defBI("report", (I, d, q) => penReport(dg(I, d), I, q === undefined ? null : show(q, I)));
+  defBI("glyphs", () => penGlyphsText());
+  /* Diagram の組み立て DSL (足の番号は Bada 流に 1 始まり) */
+  defBI("diagram", () => { const D = new PDiag("", null); D.model = pmNew(); return D; });
+  defBI("value", (I, d, name, v) => { builder(d); pmNode(d.model, str(name, "箱の名前"), true); d.values.set(name, v); return null; });
+  defBI("contract", (I, d, a, b) => { builder(d); d.model.wires.push([slotOf(d, a), slotOf(d, b)]); return null; });
+  defBI("free", (I, d, s, label) => { builder(d); d.model.frees.push([slotOf(d, s), str(label, "添字名")]); return null; });
+  defBI("nabla", (I, d, target, label) => { builder(d); d.model.decos.push({ type: "nabla", target: str(target, "箱の名前"), label: str(label, "添字名") }); return null; });
+  defBI("partial", (I, d, target, label) => { builder(d); d.model.decos.push({ type: "partial", target: str(target, "箱の名前"), label: str(label, "添字名") }); return null; });
+  defBI("integral", (I, d, label) => { builder(d); d.model.decos.push({ type: "integral", label: str(label, "添字名") }); return null; });
+  defBI("symmetrize", (I, d, a, b) => { builder(d); d.model.decos.push({ type: "sym", labels: [str(a, "添字名"), str(b, "添字名")] }); return null; });
+  defBI("antisymmetrize", (I, d, a, b) => { builder(d); d.model.decos.push({ type: "antisym", labels: [str(a, "添字名"), str(b, "添字名")] }); return null; });
+  /* Evaluator.derivative_1d: 等間隔の標本の差分 (内側は中心差分、端は片側差分) */
+  const d1 = (I, samples, h) => {
+    const f = toList(samples).map(toPoly), n = f.length, hh = h === undefined ? Q1 : pConstVal(toPoly(h)); if (n < 2) throw bErr("標本は 2 点以上必要です");
+    return f.map((_, i) => norm(i === 0 ? pScale(pSub(f[1], f[0]), Q1.div(hh)) : i === n - 1 ? pScale(pSub(f[n - 1], f[n - 2]), Q1.div(hh)) : pScale(pSub(f[i + 1], f[i - 1]), Q1.div(hh.mul(Rat.of(2))))));
+  };
+  defBI("derivative1d", d1); defBI("derivative_1d", d1);
+  /* 理論モジュール */
+  const txt = (I, x) => typeof x === "string" ? x : x instanceof PDiag ? x.einsum(I) : show(x, I);
+  defBI("entropy", (I, x) => Theory.shannon(Theory.tokenize(txt(I, x))));
+  defBI("xi", (I, x) => Theory.xi(txt(I, x)));
+  defBI("gammaf", (I, x) => Theory.gamma(toNum(x)));
+  defBI("betaf", (I, p, q) => Theory.beta(toNum(p), toNum(q)));
+  defBI("thurston", (I, x) => { const p = Theory.placeEntropy(txt(I, x)); return [p.geometry, p.curvature, p.perelmanF, p.ricciCollapsed]; });
+  defBI("millennium", (I, x) => Theory.decompose(txt(I, x)).decomposition.map(d => [d.name, d.score]));
+  Object.assign(BI_ALIAS, { "図式": "diagram", "解答": "ask", "論文": "paper", "コード": "code", "報告": "report" });
+})();
 
 /* サンプルプログラム (コンソールの「例」と単体テストの両方で使う) */
 const SAMPLES = [
@@ -2627,6 +3074,51 @@ end
 P <- matrix([[0, 1], [1, 0]])
 print (pen("i-[P]-[P]-j") <=> eye(2))
 check(same(pen("i-[P]-[P]-j") <=> eye(2)), "P·P = 1 を比較オブジェクトで")
+` },
+  { id: "studio", title: "⑬ Penrose Studio: 描く → 計算 → 解答 → 論文 → コード", src: `# Ruby 版 Bada::Penrose::Studio を Bada に移植したもの
+# 1. 描く: 箱の値を対のリストで渡す
+s <- studio("i-[A]-[B]-j", [["A", [[1, 2], [3, 4]]], ["B", [[5, 6], [7, 8]]]])
+draw(s)
+print render(s)
+
+# 2. 自動計算
+print einsum(s)
+print compute(s)
+
+# 3. 自動解答
+print ask(s, "この図式は何を計算しているか？")
+
+# 4. 縦線 | を使う 2 次元の描画 (Ruby 版の Canvas と同じ読み方)
+v <- studio("i-[A]
+   |
+  [B]-j", [["A", [[1, 2], [3, 4]]], ["B", [[5, 6], [7, 8]]]])
+draw(v)
+print einsum(v)
+M <- matrix([[1, 2], [3, 4]])
+N <- matrix([[5, 6], [7, 8]])
+check(compute(v) == M * transpose(N), "縦に結ぶと A·Bᵀ")
+W <- [10, 20, 30]
+check(pen("m-[W]\n(I m)") == 60, "(I m) は添字の総和")
+
+# 5. 図式を組み立てる DSL (Diagram.build の移植)
+d <- diagram()
+tensor(d, "T", 2, [[1, 2], [3, 4]])
+free(d, ["T", 1], "i")
+free(d, ["T", 2], "j")
+symmetrize(d, "i", "j")
+print einsum(d)
+print compute(d)
+
+# 6. ソースコード生成: Bada / 素のループ / Ruby
+print code(s)
+print code(s, "loops")
+print code(s, "ruby")
+
+# 7. 標本の差分による微分 (Evaluator.derivative_1d)
+print derivative1d([0, 1, 4, 9, 16], 1)
+
+# 8. 論文 (Markdown + LaTeX)
+print paper(s, "行列積の理論")
 ` }
 ];
 /* ───────── 11. 画面 ───────── */
@@ -2700,6 +3192,7 @@ const PEN_EXAMPLES = [
   { name: "結び目の箱", defs: 'K <- knot("4_1")\nKA <- (K -< 1)[1]\nKB <- (K -< 1)[2]\nAi <- A^-1', src: "[A] [KA] + [Ai] [KB] - [K]" },
   { name: "結び目の微分", defs: 'K <- knot("3_1")\nV <- jones(K)', src: "(d [V] m)" },
   { name: "Burau の積", defs: 'S1 <- burau(braid(3, [1]))\nS2 <- burau(braid(3, [2]))', src: "i-[S1]-[S2]-[S1]-j" },
+  { name: "縦線 (2 次元)", defs: 'A <- matrix([[1, 2], [3, 4]])\nB <- matrix([[5, 6], [7, 8]])', src: "i-[A]\n   |\n  [B]-j" },
   { name: "テンソル網", prog: 'K <- knot("3_1")\nN <- penrose(K)\ndraw(N)\nprint einsum(N)\nprint "縮約 =", compute(N)\ncheck(compute(N) == bracket(K), "テンソル網の縮約 = ブラケット")' }
 ];
 function penProgram(){
@@ -2707,6 +3200,13 @@ function penProgram(){
   if (ex && !$("pnSrc").value.trim()) return ex.prog;
   const q = $("pnSrc").value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
   return $("pnDefs").value + '\nd <- penrose("' + q + '")\ndraw(d)\nprint einsum(d)\nprint "値 ="\nprint compute(d)\n';
+}
+function penStudio(kind){
+  const q = $("pnSrc").value.replace(/\\/g, "\\\\").replace(/"/g, '\\"'), qq = $("pnQ").value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  const call = kind === "ask" ? 'ask(d, "' + qq + '")' : kind === "paper" ? 'paper(d, "' + qq + '")' : kind === "report" ? 'report(d, "' + qq + '")' : 'code(d, "' + kind + '")';
+  let items;
+  try { items = runBada($("pnDefs").value + '\nd <- penrose("' + q + '")\nprint ' + call + '\n'); } catch (e){ items = [{ t: "err", s: "内部エラー: " + (e && e.message ? e.message : e) }]; }
+  conRender(items, $("pnOut"));
 }
 function penRun(){
   let items;
@@ -2801,7 +3301,8 @@ function boot(){
   PEN_EXAMPLES.forEach(ex => { const b = elText("button", ex.name, "act sub"); b.addEventListener("click", () => { $("pnDefs").value = ex.prog ? ex.prog : ex.defs; $("pnSrc").value = ex.src || ""; $("pnSrc").setAttribute("data-prog", ex.prog ? ex.name : ""); penRun(); }); $("pnEx").appendChild(b); });
   $("pnDefs").value = PEN_EXAMPLES[0].defs; $("pnSrc").value = PEN_EXAMPLES[0].src;
   $("pnRun").addEventListener("click", penRun);
-  $("pnSrc").addEventListener("keydown", ev => { if (ev.key === "Enter"){ ev.preventDefault(); penRun(); } });
+  $("pnSrc").addEventListener("keydown", ev => { if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)){ ev.preventDefault(); penRun(); } });
+  document.querySelectorAll("button[data-studio]").forEach(b => b.addEventListener("click", () => penStudio(b.getAttribute("data-studio"))));
   $("pnToCon").addEventListener("click", () => { $("conSrc").value = penProgram(); document.querySelector('#tabs button[data-tab="con"]').click(); });
   $("wbPen").addEventListener("click", () => wbTry(() => {
     $("wbExtra").innerHTML = ""; const K = WB.K, D = new PDiag("", null, K), I = new Interp();
@@ -2819,7 +3320,7 @@ var BadaKnot = {
   mDet, mMul, mInv, mRank, mStr, smith, listToMat, wParse, foxDeriv, grAbel,
   mkKnot, knotByName, torusKnot, twistKnot, components, bracket, writhe, jonesA, jones, burau, alexMatrix, alexander, colorMatrix, knotDet, linkMatrix,
   smooth, cutLanes, flip, removeCrossing, mirror, inverse, compose, power, connectedSum, disjointUnion, dropComponent, untie, unknotting,
-  Tensor, PDiag, Cmp, penParse, penroseKnotValue, penDraw, paletteSVG, mkCmp, leviCivita, tensorOf, tensorOut, embed3d, gaussLinking, quantumBracket, yangBaxterResidual, drawKnot, skeinTree, plotSVG, runBada, show
+  Tensor, PDiag, Cmp, Theory, penDiagOf, penCanvasParse, penCode, penPaper, penAsk, penParse, penroseKnotValue, penDraw, paletteSVG, mkCmp, leviCivita, tensorOf, tensorOut, embed3d, gaussLinking, quantumBracket, yangBaxterResidual, drawKnot, skeinTree, plotSVG, runBada, show
 };
 if (typeof document !== "undefined"){
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();

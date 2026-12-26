@@ -66,6 +66,45 @@ check(pen("[A] [KA] + [Ai] [KB]") == pen("[K]"), "スケイン関係式を図式
 | `S{i j}` / `A{i j}` | 対称化・反対称化の棒 |
 | `[K]` / `penrose(K)` | 結び目。交点 = 4 本足の箱 `R = A·‖ + A⁻¹·≍`、閉じる線 = `μ` を挟んだ輪 |
 
+## 🎨 Penrose Studio (Ruby 版の移植)
+
+`bada_ruby/lib/bada/penrose/` の Studio 一式 ── Canvas・Diagram・Evaluator・PaperGenerator・CodeGenerator と、それが使う Entropy・Special・Manifold・Thurston・Millennium ── を Bada 結 に移植しました。**描く → 自動計算 → 自動解答 → 論文 → ソースコード** の流れがそのまま動きます。
+
+```bada
+s <- studio("i-[A]-[B]-j", [["A", [[1, 2], [3, 4]]], ["B", [[5, 6], [7, 8]]]])
+print render(s)                  # [A]─[B] / 添字: A:i,k1  B:k1,j / 出力: i, j
+print compute(s)                 # [[19, 22], [43, 50]]
+print ask(s, "この図式は何を計算しているか？")     # 自動解答
+print paper(s, "行列積の理論")                     # 論文 (Markdown + LaTeX)
+print code(s)                    # Bada のソースコード
+print code(s, "loops")           # penrose を使わない for の入れ子
+print code(s, "ruby")            # Ruby 版でそのまま動く Diagram.build
+print report(s)                  # 一式
+
+v <- studio("i-[A]
+   |
+  [B]-j", [["A", [[1, 2], [3, 4]]], ["B", [[5, 6], [7, 8]]]])     # 箱の真下の縦線 | で上下を縮約 → A·Bᵀ
+
+d <- diagram()                   # Diagram.build の移植 (足の番号は 1 始まり)
+tensor(d, "T", 2, [[1, 2], [3, 4]])
+free(d, ["T", 1], "i")
+free(d, ["T", 2], "j")
+symmetrize(d, "i", "j")
+print compute(d)                 # [[1, 5/2], [5/2, 4]]
+```
+
+| Ruby 版 | Bada 結 |
+|:--|:--|
+| `Studio#draw(drawing, values:)` | `studio(絵, [["A", 値], …])` / `penrose(絵)` (値は Bada の変数からも取る) |
+| `Canvas.parse` (横線 `-`・縦線 `\|`・飾り) / `Canvas.render` | 同じ読み方 / `render(d)` |
+| `Diagram.build { tensor; contract; free; nabla; partial; integral; symmetrize; antisymmetrize }` | `diagram()`, `tensor(d, …)`, `contract(d, …)`, `free(d, …)`, `nabla`, `partial`, `integral`, `symmetrize`, `antisymmetrize` |
+| `Evaluator.evaluate` / `derivative_1d` | `compute(d)` / `derivative1d(標本, h)` |
+| `Studio#ask` / `#paper` / `#code` / `#report` | `ask(d, 質問)` / `paper(d, 質問, 題)` / `code(d, 種類)` / `report(d, 質問)` |
+| `Palette.render` | `glyphs()` (文字) / `palette()` (図) |
+| `Entropy`・`Manifold`・`Thurston`・`Millennium` | `entropy(文)`, `xi(文)`, `thurston(文)`, `millennium(文)` |
+
+Ruby 版との違い: 成分は浮動小数ではなく厳密な有理数・多項式 / `∂` `∇` の輪は「構造として保持」ではなく実際に微分する / 同じ名前の箱を 2 つ置ける / 生成コードは Ruby に加えて Bada も出す。
+
 ## ⋚ 比較オブジェクト
 
 ```bada
@@ -83,8 +122,8 @@ end
 ## 🖥 5 つのタブ
 
 - **🪢 工房** ── 結び目表 (0_1 〜 7_7、ホップ・ホワイトヘッド・ボロミアン環など) や組みひも語から図式を作り、**交点をクリックして切る (A / B)・上下を入れ替える・外す**。**解く** (Reidemeister 移動の手順を記録)、**融合**、**成分を切って抜く**、鏡像、スケイン木、Gauss 積分、量子レジスタでの測定、結び目解消数。不変量 (ブラケット・Jones・Alexander・行列式・着色加群・絡み数行列) は操作のたびに再計算されます。表示は「組みひも」と「輪」(3 次元埋め込みを真上から見た図) を切り替えられます。
-- **⌨ Bada コンソール** ── Bada 結 方言の実行系。12 本のサンプルつき。
-- **✒ Penrose 絵記号** ── 絵記号パレットと、絵記号を描いて計算する作業台。13 個の例 (積・和差・輪・行列式・余因子・勾配・ラプラシアン・回転・積分・結び目の箱・テンソル網 …) つき。工房の「Penrose 図式」ボタンは、いまの結び目をテンソル網として描いて縮約します。
+- **⌨ Bada コンソール** ── Bada 結 方言の実行系。13 本のサンプルつき。
+- **✒ Penrose 絵記号** ── 絵記号パレットと、絵記号を描いて計算する作業台。Studio の「自動解答・論文・コード (Bada / 素のループ / Ruby)・レポート一式」ボタンつき。14 個の例 (積・和差・輪・行列式・余因子・勾配・ラプラシアン・回転・積分・結び目の箱・テンソル網 …) つき。工房の「Penrose 図式」ボタンは、いまの結び目をテンソル網として描いて縮約します。
 - **➗ 紐算** ── 整数を 2 本の紐のひねり σ₁ᵏ とみなした四則演算を、図と Reidemeister 移動の記録で見る。
 - **📖 文法と仕組み** ── 文法・組み込み関数・約束・正直な範囲。
 
@@ -147,7 +186,7 @@ ring x, y, z order lp          # 多項式の変数と単項式順序 (lp / dp /
 node bada_knot/tools/engine-test.js
 ```
 
-15 節・305 件の検査。とくに以下を毎回確かめます:
+16 節・369 件の検査。とくに以下を毎回確かめます:
 
 - **結び目表** ── 7 交点までの素な結び目 15 個の Alexander 多項式と行列式が文献の値に一致
 - **切る** ── 全交点でスケイン関係式 `⟨K⟩ = A⟨K_A⟩ + A⁻¹⟨K_B⟩`、および向き付きスケイン関係式
@@ -157,6 +196,7 @@ node bada_knot/tools/engine-test.js
 - **積分** ── Gauss 積分が交点から数えた絡み数に一致 (ホップ 1、ソロモン 2、ホワイトヘッド 0、ボロミアン 0)
 - **量子** ── Yang–Baxter 方程式の残差 < 1e-9、量子トレース = 状態和の多項式
 - **Penrose** ── 絵記号の積・和・差・トレースが行列演算に一致、ε の縮約が行列式と余因子に一致、微分の輪が勾配・ヘッセ行列・ラプラシアン・発散に一致、結び目 10 個でテンソル網の縮約 = 状態和のブラケット
+- **Penrose Studio** ── Ruby 版のテスト (`bada_ruby/test/test_penrose.rb`) と同じ例がすべて同じ値になる。不変量 Ξ = 0.0689・配置先 S²×E・Perelman F = 0.0245・ミレニアム分解の点数が Ruby 版の出力と一致。生成した Bada コード・素のループを実際に走らせて、もとの計算と一致することを 7 つの図式で確認
 - **比較** ── 鏡像の三葉と、祖母結び・本結びを Jones で区別。8 の字と鏡像は区別できない
 - **ボロミアン環** ── 3 本そろうとほどけず、どの 1 本を抜いてもほどける
 
@@ -167,7 +207,9 @@ node bada_knot/tools/engine-test.js
 - 状態和は 2ᴺ 項を数えるため、ブラケットは 18 交点までに制限しています。
 - Jones・Alexander・絡み数・Gauss 積分は向きが要るので、`e` を含まない閉じた組みひもに対してだけ計算します。
 - 結び目表の語は記憶に基づく組みひも表示で、Alexander 多項式と行列式で検証しています。鏡像のどちらを載せるかは文献により異なります。
-- Penrose の絵記号は 1 行の文字で描きます。Ruby 版にある縦線 `|` の 2 次元配置は、添字名を書く `[A:i k]` の形で代えています。微分の輪は平坦な座標での偏微分で、`∇` と書いても接続 (Christoffel 記号) は入りません。Ruby 版の「自動解答・論文生成・コード生成」は移植していません。結び目のテンソル網は紐 6 本までです。
+- 微分の輪は平坦な座標での偏微分で、`∇` と書いても接続 (Christoffel 記号) は入りません。結び目のテンソル網は紐 6 本までです。
+- Penrose Studio の「自動解答」と「論文」の理論的分解は、Ruby 版と同じ式 (質問文の Shannon エントロピーとキーワードの一致から点数を付ける) をそのまま移したもので、図式の数学的内容から導いた定理ではありません。計算結果・方程式・生成コードの部分は厳密です。
+- Ruby 版のうち移植したのは Penrose Studio とそれが依存する理論モジュールです。`bada_ruby` の他の機能 (チャット・証明器・ニューラルネット・言語方言など) は対象外です。`code(d, "ruby")` の出力は、この環境で Ruby 版に読み込ませて同じ値になることを確かめましたが、その照合は自動テストには入っていません (CI に Ruby が要るため)。
 - 比較オブジェクトが結び目について言えるのは「不変量が異なるので別物」か「調べた不変量では区別できない」のどちらかで、後者は同じ結び目であることの証明ではありません。
 - グレブナー基底は有理数係数の Buchberger 算法で、教育用の規模を想定しています。Singular そのものの互換実装ではありません。
 

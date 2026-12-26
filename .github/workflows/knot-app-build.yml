@@ -54,7 +54,8 @@ jobs:
                                   "function alexander", "function cutLanes", "function untie", "function connectedSum",
                                   "function gaussIntegral", "function quantumBracket", "function flowBranch",
                                   "function flowMerge", "class Interp", "function drawBraid", "function penParse",
-                                  "function penEval", "function penroseKnotValue", "function mkCmp", "function boot"]) {
+                                  "function penEval", "function penroseKnotValue", "function mkCmp", "function penCanvasParse",
+                                  "function penPaper", "function penCode", "function boot"]) {
               if (!m[1].includes(marker)) { console.error("missing: " + marker); process.exit(1); }
             }
           '

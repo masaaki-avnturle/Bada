@@ -19,6 +19,7 @@
  *  13. サンプルプログラム全件と図形出力
  *  14. Penrose の絵記号 (縮約・四則・ε・微分の輪・積分・結び目のテンソル網)
  *  15. 比較オブジェクト <=> と分岐
+ *  16. Penrose Studio (Ruby 版の移植: Canvas・Diagram・解答・論文・コード生成・理論モジュール)
  */
 "use strict";
 const fs = require("fs");
@@ -341,6 +342,88 @@ eq(last('branch knot("3_1") <=> knot("5_1")\n  -< true : "同"\n  -< false : "�
 eq(last('r <- "異"\nif knot("3_1") <=> torus(2, 3)\n  r <- "同"\nend\nr'), "同", "if の条件として使える");
 eq(last('A <- matrix([[0, 1], [1, 0]])\nsame(pen("i-[A]-[A]-j") <=> eye(2))'), "true", "絵記号の値を比べる");
 ok(/比較 -< \[/.test(last('(1 <=> 2) -< 3')), "比較の分岐の誤用はエラーで説明する");
+
+section("16. Penrose Studio (Ruby 版の移植)");
+const VAL = '[["A", [[1, 2], [3, 4]]], ["B", [[5, 6], [7, 8]]]]';
+/* Canvas: bada_ruby/test/test_penrose.rb と同じ例 */
+eq(last('compute(studio("i-[A]-[B]-j", ' + VAL + ')) == matrix([[19, 22], [43, 50]])'), "true", "値を渡して描く (test_parse_and_compute)");
+eq(last('einsum(studio("i-[A]\n   |\n  [B]-j", [["A", [[1, 2], [3, 4]]], ["B", [[1, 0], [0, 1]]]]))'), "A_{i k1} B_{j k1} → R_{i j}", "縦線の添字の割り当て");
+eq(last('compute(studio("i-[A]\n   |\n  [B]-j", [["A", [[1, 2], [3, 4]]], ["B", [[1, 0], [0, 1]]]])) == matrix([[1, 2], [3, 4]])'), "true", "縦線で縮約 (test_vertical_contraction)");
+eq(last('compute(studio("i-[A]\n   |\n  [B]-j", ' + VAL + ')) == matrix([[17, 23], [39, 53]])'), "true", "縦に結ぶと A·Bᵀ");
+eq(last('compute(studio("m-[A]\n(I m)", [["A", [10, 20, 30]]]))'), "60", "(I m) は添字の総和 (test_integral_sums_index)");
+eq(last('einsum(studio("i-[A]-j\n  |\n S{i j}", [["A", [[1, 2], [3, 4]]]]))'.replace("\n  |", "")), "A_{i j} Sym(i,j) → R_{i j}", "飾りの取り出し (test_decorator_extraction)");
+eq(last('einsum(studio(" [A]-i\n  |\n [B]-j\n S{i j}", ' + VAL + '))'), "Sym(i,j) A_{i k1} B_{j k1} → R_{i j}", "2 次元の絵の einsum は Ruby 版の書式");
+eq(last('ring x, y\nf <- x^2*y\ncompute(studio("[A]-i\n |\n[B]-j\n(d f m)", ' + VAL + '))[1][1]'), "[34*x*y, 17*x^2]", "2 次元の絵でも微分の輪は実際に微分する ((A·Bᵀ)₁₁ = 17 倍の勾配)");
+ok(/つながっていません/.test(last('compute(studio("[A]  [B]\n | \n[C]", []))')), "つながっていない箱はエラーで知らせる");
+eq(last('render(studio("i-[A]-[B]-j", ' + VAL + '))'), "[A]─[B]\n  添字: A:i,k1  B:k1,j\n  出力 (自由添字): i, j", "Canvas.render");
+/* Diagram DSL */
+const DSL = 'd <- diagram()\ntensor(d, "A", 2, [[1, 2], [3, 4]])\nfree(d, ["A", 1], "i")\nfree(d, ["A", 2], "j")\n';
+eq(last(DSL + 'symmetrize(d, "i", "j")\ncompute(d) == matrix([[1, 5/2], [5/2, 4]])'), "true", "対称化 (test_symmetrize_result)");
+eq(last(DSL + 'antisymmetrize(d, "i", "j")\ncompute(d) == matrix([[0, -1/2], [1/2, 0]])'), "true", "反対称化 (test_antisymmetrize_result)");
+eq(last('d <- diagram()\ntensor(d, "A", 2, [[1, 2], [3, 4]])\ntensor(d, "B", 2, [[5, 6], [7, 8]])\ncontract(d, ["A", 2], ["B", 1])\nfree(d, ["A", 1], "i")\nfree(d, ["B", 2], "j")\n[einsum(d), compute(d) == matrix([[19, 22], [43, 50]])]'), "[A_{i k1} B_{k1 j} → R_{i j}, true]", "DSL で行列の積");
+eq(last('d <- diagram()\ntensor(d, "A", 2, [[1, 2], [3, 4]])\ncontract(d, ["A", 1], ["A", 2])\ncompute(d)'), "5", "DSL でトレース (test_trace)");
+eq(last('d <- diagram()\ntensor(d, "v", 1, [3, 4])\ntensor(d, "w", 1, [3, 4])\ncontract(d, ["v", 1], ["w", 1])\ncompute(d)'), "25", "DSL で内積 (test_dot_product)");
+eq(last('d <- diagram()\ntensor(d, "v", 1, [1, 2])\ntensor(d, "w", 1, [3, 4])\ncompute(d) == matrix([[3, 4], [6, 8]])'), "true", "余った足は自由添字: 外積 (test_outer_product)");
+eq(last('ring x, y\nd <- diagram()\ntensor(d, "f", 0, x^2*y)\npartial(d, "f", "m")\ncompute(d)'), "[2*x*y, x^2]", "DSL の partial");
+eq(last('d <- diagram()\ntensor(d, "A", 1, [10, 20, 30])\nfree(d, ["A", 1], "m")\nintegral(d, "m")\n[einsum(d), compute(d)]'), "[∫·dm A_{m} → R_{}, 60]", "DSL の integral");
+ok(/箱 Z がありません/.test(last(DSL + 'free(d, ["Z", 1], "k")')), "DSL: 無い箱");
+ok(/3 番目の足はありません/.test(last(DSL + 'free(d, ["A", 3], "k")\ncompute(d)')), "DSL: 無い足");
+/* Evaluator.derivative_1d */
+eq(last('derivative1d([0, 1, 4, 9, 16], 1)'), "[1, 2, 4, 6, 7]", "中心差分 (test_central_difference)");
+eq(last('derivative1d([0, 1, 4], 1/2)'), "[2, 4, 6]", "刻み幅 h");
+/* 理論モジュール: Ruby 版 (ruby 3.3) の出力と同じ値 */
+const near = (a, b) => Math.abs(a - b) < 5e-5;
+ok(near(E.Theory.gamma(5), 24) && near(E.Theory.gamma(0.5), Math.sqrt(Math.PI)), "Γ(5) = 24, Γ(1/2) = √π");
+ok(near(E.Theory.beta(2, 3), 1 / 12), "β(2,3) = 1/12");
+eq(E.Theory.tokenize("Ricci 流 d/dt g_ij").join("|"), "Ricci|流|d|dt|g_ij", "トークン化 (英単語はまとめ、漢字・かなは 1 文字ずつ)");
+ok(near(E.Theory.shannon(["a", "b", "a", "b"]), 1), "Shannon エントロピー");
+{
+  const Q = "この図式は何を計算しているか？", inv = E.Theory.invariant(Q), pl = E.Theory.placeEntropy(Q), mil = E.Theory.decompose(Q);
+  eq(inv.invariant.toFixed(4), "0.0689", "不変量 Ξ (Ruby 版: 0.0689)");
+  eq(pl.geometry + " " + pl.curvature.toFixed(2) + " " + pl.perelmanF.toFixed(4) + " " + pl.ricciCollapsed, "S^2×E 0.50 0.0245 true", "Thurston への配置と Perelman F (Ruby 版と同じ)");
+  eq(mil.decomposition.slice(0, 3).map(d => d.name + " " + d.score.toFixed(3)).join(", "), "P vs NP 2.272, Hodge Conjecture 1.301, Birch–Swinnerton-Dyer Conjecture 1.299", "ミレニアム 7 問への分解 (Ruby 版と同じ点数)");
+  eq(mil.decomposition.length, 7, "7 問すべてに点数が付く");
+}
+eq(last('millennium("リーマン ゼータ")[1][1]'), "Riemann Hypothesis", "キーワードが分解先を決める");
+/* Studio: ask / paper / report */
+{
+  const a = last('ask(studio("i-[A]-[B]-j", ' + VAL + '), "これは何を計算している？")');
+  ok(/自動解答/.test(a) && /19/.test(a) && /自由添字 i,j/.test(a), "自動解答 (test_ask)");
+  const p = last('paper(studio("i-[A]-[B]-j", ' + VAL + '), "この図式は何を計算しているか？")');
+  ok(/要旨/.test(p) && /Einstein/.test(p) && /ミレニアム/.test(p) && /\$\$/.test(p), "論文の節立て (test_paper_has_sections)");
+  ok(p.indexOf("$$A_{ik1} B_{k1j} \\;\\to\\; R_{ij}$$") >= 0, "論文の LaTeX 式");
+  ok(/\\\(\\Xi = 0\.0689\\\)/.test(p) && /S\^2×E/.test(p) && /= 0\.0245\\\)/.test(p) && /\*\*P vs NP\*\*（関連度 2\.272）/.test(p), "論文の数値は Ruby 版と同じ");
+  ok(/# 我が題/.test(last('paper("i-[A]-j", "q", "我が題")'.replace('"i-[A]-j"', 'studio("i-[A]-j", [["A", [[1, 2], [3, 4]]]])'))), "論文の題を指定");
+  const r = last('report(studio("i-[A]-[B]-j", ' + VAL + '))');
+  ok(/自動計算/.test(r) && /論文/.test(r) && /ソースコード/.test(r) && /自動解答/.test(r), "レポート一式 (test_chat_penrose_integration)");
+  ok(/スカラー/.test(last('K <- knot("3_1")\nask(penrose(K), "結び目")')) && /Kauffman/.test(last('K <- knot("3_1")\nask(penrose(K), "結び目")')), "結び目のテンソル網にも解答する");
+  ok(/実際に偏微分/.test(last('ring x, y\nf <- x*y\nask("(d [f] m)", "勾配")')), "微分の輪の注");
+}
+/* CodeGenerator: 生成したコードを実際に走らせて、もとの計算と一致することを見る */
+[['', 'studio("i-[A]-[B]-j", ' + VAL + ')'], ['', 'studio("i-[A]\n   |\n  [B]-j", ' + VAL + ')'], ['A <- [10, 20, 30]\n', 'penrose("m-[A]\n(I m)")'],
+ ['A <- matrix([[1, 2], [3, 4]])\nB <- matrix([[5, 6], [7, 8]])\n', 'penrose("[A:i k][B:k i]")'], ['u <- [1, 2, 3]\nv <- [4, 5, 6]\n', 'penrose("[ε:i j k][u:j][v:k]")'],
+ ['ring x, y\nM <- matrix([[x, 1], [y, x*y]])\nc <- 1/2\n', 'penrose("[c][ε:a b][ε:p q][M:a p][M:b q]")'], ['T <- [[[1, 2], [3, 4]], [[5, 6], [7, 8]]]\nw <- [1, -1]\n', 'penrose("[T:i j k][w:j]")']
+].forEach(([defs, mk], n) => {
+  const want = texts(defs + 'print compute(' + mk + ')').join("\n");
+  ["bada", "loops"].forEach(kind => {
+    const src = last(defs + 'code(' + mk + ', "' + kind + '")'), got = texts(src);
+    eq(got.slice(kind === "bada" ? 1 : 0).join("\n"), want, "生成コード (" + kind + ") #" + (n + 1) + " を実行すると同じ値");
+  });
+});
+{
+  const src = last(DSL + 'symmetrize(d, "i", "j")\ncode(d)');
+  ok(/d <- diagram\(\)/.test(src) && /symmetrize\(d, "i", "j"\)/.test(src), "DSL の図式は DSL のコードに書き出す");
+  eq(texts(src).slice(1).join("\n"), texts(DSL + 'symmetrize(d, "i", "j")\nprint compute(d)').join("\n"), "DSL のコードを実行すると同じ値");
+  const ks = last('code(penrose(knot("4_1")))');
+  ok(/braid\(3, \[1, -2, 1, -2\]\)/.test(ks) && run(ks).some(o => o.t === "ok"), "結び目のテンソル網のコードは走り、ブラケットと一致する");
+  const rb = last('code(studio("i-[A]-[B]-j", ' + VAL + '), "ruby")');
+  ok(rb.indexOf('diagram = Diagram.build do\n  tensor "A", legs: 2, value: [[1, 2], [3, 4]]\n  tensor "B", legs: 2, value: [[5, 6], [7, 8]]\n  contract ["A", 1], ["B", 0]\n  free ["A", 0], "i"\n  free ["B", 1], "j"\nend') >= 0, "Ruby のコードは Ruby 版 CodeGenerator と同じ Diagram.build (足は 0 始まり)");
+  ok(/Rational\(1, 2\)/.test(last('h <- [1/2, 3]\ncode("[h:i]", "ruby")')), "Ruby: 有理数は Rational");
+  ok(/数値成分だけ/.test(last('ring x\nh <- [x, 3]\ncode("[h:i]", "ruby")')), "Ruby: 多項式成分は書き出せないと説明する");
+  ok(/Diagram \(Ruby 版の形\) には直せません/.test(last('A <- matrix([[1, 2], [3, 4]])\ncode("i-[A]-j + i-[A]-j", "ruby")')), "Ruby: 和を含む図式は書き出せないと説明する");
+  ok(/対称化の棒を含まない/.test(last('A <- matrix([[1, 2], [3, 4]])\ncode("i-[A]-j S{i j}", "loops")')), "素のループ: 棒を含む図式は対象外と説明する");
+}
+ok(/共変微分 ∇/.test(last("glyphs()")) && /積分 ∫/.test(last("glyphs()")) && /レヴィ・チヴィタ/.test(last("glyphs()")), "絵記号パレット (test_palette_has_penrose_symbols)");
 
 console.log("\n" + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);
