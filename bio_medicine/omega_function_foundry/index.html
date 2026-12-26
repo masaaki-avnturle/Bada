@@ -163,7 +163,7 @@ function emit(cfg,by,lang,fname){const inM=(1<<cfg.inbits)-1,outM=(1<<cfg.outbit
 /* omega-functions.js (self-contained attachable library) */
 function libSource(){const lib={};FNS.forEach(fn=>{if(fn.genome)lib[fn.name]={cfg:fn.cfg,genome_hex:bytesHex(fn.genome),fitness:fn.fit};});
  return "/* omega-functions.js — FPGA-generated function library (Ω-Apriori). conceptual/educational only.\n"+
-"   付加: <script src=\"omega-functions.js\"></script> → omegaFunctions.call('名',x) */\n"+
+"   付加: <script src=\"omega-functions.js\"><\/script> → omegaFunctions.call('名',x) */\n"+
 "window.omegaFunctions=(function(){\n"+
 "  var LIB="+JSON.stringify(lib)+", CB=6;\n"+
 "  function h2b(h){var n=h.length>>1,b=new Uint8Array(n);for(var i=0;i<n;i++)b[i]=parseInt(h.substr(i*2,2),16);return b;}\n"+

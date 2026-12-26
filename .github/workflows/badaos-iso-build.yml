@@ -40,6 +40,7 @@ jobs:
                    badaos-iso/tools/make-apt-repo.sh; do
             bash -n "$f" && echo "ok: $f"
           done
+          python3 badaos-iso/config/bifrost-bridge.py --self-test
 
   build-iso:
     runs-on: ubuntu-latest
@@ -66,6 +67,7 @@ jobs:
         run: |
           mkdir -p out_debs
           for u in \
+            "https://github.com/${{ github.repository }}/releases/download/badaguigpt-v1.0.0/BadaGUIGPT-1.0.0-amd64.deb" \
             "https://github.com/${{ github.repository }}/releases/download/badavmpro-v1.0.0/BadaVMPro-1.0.0-amd64.deb" \
             "https://github.com/${{ github.repository }}/releases/download/laevateinn-v1.0.0/Laevateinn-1.0.0-amd64.deb" ; do
             f="out_debs/$(basename "$u")"
