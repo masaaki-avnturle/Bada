@@ -11,7 +11,12 @@ W, H, CQ = 960, 540, 252
 FONT = next(p for p in ('/usr/share/fonts/opentype/ipafont-gothic/ipagp.ttf', '/usr/share/fonts/truetype/fonts-japanese-gothic.ttf', '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc') if os.path.exists(p))
 F = lambda s: ImageFont.truetype(FONT, s)
 ORO, BIANCO, GRIGIO, AZZ, ROSA = (232, 200, 120), (235, 235, 235), (150, 150, 160), (130, 170, 255), (255, 170, 200)
-SEZ = [('I. 女神様の声とトラック 18', '女神様の声 (G3 = 195.00 Hz を中心に) に、トラック 18'),
+REL = R.get('forma') == 'relativa'
+SEZ = [('I. 女神様の声とトラック 18', '女神様の声 (G3 = 195.00 Hz を中心に) に、トラック 18 (4 度下げて イ短調に)'),
+       ('II. トラック 8 とトラック 18、ゼウスの声', 'トラック 8 (録音の高さ = イ短調、全部) とトラック 18。ゼウスの声が 2 回'),
+       ('III. 女神様の声 (2 回目)、そしてゼウスと 2 人', 'トラック 8 の続き。トラック 8 が終わると、女神様とゼウスの 2 人だけ'),
+       ('IV. トラック 18 の後半とゼウスの声、消える', 'トラック 18 の後半に、ゼウスの声。一緒に消える')] if REL else [
+       ('I. 女神様の声とトラック 18', '女神様の声 (G3 = 195.00 Hz を中心に) に、トラック 18'),
        ('II. トラック 8 とトラック 18、ゼウスの声', 'トラック 8 (4 度上げて、全部) とトラック 18。ゼウスの声が 2 回'),
        ('III. 女神様の声 (2 回目)、そしてゼウスと 2 人', 'トラック 8 の続き。トラック 8 が終わると、女神様とゼウスの 2 人だけ'),
        ('IV. トラック 18 の後半とゼウスの声、消える', 'トラック 18 の後半に、ゼウスの声。一緒に消える')]
@@ -20,8 +25,8 @@ def carta(nome, disegna, size=(W, H - CQ)):
     im = Image.new('RGBA', size, (0, 0, 0, 0)); disegna(ImageDraw.Draw(im)); p = os.path.join(tmp, nome + '.png'); im.save(p); return p
 def base(d):
     d.rectangle([0, 0, W, H - CQ], fill=(10, 10, 18, 255))
-    d.text((24, 14), 'Requiem BADA — CCCXXXVI · Zeus e la dea', font=F(26), fill=ORO)
-    d.text((24, 50), 'tablet209 を G3 = 195 Hz の調律で。女神様の声 (195 Hz) と、437 Hz を 195 Hz の軸で鏡に映したゼウスの声 (87 Hz)', font=F(14), fill=GRIGIO)
+    d.text((24, 14), 'Requiem BADA — CCCXXXVI · Zeus e la dea' + (' · relativa' if REL else ''), font=F(26), fill=ORO)
+    d.text((24, 50), ('11 本目 (relativa) の形で。楽器は イ短調、G3 = 195 Hz の調律。' if REL else 'tablet209 を G3 = 195 Hz の調律で。') + '女神様の声 (195 Hz) と、437 Hz を 195 Hz の軸で鏡に映したゼウスの声 (87 Hz)', font=F(14), fill=GRIGIO)
     d.text((24, 258), '鏡 (Bada 版 Penrose Studio):  n-[V]-[E]-i   E = diag(1, −1)   f → 195² / f     437.00 Hz → %.2f Hz     楽器の格子との差 %+.2f セント' % (PS['zeus_centro_hz'], PS['cents_relativi']), font=F(13), fill=GRIGIO)
 carte = [(carta('base', base), 0, R['durata'])]
 sez = R['sezioni'] + [[R['durata'], '']]
@@ -32,7 +37,7 @@ for i, (t, _) in enumerate(R['sezioni']):
 riga = {'ト': 150, '女': 184, 'ゼ': 218}
 for j, p in enumerate(R['pezzi']):
     k = p['nome'][0]; col = {'ト': GRIGIO, '女': ROSA, 'ゼ': AZZ}[k]
-    extra = {'ト': '実音 (テープで %+.2f セント)' % p.get('cents', 0), '女': 'D3・F3・G3・A3・C4 (G3 = 195.00 Hz) と、5 度上・1 オクターヴ上の光輪', 'ゼ': 'B♭2・G2・F2・D2 (F2 = %.2f Hz = 437 Hz の鏡)' % PS['zeus_centro_hz']}[k]
+    extra = {'ト': '実音 (テープで %+.2f セント)' % p.get('cents', 0), '女': ('E3・G3・A3・C4・D4' if REL else 'D3・F3・G3・A3・C4') + ' (G3 = 195.00 Hz) と、5 度上・1 オクターヴ上の光輪', 'ゼ': 'B♭2・G2・F2・D2 (F2 = %.2f Hz = 437 Hz の鏡)' % PS['zeus_centro_hz']}[k]
     x0 = 24 if p['nome'] != 'トラック 8' else 500
     def s(d, p=p, col=col, extra=extra, k=k, x0=x0):
         d.text((x0, riga[k]), '♪ ' + p['nome'], font=F(18), fill=col); d.text((x0 + 22 + int(F(18).getlength('♪ ' + p['nome'])), riga[k] + 4), extra if k != 'ト' else '', font=F(13), fill=GRIGIO)

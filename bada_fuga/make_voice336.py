@@ -3,6 +3,7 @@
 """
 Requiem BADA CCCXXXVI「Zeus e la dea」の 2 つの声を作る
   使い方: python make_voice336.py dea  <tablet209_voce_sola の wav> <出す wav>                       … 女神様の声 (G3 = 195.00 Hz を中心に)
+            NOTE=52,55,57,60,62 を渡すと、E3・G3・A3・C4・D4 (イ短調の 5 音。11 本目の形の曲のための声)
           python make_voice336.py zeus <lirica の版の音の wav> <始まりの秒> <終わりの秒> <出す wav>   … ゼウスの声 (437 Hz の格子の声を、195 Hz を軸に鏡に映す)
   数字は specchio336.json (specchio336.rb が Bada 版 Penrose Studio で出したもの) から読む。同じ数字をここでも計算して、合わなければ止まる。
 
@@ -77,7 +78,7 @@ def dea(y):
     k = np.arange(len(cand)); q0 = viterbi(-np.log(sal.T + 1e-3) * (0.05 + w[:, None]), 0.02 * np.abs(k[:, None] - k[None, :]))
     semi = 12 * np.log2(cand[q0] / ASSE)                                              # G3 = 195 Hz から数えた半音 (読んだ抑揚)
     semi = ni.uniform_filter1d(ni.median_filter(semi, 15, mode='nearest'), 30, mode='nearest')
-    NOTE = np.array([50, 53, 55, 57, 60]); hz = ASSE * 2 ** ((NOTE - 55) / 12.0)       # D3 F3 G3 A3 C4 (楽器の格子)
+    NOTE = np.array([int(v) for v in os.environ.get('NOTE', '50,53,55,57,60').split(',')]); hz = ASSE * 2 ** ((NOTE - 55) / 12.0)       # D3 F3 G3 A3 C4 (楽器の格子)
     c = w[:, None] * (ALFA * (semi[:, None] - (NOTE - 55)[None, :]) ** 2 - CASA * (NOTE == 55)[None, :])
     tr = (PENA + PASSO * np.abs(NOTE[:, None] - NOTE[None, :])) * (1 - np.eye(len(NOTE)))
     q = viterbi(c, tr); fm = linea(q, hz, nfr); ff, sp = forma(y, nfr); z = np.zeros(len(y) + SR)

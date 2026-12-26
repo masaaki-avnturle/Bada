@@ -3,7 +3,11 @@
 """
 Requiem BADA — Tablet Sessions CCCXXXVI · Zeus e la dea (tablet209 を、G3 = 195 Hz の調律で。女神様の声 (195 Hz) と、437 Hz を 195 Hz の軸で鏡に映したゼウスの声 (87 Hz))
   音は 4 つ、楽器は何も加えない: トラック 18、トラック 8 (4 度上げて)、女神様の声 (make_voice336.py dea)、ゼウスの声 (make_voice336.py zeus。lirica の版の声だけの所 2 つから)
-  並びは tablet209 のまま (176 小節、♩=60、1 小節 4 秒)。ゼウスの声は、tablet209 で声のいない所と、女神様がひとりの所に入る:
+  形は 2 つ (環境変数 FORMA):
+    FORMA=relativa (渡さなければ、これ) … tablet335 の 11 本目 (L'aureola relativa) の形。楽器の調を イ短調に (トラック 18 は 4 度下げ、トラック 8 は録音の高さ)、200 小節 (52・63・116・166・200)。
+                     女神様の声は dea_la.wav (NOTE=52,55,57,60,62 = E3・G3・A3・C4・D4)。ゼウスの声は 216 秒 (A)、340 秒 (B)、622 秒 (A。女神様と 2 人)、716 秒 (B)
+    FORMA=209      … tablet209 の形 (ニ短調、176 小節)。下の並び
+  FORMA=209 の並び (♩=60、1 小節 4 秒)。ゼウスの声は、tablet209 で声のいない所と、女神様がひとりの所に入る:
     I   (0 小節)   女神様の声 + トラック 18
     II  (52 小節)  トラック 8 (全部) + トラック 18 (2 回目)。ゼウスの声 A (53.5 小節 = 214 秒) と B (75 小節 = 300 秒)
     III (100 小節) 女神様の声 (2 回目) + トラック 8 の続き。トラック 8 が終わったあと、女神様とゼウス (A。135 小節 = 540 秒。ゼウスは 3 dB 小さく) の 2 人だけ
@@ -16,12 +20,21 @@ Requiem BADA — Tablet Sessions CCCXXXVI · Zeus e la dea (tablet209 を、G3 =
 import sys, os, json
 from fractions import Fraction
 import numpy as np, soundfile as sf, scipy.signal as sg
-SR = 44100; BAR = 4.0; TOTAL = 176
+SR = 44100; BAR = 4.0
 QUI = os.path.dirname(os.path.abspath(__file__)); PS = json.load(open(os.path.join(QUI, 'specchio336.json')))
 G3 = PS['asse_hz']; C_GRIGLIA = 1200 * np.log2(G3 / (440.0 * 2 ** (-14 / 12.0)))      # 楽器の格子 (A4 = 440 Hz の格子からのセント。−8.84)
 assert abs(PS['cents_relativi'] - 1200 * np.log2(G3 * 2 ** (14 / 12.0) / PS['la_voce_hz'])) < 1e-9 and abs(PS['zeus_centro_hz'] - G3 * G3 / PS['la_voce_hz']) < 1e-9   # 検算
-ORA = {'tr18': 9.5, 'tr08': 0.2}; SEMI = {'tr18': 0, 'tr08': 5}
-S1, S2, S3, S4 = 0, 52, 100, 150
+ORA = {'tr18': 9.5, 'tr08': 0.2}
+FORMA = os.environ.get('FORMA', 'relativa')                         # relativa = 11 本目の形 (楽器は イ短調、200 小節)。209 = tablet209 の形 (ニ短調、176 小節)
+MOSSA = -5 if FORMA == 'relativa' else 0                            # 楽器の調を D から A へ (近い方 = 4 度下げる。relativa335.bada と同じ決め方)
+SEMI = {'tr18': 0 + MOSSA, 'tr08': 5 + MOSSA}
+def forma():                                                        # 段落の小節 (relativa335.bada の forma と同じ式。鳴る長さから決める)
+    k = lambda n: 2 ** (-(C_GRIGLIA - ORA[n]) / 1200.0) / 2 ** (SEMI[n] / 12.0); d18, d08, d18b = 149.1 * k('tr18'), 249.2 * k('tr08'), 89.1 * k('tr18')
+    s2 = 52; t8a = 4 * s2 - (4 if FORMA == 'relativa' else 0); t8z = t8a + d08; b18 = int((t8z - d18) // 4) if FORMA == 'relativa' else s2 + 8
+    s3 = int(np.ceil((t8z + 8) / 4)) if FORMA == 'relativa' else 100; s4 = s3 + 50; tot = int(np.ceil((4 * (s4 + 2) + d18b + 4) / 4)); return s2, t8a, b18, s3, s4, tot, t8z
+S1 = 0; S2, T8A, B18, S3, S4, TOTAL, T8Z = forma()
+assert (S2, B18, S3, S4, TOTAL) == ((52, 63, 116, 166, 200) if FORMA == 'relativa' else (52, 60, 100, 150, 176))   # 11 本目 / tablet209 と同じ小節
+ZT = dict(relativa=(216.0, 340.0, 4.0 * (S3 + 2) + 150.0, 716.0), **{'209': (214.0, 300.0, 540.0, 640.0)})[FORMA]   # ゼウスの声の入り (秒): II の A、II の B、III の A (女神様と 2 人)、IV の B
 def leggi(p):
     x, sr = sf.read(p, always_2d=True, dtype='float64'); assert sr == SR; return x if x.shape[1] == 2 else np.repeat(x, 2, 1)
 def nastro(x, cents):                                               # テープのように: 高さを cents だけ移す (長さも変わる)
@@ -57,12 +70,12 @@ if __name__ == '__main__':
     for k in ('tr18', 'tr08'):
         c = C_GRIGLIA - ORA[k] + 100 * SEMI[k]; y, r = nastro(leggi(os.path.join(W, k + '.wav')), c); T[k] = (a_rms(y, -27.0), r, c)
     cut = lambda k, a, b: T[k][0][int(a * T[k][1] * SR):int(b * T[k][1] * SR)]             # 元の録音の秒で切る
-    for k, bar, g, off, dur, fin, fout in [('tr18', 4, 0.0, 0.0, 149.1, 6.0, 10.0), ('tr08', S2, 0.0, 0.0, 249.2, 6.0, 6.0), ('tr18', S2 + 8, -0.9, 0.0, 149.1, 6.0, 10.0),
+    for k, bar, g, off, dur, fin, fout in [('tr18', 4, 0.0, 0.0, 149.1, 6.0, 10.0), ('tr08', T8A / BAR, 0.0, 0.0, 249.2, 6.0, 6.0), ('tr18', B18, -0.9, 0.0, 149.1, 6.0, 10.0),
                                            ('tr08', S3 + 2, -1.9, 100.0, 149.2, 6.0, 10.0), ('tr18', S4 + 2, -0.9, 60.0, 89.1, 6.0, 10.0)]:
         metti(strum, sfuma(cut(k, off, off + dur), fin, fout) * 10 ** (g / 20.0), bar * BAR, {'tr18': 'トラック 18', 'tr08': 'トラック 8'}[k], cents=round(T[k][2], 2), off=off)
     # ---- 声 --------------------------------------------------------------
-    dea = a_rms(leggi(os.path.join(W, 'dea.wav')), -22.0); za = a_rms(sparge(leggi(os.path.join(W, 'zeus_A.wav'))), -22.0); zb = a_rms(sparge(leggi(os.path.join(W, 'zeus_B.wav'))), -22.0)
-    for x, t, nome in [(dea, 2 * BAR, '女神様の声 (1 回目)'), (za, 214.0, 'ゼウスの声 A'), (zb, 300.0, 'ゼウスの声 B'), (dea, (S3 + 2) * BAR, '女神様の声 (2 回目)'), (za * 10 ** (-3 / 20.0), 540.0, 'ゼウスの声 A (女神様と。3 dB 小さく)'), (zb, 640.0, 'ゼウスの声 B')]:
+    dea = a_rms(leggi(os.path.join(W, 'dea_la.wav' if FORMA == 'relativa' else 'dea.wav')), -22.0); za = a_rms(sparge(leggi(os.path.join(W, 'zeus_A.wav'))), -22.0); zb = a_rms(sparge(leggi(os.path.join(W, 'zeus_B.wav'))), -22.0)
+    for x, t, nome in [(dea, 2 * BAR, '女神様の声 (1 回目)'), (za, ZT[0], 'ゼウスの声 A'), (zb, ZT[1], 'ゼウスの声 B'), (dea, (S3 + 2) * BAR, '女神様の声 (2 回目)'), (za * 10 ** (-3 / 20.0), ZT[2], 'ゼウスの声 A (女神様と。3 dB 小さく)'), (zb, ZT[3], 'ゼウスの声 B')]:
         o, n = metti(voci, sfuma(x, 0.3, 1.0), t, nome); pres[o:o + n] = 1.0
     # ---- 声の間は、楽器を 3 dB 小さく (4 秒かけて) -------------------------
     k = int(4.0 * SR); cs = np.concatenate([[0.0], np.cumsum(pres)]); i = np.arange(N); p = (cs[np.minimum(i + k // 2, N)] - cs[np.maximum(i - k // 2, 0)]) / k
@@ -73,4 +86,5 @@ if __name__ == '__main__':
     sf.write(OUT, mix, SR, subtype='PCM_24')
     print('長さ %.1f 秒  平均 %.1f dB  山 %.2f dB  掛けた数 %.3f' % (len(mix) / SR, rms_db(mix), 20 * np.log10(np.abs(mix).max()), g))
     for r in rec: print(r)
-    if REC: json.dump(dict(durata=len(mix) / SR, guadagno=g, sezioni=[[S1 * BAR, 'I'], [S2 * BAR, 'II'], [S3 * BAR, 'III'], [S4 * BAR, 'IV']], pezzi=rec), open(REC, 'w'), ensure_ascii=False, indent=1)
+    print('小節', S2, B18, S3, S4, TOTAL, ' トラック 8 の入り %.0f 秒、終わり %.1f 秒' % (T8A, T8Z))
+    if REC: json.dump(dict(forma=FORMA, durata=len(mix) / SR, guadagno=g, sezioni=[[S1 * BAR, 'I'], [S2 * BAR, 'II'], [S3 * BAR, 'III'], [S4 * BAR, 'IV']], pezzi=rec), open(REC, 'w'), ensure_ascii=False, indent=1)
