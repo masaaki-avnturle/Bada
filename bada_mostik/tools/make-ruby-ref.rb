@@ -30,5 +30,12 @@ imp=%(import "lib/core.bada"\nimport "lib/manifold.bada"\nimport "lib/engines.ba
 app=File.read(File.expand_path("../../bada_ruby/bada/app/unknown_engine.bada", __dir__), encoding: "UTF-8")
 demo=app[/^def demo_penrose\(\)\n.*?^end$/m]
 bprogs=[imp+demo+"\ndemo_penrose()"] + pen.map{|d,_| imp+%(print Core.rule("ペンローズ絵記号 自動計算")\nprint Engines.penrose(#{JSON.generate(d)}))} + mtexts.map{|t| imp+%(let xi = Mani.report(#{JSON.generate(t)})\nprint Core.labeled("量子右作用 (Xi >- Xi)", Mani.quantum(#{JSON.generate(t)}))\nprint xi\nprint Core.max2(3, 7)\nprint Mani.zeta_gauge(#{JSON.generate(t)}) * 2 + 1)} + ["def f(a, b)\n  if a > b\n    return a\n  elsif a == b\n    return 0\n  else\n    return b\n  end\nend\nprint f(3, 7)\nprint f(4, 4)\nprint 1 + 2 * 3\nprint 7 / 2\nprint 7.0 / 2\nprint 0 - 7 / 2\nprint \"a\" + str(1.5)\nlet n = 0\nlet s = 0\nwhile n < 5\n  n = n + 1\n  s = s + n * n\nend\nprint s\nprint 1 < 2 and not (2 < 1)\nprint 0.00001234\nprint 1234567.5\nprint 2.0\nprint Special.gamma(5)\nprint Special.beta(2, 3)\nprint Entropy.of(\"abc abc x\")\nprint nil\nprint len(\"abc\")"]
+# 2.31.0: 未知事前エンジン (Prover) と、大脳基底核 (Basal)
+qs=mtexts+["ガンマ関数における大域的部分積分多様体の未解決問題を想像して証明する","未解決問題を想像して証明","素数は無限にある","1 + 1 = 2","量子コンピューターの仕組み","Bada"]
+out[:prover]=qs.map{|q| e=Bada::Prover::Engine.new; cs=e.imagine(q); {q: q, render: e.render(q), render3: e.render(q, count: 3), papers: cs.map{|c| e.paper(c)}, latex: cs.map(&:latex), kinds: cs.map{|c| c.kind.to_s}}}
+out[:basal]=qs.flat_map{|q| [42,1,7].map{|sd| e=Bada::Basal::AprioriEngine.new(seed: sd); r=e.deliberate(q); {q: q, seed: sd, render: e.render(q), render3: e.render(q, count: 3), titles: r[:order].map{|x| x[:conjecture].title}, level: r[:system].circuit.dopamine.level}}}
+sal=[[0.2,0.9,0.4],[1.0,1.0,1.0],[0.1,0.2,0.3,0.4,0.5,0.45],[2.0],[0.0,0.0]]
+out[:bselect]=sal.map{|s| c=Bada::Basal::CircuitFactory.build(s.length); i=c.select(s); {s: s, i: i, last: c.last.reject{|k,_| k==:selected}, diffuse: c.thermal.diffuse(s)}}
+bprogs << imp+%(print Engines.prove("素数は無限にある", 5)\nprint Engines.deliberate("素数は無限にある", 5)\nprint Prover.count("Bada", 3)\nprint Basal.select(0.2, 0.9, 0.4))
 out[:bada]=bprogs.map{|src| io=StringIO.new; Bada::Lang.run(src, out: io); {src: src, out: io.string}}
 puts JSON.generate(out)
