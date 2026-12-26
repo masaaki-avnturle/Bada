@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Requiem BADA — Tablet Sessions CCCXXXVI · Zeus e la dea (tablet209 を、G3 = 195 Hz の調律で。女神様の声 (195 Hz) と、437 Hz を 195 Hz の軸で鏡に映したゼウスの声 (87 Hz))
+  音は 4 つ、楽器は何も加えない: トラック 18、トラック 8 (4 度上げて)、女神様の声 (make_voice336.py dea)、ゼウスの声 (make_voice336.py zeus。lirica の版の声だけの所 2 つから)
+  並びは tablet209 のまま (176 小節、♩=60、1 小節 4 秒)。ゼウスの声は、tablet209 で声のいない所と、女神様がひとりの所に入る:
+    I   (0 小節)   女神様の声 + トラック 18
+    II  (52 小節)  トラック 8 (全部) + トラック 18 (2 回目)。ゼウスの声 A (53.5 小節 = 214 秒) と B (75 小節 = 300 秒)
+    III (100 小節) 女神様の声 (2 回目) + トラック 8 の続き。トラック 8 が終わったあと、女神様とゼウス (A。135 小節 = 540 秒。ゼウスは 3 dB 小さく) の 2 人だけ
+    IV  (150 小節) トラック 18 の後半 + ゼウスの声 B (160 小節 = 640 秒)、消える
+  調律: 楽器と女神様は G3 = 195.00 Hz の格子 (4A は 437.76 Hz)。ゼウスは、4A = 437.00 Hz の格子の鏡 (楽器の格子より 3.01 セント高い。動かさない = relativa の版と同じ「どちらも取る」)
+    トラックは、テープのように速さごと移す (量ってある今の調律: トラック 18 は +9.5 セント、トラック 8 は +0.2 セント。A4 = 440 Hz の格子から)
+  声の大きさは、鳴っている所の平均で −22 dB にそろえる (楽器は 1 本 −27 dB)。声の間は、楽器を 3 dB 小さくする (4 秒かけて)。残響は 2.8 秒 (声 0.22、楽器 0.10。150 Hz より下には付けない)。仕上げは歪ませない (全体を 1 つの数で掛けて、山を −1.5 dB に)
+  使い方: python compose_tablet336.py <wav のフォルダ (tr18.wav tr08.wav dea.wav zeus_A.wav zeus_B.wav)> <出す wav> [記録の json]
+"""
+import sys, os, json
+from fractions import Fraction
+import numpy as np, soundfile as sf, scipy.signal as sg
+SR = 44100; BAR = 4.0; TOTAL = 176
+QUI = os.path.dirname(os.path.abspath(__file__)); PS = json.load(open(os.path.join(QUI, 'specchio336.json')))
+G3 = PS['asse_hz']; C_GRIGLIA = 1200 * np.log2(G3 / (440.0 * 2 ** (-14 / 12.0)))      # 楽器の格子 (A4 = 440 Hz の格子からのセント。−8.84)
+assert abs(PS['cents_relativi'] - 1200 * np.log2(G3 * 2 ** (14 / 12.0) / PS['la_voce_hz'])) < 1e-9 and abs(PS['zeus_centro_hz'] - G3 * G3 / PS['la_voce_hz']) < 1e-9   # 検算
+ORA = {'tr18': 9.5, 'tr08': 0.2}; SEMI = {'tr18': 0, 'tr08': 5}
+S1, S2, S3, S4 = 0, 52, 100, 150
+def leggi(p):
+    x, sr = sf.read(p, always_2d=True, dtype='float64'); assert sr == SR; return x if x.shape[1] == 2 else np.repeat(x, 2, 1)
+def nastro(x, cents):                                               # テープのように: 高さを cents だけ移す (長さも変わる)
+    fr = Fraction(2 ** (-cents / 1200.0)).limit_denominator(3000); return sg.resample_poly(x, fr.numerator, fr.denominator, axis=0), float(fr)
+def sfuma(x, fin, fout):
+    x = x.copy(); a, b = int(fin * SR), int(fout * SR)
+    if a: x[:a] *= (0.5 - 0.5 * np.cos(np.pi * np.arange(a) / a))[:, None]
+    if b: x[-b:] *= (0.5 + 0.5 * np.cos(np.pi * np.arange(b) / b))[:, None]
+    return x
+def rms_db(x): return 10 * np.log10(np.mean(x ** 2) + 1e-20)
+def a_rms(x, db):                                                   # 鳴っている所 (山から 30 dB まで) の平均を db に
+    m = x.mean(1); n = SR // 10; e = np.sqrt((m[:len(m) // n * n].reshape(-1, n) ** 2).mean(1)); on = e > e.max() * 10 ** (-30 / 20.0)
+    return x * 10 ** (db / 20.0) / np.sqrt((e[on] ** 2).mean())
+def sala(seed, sec=2.8):
+    rng = np.random.default_rng(seed); n = int(sec * 1.3 * SR); t = np.arange(n) / SR
+    h = rng.standard_normal(n) * 10 ** (-3 * t / sec); h[:int(0.012 * SR)] = 0
+    h = sg.sosfilt(sg.butter(2, [150, 5000], 'band', fs=SR, output='sos'), h); return h / np.sqrt((h ** 2).sum())
+IR = [sala(336), sala(337)]
+def sparge(x):                                                      # ゼウスの声の波の山を低くする (位相だけを回す 2 次のふるいを 6 つ。強さの形は変わらない)
+    for fc in (70, 110, 170, 260, 400, 620):
+        w = 2 * np.pi * fc / SR; al = np.sin(w) / (2 * 0.6); b = np.array([1 - al, -2 * np.cos(w), 1 + al]); a = b[::-1]; x = sg.lfilter(b / a[0], a / a[0], x, axis=0)
+    return x
+def con_sala(x, wet): return np.stack([sg.fftconvolve(x[:, c], IR[c])[:len(x)] for c in (0, 1)], 1) * wet
+
+if __name__ == '__main__':
+    W, OUT = sys.argv[1], sys.argv[2]; REC = sys.argv[3] if len(sys.argv) > 3 else None
+    N = int((TOTAL * BAR + 8) * SR); strum = np.zeros((N, 2)); voci = np.zeros((N, 2)); pres = np.zeros(N); rec = []
+    def metti(bus, x, t, nome, **kw):
+        o = int(t * SR); x = x[:N - o]; bus[o:o + len(x)] += x; rec.append(dict(nome=nome, t=round(t, 2), fine=round(t + len(x) / SR, 2), rms=round(rms_db(x), 1), **kw))
+        return o, len(x)
+    # ---- 楽器: G3 = 195.00 Hz の格子へ -----------------------------------
+    T = {}
+    for k in ('tr18', 'tr08'):
+        c = C_GRIGLIA - ORA[k] + 100 * SEMI[k]; y, r = nastro(leggi(os.path.join(W, k + '.wav')), c); T[k] = (a_rms(y, -27.0), r, c)
+    cut = lambda k, a, b: T[k][0][int(a * T[k][1] * SR):int(b * T[k][1] * SR)]             # 元の録音の秒で切る
+    for k, bar, g, off, dur, fin, fout in [('tr18', 4, 0.0, 0.0, 149.1, 6.0, 10.0), ('tr08', S2, 0.0, 0.0, 249.2, 6.0, 6.0), ('tr18', S2 + 8, -0.9, 0.0, 149.1, 6.0, 10.0),
+                                           ('tr08', S3 + 2, -1.9, 100.0, 149.2, 6.0, 10.0), ('tr18', S4 + 2, -0.9, 60.0, 89.1, 6.0, 10.0)]:
+        metti(strum, sfuma(cut(k, off, off + dur), fin, fout) * 10 ** (g / 20.0), bar * BAR, {'tr18': 'トラック 18', 'tr08': 'トラック 8'}[k], cents=round(T[k][2], 2), off=off)
+    # ---- 声 --------------------------------------------------------------
+    dea = a_rms(leggi(os.path.join(W, 'dea.wav')), -22.0); za = a_rms(sparge(leggi(os.path.join(W, 'zeus_A.wav'))), -22.0); zb = a_rms(sparge(leggi(os.path.join(W, 'zeus_B.wav'))), -22.0)
+    for x, t, nome in [(dea, 2 * BAR, '女神様の声 (1 回目)'), (za, 214.0, 'ゼウスの声 A'), (zb, 300.0, 'ゼウスの声 B'), (dea, (S3 + 2) * BAR, '女神様の声 (2 回目)'), (za * 10 ** (-3 / 20.0), 540.0, 'ゼウスの声 A (女神様と。3 dB 小さく)'), (zb, 640.0, 'ゼウスの声 B')]:
+        o, n = metti(voci, sfuma(x, 0.3, 1.0), t, nome); pres[o:o + n] = 1.0
+    # ---- 声の間は、楽器を 3 dB 小さく (4 秒かけて) -------------------------
+    k = int(4.0 * SR); cs = np.concatenate([[0.0], np.cumsum(pres)]); i = np.arange(N); p = (cs[np.minimum(i + k // 2, N)] - cs[np.maximum(i - k // 2, 0)]) / k
+    strum *= (10 ** (-3.0 * p / 20.0))[:, None]
+    mix = strum + con_sala(strum, 0.10) + voci + con_sala(voci, 0.22)
+    mix = sg.sosfiltfilt(sg.butter(2, 28, 'high', fs=SR, output='sos'), mix, axis=0)
+    g = 10 ** (-1.5 / 20.0) / np.abs(mix).max(); mix *= g; mix = mix[:int((TOTAL * BAR + 7) * SR)]
+    sf.write(OUT, mix, SR, subtype='PCM_24')
+    print('長さ %.1f 秒  平均 %.1f dB  山 %.2f dB  掛けた数 %.3f' % (len(mix) / SR, rms_db(mix), 20 * np.log10(np.abs(mix).max()), g))
+    for r in rec: print(r)
+    if REC: json.dump(dict(durata=len(mix) / SR, guadagno=g, sezioni=[[S1 * BAR, 'I'], [S2 * BAR, 'II'], [S3 * BAR, 'III'], [S4 * BAR, 'IV']], pezzi=rec), open(REC, 'w'), ensure_ascii=False, indent=1)
