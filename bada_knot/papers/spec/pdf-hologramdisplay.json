@@ -1,0 +1,91 @@
+{
+  "source": "pdf/hologramdisplay.pdf",
+  "title": "Hologram Display",
+  "author": "Masaaki Yamaguchi",
+  "pages": 2,
+  "summary": "本論文は、光のホログラムディスプレイの位置を定める式として 1/e^{x log x} + 1/e^{−x log x} = 1/y とベータ関数の式を掲げる。光は SiO2 の鏡による左右・前後の反射から表され、Al, Fe, Mg, SiO2, He, H2 などの原子で構成したホログラム装置で位置が現れると主張する。ノルム ||ds²|| の式をいくつか挙げ、このアイデアはアップルのゴーグルがヒントになっていると述べる。",
+  "sections": [
+    {
+      "heading": "光の位置の式とベータ関数",
+      "text": "この式が光のホログラムディスプレイの位置を定めると述べ、ベータ関数 β(p, q) と結びつける。これらの式は Jones 多様体から現れる光の位置としてすでに知られていると述べる。",
+      "equations": [
+        {
+          "original": "1/e^{x log x} + 1/e^{−x log x} = 1/y",
+          "lhs": "[1/e^{x log x}] + [1/e^{−x log x}]",
+          "rel": "=",
+          "rhs": "[1/y]",
+          "reading": "左は足の無い 2 つの箱 1/e^{x log x} と 1/e^{−x log x} の和、右は箱 1/y。",
+          "page": 1
+        },
+        {
+          "original": "(e^{x log x} + e^{−x log x}) / (e^{x log x} · e^{−x log x}) = β(p, q)",
+          "lhs": "[e^{x log x}] [1/(e^{x log x} · e^{−x log x})] + [e^{−x log x}] [1/(e^{x log x} · e^{−x log x})]",
+          "rel": "=",
+          "rhs": "[β(p,q)]",
+          "reading": "分子の 2 つの箱 e^{x log x} と e^{−x log x} のそれぞれに、分母の箱 1/(e^{x log x}·e^{−x log x}) が並んで掛かり、その和が箱 β(p,q) に等しい。",
+          "page": 1
+        },
+        {
+          "original": "β(p, q) = 2(cos(ix log x) + i sin(ix log x))",
+          "lhs": "[β(p,q)]",
+          "rel": "=",
+          "rhs": "2 [cos(ix log x)] + 2 [i] [sin(ix log x)]",
+          "reading": "左の箱が β(p,q)。右は箱 cos(ix log x) の 2 倍と、箱 i と箱 sin(ix log x) の積の 2 倍の和。",
+          "page": 1
+        },
+        {
+          "original": "β(p, q) = (Γ(p) + Γ(q)) / (Γ(p)Γ(q))",
+          "lhs": "[β(p,q)]",
+          "rel": "=",
+          "rhs": "[Γ(p)] [1/(Γ(p)Γ(q))] + [Γ(q)] [1/(Γ(p)Γ(q))]",
+          "reading": "箱 Γ(p) と箱 Γ(q) のそれぞれに分母の箱 1/(Γ(p)Γ(q)) が掛かり、その和が箱 β(p,q) に等しい。",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "heading": "SiO2 の鏡とホログラム装置",
+      "text": "光は SiO2 の左右・前後の反射から表され、これは虚数回転をもつ積分多様体の特殊相対性であると述べる。装置は Al, Fe, Mg, SiO2, He, H2, Pr, Se, Tr, S の原子で構成され、量子コンピュータの AI のモニターにも使うと述べる。",
+      "equations": [
+        {
+          "original": "||ds²|| = ∫ ( v/√(1+(v/c)²) + i v/√(1+(v/c)²) ) dvol",
+          "lhs": "[‖ds²‖]",
+          "rel": "=",
+          "rhs": "(I [v/√(1+(v/c)²)] vol) + (I [i] [v/√(1+(v/c)²)] vol)",
+          "reading": "左の箱がノルム ||ds²||。右は箱 v/√(1+(v/c)²) を dvol の ∫ の輪で囲んだものと、それに箱 i を並べて同じ輪で囲んだものの和。",
+          "page": 1
+        },
+        {
+          "original": "||ds²|| = 8πG(p/c³ + V/S)",
+          "lhs": "[‖ds²‖]",
+          "rel": "=",
+          "rhs": "[8πG] [p/c³] + [8πG] [V/S]",
+          "reading": "係数の箱 8πG が、箱 p/c³ と箱 V/S のそれぞれに掛かった 2 項の和。",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "heading": "種の多様体の次元",
+      "text": "光の本質に含まれるのは種の多様体の次元であると述べる。原子の素材を混ぜずに六方最密構造で、超伝導と同じ原理でホログラムディスプレイを作ると述べ、映像は光学による虚像と実像のカメラの仕組みによると述べる。",
+      "equations": [
+        {
+          "original": "||ds²|| = lim_{k→∞} δ(x)[∭ Σ_{k=0}^{∞} π((ⁿ√p, x)/n)]^{μν} dτ",
+          "lhs": "[‖ds²‖]",
+          "rel": "=",
+          "rhs": "[lim k→∞] [δ(x)] (I [∭ Σ_{k=0}^{∞} π((ⁿ√p, x)/n):μ ν] τ)",
+          "reading": "極限の箱と箱 δ(x) が並び、三重積分と総和をまとめた箱 (足 μ, ν) を τ についての ∫ の輪が囲む。",
+          "page": 2
+        },
+        {
+          "original": "d/dM F = m(x) = ⊕∇C^+_−",
+          "lhs": "(d [F] M)",
+          "rel": "=",
+          "rhs": "[m(x)]",
+          "reading": "箱 F を M についての微分の輪が囲み、箱 m(x) に等しい。原式はさらに ⊕∇C^+_− に等しいと続く。",
+          "page": 2
+        }
+      ]
+    }
+  ]
+}

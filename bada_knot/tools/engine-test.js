@@ -19,6 +19,7 @@
  *  13. サンプルプログラム全件と図形出力
  *  14. Penrose の絵記号 (縮約・四則・ε・微分の輪・積分・結び目のテンソル網)
  *  15. 比較オブジェクト <=> と分岐
+ *  17. 記号のまま描く (penSketch)
  *  16. Penrose Studio (Ruby 版の移植: Canvas・Diagram・解答・論文・コード生成・理論モジュール)
  */
 "use strict";
@@ -424,6 +425,27 @@ eq(last('millennium("リーマン ゼータ")[1][1]'), "Riemann Hypothesis", "�
   ok(/対称化の棒を含まない/.test(last('A <- matrix([[1, 2], [3, 4]])\ncode("i-[A]-j S{i j}", "loops")')), "素のループ: 棒を含む図式は対象外と説明する");
 }
 ok(/共変微分 ∇/.test(last("glyphs()")) && /積分 ∫/.test(last("glyphs()")) && /レヴィ・チヴィタ/.test(last("glyphs()")), "絵記号パレット (test_palette_has_penrose_symbols)");
+
+section("17. 記号のまま描く (論文の式の絵記号化)");
+{
+  const sk = src => E.penSketch(src);
+  eq(sk("[R:μ ν] - 1/2 [g:μ ν] [R:α α]").einsum, "R_{μ ν} − 1/2 g_{μ ν} R_{α α} → R_{μ ν}", "Einstein テンソルを値なしで式にする");
+  eq(sk("(d (d [ψ] μ) μ)").labels.length, 0, "二重の輪を結ぶとスカラー (□ψ)");
+  eq(sk("(d [g:i j] t)").labels.join(" "), "i j t", "輪は微分の添字の線を 1 本足す");
+  eq(sk("(I (I [f:m] x) y)").einsum, "∫(∫(f_{m})dx)dy → R_{m}", "二重積分");
+  eq(sk("[a:k] (I k)").labels.length, 0, "(I k) は添字を閉じる");
+  eq(sk("i-[A]-[B]-j - i-[B]-[A]-j").labels.join(" "), "i j", "交換子");
+  eq(sk("[T:μ ν] A{μ ν}").labels.join(" "), "μ ν", "反対称化の棒");
+  eq(sk(" [A]-i\n  |\n [B]-j").einsum, "A_{i k1} B_{j k1} → R_{i j}", "縦線の 2 次元の絵も記号のまま読める");
+  ok(/<svg/.test(sk("(d [F] f)").svg) && !/NaN|undefined/.test(sk("(I [e^{-x log x}] x 0 ∞)").svg), "SVG が出る");
+  const bad = src => { try { sk(src); return ""; } catch (e){ return e.message; } };
+  ok(/3 回以上/.test(bad("[A:i i] [B:i]")), "同じ添字は 2 回まで");
+  ok(/一番外側/.test(bad("(d ([A] + [B]) m)")), "輪の中の和は断る");
+  ok(/第 2 項/.test(bad("[A:i j] + [B:i k]")), "和の項の自由添字の不一致");
+  ok(/自由添字ではありません/.test(bad("[A:i j] S{i k}")), "棒は自由な線に掛ける");
+  eq(sk("[|ρ|] [||ds²||]").einsum, "|ρ| ||ds²|| → R (スカラー)", "箱の名前の中の縦線は 2 次元の絵と取り違えない");
+  eq(last('sketch("[ζ(s)]")'), "ζ(s) → R (スカラー)", "Bada から sketch を呼ぶ");
+}
 
 console.log("\n" + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

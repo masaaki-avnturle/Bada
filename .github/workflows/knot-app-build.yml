@@ -55,7 +55,7 @@ jobs:
                                   "function gaussIntegral", "function quantumBracket", "function flowBranch",
                                   "function flowMerge", "class Interp", "function drawBraid", "function penParse",
                                   "function penEval", "function penroseKnotValue", "function mkCmp", "function penCanvasParse",
-                                  "function penPaper", "function penCode", "function boot"]) {
+                                  "function penPaper", "function penCode", "function penSketch", "function boot"]) {
               if (!m[1].includes(marker)) { console.error("missing: " + marker); process.exit(1); }
             }
           '

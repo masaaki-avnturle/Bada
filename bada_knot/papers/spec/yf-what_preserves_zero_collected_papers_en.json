@@ -1,0 +1,351 @@
+{
+ "source": "yamaguchi_framework/what_preserves_zero_collected_papers_en.pdf",
+ "title": "What Preserves Zero — Collected Papers, Volumes I–XV: Reach and Limits of a Spectral Analyzer across the Seven Millennium Problems",
+ "author": "Masaaki Yamaguchi",
+ "pages": 26,
+ "summary": "本論文集（英語版）は Yamaguchi Framework 第 I〜XV 巻を各巻一篇の短い論文に要約し、VERIFIED・CLASSICAL・CONJECTURE・UNVERIFIED・REFUTED の標識で証明できた事柄とできていない事柄を分ける。固有値の列から極・有限部・ゼロモードを読むスペクトル解析器が各問題でどこまで届きどこで止まるかを述べ、未解決のミレニアム問題のいずれの証明も主張しないと明記する。第 XV 巻（BSD 予想と七問題の総括）は全文を収録している。",
+ "sections": [
+  {
+   "heading": "Preface — Editorial Policy and Markers",
+   "text": "全巻に共通する骨格として、スペクトルゼータと Mellin 表示、その読み出し、スペクトルからは読めないものの三点を挙げる。第 XV 巻で臨界線の中心の零点の位数という読み出しが加わったと述べる。",
+   "equations": [
+    {
+     "original": "ζ(s) = Σ_{λ>0} λ^{−s}",
+     "lhs": "[ζ(s)]",
+     "rel": "=",
+     "rhs": "[λ^{−s}:λ] (I λ)",
+     "reading": "箱 λ^{−s} の足 λ を棒で束ねて総和にしたものが、スカラーの箱 ζ(s) に等しい。",
+     "page": 2
+    },
+    {
+     "original": "Γ(s)ζ(s) = ∫_0^∞ t^{s−1}(Tr e^{−tΔ} − n0) dt",
+     "lhs": "[Γ(s)] [ζ(s)]",
+     "rel": "=",
+     "rhs": "(I [t^{s−1}] [e^{−tΔ}:i i] t 0 ∞) - (I [t^{s−1}] [n0] t 0 ∞)",
+     "reading": "箱 e^{−tΔ} の足を輪に結んだトレースと箱 n0 を、それぞれ t^{s−1} と並べて 0 から ∞ まで t で積分し、差をとる (括弧内の差は項ごとに分けて描いた)。",
+     "page": 2
+    }
+   ]
+  },
+  {
+   "heading": "Volumes I–V (retrospective notes)",
+   "text": "第 I〜V 巻は原形を再現せず、後巻に照らした主張の現状だけを記す。ζ(s) = β(p,q)/log x は REFUTED、x log x は SAT の解エントロピーとして厳密な意味を得た、(Y2) は Γ 関数の部分積分に還元されたと述べる。",
+   "equations": [
+    {
+     "original": "s(α) = log₂(#SAT)/n",
+     "lhs": "[s(α)]",
+     "rel": "=",
+     "rhs": "[log₂(#SAT)] [1/n]",
+     "reading": "解の数の対数の箱と 1/n の箱を並べた積が、エントロピーの箱 s(α) に等しい。",
+     "page": 4
+    },
+    {
+     "original": "ζ(s) = β(p,q)/log x",
+     "lhs": "[ζ(s)]",
+     "rel": "=",
+     "rhs": "[β(p,q)] [1/log x]",
+     "reading": "ベータ関数の箱と 1/log x の箱を並べた積を ζ(s) の箱と結ぶ (原論文が逐点恒等式として否定と標す式)。",
+     "page": 4
+    },
+    {
+     "original": "k ≈ (π/4)√(N/n0)",
+     "lhs": "[k]",
+     "rel": "≈",
+     "rhs": "[π/4] [√(N/n0)]",
+     "reading": "係数の箱 π/4 と平方根の箱を並べた積が、神託呼び出し回数の箱 k にほぼ等しい。",
+     "page": 5
+    },
+    {
+     "original": "Γ(s+1) = [−e^{−x}x^s]_0^∞ + sΓ(s)",
+     "lhs": "[Γ(s+1)]",
+     "rel": "=",
+     "rhs": "[(−e^{−x}x^s) 0→∞] + [s] [Γ(s)]",
+     "reading": "境界項 (0 から ∞ での差) を 1 つの箱にし、箱 s と箱 Γ(s) の積を加える。",
+     "page": 5
+    }
+   ]
+  },
+  {
+   "heading": "Volume VI — The Structural Correspondence between Beta and Zeta",
+   "text": "逐点恒等式は偽だが、リーマンの関数等式の中にベータ関数が厳密に現れ、自明な零点と臨界線の軸性が従うと述べる。零点がその線上にあること（RH）はこの定理から出ないとする。",
+   "equations": [
+    {
+     "original": "ζ(s) = 2^s π^{s−1} sin(πs/2) · β(s, 1−s)/Γ(s) · ζ(1−s)",
+     "lhs": "[ζ(s)]",
+     "rel": "=",
+     "rhs": "[2^s] [π^{s−1}] [sin(πs/2)] [β(s,1−s)] [1/Γ(s)] [ζ(1−s)]",
+     "reading": "因子ごとのスカラーの箱を六つ並べた積が ζ(s) の箱に等しい。ベータ関数の箱が関数等式の中に入っている。",
+     "page": 6
+    },
+    {
+     "original": "ξ(s) = ½s(s−1)π^{−s/2}Γ(s/2)ζ(s)",
+     "lhs": "[ξ(s)]",
+     "rel": "=",
+     "rhs": "1/2 [s(s−1)] [π^{−s/2}] [Γ(s/2)] [ζ(s)]",
+     "reading": "四つのスカラーの箱を並べ、係数 1/2 を掛けたものが ξ(s) の箱に等しい。",
+     "page": 6
+    }
+   ]
+  },
+  {
+   "heading": "Volume VII — The Quotient-Algebraic Logarithmic Structure of Beta and Euler's Constant",
+   "text": "log B の展開で γ は一次で厳密に相殺し、ゼータ差分級数の経路で回復すると述べる。",
+   "equations": [
+    {
+     "original": "−γα − γβ + γ(α+β) = 0",
+     "lhs": "-1 [γ] [α] - [γ] [β] + [γ] [α+β]",
+     "rel": "=",
+     "rhs": "[0]",
+     "reading": "γ の箱と α, β, α+β の箱を並べた三つの積の和が、零の箱に等しい。",
+     "page": 7
+    },
+    {
+     "original": "γ = Σ_{n≥2} (−1)^n ζ(n)/n",
+     "lhs": "[γ]",
+     "rel": "=",
+     "rhs": "[(−1)^n ζ(n)/n:n] (I n)",
+     "reading": "箱 (−1)^n ζ(n)/n の足 n を棒で束ねた総和が、オイラー定数の箱 γ に等しい。",
+     "page": 7
+    }
+   ]
+  },
+  {
+   "heading": "Volume VIII — Quantizing Gauss's Theory of Surfaces",
+   "text": "閉連結曲面で χ(M) = 6(ζ_Δ(0)+1) が成り立ち、位相と幾何はスペクトルの中で分離すると述べる。Milnor の等スペクトル対により空間からスペクトルへの写像は単射でなく、重力は量子化していないと記す。",
+   "equations": [
+    {
+     "original": "a1 = (1/12π)∫K dA = χ/6",
+     "lhs": "[a1]",
+     "rel": "=",
+     "rhs": "[1/12π] (I [K] A)",
+     "reading": "曲率の箱 K を A で積分し、係数の箱 1/12π を並べたものが a1 の箱に等しい (原式はさらに = χ/6 と続く)。",
+     "page": 8
+    },
+    {
+     "original": "χ(M) = 6(ζ_Δ(0) + 1)",
+     "lhs": "[χ(M)]",
+     "rel": "=",
+     "rhs": "6 [ζ_Δ(0)+1]",
+     "reading": "括弧の中身を 1 つの箱にして 6 倍したものが、オイラー標数の箱に等しい。",
+     "page": 8
+    },
+    {
+     "original": "ζ_a′(0) = 2 log a·ζ_1(0) + ζ_1′(0)",
+     "lhs": "[ζ_a′(0)]",
+     "rel": "=",
+     "rhs": "2 [log a] [ζ_1(0)] + [ζ_1′(0)]",
+     "reading": "log a の箱と ζ_1(0) の箱の積の 2 倍に、傾きの箱 ζ_1′(0) を加える。",
+     "page": 8
+    }
+   ]
+  },
+  {
+   "heading": "Supplement to Volume VIII — From Gauss to Thurston–Perelman",
+   "text": "3 次元では ζ_Δ(0) = −1 となり位相情報を運ばないこと、Perelman の λ が作用素 −4Δ + R の最小固有値であること、熱トレースは積について準同型だがゼータはそうでないことを述べる。",
+   "equations": [
+    {
+     "original": "F(g,f) = ∫(R + |∇f|²)e^{−f}dV",
+     "lhs": "[F(g,f)]",
+     "rel": "=",
+     "rhs": "(I [R] [e^{−f}] V) + (I [∣∇f∣²] [e^{−f}] V)",
+     "reading": "曲率の箱 R と勾配の二乗の箱を、それぞれ e^{−f} の箱と並べて V で積分する二つの項に分けて描いた。",
+     "page": 9
+    },
+    {
+     "original": "θ_{M×N}(t) = θ_M(t)·θ_N(t)",
+     "lhs": "[θ_M×N(t)]",
+     "rel": "=",
+     "rhs": "[θ_M(t)] [θ_N(t)]",
+     "reading": "二つの熱トレースの箱を並べた積が、積多様体の熱トレースの箱に等しい。",
+     "page": 9
+    }
+   ]
+  },
+  {
+   "heading": "Volume IX — The Partial-Integration Analyzer of the Gamma Function",
+   "text": "Γ の部分積分が Mellin 表示を解析接続し、極が位相を、有限部が幾何を運ぶと述べる。重力／反重力の枝は枝ごとに発散し、収束する唯一の「反重力枝」は関数等式の奇部であるとする。",
+   "equations": [
+    {
+     "original": "Γ(s)ζ(s) = ζ(0)/s + (ζ′(0) − γζ(0)) + O(s)",
+     "lhs": "[Γ(s)] [ζ(s)]",
+     "rel": "=",
+     "rhs": "[ζ(0)/s] + [ζ′(0)] - [γ] [ζ(0)] + [O(s)]",
+     "reading": "極の箱 ζ(0)/s、傾きの箱 ζ′(0)、γ と ζ(0) の積、剰余の箱 O(s) を和と差で並べる。",
+     "page": 10
+    },
+    {
+     "original": "D_M(s) := Λ_M(s) − Λ_M(1−s)",
+     "lhs": "[D_M(s)]",
+     "rel": ":=",
+     "rhs": "[Λ_M(s)] - [Λ_M(1−s)]",
+     "reading": "s の箱と 1−s の箱の差が、反重力残差の箱 D_M(s) の定義である。",
+     "page": 10
+    },
+    {
+     "original": "Λ_M = π^{−s}Γ(s)ζ_Δ(s)",
+     "lhs": "[Λ_M]",
+     "rel": "=",
+     "rhs": "[π^{−s}] [Γ(s)] [ζ_Δ(s)]",
+     "reading": "三つのスカラーの箱を並べた積が Λ_M の箱に等しい。",
+     "page": 10
+    }
+   ]
+  },
+  {
+   "heading": "Volume X — The Rightmost Pole and Navier–Stokes Regularity",
+   "text": "Stokes 作用素のゼータの最右極 s = d/2 がエネルギーの臨界性を決め、3 次元ではエンストロフィー不等式に一冪の隙間があると述べる。証明は主張しないと記す。",
+   "equations": [
+    {
+     "original": "‖u_λ‖_{L²} = λ^{1−d/2}‖u‖",
+     "lhs": "[‖u_λ‖_L²]",
+     "rel": "=",
+     "rhs": "[λ^{1−d/2}] [‖u‖]",
+     "reading": "スケール因子の箱 λ^{1−d/2} とノルムの箱 ‖u‖ を並べた積が、伸縮後のノルムの箱に等しい。",
+     "page": 11
+    },
+    {
+     "original": "y′ ≤ (C′/ν³)y³",
+     "lhs": "[y′]",
+     "rel": "≤",
+     "rhs": "[C′/ν³] [y³]",
+     "reading": "係数の箱 C′/ν³ と箱 y³ を並べた積が、箱 y′ を上から押さえる。",
+     "page": 11
+    }
+   ]
+  },
+  {
+   "heading": "Volume XI — The Riemann Zeta as the Spectral Zeta of the Circle",
+   "text": "ζ_{S¹}(s) = 2ζ_R(2s) であり、関数等式は円の Poisson 対称性、臨界線は二つの極の垂直二等分線であると述べる。Davenport–Heilbronn の例により対称性から零点の位置は出ない、証明は主張しないと記す。",
+   "equations": [
+    {
+     "original": "ζ_{S¹}(s) = 2ζ_R(2s)",
+     "lhs": "[ζ_S¹(s)]",
+     "rel": "=",
+     "rhs": "2 [ζ_R(2s)]",
+     "reading": "リーマンゼータの箱 ζ_R(2s) を 2 倍したものが、円のスペクトルゼータの箱に等しい。",
+     "page": 5
+    },
+    {
+     "original": "Λ(s) − Λ(½−s) ≡ 0",
+     "lhs": "[Λ(s)] - [Λ(½−s)]",
+     "rel": "≡",
+     "rhs": "[0]",
+     "reading": "s の箱と ½−s の箱の差が、恒等的に零の箱に等しい。",
+     "page": 12
+    }
+   ]
+  },
+  {
+   "heading": "Volume XII — Satisfiability as the Number of Zero Modes",
+   "text": "CNF 論理式 φ に対角作用素 H_φ を対応させると解析器のゼロモード読み出し n0 は #SAT であると述べる。スペクトルだけを通す論証は相対化するので P と NP を分離できない、証明は主張しないと記す。",
+   "equations": [
+    {
+     "original": "ζ_H(0) = 2^n − n0",
+     "lhs": "[ζ_H(0)]",
+     "rel": "=",
+     "rhs": "[2^n] - [n0]",
+     "reading": "箱 2^n から箱 n0 を引いたものが、原点の値の箱 ζ_H(0) に等しい。",
+     "page": 13
+    }
+   ]
+  },
+  {
+   "heading": "Volume XIII — Zero Modes of Harmonic Forms and the Hodge Conjecture",
+   "text": "ベッチ数はゼロモードの数であり、計量とスペクトルを固定したまま複素構造 J_θ を回すとホッジ類の階数 ρ が 4 と 3 のあいだで跳ぶと述べる。スペクトルは複素構造を見ない、証明は主張しないと記す。",
+   "equations": [
+    {
+     "original": "Σ_p (−1)^p Tr e^{−tΔ_p} = χ",
+     "lhs": "[(−1)^p:p] [Tr e^{−tΔ_p}:p]",
+     "rel": "=",
+     "rhs": "[χ]",
+     "reading": "符号の箱 (−1)^p と熱トレースの箱を足 p で結んで総和したものが、オイラー標数の箱 χ に等しい。",
+     "page": 14
+    },
+    {
+     "original": "Λ² = Λ⁺ ⊕ Λ⁻",
+     "lhs": "[Λ²]",
+     "rel": "=",
+     "rhs": "[Λ⁺] + [Λ⁻]",
+     "reading": "二つの箱 Λ⁺ と Λ⁻ の和として描いた。ここでの和は直和 ⊕ を表す。",
+     "page": 14
+    }
+   ]
+  },
+  {
+   "heading": "Volume XIV — The Mass Gap as the s → ∞ End of Zeta",
+   "text": "スペクトルギャップはゼータの s → ∞ 端であり、格子上ではギャップを実際に読めると述べる。4 次元連続理論では作用素が未構成で解析器は入力を持たない、証明は主張しないと記す。",
+   "equations": [
+    {
+     "original": "ζ(s)^{−1/s} = λ1 m1^{−1/s}(1 + o(1))",
+     "lhs": "[ζ(s)^{−1/s}]",
+     "rel": "=",
+     "rhs": "[λ1] [m1^{−1/s}] [1+o(1)]",
+     "reading": "最小固有値の箱 λ1、重複度の補正の箱、剰余の箱を並べた積が、左辺の箱に等しい。",
+     "page": 15
+    },
+    {
+     "original": "m·a = C(b0 g²)^{−b1/2b0²} exp(−1/(2b0 g²))",
+     "lhs": "[m] [a]",
+     "rel": "=",
+     "rhs": "[C] [(b0g²)^{−b1/2b0²}] [exp(−1/(2b0g²))]",
+     "reading": "質量の箱 m と格子間隔の箱 a の積が、定数・冪・指数の三つの箱の積に等しい。",
+     "page": 15
+    }
+   ]
+  },
+  {
+   "heading": "Volume XV — The Birch–Swinnerton-Dyer Conjecture and a Synthesis of the Seven Millennium Problems",
+   "text": "解析器を BSD 予想に向け、導手 11, 37, 389, 5077 の四つの楕円曲線で中心零点の位数と主係数を数値的に読み、階数および高さの行列式と一致することを報告する。数値的な零は零の証明ではなく、零を証明するのは算術であると述べ、七問題の到達点と隙間を一つの表にまとめる。六つの未解決問題のいずれも証明しないと記す。",
+   "equations": [
+    {
+     "original": "L(E,s) = Π_{p∤N}(1 − a_p p^{−s} + p^{1−2s})^{−1} · Π_{p|N}(1 − a_p p^{−s})^{−1} = Σ a_n n^{−s}",
+     "lhs": "[L(E,s)]",
+     "rel": "=",
+     "rhs": "[a:n] [n^{−s}:n]",
+     "reading": "係数の箱 a と箱 n^{−s} を足 n で結んで総和したものが L(E,s) の箱に等しい (原式の中辺は Euler 積で、ここでは右端の級数を描いた)。",
+     "page": 16
+    },
+    {
+     "original": "Λ(s) = (√N/2π)^s Γ(s) L(E,s)",
+     "lhs": "[Λ(s)]",
+     "rel": "=",
+     "rhs": "[(√N/2π)^s] [Γ(s)] [L(E,s)]",
+     "reading": "三つのスカラーの箱を並べた積が、完備化した箱 Λ(s) に等しい。",
+     "page": 17
+    },
+    {
+     "original": "Λ(s) = ε·Λ(2−s)",
+     "lhs": "[Λ(s)]",
+     "rel": "=",
+     "rhs": "[ε] [Λ(2−s)]",
+     "reading": "符号の箱 ε と箱 Λ(2−s) を並べた積が、箱 Λ(s) に等しい。",
+     "page": 17
+    },
+    {
+     "original": "L′(E,1) = 2Σ(a_n/n)E₁(2πn/√N)",
+     "lhs": "[L′(E,1)]",
+     "rel": "=",
+     "rhs": "2 [a_n/n:n] [E₁(2πn/√N):n]",
+     "reading": "箱 a_n/n と箱 E₁ を足 n で結んで総和し 2 倍したものが、中心での微分の箱に等しい。",
+     "page": 17
+    },
+    {
+     "original": "L^{(r)}(E,1)/r! = Ω · Reg · Π c_p · |Ш| / |T|²",
+     "lhs": "[L^{(r)}(E,1)/r!]",
+     "rel": "=",
+     "rhs": "[Ω] [Reg] [Π c_p] [∣Ш∣/∣T∣²]",
+     "reading": "実周期・レギュレータ・玉河数の積・Ш と捩れの比の四つの箱を並べた積が、主係数の箱に等しい (原論文が予想として掲げる式)。",
+     "page": 18
+    },
+    {
+     "original": "⟨P,Q⟩ = (ĥ(P+Q) − ĥ(P) − ĥ(Q))/2",
+     "lhs": "[⟨P,Q⟩]",
+     "rel": "=",
+     "rhs": "1/2 [ĥ(P+Q)] - 1/2 [ĥ(P)] - 1/2 [ĥ(Q)]",
+     "reading": "三つの標準高さの箱に係数 1/2 を掛けて和と差で並べたものが、高さ対の箱に等しい。",
+     "page": 18
+    }
+   ]
+  }
+ ]
+}

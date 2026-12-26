@@ -1,0 +1,91 @@
+{
+  "source": "pdf/drive.pdf",
+  "title": "Human design with spectrum circle system",
+  "author": "Masaaki Yamaguchi",
+  "pages": 1,
+  "summary": "本論文は、次の語に支えられる言語パターンから成る系が、人間の仕事を再構成したデータベースとともに現れると述べる。量子的な構成要素の計算が super function と呼ぶ形をとり、ゼータ関数や量子コンピュータにつながると主張する。この構成要素は Euler 積の逆としての Ricci flow 方程式も持つと述べる。",
+  "sections": [
+    {
+      "heading": "基本の関係式と大域的積分",
+      "text": "冒頭で運動量・波長などの関係式と、C を dx_m で積分する式を挙げている。",
+      "equations": [
+        {
+          "original": "p/2m = ℏ",
+          "lhs": "[p] [1/2m]",
+          "rel": "=",
+          "rhs": "[ℏ]",
+          "reading": "足の無い箱 p と 1/2m を並べた積が、箱 ℏ に等しい。",
+          "page": 1
+        },
+        {
+          "original": "fλ = ν",
+          "lhs": "[f] [λ]",
+          "rel": "=",
+          "rhs": "[ν]",
+          "reading": "足の無い箱 f と λ を並べた積が、箱 ν に等しい。",
+          "page": 1
+        },
+        {
+          "original": "p = 2mv",
+          "lhs": "[p]",
+          "rel": "=",
+          "rhs": "2 [m] [v]",
+          "reading": "箱 p が、係数 2 の付いた箱 m と v の積に等しい。",
+          "page": 1
+        },
+        {
+          "original": "∫ C dx_m = ∫(∫ 1/x^s dx − log x) dvol",
+          "lhs": "(I [C] x_m)",
+          "rel": "=",
+          "rhs": "(I (I [1/x^s] x) vol) - (I [log x] vol)",
+          "reading": "左辺は箱 C を x_m で積分する輪。右辺は 1/x^s を x で積分した輪をさらに vol で積分したものから、log x を vol で積分した輪を引く (括弧は項ごとに開いて描く)。",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "heading": "super function とゼータ関数",
+      "text": "量子的な構成要素の計算はベクトルの集まりのパターンの空間で行われ、これを super function と呼び、ゼータ関数とともに量子コンピュータの構成要素になると述べる。",
+      "equations": [
+        {
+          "original": "∧(R + ∇_i∇_j f)^x = d/df ∫∫ 1/(y log y)^{1/2} dy_m",
+          "lhs": "[∧(R+∇_i∇_j f)^x]",
+          "rel": "=",
+          "rhs": "(d (I (I [1/(y log y)^{1/2}] y_m) y_m′) f)",
+          "reading": "左辺は原式の塊をそのまま 1 つの箱にする。右辺は箱 1/(y log y)^{1/2} を二重の積分の輪で囲み、さらに f で微分する輪で囲む (原式の積分変数は dy_m 1 つだけで、絵の 2 本目の線 y_m′ は二重積分を描くための名前)。",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "heading": "Ricci flow 方程式と Euler 積",
+      "text": "この構成要素は Euler 積の逆としての Ricci flow 方程式も持つと述べる。",
+      "equations": [
+        {
+          "original": "d/dt g_ij(t) = −2R_ij",
+          "lhs": "(d [g:i j] t)",
+          "rel": "=",
+          "rhs": "-2 [R:i j]",
+          "reading": "足 i・j を持つ箱 g を輪で囲んで t で微分したものが、足 i・j を持つ箱 R の −2 倍に等しい。",
+          "page": 1
+        },
+        {
+          "original": "x^y = (cos θ + i sin θ)^n",
+          "lhs": "[x^y]",
+          "rel": "=",
+          "rhs": "[(cos θ + i sin θ)^n]",
+          "reading": "足の無い箱 x^y が、原式の右辺をそのまま名前にした箱に等しい。",
+          "page": 1
+        },
+        {
+          "original": "x^y = 1/y^x",
+          "lhs": "[x^y]",
+          "rel": "=",
+          "rhs": "[1/y^x]",
+          "reading": "足の無い箱 x^y が、足の無い箱 1/y^x に等しい。",
+          "page": 1
+        }
+      ]
+    }
+  ]
+}

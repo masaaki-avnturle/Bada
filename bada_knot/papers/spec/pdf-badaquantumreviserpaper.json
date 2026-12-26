@@ -1,0 +1,115 @@
+{
+  "source": "pdf/badaquantumreviserpaper.pdf",
+  "title": "Reviser-Extensible Grammars: A Q#-Targeted Quantum Front End for the Unknown-Prior Engine, Compiled and Interpreted in Bada",
+  "author": "Masaaki Yamaguchi",
+  "pages": 7,
+  "summary": "本論文は、Bada 言語の @reviser 構文を「確定した事実として文法規則を台帳に追記する」仕組みに拡張し、それを使って Q# を手本にした量子部分言語を作る設計を述べる。エンジンの位相型 psi_i = sqrt(a_i)·exp(i theta_i) が量子振幅と同じものであり、ゲートは位相のコミット、測定は台帳へのコミットになると主張する。零の保存と |psi|^2 = a の 2 つの性質が、禁止状態の非復活と位相層のユニタリ性になると述べ、既存の実行ファイルで確かめたと報告する。",
+  "sections": [
+    {
+      "heading": "Unknown-Prior Engine と Bada の位相コア",
+      "text": "本論文は、エンジンが V 個の結果の上に基底分布 a = softmax(z) を作り、モジュールごとのエントロピー H_m・位相場 phi_m・ゲイン beta_m による認知ステップを施すと述べる。|exp(i theta)| = 1 なので二乗絶対値は変わらず q_i = a_i が厳密に成り立つと述べる。",
+      "equations": [
+        {
+          "original": "a_i = softmax(z)_i",
+          "lhs": "[a:i]",
+          "rel": "=",
+          "rhs": "[softmax(z):i]",
+          "reading": "足 i を持つ a の箱が、同じ足を持つ softmax(z) の箱に等しい。",
+          "page": 2
+        },
+        {
+          "original": "theta_i = Sum_m beta_m * H_m * phi_m^(i)",
+          "lhs": "[theta:i]",
+          "rel": "=",
+          "rhs": "[beta_m H_m:m] [phi:m i]",
+          "reading": "beta_m H_m の箱と phi の箱が足 m の線で結ばれ (m についての総和)、残った足 i が theta の足になる。",
+          "page": 2
+        },
+        {
+          "original": "psi_i = sqrt(a_i) * exp( i * theta_i )",
+          "lhs": "[psi:i]",
+          "rel": "=",
+          "rhs": "[sqrt(a_i) exp(i theta_i):i]",
+          "reading": "成分ごとの積 sqrt(a_i)·exp(i theta_i) を足 i を持つ 1 つの箱にまとめ、psi の箱と等しいと読む。",
+          "page": 2
+        },
+        {
+          "original": "q_i = |psi_i|^2 / Sum_j |psi_j|^2",
+          "lhs": "[q:i]",
+          "rel": "=",
+          "rhs": "[∣psi_i∣^2:i] [1/Sum_j ∣psi_j∣^2]",
+          "reading": "足 i を持つ |psi_i|^2 の箱に、全成分の和で割るスカラーの箱を並べたものが q の箱。",
+          "page": 2
+        },
+        {
+          "original": "|exp(itheta)| = 1",
+          "lhs": "[∣exp(itheta)∣]",
+          "rel": "=",
+          "rhs": "[1]",
+          "reading": "位相因子の絶対値というスカラーの箱が 1 の箱に等しい。",
+          "page": 2
+        },
+        {
+          "original": "q_i = a_i",
+          "lhs": "[q:i]",
+          "rel": "=",
+          "rhs": "[a:i]",
+          "reading": "足 i を持つ q の箱が、同じ足を持つ a の箱に等しい。",
+          "page": 2
+        }
+      ]
+    },
+    {
+      "heading": "Q# 風の量子部分言語",
+      "text": "本論文は、基底状態 i の振幅 α_i = sqrtp_i·e^{iphi_i} がエンジンの量と p_i ↔ a_i, phi_i ↔ theta_i, α_i ↔ psi_i で対応すると述べる。n 量子ビットのレジスタは V = 2^n 個の基底状態の上の分布と位相の組 (a, theta) で表され、H は a を一様 [0.5, 0.5] にし、位相ゲートは a に触れず theta に加えると述べる。",
+      "equations": [
+        {
+          "original": "α_i = sqrtp_i * e^{iphi_i}",
+          "lhs": "[α:i]",
+          "rel": "=",
+          "rhs": "[sqrtp_i e^{iphi_i}:i]",
+          "reading": "成分ごとの積 sqrtp_i·e^{iphi_i} を足 i を持つ 1 つの箱にまとめ、振幅 α の箱と等しいと読む。",
+          "page": 2
+        },
+        {
+          "original": "V = 2^n",
+          "lhs": "[V]",
+          "rel": "=",
+          "rhs": "[2^n]",
+          "reading": "基底状態の数 V のスカラーの箱が 2^n の箱に等しい。",
+          "page": 3
+        },
+        {
+          "original": "|psi|^2 = a",
+          "lhs": "[∣psi∣^2:i]",
+          "rel": "=",
+          "rhs": "[a:i]",
+          "reading": "成分ごとの二乗絶対値 |psi|^2 の箱が、同じ足を持つ a の箱に等しい (足 i は成分を表す)。",
+          "page": 3
+        }
+      ]
+    },
+    {
+      "heading": "検証とエンジンの中核方程式",
+      "text": "本論文は、現在の実行ファイルで Hadamard が等確率を与え |psi|^2 = a が 1.11x10-^1^6 まで成り立つこと、および零振幅の基底状態が位相ステップの後も零のまま残ることを確かめたと報告する。定理 1 (零の保存) と定理 2 (|psi|^2 = a) を付録に参照として掲げる。",
+      "equations": [
+        {
+          "original": "a_i = 0 => q_i = 0",
+          "lhs": "[a_i = 0:i]",
+          "rel": "⇒",
+          "rhs": "[q_i = 0:i]",
+          "reading": "「a_i が 0」という条件の箱から「q_i が 0」という結論の箱へ、同じ足 i のまま矢印で進む。",
+          "page": 7
+        },
+        {
+          "original": "q_i = |psi_i|^2 / Sum_j |psi_j|^2 = a_i",
+          "lhs": "[∣psi_i∣^2:i] [1/Sum_j ∣psi_j∣^2]",
+          "rel": "=",
+          "rhs": "[a:i]",
+          "reading": "足 i を持つ |psi_i|^2 の箱に正規化のスカラーの箱を並べたものが、a の箱に等しい。",
+          "page": 7
+        }
+      ]
+    }
+  ]
+}

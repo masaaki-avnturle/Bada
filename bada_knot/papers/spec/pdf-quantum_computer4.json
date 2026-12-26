@@ -1,0 +1,43 @@
+{
+  "source": "pdf/quantum_computer4.pdf",
+  "title": "Quantum Computer in a certain theorem",
+  "author": "Masaaki Yamaguchi",
+  "pages": 7,
+  "summary": "本論文は、コホモロジーの二重積分として書かれる「大域的偏微分方程式」と「大域的積分多様体」を導入し、それがガンマ関数・ベータ関数から得られると述べる。さらに、ゼータ関数と量子群、Heisenberg 方程式による量子水準の微分幾何、Ricci フロー方程式が同じ大域的微分・積分の式に結びつくと主張する。",
+  "sections": [
+    { "heading": "Euler 積とコホモロジーの大域的偏微分", "text": "本論文は、可能性のすべての式を組み合わせた式が Euler 方程式・Euler 積に関係すると述べ、大域的偏微分方程式をコホモロジーの切断の積分として書く。D ブレーンの同位からコホモロジーの元が作られると主張する。",
+      "equations": [
+        { "original": "(E₂ ⊕ E₂)·(R⁻ ⊂ C⁺) = ⊕ ∇C⁺₋", "lhs": "[E₂ ⊕ E₂] [R⁻ ⊂ C⁺]", "rel": "=", "rhs": "[⊕ ∇C⁺₋]", "reading": "左は直和 E₂⊕E₂ の箱と包含 R⁻⊂C⁺ の箱を並べた積、右は ⊕∇C⁺₋ をまとめた 1 つの箱。", "page": 1 },
+        { "original": "∂/∂f F(x) = ∬ cohom D_k(x)[I_m]", "lhs": "(d [F(x)] f)", "rel": "=", "rhs": "(I (I [cohom D_k(x){I_m}] x) y)", "reading": "F(x) の箱を f の微分の輪で囲んだものが、コホモロジー類の箱を二重の積分で包んだものに等しい。", "page": 1 },
+        { "original": "∮ r dx_m = O(x,y)", "lhs": "(I [r] x_m)", "rel": "=", "rhs": "[O(x,y)]", "reading": "r の箱を x_m についての (周回) 積分で包んだものが、スカラーの箱 O(x,y) に等しい。", "page": 1 },
+        { "original": "ᵗ∭_{D(χ,x)} Hom[D²ψ]^{≪p} ≅ vol(V/S)", "lhs": "(I (I (I [Hom{D²ψ}^{≪p}] x) y) z)", "rel": "≅", "rhs": "[vol(V/S)]", "reading": "Hom の箱を三重の積分で包んだものが、体積 vol(V/S) の箱と同型で結ばれる。", "page": 2 }
+      ] },
+    { "heading": "大域的微分多様体と大域的積分多様体", "text": "本論文は、F の f による微分を F の f′ 乗、F の積分を F の f 乗と置き、1/(x log x)² の二重積分にあてはめて計算する。大域的微分多様体は Newton と Leibniz の公式の範囲の外にある計算系だと述べる。",
+      "equations": [
+        { "original": "d/df F = (F)^{f′}", "lhs": "(d [F] f)", "rel": "=", "rhs": "[(F)^{f′}]", "reading": "F の箱を f の微分の輪で囲んだものが、F の f′ 乗という 1 つの箱に等しい。", "page": 2 },
+        { "original": "∫ F dx_m = (F)^f", "lhs": "(I [F] x_m)", "rel": "=", "rhs": "[(F)^f]", "reading": "F の箱を x_m の積分で包んだものが、F の f 乗という 1 つの箱に等しい。", "page": 2 },
+        { "original": "∬ 1/(x log x)² dx_m = i ½ x²", "lhs": "(I (I [1/(x log x)²] x_m) x_m')", "rel": "=", "rhs": "1/2 [i] [x²]", "reading": "1/(x log x)² の箱を二重の積分で包んだものが、係数 1/2 と虚数単位 i の箱と x² の箱の積に等しい。", "page": 3 },
+        { "original": "d/df ∬ 1/(x log x)² dx_m = ½ i", "lhs": "(d (I (I [1/(x log x)²] x_m) x_m') f)", "rel": "=", "rhs": "1/2 [i]", "reading": "二重積分で包んだ箱をさらに f の微分の輪で囲んだものが、1/2 倍の i の箱に等しい。", "page": 3 }
+      ] },
+    { "heading": "ガンマ関数と量子水準の式", "text": "本論文は、大域的微分多様体と大域的積分多様体がガンマ関数とベータ関数の評価から得られると述べる。ゼータ関数は量子群に結びつき、量子水準の式 HΨ = ⊕(iℏ^∇)^{⊕L} に至ると主張する。",
+      "equations": [
+        { "original": "Γ = ∫ e^{−x} x^{1−t} dx", "lhs": "[Γ]", "rel": "=", "rhs": "(I [e^{−x}] [x^{1−t}] x)", "reading": "e^{−x} の箱と x^{1−t} の箱の積を x の積分で包んだものが Γ の箱。", "page": 3 },
+        { "original": "Γ′(s) = ∫ e^{−x} x^{s−1} log x dx", "lhs": "[Γ′(s)]", "rel": "=", "rhs": "(I [e^{−x}] [x^{s−1}] [log x] x)", "reading": "e^{−x}、x^{s−1}、log x の 3 つの箱の積を x の積分で包んだものが Γ′(s) の箱。", "page": 4 },
+        { "original": "d/dγ Γ = Γ^{(γ)′}", "lhs": "(d [Γ] γ)", "rel": "=", "rhs": "[Γ^{(γ)′}]", "reading": "Γ の箱を γ の微分の輪で囲んだものが、Γ の (γ)′ 乗という 1 つの箱に等しい。", "page": 4 },
+        { "original": "HΨ = ⊕(iℏ^∇)^{⊕L}", "lhs": "[H] [Ψ]", "rel": "=", "rhs": "[⊕(iℏ^∇)^{⊕L}]", "reading": "H の箱と Ψ の箱の積が、直和 ⊕(iℏ^∇)^{⊕L} をまとめた 1 つの箱に等しい。", "page": 4 }
+      ] },
+    { "heading": "Heisenberg 方程式", "text": "本論文は、量子水準の微分幾何も大域的微分多様体のガンマ関数から得られ、Heisenberg 方程式も大域的積分多様体から得られると述べる。",
+      "equations": [
+        { "original": "i d/dt |ψ(t)⟩_s = Ĥ |ψ(t)⟩_s", "lhs": "[i] (d [ψ(t):a] t)", "rel": "=", "rhs": "[Ĥ:a b] [ψ(t):b]", "reading": "状態 ψ(t) の箱を t の微分の輪で囲み i の箱を掛けたものが、Ĥ の箱の足 b を ψ(t) の足につないだものに等しい。", "page": 5 },
+        { "original": "d/dt Â = 1/i [Â, H]", "lhs": "(d [Â:a b] t)", "rel": "=", "rhs": "[1/i] [Â:a c] [H:c b] - [1/i] [H:a c] [Â:c b]", "reading": "Â の箱を t の微分の輪で囲んだものが、Â と H を線 c でつないだ積の順序を入れ替えた差 (交換子) に 1/i の箱を掛けたものに等しい。", "page": 5 },
+        { "original": "Â(t) = e^{iĤt} Â(0) e^{−iĤt}", "lhs": "[Â(t):a b]", "rel": "=", "rhs": "[e^{iĤt}:a c] [Â(0):c d] [e^{−iĤt}:d b]", "reading": "e^{iĤt}、Â(0)、e^{−iĤt} の 3 つの箱を線 c と d で一列につないだものが Â(t) の箱。", "page": 5 }
+      ] },
+    { "heading": "Ricci フローとゼータ関数", "text": "本論文は、大域的偏微分の式が大域的積分方程式における部分積分多様体であると述べ、ゼータ関数は Ricci フロー方程式のコホモロジー的な結果とも合成され、量子の方程式からも構成されると主張する。",
+      "equations": [
+        { "original": "d/df F = m(x) = e^f + e^{−f}", "lhs": "(d [F] f)", "rel": "=", "rhs": "[e^f] + [e^{−f}]", "reading": "F の箱を f の微分の輪で囲んだものが、e^f の箱と e^{−f} の箱の和に等しい (原式では間に m(x) がはさまる)。", "page": 6 },
+        { "original": "∂/∂f F = ᵗ∬ cohom D_k(x)^{≪p} = ∇∇ ∫ ∇f dx_m", "lhs": "(d [F] f)", "rel": "=", "rhs": "(D (D (I (D [f] k) x_m) i) j)", "reading": "f の箱を共変微分の輪で囲み、x_m の積分で包み、さらに共変微分の輪を二重にかぶせたものが、F を f で微分した輪に等しい。", "page": 7 },
+        { "original": "d/dt g_ij(x) = −2 R_ij", "lhs": "(d [g:i j] t)", "rel": "=", "rhs": "-2 [R:i j]", "reading": "足 i, j を持つ計量 g の箱を t の微分の輪で囲んだものが、同じ足を持つ R の箱の −2 倍に等しい。", "page": 7 },
+        { "original": "∧(R + ∇_i∇_j f)^x = d/df ∬ 1/(y log y)^{1/2} dy_m", "lhs": "[∧(R + ∇_i∇_j f)^x]", "rel": "=", "rhs": "(d (I (I [1/(y log y)^{1/2}] y_m) y_m') f)", "reading": "1/(y log y)^{1/2} の箱を二重の積分で包み f の微分の輪で囲んだものが、∧(R + ∇_i∇_j f)^x をまとめた 1 つの箱に等しい。", "page": 7 }
+      ] }
+  ]
+}

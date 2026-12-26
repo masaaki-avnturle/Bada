@@ -1,0 +1,169 @@
+{
+  "source": "yamaguchi_framework/form_entropy_badagpt_paper.pdf",
+  "title": "方程式の記号形状エントロピーによるアプリケーション合成 — Bada 量子言語の位相核上に BadaGPT を構成する機構 —",
+  "author": "Masaaki Yamaguchi",
+  "pages": 16,
+  "summary": "本論文は、方程式の記号の形から得たエントロピー値 H_form によって BadaGPT のアプリケーションを生成する機構を、Bada とその量子部分言語 QuantumBada の上で形式化すると述べる。H_form は字形分布・記号類分布・木形状分布の三階層に Shannon 核 x log x を適用して得る非負実数であり、α 変換に対して不変であると主張する。H_form を単一分岐の位相に載せても出力分布は変わらず、二分岐の振幅を二乗前に加算する干渉でのみ確率に作用するとして、その閉形式を導出する。H_form が方程式の意味を捉えているという主張はしないと本論文自身が明記している。",
+  "sections": [
+    {
+      "heading": "背景: 未知事前エンジンの位相核",
+      "text": "エンジンは基底分布 a = softmax(z) を作り、モジュール毎のエントロピー・位相場・ゲインによる認知ステップを施すが、|exp(i·theta)| = 1 であるから q_i = a_i が厳密に成り立つと本論文は述べる。",
+      "equations": [
+        {
+          "original": "theta_i = Σ_m beta_m · H_m · phi_m(i)",
+          "lhs": "[theta:i]",
+          "rel": "=",
+          "rhs": "[beta_m·H_m:m] [phi:m i]",
+          "reading": "モジュール m の足を持つゲイン×エントロピーの箱と、足 m, i を持つ位相場の箱を足 m で結んで総和し、足 i が残る。",
+          "page": 2
+        },
+        {
+          "original": "psi_i = sqrt(a_i)·exp(i·theta_i)",
+          "lhs": "[psi:i]",
+          "rel": "=",
+          "rhs": "[sqrt(a_i)·exp(i·theta_i):i]",
+          "reading": "足 i を持つ位相値 psi の箱が、振幅 sqrt(a_i) と位相因子の塊の箱 (同じ足 i) に等しい。",
+          "page": 2
+        },
+        {
+          "original": "q_i = |psi_i|² / Σ_j |psi_j|²",
+          "lhs": "[q:i]",
+          "rel": "=",
+          "rhs": "[∣psi∣²:i] [1/Σ_j ∣psi_j∣²]",
+          "reading": "足 i を持つ出力分布の箱が、|psi|² の箱と規格化定数の逆数の箱の積に等しい。",
+          "page": 2
+        }
+      ]
+    },
+    {
+      "heading": "記号形状エントロピー H_form",
+      "text": "方程式を有限順序木として表し、字形階層 H0、類階層 H1、形状階層 Hshape の三つの Shannon 量を等重みで統合して H_form を定義すると本論文は述べる。等重みは規約であり、最適化された値ではないとする。",
+      "equations": [
+        {
+          "original": "H0(E) = − Σ_{t∈Σ} f_t log f_t",
+          "lhs": "[H0(E)]",
+          "rel": "=",
+          "rhs": "-1 [f:t] [log f:t]",
+          "reading": "記号型 t の足を持つ頻度 f の箱と log f の箱を足 t で結んで総和し、符号を反転する。",
+          "page": 3
+        },
+        {
+          "original": "H1(E) = − Σ_{c∈6類} g_c log g_c",
+          "lhs": "[H1(E)]",
+          "rel": "=",
+          "rhs": "-1 [g:c] [log g:c]",
+          "reading": "記号類 c の足を持つ類頻度 g の箱と log g の箱を足 c で結んで総和し、符号を反転する。",
+          "page": 3
+        },
+        {
+          "original": "H2 = − Σ_k d_k log d_k",
+          "lhs": "[H2]",
+          "rel": "=",
+          "rhs": "-1 [d:k] [log d:k]",
+          "reading": "深さ k の足を持つ深さ分布 d の箱と log d の箱を足 k で結んで総和し、符号を反転する。",
+          "page": 3
+        },
+        {
+          "original": "H3 = − Σ_j r_j log r_j",
+          "lhs": "[H3]",
+          "rel": "=",
+          "rhs": "-1 [r:j] [log r:j]",
+          "reading": "分岐数 j の足を持つ分岐数分布 r の箱と log r の箱を足 j で結んで総和し、符号を反転する。",
+          "page": 3
+        },
+        {
+          "original": "Hshape = (H2 + H3) / 2",
+          "lhs": "[Hshape]",
+          "rel": "=",
+          "rhs": "1/2 [H2] + 1/2 [H3]",
+          "reading": "形状階層の箱が、H2 の箱と H3 の箱の和の半分に等しい。",
+          "page": 3
+        },
+        {
+          "original": "H_form(E) = (H0 + H1 + Hshape) / 3",
+          "lhs": "[H_form(E)]",
+          "rel": "=",
+          "rhs": "1/3 [H0] + 1/3 [H1] + 1/3 [Hshape]",
+          "reading": "記号形状エントロピーの箱が、三階層の箱 H0, H1, Hshape の和の 1/3 に等しい。",
+          "page": 3
+        },
+        {
+          "original": "Ĥ = H_form / log N",
+          "lhs": "[Ĥ]",
+          "rel": "=",
+          "rhs": "[H_form] [1/log N]",
+          "reading": "正規化版の箱が、H_form の箱と 1/log N の箱の積に等しい。",
+          "page": 3
+        }
+      ]
+    },
+    {
+      "heading": "位相化と干渉",
+      "text": "単一分岐の位相ステップでは方程式の形は出力分布を一切変えない(定理1)とし、等重みの二分岐の振幅を加算してから二乗したときの閉形式(定理2)を本論文は導出する。因子は非負であるため確信された零は復活せず、零点集合は単調に増大すると主張する。",
+      "equations": [
+        {
+          "original": "psi_i = (1/√2)·sqrt(a_i)·[ exp(i·beta·H1·phi_i) + exp(i·beta·H2·phi_i) ]",
+          "lhs": "[psi:i]",
+          "rel": "=",
+          "rhs": "[1/√2] [sqrt(a_i)·exp(i·beta·H1·phi_i):i] + [1/√2] [sqrt(a_i)·exp(i·beta·H2·phi_i):i]",
+          "reading": "足 i を持つ psi の箱が、方程式 E1 の分岐の振幅の箱と E2 の分岐の振幅の箱 (どちらも足 i) にそれぞれ 1/√2 の箱を掛けた和に等しい。",
+          "page": 4
+        },
+        {
+          "original": "p_i = |psi_i|² / Σ_j |psi_j|²",
+          "lhs": "[p:i]",
+          "rel": "=",
+          "rhs": "[∣psi∣²:i] [1/Σ_j ∣psi_j∣²]",
+          "reading": "足 i を持つ確率 p の箱が、加算後の |psi|² の箱と規格化定数の逆数の箱の積に等しい。",
+          "page": 4
+        },
+        {
+          "original": "p_i = a_i · ( 1 + cos( beta · ΔH · phi_i ) ) / Z",
+          "lhs": "[p:i]",
+          "rel": "=",
+          "rhs": "[a_i·(1 + cos(beta·ΔH·phi_i)):i] [1/Z]",
+          "reading": "足 i を持つ確率 p の箱が、基底分布に非負因子 1 + cos を掛けた塊の箱 (足 i) と 1/Z の箱の積に等しい。",
+          "page": 4
+        },
+        {
+          "original": "Z = Σ_j a_j (1 + cos(beta·ΔH·phi_j))",
+          "lhs": "[Z]",
+          "rel": "=",
+          "rhs": "[a:j] [1 + cos(beta·ΔH·phi):j]",
+          "reading": "足 j を持つ基底分布 a の箱と因子 1 + cos の箱を足 j で結んで総和したものが規格化定数 Z。",
+          "page": 4
+        },
+        {
+          "original": "zeros(a) ⊆ zeros(p)",
+          "lhs": "[zeros(a)]",
+          "rel": "⊆",
+          "rhs": "[zeros(p)]",
+          "reading": "基底分布 a の零点集合の箱が、干渉後の分布 p の零点集合の箱に含まれる。",
+          "page": 4
+        }
+      ]
+    },
+    {
+      "heading": "方程式由来の位相場",
+      "text": "共通の位相場のみでは方程式は生成物の順位を変えられないため、設計行列 W と類頻度ベクトル f(E) から方程式依存の位相場 phi(E) を構成すると本論文は述べる。W は設計者による宣言であり、学習された値ではないとする。",
+      "equations": [
+        {
+          "original": "raw = W·f(E)",
+          "lhs": "[raw:i]",
+          "rel": "=",
+          "rhs": "[W:i c] [f(E):c]",
+          "reading": "部品 i と記号類 c の足を持つ設計行列 W の箱と、足 c を持つ類頻度ベクトルの箱を足 c で結び、部品の足 i が残る。",
+          "page": 6
+        },
+        {
+          "original": "phi(E)_i = ( raw_i − mean(raw) ) / max_j |raw_j − mean(raw)|",
+          "lhs": "[phi(E):i]",
+          "rel": "=",
+          "rhs": "[raw_i − mean(raw):i] [1/max_j ∣raw_j − mean(raw)∣]",
+          "reading": "足 i を持つ位相場の箱が、中心化した raw の箱 (足 i) と最大絶対値の逆数の箱の積に等しい。",
+          "page": 6
+        }
+      ]
+    }
+  ]
+}

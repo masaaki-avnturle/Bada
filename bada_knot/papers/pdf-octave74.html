@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>坂本龍一先生のアルゴリズムを、見ると — Penrose 絵記号版</title><style>
+:root{ --bg:#0b0e14; --ink:#0d1120; --card:#121829; --line:#26304a; --fg:#dbe4ff; --dim:#8b97b8; --acc:#c8a44a; --acc2:#2dd4bf; }
+*{ box-sizing:border-box; } html{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+body{ margin:0; background:var(--bg); color:var(--fg); font:15px/1.75 "Noto Sans JP","Hiragino Sans","IPAGothic","WenQuanYi Zen Hei",sans-serif; }
+main{ max-width:920px; margin:0 auto; padding:28px 22px 60px; }
+h1{ font-size:25px; line-height:1.35; margin:6px 0 4px; } h2{ font-size:18px; color:var(--acc); margin:34px 0 8px; border-bottom:1px solid var(--line); padding-bottom:4px; }
+a{ color:var(--acc2); } .dim{ color:var(--dim); font-size:13px; } .badge{ display:inline-block; border:1px solid var(--acc); color:var(--acc); border-radius:999px; padding:1px 12px; font-size:12px; }
+.card{ background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin:12px 0; break-inside:avoid; }
+.orig{ font-family:"DejaVu Serif","Noto Serif JP",serif; font-size:16px; background:var(--ink); border-left:3px solid var(--acc); border-radius:6px; padding:8px 12px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.row{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:10px 0 4px; } .rel{ font-size:26px; color:var(--acc); padding:0 4px; }
+.dg{ background:var(--ink); border:1px solid var(--line); border-radius:10px; padding:6px; max-width:100%; overflow:auto; } .dg svg{ display:block; max-width:100%; height:auto; }
+.ein{ font-family:"DejaVu Sans Mono",monospace; font-size:12.5px; color:var(--acc2); overflow-wrap:anywhere; } .lab{ color:var(--dim); font-size:12px; margin-right:6px; }
+table{ border-collapse:collapse; font-size:13px; } td,th{ border:1px solid var(--line); padding:3px 10px; text-align:left; }
+ul.idx{ list-style:none; padding:0; } ul.idx li{ margin:8px 0; padding:10px 14px; background:var(--card); border:1px solid var(--line); border-radius:10px; }
+@page{ size:A4; margin:12mm; }</style></head><body><main>
+<p><span class="badge">Penrose 絵記号版</span> <span class="dim">Bada 結 Penrose Studio による作り替え</span></p>
+<h1>坂本龍一先生のアルゴリズムを、見ると</h1>
+<p class="dim">Masaaki Yamaguchi ・ 原論文: <a href="https://github.com/masaaki-avnturle/tuplenetwork/blob/main/pdf/octave74.pdf">pdf/octave74.pdf</a> (2 ページ)</p>
+<div class="card"><b>要旨</b><br>本論文は、綺麗な和音の連鎖の基本が B♭ と E♭ の音階のとりうる音をずらすことにあると述べ、単音の不協和音を作曲に入れる方法を著者の経験として語る。一音階では 3 オクターブ、二音階では 4〜5 オクターブを使えると主張する。数式は書かれておらず、音名と音階の記述による随筆である。</div>
+<div class="card dim"><b>絵記号の読み方</b> ── 箱 = テンソル (量)。箱から下に出る線 = 添字。2 つの線を弧で結ぶ = その添字で縮約 (総和)。紫の輪 ∂ / ∇ = 微分 (輪から出る紫の線が微分の添字)。∫ = 積分。桃色の太い棒 = 対称化、波線の棒 = 反対称化。線の出ない箱はスカラー。</div>
+<h2>和音の連鎖と音階のずらし</h2>
+<p>綺麗な和音の連鎖の基本は、B♭ と E♭ の音階のとりうる (A♯)(G♯)(F♯)(E)(D)(C♯)、(D♯)(C♯)(B)(A♯)(G♯)(F♯) の音階をずらすことだと述べる。単音を不協和音としてメロディーに分散して入れるのは難しいと述べる。</p>
+<h2>不協和音を重ねる音階</h2>
+<p>C♯ と F♯・G♯ のとりうる音階を合わせ、G のときは A♯ を、A のときは F♯ を重ねると全音階の不協和音がきれいになると述べる。不協和音をとる音階で曲を見ると作曲の基本がわかる、と坂本龍一氏について述べる。</p>
+<h2>一音階・二音階とオクターブの範囲</h2>
+<p>一音階では 3 オクターブが制限であり、二音階では 4 から 5 オクターブの範囲が使えると述べる。二音階は 2 オクターブとも二和音とも違うと述べ、著者の B♯ は 5 オクターブ以上を単一メロディーにできると主張する。</p>
+<h2>付録: Penrose Studio による配置</h2><div class="card"><p class="dim" style="margin-top:0">Studio の理論モジュール (Ruby 版と同じ式) を、この絵記号版の本文に当てた値です。文の Shannon エントロピーとキーワードの一致から付けた点数で、式の数学的内容から導いた結論ではありません。</p><table><tr><th>Shannon エントロピー H</th><td>6.1166 bit</td></tr><tr><th>多様体不変量 Ξ = β(H+1, M+1) / log(N+1)</th><td>0.0208</td></tr><tr><th>Thurston–Perelman の幾何</th><td>S^2×E (曲率 0.50, Perelman F = 0.0231)</td></tr><tr><th>ミレニアム 7 問への分解 (上位 3)</th><td>Birch–Swinnerton-Dyer Conjecture 1.286 ／ Hodge Conjecture 1.279 ／ Navier–Stokes Existence &amp; Smoothness 1.265</td></tr></table></div>
+<p class="dim">この原論文には式が無いため、要旨だけを載せています。原論文の全文・全式の再現ではありません。添字を持たない量 (関数・定数・作用素の記号) は線の出ない箱として描いています。図と添字の式は Bada 結 (<code>bada_knot/index.html</code>) のエンジンが仕様 <code>spec/pdf-octave74.json</code> から生成しました。</p>
+</main></body></html>

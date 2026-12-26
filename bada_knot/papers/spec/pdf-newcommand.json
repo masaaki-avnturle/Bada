@@ -1,0 +1,83 @@
+{
+  "source": "pdf/newcommand.pdf",
+  "title": "Signal of signature in differential operator",
+  "author": "Masaaki Yamaguchi",
+  "pages": 1,
+  "summary": "本論文は、射影関数、cross time、射影関数の集まり、estimate 多様体、大域的積分多様体、加法と相乗の平均などを表す独自の記号 (丸や四角を重ねた記号) を定め、それらを使った式を並べる。これらの記号の系が「書くための信号」であると述べる。",
+  "sections": [
+    {
+      "heading": "射影関数と cross time",
+      "text": "冒頭で各記号が表すものを列挙し、⊠ を使った式を示す。独自記号は ◉・▣・◎・⊠ などで近似して転記している。",
+      "equations": [
+        {
+          "original": "f ⊠ g = F_t^m",
+          "lhs": "[f ⊠ g]",
+          "rel": "=",
+          "rhs": "[F_t^m]",
+          "reading": "原式の左辺 f ⊠ g をそのまま 1 つの箱にし、足の無い箱 F_t^m と等号で結ぶ。",
+          "page": 1
+        },
+        {
+          "original": "▣f_m = (n r)^{⊗L} = lim_{n→∞} (n r)^{⊗L} = d/df ⊠",
+          "lhs": "[▣ f_m]",
+          "rel": "=",
+          "rhs": "(d [⊠] f)",
+          "reading": "左辺は独自記号 ▣ の付いた箱 f_m。右辺は原式の末尾にある、記号 ⊠ を f で微分する輪 (途中の (n r)^{⊗L} と極限の項は絵では省いている。(n r) は n を上・r を下に書く二段括弧)。",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "heading": "estimate 関数と Euler の式",
+      "text": "estimate 関数は発散の関数に等しいと述べ、集まりの関数は Euler の式であり基本多様体の Euler 積でもあると述べる。",
+      "equations": [
+        {
+          "original": "(n r)(ζ(s)) = ◎f_m",
+          "lhs": "[(n r)] [ζ(s)]",
+          "rel": "=",
+          "rhs": "[◎ f_m]",
+          "reading": "二段括弧 (n r) の箱と箱 ζ(s) を並べた積が、独自記号 ◎ の付いた箱 f_m に等しい。",
+          "page": 1
+        },
+        {
+          "original": "∇∇ = e^{iθ} = cos θ + i sin θ",
+          "lhs": "[e^{iθ}]",
+          "rel": "=",
+          "rhs": "[cos θ] + [i] [sin θ]",
+          "reading": "箱 e^{iθ} が、箱 cos θ と、箱 i と sin θ を並べた積との和に等しい (原式の先頭の ∇∇ は ∇ を二重に重ねた独自記号)。",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "heading": "平均の関数と大域的多様体",
+      "text": "平均の関数を独自記号で示し、大域的多様体は大域的位相の部分積分であると述べる。",
+      "equations": [
+        {
+          "original": "⧅ = f(x) + g(x) ≥ 2√(f(x)g(x))",
+          "lhs": "[f(x)] + [g(x)]",
+          "rel": "≥",
+          "rhs": "2 [√(f(x)g(x))]",
+          "reading": "箱 f(x) と箱 g(x) の和が、箱 √(f(x)g(x)) の 2 倍以上であると読む (原式の先頭の ⧅ は四角に斜線を入れた独自記号)。",
+          "page": 1
+        },
+        {
+          "original": "▣f_m = ⧈f_m = ◎f_m = D_K(x) = ∫ dx_m",
+          "lhs": "[D_K(x)]",
+          "rel": "=",
+          "rhs": "(I [1] x_m)",
+          "reading": "足の無い箱 D_K(x) が、x_m で積分する輪に等しい (輪の中身は原式に無いので 1 の箱を置く。原式の左側には独自記号の付いた f_m が等号で並ぶ)。",
+          "page": 1
+        },
+        {
+          "original": "ker/im f = ∂",
+          "lhs": "[ker/im f]",
+          "rel": "=",
+          "rhs": "[∂]",
+          "reading": "足の無い箱 ker/im f が、足の無い箱 ∂ に等しい。",
+          "page": 1
+        }
+      ]
+    }
+  ]
+}

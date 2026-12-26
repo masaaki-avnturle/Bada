@@ -1,0 +1,51 @@
+{
+  "source": "pdf/encrypted.pdf",
+  "title": "Secret data",
+  "author": "Masaaki Yamaguchi",
+  "pages": 1,
+  "summary": "本論文は、ある交換子の形の式が Jones 多様体に関わり、USB メモリのような暗号化されたデータがその式から出てくると述べる。Ricci flow 方程式が暗号化と復号の 2 つのデータであり、Seifert 多様体がそれらを覆うと主張する。Seifert 多様体は円関数で分割され、その結果の Δ が復号の成功を確かめる対になると述べる。",
+  "sections": [
+    {
+      "heading": "Jones 多様体と暗号化",
+      "text": "y は Jones 多様体であり、暗号化されたデータは次の式から出てくると述べる。",
+      "equations": [
+        {
+          "original": "y = π(χ, x) ∘ f(x) − f(x) ∘ π(χ, x)",
+          "lhs": "[y]",
+          "rel": "=",
+          "rhs": "i-[π(χ,x)]-[f(x)]-j - i-[f(x)]-[π(χ,x)]-j",
+          "reading": "左辺は足の無い箱 y。右辺は箱 π(χ,x) と箱 f(x) を線でつないだ合成と、順序を入れ替えてつないだ合成との差。",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "heading": "Ricci flow 方程式と Seifert 多様体",
+      "text": "Ricci flow 方程式は暗号化と復号の 2 つのデータであり、Seifert 多様体はそれらのデータを覆うものだと述べる。",
+      "equations": [
+        {
+          "original": "d/df F(x, y) = −2 ∫ (R + ∇_i∇_j f)/(R + Δf) dV",
+          "lhs": "(d [F(x,y)] f)",
+          "rel": "=",
+          "rhs": "-2 (I [(R+∇_i∇_j f)/(R+Δf)] V)",
+          "reading": "左辺は箱 F(x,y) を f で微分する輪。右辺は分数の塊をそのまま 1 つの箱にして V で積分する輪で囲み、係数 −2 を掛ける。",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "heading": "円関数による分割と Δ",
+      "text": "Seifert 多様体は円関数で分割され、Δ は形の分割から来る位相であると述べる。この Δ は復号の成功を確かめる 2 つの対から組み立てられると主張する。",
+      "equations": [
+        {
+          "original": "d/df F(x, y) = Δ",
+          "lhs": "(d [F(x,y)] f)",
+          "rel": "=",
+          "rhs": "[Δ]",
+          "reading": "箱 F(x,y) を輪で囲んで f で微分したものが、足の無い箱 Δ に等しい。",
+          "page": 1
+        }
+      ]
+    }
+  ]
+}

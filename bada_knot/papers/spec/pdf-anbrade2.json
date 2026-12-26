@@ -1,0 +1,113 @@
+{
+  "source": "pdf/anbrade2.pdf",
+  "title": "Abandust judgement on economy strategiest built with acceptant of movement Money demand on law of judgement",
+  "author": "Masaaki Yamaguchi",
+  "pages": 3,
+  "summary": "本論文は、ある研究論文を見ての書き出しであると述べ、経済の需要と供給、景気の回復・刺激・恐慌が、自動車の運転と交通規則における曲がり角の曲率 R_ij と同じ理論で作用すると主張する。曲率 R_ij を R_1, R_2 の差や比で場合分けし、平坦のときが一番気をつけるべきだと述べる。demand ≤ supply の状況では R_1 < R_2 であり、曲率の場合分けをしないと判断を誤ると述べる。",
+  "sections": [
+    {
+      "heading": "Jones 多様体の式",
+      "text": "需要・供給・行為者の系は Jones 多様体から捉えられると述べ、Jones 多様体の式は Euler の式と Euler 積から作られると述べる。",
+      "equations": [
+        {
+          "original": "e^{−θ} + e^{iθ} = sin(ix log x) = e^{−f} + e^{f}",
+          "lhs": "[e^{−θ}] + [e^{iθ}]",
+          "rel": "=",
+          "rhs": "[sin(ix log x)]",
+          "reading": "左は足の無い箱 e^{−θ} と e^{iθ} の和、右は箱 sin(ix log x)。原式はさらに e^{−f} + e^{f} に等しいと続く。",
+          "page": 1
+        },
+        {
+          "original": "+ cos(ix log x) = e^{f} − e^{−f}",
+          "lhs": "[cos(ix log x)]",
+          "rel": "=",
+          "rhs": "[e^{f}] - [e^{−f}]",
+          "reading": "左は箱 cos(ix log x)、右は箱 e^{f} と箱 e^{−f} の差 (原式は前の式に「+」で続く行)。",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "heading": "曲がり角の曲率 R_ij",
+      "text": "道路の平地・上り坂・下り坂の曲がり角での曲率 R_ij が、経済理論の景気回復・景気刺激・景気恐慌と同じ理論で作用すると述べる。Curve の度合い R_ij と d/df F は間接的には同じで、半径 r の多様体が R_ij に大域的微分で作用すると述べる。",
+      "equations": [
+        {
+          "original": "d/dx ( d/dr R_ij = sin|l₂/2π − l₁/2π| < 1 ) = 0",
+          "lhs": "(d (d [R:i j] r) x)",
+          "rel": "=",
+          "rhs": "[0]",
+          "reading": "足 i, j を持つ箱 R を、r の微分の輪と x の微分の輪が二重に囲み、箱 0 に等しい。原式では内側の輪の中に「= sin|l₂/2π − l₁/2π| < 1」が書かれている。",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "heading": "曲率の場合分けとリッチ・フロー",
+      "text": "リッチ・フロー方程式が大域的微分になると述べる。R_2 < R_1 の場合、曲率 R_ij < 1 の平坦な道路、R_ij = 1 の CURVE、R_ij > 1 の場合に分け、景気の上がり下がりでも curve の分類で気をつける時期がわかると述べる。",
+      "equations": [
+        {
+          "original": "R_ij = |R₂ − R₁| < 1, |R₂ − R₁| = 0",
+          "lhs": "[R:i j]",
+          "rel": "=",
+          "rhs": "[∣R₂ − R₁∣]",
+          "reading": "足 i, j を持つ箱 R が、足の無い箱 ∣R₂ − R₁∣ (絶対値) に等しい。原式はこれが < 1 であり、|R₂ − R₁| = 0 と続く。",
+          "page": 2
+        },
+        {
+          "original": "R_ij = R₂/R₁ < 1, R₂/R₁ = 1",
+          "lhs": "[R:i j]",
+          "rel": "=",
+          "rhs": "[R₂/R₁]",
+          "reading": "足 i, j を持つ箱 R が、箱 R₂/R₁ に等しい。原式はこれが < 1 であり、R₂/R₁ = 1 と続く。",
+          "page": 2
+        },
+        {
+          "original": "d/dt g_ij = −2R_ij",
+          "lhs": "(d [g:i j] t)",
+          "rel": "=",
+          "rhs": "-2 [R:i j]",
+          "reading": "足 i, j を持つ箱 g を t の微分の輪が囲み、箱 R の −2 倍に等しい。足 i, j は両辺でそのまま外へ出る。",
+          "page": 2
+        },
+        {
+          "original": "d/df F(x) = ∫ Γ(γ)′ dx_m",
+          "lhs": "(d [F(x)] f)",
+          "rel": "=",
+          "rhs": "(I [Γ(γ)′] x_m)",
+          "reading": "箱 F(x) を f の微分の輪が囲み、箱 Γ(γ)′ を x_m の ∫ の輪で囲んだものに等しい。",
+          "page": 2
+        },
+        {
+          "original": "∫ Γ(γ)′ dx_m = ∫ Γ dx_m + d/dγ Γ ≤ e^{f} − e^{−f} ≤ e^{−f} + e^{f}",
+          "lhs": "(I [Γ] x_m) + [d/dγ Γ]",
+          "rel": "≤",
+          "rhs": "[e^{f}] - [e^{−f}]",
+          "reading": "左は箱 Γ を x_m の ∫ の輪で囲んだものと、箱 d/dγ Γ の和、右は箱 e^{f} と e^{−f} の差。原式はさらに ≤ e^{−f} + e^{f} と続く。",
+          "page": 2
+        }
+      ]
+    },
+    {
+      "heading": "需要と供給",
+      "text": "demand ≤ supply の状況では R_1 < R_2 であり、株は R_2 の方へ曲率がまがり、金融機関が気をつけないと企業が破綻する可能性があると述べる。曲率の場合分けをしていないと間違った判断になると述べる。",
+      "equations": [
+        {
+          "original": "demand ≤ supply",
+          "lhs": "[demand]",
+          "rel": "≤",
+          "rhs": "[supply]",
+          "reading": "足の無い箱 demand と箱 supply が ≤ で比べられる。",
+          "page": 3
+        },
+        {
+          "original": "R₁ < R₂",
+          "lhs": "[R₁]",
+          "rel": "<",
+          "rhs": "[R₂]",
+          "reading": "足の無い箱 R₁ と箱 R₂ が < で比べられる。",
+          "page": 3
+        }
+      ]
+    }
+  ]
+}

@@ -105,6 +105,11 @@ print compute(d)                 # [[1, 5/2], [5/2, 4]]
 
 Ruby 版との違い: 成分は浮動小数ではなく厳密な有理数・多項式 / `∂` `∇` の輪は「構造として保持」ではなく実際に微分する / 同じ名前の箱を 2 つ置ける / 生成コードは Ruby に加えて Bada も出す。
 
+## 📄 論文を絵記号で作り替える
+
+`sketch("…")` は箱に値を入れず、式を**記号のまま**絵にします (`sketch("[R:μ ν] - 1/2 [g:μ ν] [R:α α]")`)。
+これを使って、[`tuplenetwork`](https://github.com/masaaki-avnturle/tuplenetwork) の PDF 44 本・式 660 個を Penrose の絵記号で描き直した要約版が [`papers/`](papers/) にあります (目次は [`papers/index.html`](papers/index.html)、生成は `tools/penrose-paper.js`)。
+
 ## ⋚ 比較オブジェクト
 
 ```bada
@@ -186,7 +191,7 @@ ring x, y, z order lp          # 多項式の変数と単項式順序 (lp / dp /
 node bada_knot/tools/engine-test.js
 ```
 
-16 節・369 件の検査。とくに以下を毎回確かめます:
+17 節・384 件の検査。とくに以下を毎回確かめます:
 
 - **結び目表** ── 7 交点までの素な結び目 15 個の Alexander 多項式と行列式が文献の値に一致
 - **切る** ── 全交点でスケイン関係式 `⟨K⟩ = A⟨K_A⟩ + A⁻¹⟨K_B⟩`、および向き付きスケイン関係式

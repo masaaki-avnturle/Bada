@@ -262,6 +262,7 @@ ring x, y, z order lp          # 多項式の変数と単項式順序 (lp / dp /
     <table class="ref">
       <tr><th>関数</th><th>意味</th></tr>
       <tr><td><code>studio(絵, [["A", 値], …])</code></td><td>図式を描く (<code>penrose</code> と同じ)。箱の値を対のリストで渡せる。縦線 <code>|</code> を含む複数行の絵は Ruby 版の Canvas と同じ読み方をする</td></tr>
+      <tr><td><code>sketch(絵)</code></td><td>箱に値を入れず、記号のまま描く (論文の式 <code>R_{μν} − ½ g_{μν} R</code> を <code>sketch("[R:μ ν] - 1/2 [g:μ ν] [R:α α]")</code> のように絵にする)。添字の式を返す</td></tr>
       <tr><td><code>render(d)</code> / <code>glyphs()</code></td><td>図式を文字の絵に戻す / 絵記号パレットを文字で</td></tr>
       <tr><td><code>ask(d, 質問)</code></td><td>自動解答</td></tr>
       <tr><td><code>paper(d, 質問, 題)</code></td><td>論文 (Markdown + LaTeX)</td></tr>
@@ -2143,9 +2144,9 @@ class PDiag {
   toString(){ return "絵記号〈" + (this.knot ? "結び目のテンソル網: " + this.knot.wordStr() : this.src ? this.src.split("\n").join(" / ") : "Diagram: " + this.model.nodes.map(n => "[" + n.name + "]").join("─")) + "〉"; }
 }
 /* 絵記号の図 (SVG) */
-function penDraw(D, I){
+function penDraw(D, I, symbolic){
   if (D.knot) return svgWrap(drawBraid(D.knot, { penrose: true }));
-  D.evaluate(I);                                           /* 足の名前 (rlegs) を確定させる */
+  if (symbolic) penSymPrep(D.ast, true); else D.evaluate(I);                                           /* 足の名前 (rlegs) を確定させる */
   const out = [], BH = 30, FS = 12;
   const depth = nd => nd.t === "d" ? 1 + depth(nd.body) : nd.t === "I" ? depth(nd.body) : nd.t === "prod" ? Math.max(0, ...nd.items.map(depth)) : nd.t === "group" ? depth(nd.e) : nd.t === "sum" ? Math.max(0, ...nd.terms.map(t => depth(t.term))) : 0;
   const maxD = depth(D.ast), yTop = 16 + 14 * maxD, yBot = yTop + BH, yFree = yBot + 14 * maxD + 62;
@@ -2180,7 +2181,7 @@ function penDraw(D, I){
     }
     return 0;
   }
-  let yEnd = yFree;
+  let yEnd = yBot + 14 * maxD + 18;
   function termDraw(nd, x){
     const legs = [], bars = [], w = lay(nd, x, legs, bars), by = new Map();
     legs.forEach(l => { if (!by.has(l.label)) by.set(l.label, []); by.get(l.label).push(l); });
@@ -2189,7 +2190,7 @@ function penDraw(D, I){
       if (ls.length >= 2){ const a = ls[0], b = ls[1], yd = Math.max(a.y, b.y) + 20 + Math.min(150, Math.abs(b.x - a.x) * 0.34), bot = (Math.max(a.y, b.y) + 3 * yd) / 4; arcs.push({ a, b, yd, bot, label }); low = Math.max(low, bot + 12); }
       else { frees.push({ a: ls[0], label }); freeX.set(label, ls[0].x); }
     });
-    const yF = Math.max(yFree, low + 26); yEnd = Math.max(yEnd, yF);
+    const yF = Math.max(yFree, low + 26); yEnd = Math.max(yEnd, frees.length ? yF + 14 : low);
     arcs.forEach(q => {
       out.push('<path d="M' + f1(q.a.x) + ',' + f1(q.a.y) + ' C' + f1(q.a.x) + ',' + f1(q.yd) + ' ' + f1(q.b.x) + ',' + f1(q.yd) + ' ' + f1(q.b.x) + ',' + f1(q.b.y) + '" ' + strokeAttr("#2dd4bf", 2) + '/>');
       out.push(text((q.a.x + q.b.x) / 2, q.bot + 10, q.label, { size: 9, fill: "#8b97b8" }));
@@ -2206,7 +2207,7 @@ function penDraw(D, I){
   let x = 16;
   if (D.ast.t === "sum") D.ast.terms.forEach((tm, i) => { if (i || tm.sign < 0){ out.push(text(x + 8, yTop + 21, tm.sign < 0 ? "−" : "+", { size: 18 })); x += 26; } x += termDraw(tm.term, x) + 14; });
   else x += termDraw(D.ast, x) + 14;
-  return svgWrap({ w: Math.max(120, x + 6), h: yEnd + 24, body: out.join("") }, "kd pen");
+  return svgWrap({ w: Math.max(120, x + 6), h: yEnd + 10, body: out.join("") }, "kd pen");
 }
 /* 絵記号パレット */
 const PEN_PALETTE = [
@@ -2392,7 +2393,7 @@ function penDiagOf(I, d, values){
   if (d instanceof PDiag) D = d;
   else if (d instanceof Knot) D = new PDiag("", null, d);
   else if (typeof d === "string"){
-    if (/[|│]/.test(d)){ D = new PDiag(d, null); D.model = penCanvasParse(d); }
+    if (d.split("\n").some(l => /^[\s|│]*[|│][\s|│]*$/.test(l))){ D = new PDiag(d, null); D.model = penCanvasParse(d); }   /* 縦線だけの行がある = 2 次元の絵 */
     else D = new PDiag(d, penParse(d));
   } else throw bErr("絵記号 (文字列) か結び目が必要です (実際: " + typeName(d) + ")");
   if (values !== undefined && values !== null){
@@ -2629,6 +2630,39 @@ function penReport(D, I, question){
     "════════ 論文 (auto paper, Markdown+LaTeX) ════════", penPaper(D, I, question), "",
     "════════ 生成ソースコード (Bada) ════════", penCodeBada(D, I)].join("\n");
 }
+/* ── 記号のまま描く: 箱に値を入れず、添字の構造だけで図と式を作る (論文の式を絵記号にするとき) ── */
+function penSymPrep(nd, top){
+  const once = ls => { const c = new Map(); ls.forEach(l => c.set(l, (c.get(l) || 0) + 1)); c.forEach((n, l) => { if (n > 2) throw bErr("絵記号: 添字 " + l + " が 3 回以上現れています (線は 2 つの端しか持ちません)"); }); return ls.filter(l => c.get(l) === 1); };
+  switch (nd.t){
+    case "num": return [];
+    case "box": nd.rlegs = (nd.legs || []).slice(); nd.kind = "tensor"; return once(nd.rlegs);
+    case "group": if (nd.e.t === "sum") throw bErr("絵記号: 記号のまま描くとき、和は一番外側に書きます ((d [A] m) + (d [B] m) のように項ごとに輪で囲みます)"); return penSymPrep(nd.e);
+    case "d": return once(penSymPrep(nd.body).concat([nd.label]));
+    case "I": return penSymPrep(nd.body);
+    case "prod": {
+      let ls = []; const ones = [], raw = new Map();
+      nd.items.forEach(it => { if (it.t !== "ones") penRawLabels(it).forEach(l => raw.set(l, (raw.get(l) || 0) + 1)); });
+      raw.forEach((n, l) => { if (n > 2) throw bErr("絵記号: 添字 " + l + " が 3 回以上現れています (線は 2 つの端しか持ちません)"); });
+      nd.items.forEach(it => { if (it.t === "ones") ones.push(it.label); else if (it.t !== "sym") ls = ls.concat(penSymPrep(it)); });
+      ls = once(ls);
+      ones.forEach(l => { if (ls.indexOf(l) < 0) throw bErr("絵記号: (I " + l + ") の添字 " + l + " は自由添字ではありません"); ls = ls.filter(x => x !== l); });
+      nd.items.forEach(it => { if (it.t === "sym") it.labels.forEach(l => { if (ls.indexOf(l) < 0) throw bErr("絵記号: 棒を掛ける " + l + " は自由添字ではありません"); }); });
+      return ls;
+    }
+    case "sum": {
+      if (!top) throw bErr("絵記号: 記号のまま描くとき、和は一番外側に書きます");
+      const all = nd.terms.map(tm => penSymPrep(tm.term)), key = a => a.slice().sort().join(" ");
+      all.forEach((a, i) => { if (key(a) !== key(all[0])) throw bErr("絵記号: 和の第 " + (i + 1) + " 項の自由な線 (" + a.join(" ") + ") が第 1 項 (" + all[0].join(" ") + ") と違います"); });
+      return all[0];
+    }
+  }
+  throw bErr("絵記号: " + (nd.t === "ones" ? "(I 添字)" : "対称化の棒") + " は箱と並べて使います");
+}
+function penSketch(src){
+  const D = penDiagOf(null, String(src)); if (D.model) D.ast = pmAst(D.model).ast;
+  const labels = penSymPrep(D.ast, true);
+  return { svg: penDraw(D, null, true), einsum: penEinsum(D.ast) + " → R" + (labels.length ? "_{" + labels.join(" ") + "}" : " (スカラー)"), labels };
+}
 /* Palette.render: 絵記号パレットを文字で */
 const PEN_GLYPHS = [
   ["tensor", ["┌───┐", "│ T │", "└───┘"], "[T]", "テンソル (tensor box)", "T^{..}_{..}", "箱から出る線が添字。線の本数 = 階数。"],
@@ -2663,6 +2697,7 @@ function penGlyphsText(){
   defBI("code", (I, d, kind) => penCode(dg(I, d), I, kind));
   defBI("report", (I, d, q) => penReport(dg(I, d), I, q === undefined ? null : show(q, I)));
   defBI("glyphs", () => penGlyphsText());
+  defBI("sketch", (I, src) => { if (typeof src !== "string") throw bErr("sketch は絵記号の文字列を記号のまま描きます"); const r = penSketch(src); I.emit("svg", r.svg); return r.einsum; });
   /* Diagram の組み立て DSL (足の番号は Bada 流に 1 始まり) */
   defBI("diagram", () => { const D = new PDiag("", null); D.model = pmNew(); return D; });
   defBI("value", (I, d, name, v) => { builder(d); pmNode(d.model, str(name, "箱の名前"), true); d.values.set(name, v); return null; });
@@ -3320,7 +3355,7 @@ var BadaKnot = {
   mDet, mMul, mInv, mRank, mStr, smith, listToMat, wParse, foxDeriv, grAbel,
   mkKnot, knotByName, torusKnot, twistKnot, components, bracket, writhe, jonesA, jones, burau, alexMatrix, alexander, colorMatrix, knotDet, linkMatrix,
   smooth, cutLanes, flip, removeCrossing, mirror, inverse, compose, power, connectedSum, disjointUnion, dropComponent, untie, unknotting,
-  Tensor, PDiag, Cmp, Theory, penDiagOf, penCanvasParse, penCode, penPaper, penAsk, penParse, penroseKnotValue, penDraw, paletteSVG, mkCmp, leviCivita, tensorOf, tensorOut, embed3d, gaussLinking, quantumBracket, yangBaxterResidual, drawKnot, skeinTree, plotSVG, runBada, show
+  Tensor, PDiag, Cmp, Theory, penSketch, penDiagOf, penCanvasParse, penCode, penPaper, penAsk, penParse, penroseKnotValue, penDraw, paletteSVG, mkCmp, leviCivita, tensorOf, tensorOut, embed3d, gaussLinking, quantumBracket, yangBaxterResidual, drawKnot, skeinTree, plotSVG, runBada, show
 };
 if (typeof document !== "undefined"){
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();

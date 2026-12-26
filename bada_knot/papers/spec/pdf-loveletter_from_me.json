@@ -1,0 +1,22 @@
+{
+  "source": "pdf/loveletter_from_me.pdf",
+  "title": "Recode of song with lyrics on letter with love poem",
+  "author": "Masaaki Yamaguchi",
+  "pages": 1,
+  "summary": "本論文は、日本語と英語で書かれた詩・歌詞の形の文章である。前半は「欲望、呪縛、想像、隠遁、錯覚、現実」という語に続く日本語の詩句と熟語の列挙、後半は天国の門・祈り・目覚めを語る英語の散文詩からなる。数式は書かれていない。",
+  "noEquations": true,
+  "sections": [
+    {
+      "heading": "欲望、呪縛、想像、隠遁、錯覚、現実",
+      "text": "今宵の移ろいと心の迷い、初恋の戸惑いを詠む日本語の詩句が置かれ、「To pray in heaven heart」で始まる英語の祈りの文に続く。"
+    },
+    {
+      "heading": "熟語の列挙",
+      "text": "拒絶から許容と寛容、受諾、否認に始まり、覚醒、平和、戦争、自由、無限、夢、人生などの語を並べ、「無限の可能性にかける」と結ぶ。"
+    },
+    {
+      "heading": "The gate on Heaven",
+      "text": "天国の門から光が世界へ届き、門が開いて人々が目覚めると英語で語る。目覚めの体験が Beta function の中の力に触れると述べ、一つの技がすべての人の願いとともにあると結ぶ。"
+    }
+  ]
+}
