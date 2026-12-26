@@ -69,9 +69,9 @@
   table.inv td:last-child{ font-family:ui-monospace,Consolas,monospace; font-size:12px; word-break:break-word; white-space:pre-wrap; }
   .log{ max-height:190px; overflow:auto; font-family:ui-monospace,Consolas,monospace; font-size:11.5px; color:var(--dim); }
   .log div{ padding:2px 0; border-bottom:1px dashed #1c2438; white-space:pre-wrap; }
-  #out{ background:var(--ink); border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-height:140px; overflow-x:auto; }
-  #out pre{ font-family:ui-monospace,Consolas,monospace; font-size:12px; white-space:pre-wrap; word-break:break-word; line-height:1.6; }
-  #out .svgbox{ margin:6px 0; overflow-x:auto; }
+  #out, .outbox{ background:var(--ink); border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-height:140px; overflow-x:auto; }
+  #out pre, .outbox pre{ font-family:ui-monospace,Consolas,monospace; font-size:12px; white-space:pre-wrap; word-break:break-word; line-height:1.6; }
+  #out .svgbox, .outbox .svgbox{ margin:6px 0; overflow-x:auto; }
   table.ref{ width:100%; border-collapse:collapse; font-size:12.5px; margin:6px 0; }
   table.ref th, table.ref td{ border:1px solid var(--line); padding:5px 8px; text-align:left; vertical-align:top; }
   table.ref th{ color:var(--acc2); font-weight:600; background:var(--bg2); }
@@ -80,11 +80,12 @@
 <body>
 <div id="top">
   <h1><span>結</span> Bada 結 — 結び目代数シミュレータ</h1>
-  <p>量子プログラミング言語 Bada の <code>&lt;-</code> 代入 / <code>-&lt;</code> 分岐 / <code>&gt;-</code> 合流で、紐を切り・解き・融合し、多項式・行列・加群・微分・積分を結び目の上で計算する</p>
+  <p>量子プログラミング言語 Bada の <code>&lt;-</code> 代入 / <code>-&lt;</code> 分岐 / <code>&gt;-</code> 合流 / <code>&lt;=&gt;</code> 比較と Penrose の絵記号で、紐を切り・解き・融合し、行列・加群・微分・積分を結び目の上で計算する</p>
 </div>
 <div id="tabs">
   <button data-tab="wb" class="on">🪢 工房</button>
   <button data-tab="con">⌨ Bada コンソール</button>
+  <button data-tab="pen">✒ Penrose 絵記号</button>
   <button data-tab="himo">➗ 紐算</button>
   <button data-tab="doc">📖 文法と仕組み</button>
 </div>
@@ -129,6 +130,7 @@
         <button class="act sub" id="wbGauss">Gauss 積分</button>
         <button class="act sub" id="wbQuantum">量子レジスタで測る</button>
         <button class="act sub" id="wbUnknot">結び目解消数</button>
+        <button class="act sub" id="wbPen">Penrose 図式</button>
       </div>
       <div id="wbExtra"></div>
     </div>
@@ -158,6 +160,25 @@
   <div id="out"></div>
 </section>
 
+<!-- ═════ Penrose 絵記号 ═════ -->
+<section id="tab-pen">
+  <div class="card">
+    <p>Penrose Studio (<code>bada_ruby</code>) の絵記号を融合したタブです。テンソルは<b>箱</b>、添字は箱から出る<b>線</b>、線を結ぶと<b>縮約</b>。微分は箱を囲む<b>輪</b>、積分は <b>∫</b>、(反)対称化は線を横切る<b>棒</b>。結び目を入れた箱 <code>[K]</code> はテンソル網として縮約され、ブラケット多項式になります。</p>
+    <div class="stage" id="pnPalette" style="min-height:0; margin-top:8px"></div>
+  </div>
+  <div class="card">
+    <div class="row" id="pnEx"></div>
+    <label for="pnDefs">箱に入れる値 (Bada)</label>
+    <textarea id="pnDefs" rows="5" spellcheck="false"></textarea>
+    <div class="row">
+      <label for="pnSrc">絵記号</label><input type="text" id="pnSrc" style="flex:1; min-width:200px" spellcheck="false"/>
+      <button class="act" id="pnRun">▶ 描いて計算</button>
+      <button class="act sub" id="pnToCon">コンソールへ</button>
+    </div>
+  </div>
+  <div id="pnOut" class="outbox"></div>
+</section>
+
 <!-- ═════ 紐算 ═════ -->
 <section id="tab-himo">
   <div class="card">
@@ -181,6 +202,7 @@
       <tr><th>演算子</th><th>意味</th><th>紐での姿</th></tr>
       <tr><td><code>x &lt;- e</code></td><td>代入 / クラスの継承 <code>class B &lt;- A</code></td><td>紐に名前を付ける</td></tr>
       <tr><td><code>a -&lt; b</code></td><td>分岐: 値をレーンに分ける</td><td>交点で紐を切り 2 通りに繋ぎ替える (<code>K -&lt; 2</code>)、リストの各要素へ関数を流す、数や多項式を束に切る</td></tr>
+      <tr><td><code>a &lt;=&gt; b</code></td><td>比較: 見比べた結果を値として持つ比較オブジェクト</td><td>2 つの結び目を不変量で見比べる。<code>(K &lt;=&gt; L) -&lt; [同じとき, 違うとき]</code> でレーンを 1 本選ぶ。数は <code>[小, 等, 大]</code> の 3 レーン。<code>branch</code> の主語にもなる</td></tr>
       <tr><td><code>a &gt;- b</code></td><td>合流: レーンを 1 つに畳む</td><td>2 つの結び目の連結和 (<code>K &gt;- L</code>)、レーンの畳み込み (<code>lanes &gt;- skein</code>)、行列・加群の直和</td></tr>
     </table>
   </div>
@@ -209,6 +231,24 @@ end
 if … elif … else … end    while … end    for x in list … end
 ring x, y, z order lp          # 多項式の変数と単項式順序 (lp / dp / Dp)。A, t, s は宣言済み</pre>
     <p class="dim">数は有理数として厳密に計算します (<code>1/3 + 1/6</code> → <code>1/2</code>)。添字は Singular と同じく 1 始まりです。<code>a &gt; -b</code> は <code>a &gt; (-b)</code> と書いてください (<code>&gt;-</code> が合流になるため)。</p>
+  </div>
+
+  <h2>Penrose の絵記号</h2>
+  <div class="card">
+    <p>描画の約束は <code>bada_ruby</code> の Penrose Studio と同じです (<code>i-[A]-[B]-j</code> は行列の積)。成分は有理数係数の多項式なので、縮約・微分・積分はすべて厳密です。</p>
+    <table class="ref">
+      <tr><th>絵記号</th><th>意味</th></tr>
+      <tr><td><code>[A]</code> / <code>[A:i j]</code></td><td>テンソルの箱。名前は Bada の変数 (行列・リスト・多項式・結び目)。<code>:</code> の後に足の添字名</td></tr>
+      <tr><td><code>i-[A]-[B]-j</code></td><td>線で結ぶと縮約 (行列の積)。両端の名前は自由な線</td></tr>
+      <tr><td><code>[A:i k][B:k j]</code></td><td>同じ添字名を 2 回書いても縮約。<code>[A:i i]</code> は輪 (トレース)</td></tr>
+      <tr><td><code>図式 + 図式</code> / <code>図式 - 2 図式</code></td><td>加法・減法・スカラー倍 (<code>+</code> <code>-</code> の前後に空白)</td></tr>
+      <tr><td><code>[ε:a b c]</code></td><td>完全反対称テンソル。<code>ε ε M M M / 3!</code> が行列式、<code>ε ε M</code> が余因子 (逆行列 = 除法)</td></tr>
+      <tr><td><code>(d X m)</code> / <code>(D X m)</code></td><td>微分の輪 ∂ / ∇。<code>ring</code> の座標で偏微分し、添字 <code>m</code> の線が 1 本増える。<code>(d (d [f] m) m)</code> はラプラシアン、<code>(d [V:i] i)</code> は発散</td></tr>
+      <tr><td><code>(I X x a b)</code> / <code>(I X x)</code> / <code>(I m)</code></td><td>積分。変数 <code>x</code> の定積分・不定積分、または添字 <code>m</code> の総和</td></tr>
+      <tr><td><code>S{i j}</code> / <code>A{i j}</code></td><td>対称化・反対称化の棒</td></tr>
+      <tr><td><code>[K]</code> / <code>penrose(K)</code></td><td>結び目。交点を 4 本足の箱 <code>R = A·‖ + A⁻¹·≍</code>、閉じる線を <code>μ</code> を挟んだ輪とするテンソル網。縮約するとブラケット多項式</td></tr>
+    </table>
+    <p class="dim">関数: <code>penrose(絵記号 | 結び目)</code>, <code>compute(d)</code> / <code>pen(絵記号)</code>, <code>einsum(d)</code>, <code>legs(d)</code>, <code>draw(d)</code>, <code>palette()</code>, <code>eps(n)</code>。比較: <code>a &lt;=&gt; b</code>, <code>same(c)</code>, <code>rel(c)</code>, <code>why(c)</code>。</p>
   </div>
 
   <h2>組み込み関数</h2>
@@ -252,6 +292,8 @@ ring x, y, z order lp          # 多項式の変数と単項式順序 (lp / dp /
       <li>Jones・Alexander・絡み数・Gauss 積分は向きが要るので、<code>e</code> を含まない閉じた組みひもに対してだけ計算します。切った後の図式にはブラケットを使います。</li>
       <li>結び目表の語は 7 交点までの素な結び目といくつかの絡み目です。Alexander 多項式と行列式は表の値と一致することをテストで確かめていますが、鏡像のどちらを載せるかは文献により異なります。</li>
       <li>グレブナー基底は有理数係数の Buchberger 算法で、教育用の規模を想定しています。</li>
+      <li>Penrose の絵記号は 1 行の文字で描きます (Ruby 版にある縦線 <code>|</code> の 2 次元配置は、添字名を書く <code>[A:i k]</code> の形で代えています)。微分の輪は平坦な座標での偏微分で、<code>∇</code> と書いても接続 (Christoffel 記号) は入りません。結び目のテンソル網は紐 6 本までです。</li>
+      <li>比較オブジェクトが結び目について言えるのは「不変量が異なるので別物」か「調べた不変量では区別できない」のどちらかで、後者は同じ結び目であることの証明ではありません。</li>
     </ul>
   </div>
 </section>
@@ -992,6 +1034,7 @@ function drawBraid(K, opt){
     const xr = X(n - 1) + (n - p) * dx, r = (xr - X(p)) / 2;
     under += '<path d="M' + f1(X(p)) + ',' + f1(yB) + ' A' + f1(r) + ',' + f1(r) + ' 0 0 0 ' + f1(xr) + ',' + f1(yB) + ' L' + f1(xr) + ',' + f1(y0) + ' A' + f1(r) + ',' + f1(r) + ' 0 0 0 ' + f1(X(p)) + ',' + f1(y0) + '" ' + strokeAttr(col(0, p), sw) + ' opacity="0.55"/>';
   }
+  if (opt.penrose) for (let p = 0; p < n; p++){ const xr = X(n - 1) + (n - p) * dx, ymid = (y0 + yB) / 2; hit += '<circle cx="' + f1(xr) + '" cy="' + f1(ymid) + '" r="8" fill="#151b2c" stroke="#a78bfa" stroke-width="1.6"/><text x="' + f1(xr) + '" y="' + f1(ymid + 3.5) + '" font-size="9" fill="#a78bfa" text-anchor="middle" font-family="monospace">μ</text>'; }
   if (!L) for (let p = 0; p < n; p++) under += '<path d="M' + f1(X(p)) + ',' + f1(y0) + ' L' + f1(X(p)) + ',' + f1(yB) + '" ' + strokeAttr(col(0, p), sw) + '/>';
   K.w.forEach((l, k) => {
     const ya = Y(k), yb = Y(k + 1), ym = (ya + yb) / 2, xa = X(l.i), xb = X(l.i + 1);
@@ -1007,6 +1050,7 @@ function drawBraid(K, opt){
       under += '<path d="' + un[0] + '" ' + strokeAttr(un[1], sw) + '/>';
       over += '<path d="' + ov[0] + '" ' + strokeAttr(SVG_BG, sw + 6) + '/><path d="' + ov[0] + '" ' + strokeAttr(ov[1], sw) + '/>';
     }
+    if (opt.penrose && l.s !== "e") hit += '<rect x="' + f1((xa + xb) / 2 - 12) + '" y="' + f1(ym - 9) + '" width="24" height="18" rx="4" fill="#151b2c" stroke="#c8a44a" stroke-width="1.6"/><text x="' + f1((xa + xb) / 2) + '" y="' + f1(ym + 4) + '" font-size="10" fill="#dbe4ff" text-anchor="middle" font-family="monospace">' + (l.s > 0 ? "R" : "R⁻¹") + '</text>';
     if (opt.labels !== false){
       hit += '<text x="' + f1(xa - 11) + '" y="' + f1(ym + 3) + '" font-size="9" fill="#8b97b8" text-anchor="end" font-family="monospace">' + (k + 1) + '</text>';
       hit += '<circle class="xr" data-k="' + (k + 1) + '" data-e="' + (l.s === "e" ? 1 : 0) + '" cx="' + f1((xa + xb) / 2) + '" cy="' + f1(ym) + '" r="13" fill="transparent" stroke="none"/>';
@@ -1145,6 +1189,7 @@ function tokenize(src){
       let w = src.slice(i, j); if (KW_ALIAS[w]) w = KW_ALIAS[w];
       push(KEYWORDS.has(w) ? "kw" : "id", w); i = j; continue;
     }
+    if (src.slice(i, i + 3) === "<=>"){ push("op", "<=>"); i += 3; continue; }
     const two = src.slice(i, i + 2);
     if (OPS2.indexOf(two) >= 0){ push("op", two); i += 2; continue; }
     if (OPS1.indexOf(c) >= 0){ if (c === "(" || c === "[") depth++; if ((c === ")" || c === "]") && depth > 0) depth--; push("op", c); i++; continue; }
@@ -1241,7 +1286,7 @@ class Parser {
   bin(sub, ops, kind){ let l = sub.call(this); for (;;){ const t = this.peek(); if (t.t === "op" && ops.indexOf(t.v) >= 0){ this.next(); l = { k: kind, op: t.v, l, r: sub.call(this), line: t.line }; } else return l; } }
   orE(){ return this.bin(this.andE, ["||"], "logic"); }
   andE(){ return this.bin(this.cmpE, ["&&"], "logic"); }
-  cmpE(){ const l = this.flowE(), t = this.peek(); if (t.t === "op" && ["==", "!=", "<", ">", "<=", ">="].indexOf(t.v) >= 0){ this.next(); return { k: "cmp", op: t.v, l, r: this.flowE(), line: t.line }; } return l; }
+  cmpE(){ const l = this.flowE(), t = this.peek(); if (t.t === "op" && ["==", "!=", "<", ">", "<=", ">=", "<=>"].indexOf(t.v) >= 0){ this.next(); return { k: "cmp", op: t.v, l, r: this.flowE(), line: t.line }; } return l; }
   flowE(){ return this.bin(this.addE, ["-<", ">-"], "flow"); }
   addE(){ return this.bin(this.mulE, ["+", "-"], "bin"); }
   mulE(){ return this.bin(this.unE, ["*", "/", "%"], "bin"); }
@@ -1314,7 +1359,7 @@ function listToMat(rows){
 function typeName(v){
   if (v === null || v === undefined) return "null"; if (v instanceof Rat) return "数"; if (typeof v === "number") return "実数"; if (v instanceof Cx) return "複素数";
   if (typeof v === "string") return "文字列"; if (typeof v === "boolean") return "真偽"; if (v instanceof Poly) return "多項式"; if (v instanceof Mat) return "行列";
-  if (v instanceof Knot) return "結び目"; if (v instanceof Mod) return "加群"; if (v instanceof GRing) return "群環"; if (Array.isArray(v)) return "リスト";
+  if (v instanceof Knot) return "結び目"; if (v instanceof Mod) return "加群"; if (v instanceof GRing) return "群環"; if (v instanceof Cmp) return "比較"; if (v instanceof PDiag) return "絵記号"; if (v instanceof Tensor) return "テンソル"; if (Array.isArray(v)) return "リスト";
   if (isInst(v)) return v.cls.name; if (v.kind === "class") return "クラス"; if (isFn(v)) return "関数"; return "値";
 }
 function show(v, I){
@@ -1329,6 +1374,9 @@ function show(v, I){
   if (v instanceof Knot) return v.toString();
   if (v instanceof Mod) return (v.label ? v.label + " ≅ " : "") + v.describe();
   if (v instanceof GRing) return v.toString();
+  if (v instanceof Cmp) return cmpStr(v, I);
+  if (v instanceof PDiag) return v.toString();
+  if (v instanceof Tensor) return tensorStr(v);
   if (Array.isArray(v)) return "[" + v.map(x => x instanceof Mat ? "行列(" + x.r + "×" + x.c + ")" : show(x, I)).join(", ") + "]";
   if (isInst(v)){
     if (I){ const m = findMethod(v.cls, "str"); if (m) return show(I.call(m.fn, [], v, m.cls), I); }
@@ -1338,7 +1386,7 @@ function show(v, I){
   if (isFn(v)) return "<関数 " + (v.name || "無名") + ">";
   return String(v);
 }
-function truthy(v){ if (v === null || v === undefined || v === false) return false; if (v instanceof Rat) return !v.isZero(); if (typeof v === "number") return v !== 0; if (v instanceof Poly) return !pIsZero(v); return true; }
+function truthy(v){ if (v === null || v === undefined || v === false) return false; if (v instanceof Rat) return !v.isZero(); if (typeof v === "number") return v !== 0; if (v instanceof Poly) return !pIsZero(v); if (v instanceof Cmp) return v.same; return true; }
 function valEq(a, b){
   a = norm(a); b = norm(b);
   if (isPolyLike(a) && isPolyLike(b)) return pEq(toPoly(a), toPoly(b));
@@ -1399,6 +1447,11 @@ function arith(I, op, a, b){
 function flowBranch(I, a, b){
   if (isInst(a)){ const m = findOp(a.cls, "-<"); if (m) return I.call(m.fn, [b], a, m.cls); }
   const fns = Array.isArray(b) && b.length && b.every(isFn) ? b : null;
+  if (a instanceof Cmp){                                   /* 比較オブジェクトはレーンを 1 本選ぶ */
+    if (fns && fns.length === 2) return I.call(fns[a.same ? 0 : 1], [a.l, a.r]);
+    if (fns && fns.length === 3 && a.ord !== null) return I.call(fns[a.ord + 1], [a.l, a.r]);
+    throw bErr("比較 -< [同じとき, 違うとき] または 比較 -< [小, 等, 大] (順序のある値) と書きます");
+  }
   if (a instanceof Knot && !isFn(b) && !fns) return cutLanes(a, (Array.isArray(b) ? b : [b]).map(x => toInt(x, "交点番号")));
   if (a instanceof Rat && b instanceof Rat && a.isInt() && b.isInt()){
     if (b.n <= 0n) throw bErr("数の紐を切る本数は正の整数です");
@@ -1498,7 +1551,7 @@ class Interp {
         const subj = this.ev(s.subject, env); let val = null;
         for (const lane of s.lanes){
           let hit = lane.pat === null;
-          if (!hit){ const pv = this.ev(lane.pat, env); hit = isFn(pv) ? truthy(this.call(pv, [subj])) : (typeof pv === "boolean" && typeof subj !== "boolean") ? pv : valEq(subj, pv); }
+          if (!hit){ const pv = this.ev(lane.pat, env); hit = isFn(pv) ? truthy(this.call(pv, [subj])) : subj instanceof Cmp ? (typeof pv === "boolean" ? pv === subj.same : typeof pv === "string" ? (pv === subj.rel() || ((pv === "!=" || pv === "≠") && !subj.same) || (pv === "<=" && subj.ord !== null && subj.ord <= 0) || (pv === ">=" && subj.ord !== null && subj.ord >= 0)) : false) : (typeof pv === "boolean" && typeof subj !== "boolean") ? pv : valEq(subj, pv); }
           if (hit){ val = this.execBlock(lane.body, env); break; }
         }
         if (s.merge) env.set(s.merge, val);
@@ -1526,6 +1579,7 @@ class Interp {
       case "cmp": {
         const a = this.ev(n.l, env), b = this.ev(n.r, env);
         if (isInst(a)){ const m = findOp(a.cls, n.op); if (m) return this.call(m.fn, [b], a, m.cls); }
+        if (n.op === "<=>") return mkCmp(a, b);
         if (n.op === "==") return valEq(a, b); if (n.op === "!=") return !valEq(a, b);
         return compare(n.op, a, b);
       }
@@ -1595,7 +1649,7 @@ const BI_ALIAS = {
   "切る": "cut", "平滑化": "smooth", "反転": "flip", "抜く": "drop", "鏡像": "mirror", "解く": "untie", "融合": "fuse", "分離和": "union",
   "ブラケット": "bracket", "ジョーンズ": "jones", "アレクサンダー": "alexander", "行列式": "det", "絡み数": "linking", "ガウス積分": "gauss",
   "微分": "diff", "積分": "integ", "代入": "subst", "行列": "matrix", "転置": "transpose", "階数": "rank", "逆行列": "inverse", "スミス": "smith",
-  "加群": "module", "基底": "std", "簡約": "reduce", "描く": "draw", "木": "tree", "グラフ": "plot", "確認": "check", "長さ": "len", "和": "add", "積": "mul"
+  "加群": "module", "基底": "std", "簡約": "reduce", "描く": "draw", "木": "tree", "グラフ": "plot", "確認": "check", "絵記号": "penrose", "縮約": "compute", "パレット": "palette", "テンソル": "tensor", "比べる": "compare", "長さ": "len", "和": "add", "積": "mul"
 };
 function getBuiltin(name){ const k = BI_ALIAS[name] || name; return Object.prototype.hasOwnProperty.call(BI, k) ? BI[k] : null; }
 function defBI(name, f){ BI[name] = { kind: "bi", name, f }; }
@@ -1735,11 +1789,459 @@ function twistOf(K, what){ K = toKnot(K); needBraid(K, what); return K; }
   defBI("filter", (I, l, f) => toList(l).filter(x => truthy(I.call(f, [x]))));
   defBI("check", (I, cond, label) => { I.emit(truthy(cond) ? "ok" : "err", (truthy(cond) ? "✔ " : "✘ ") + (label === undefined ? "確認" : show(label, I))); return null; });
   /* ── 図形 ── */
-  defBI("draw", (I, K, style) => { K = toKnot(K); I.emit("svg", drawKnot(K, style === "ring" || style === "輪" ? "ring" : "braid")); return null; });
+  /* ── Penrose の絵記号 ── */
+  const toDiag = (I, d) => { if (d instanceof PDiag) return d; if (d instanceof Knot) return new PDiag("", null, d); if (typeof d === "string") return new PDiag(d, penParse(d)); throw bErr("絵記号 (文字列) か結び目が必要です (実際: " + typeName(d) + ")"); };
+  defBI("penrose", (I, d) => toDiag(I, d));
+  defBI("compute", (I, d) => tensorOut(toDiag(I, d).evaluate(I).T));
+  defBI("pen", (I, d) => tensorOut(toDiag(I, d).evaluate(I).T));
+  defBI("einsum", (I, d) => toDiag(I, d).einsum(I));
+  defBI("legs", (I, d) => toDiag(I, d).evaluate(I).labels);
+  defBI("tensor", (I, v) => tensorOf(v));
+  defBI("eps", (I, n) => tensorOut(leviCivita(toInt(n))));
+  defBI("palette", (I) => { I.emit("svg", paletteSVG()); return null; });
+  /* ── 比較オブジェクト ── */
+  const toCmp = c => { if (c instanceof Cmp) return c; throw bErr("比較オブジェクトが必要です (a <=> b で作ります)"); };
+  defBI("compare", (I, a, b) => mkCmp(a, b));
+  defBI("same", (I, c) => toCmp(c).same);
+  defBI("rel", (I, c) => toCmp(c).rel());
+  defBI("why", (I, c) => { c = toCmp(c); return c.rows.map(r => r[0] + ": " + show(norm(r[2]), I) + (r[1] ? " = " : " ≠ ") + show(norm(r[3]), I)).concat(c.note ? [c.note] : []); });
+  defBI("draw", (I, K, style) => { if (K instanceof PDiag || typeof K === "string"){ I.emit("svg", penDraw(toDiag(I, K), I)); return null; } K = toKnot(K); I.emit("svg", drawKnot(K, style === "ring" || style === "輪" ? "ring" : "braid")); return null; });
   defBI("tree", (I, K, d) => { I.emit("svg", skeinTree(toKnot(K), d === undefined ? 2 : toInt(d))); return null; });
   defBI("plot", (I, p, x, a, b) => { const ps = (Array.isArray(p) ? p : [p]).map(toPoly); const lo = toNum(a), hi = toNum(b); if (!(hi > lo)) throw bErr("plot(p, x, a, b) は a < b"); I.emit("svg", plotSVG(ps, varOf(x), lo, hi)); return null; });
 })();
 function runBada(src){ return new Interp().run(src); }
+
+/* ───────── 12. Penrose の絵記号 (bada_ruby の Penrose Studio を融合) ─────────
+ * テンソル = 箱、添字 = 箱から出る線、線を結ぶ = 縮約 (Einstein の総和)。
+ * 微分 = 箱を囲む輪 (輪から 1 本、微分の添字の線が出る)、積分 = ∫ で囲む、(反)対称化 = 線束を横切る棒。
+ * 成分は ℚ 係数ローラン多項式なので、縮約はすべて厳密。 */
+class Tensor {
+  constructor(shape, data){ this.shape = shape; this.data = data; }
+  static scalar(p){ return new Tensor([], [p]); }
+  size(){ return this.shape.reduce((a, b) => a * b, 1); }
+}
+function tensorOf(v){
+  if (v instanceof Tensor) return v;
+  if (v instanceof Rat || v instanceof Poly) return Tensor.scalar(toPoly(v));
+  if (v instanceof Mat){ const d = []; v.a.forEach(r => r.forEach(p => d.push(p))); return new Tensor([v.r, v.c], d); }
+  if (v instanceof Knot) return Tensor.scalar(penroseKnotValue(v));
+  if (Array.isArray(v)){
+    if (!v.length) throw bErr("空のリストはテンソルにできません");
+    const subs = v.map(tensorOf), sh = subs[0].shape.join(",");
+    if (subs.some(s => s.shape.join(",") !== sh)) throw bErr("テンソルの各成分は同じ形にします");
+    let d = []; subs.forEach(s => { d = d.concat(s.data); });
+    return new Tensor([v.length].concat(subs[0].shape), d);
+  }
+  throw bErr(typeName(v) + " はテンソルにできません");
+}
+function tensorOut(T){
+  if (!T.shape.length) return norm(T.data[0]);
+  if (T.shape.length === 2){ const a = []; for (let i = 0; i < T.shape[0]; i++) a.push(T.data.slice(i * T.shape[1], (i + 1) * T.shape[1])); return new Mat(T.shape[0], T.shape[1], a); }
+  const rec = (off, k) => { if (k === T.shape.length) return norm(T.data[off]); const step = T.shape.slice(k + 1).reduce((a, b) => a * b, 1), r = []; for (let i = 0; i < T.shape[k]; i++) r.push(rec(off + i * step, k + 1)); return r; };
+  return rec(0, 0);
+}
+function tensorStr(T){ const v = tensorOut(T); return v instanceof Mat ? mStr(v) : show(v); }
+function leviCivita(n){
+  if (n < 1 || n > 4) throw bErr("ε は 1〜4 本足まで対応しています");
+  const T = new Tensor(new Array(n).fill(n), []), N = Math.pow(n, n);
+  for (let x = 0; x < N; x++){
+    const idx = []; let y = x; for (let k = 0; k < n; k++){ idx.unshift(y % n); y = Math.floor(y / n); }
+    let sgn = new Set(idx).size === n ? 1 : 0;
+    if (sgn) for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (idx[i] > idx[j]) sgn = -sgn;
+    T.data.push(pConst(sgn));
+  }
+  return T;
+}
+function strides(shape){ const s = new Array(shape.length); let m = 1; for (let k = shape.length - 1; k >= 0; k--){ s[k] = m; m *= shape[k]; } return s; }
+/* 添字名つきテンソル { labels, T } の縮約 */
+function ltTrace(lt){
+  for (;;){
+    let p = -1, q = -1;
+    for (let i = 0; i < lt.labels.length && p < 0; i++) for (let j = i + 1; j < lt.labels.length; j++) if (lt.labels[i] === lt.labels[j]){ p = i; q = j; break; }
+    if (p < 0) return lt;
+    const sh = lt.T.shape; if (sh[p] !== sh[q]) throw bErr("添字 " + lt.labels[p] + " の次元が合いません (" + sh[p] + " と " + sh[q] + ")");
+    const keep = lt.labels.map((_, i) => i).filter(i => i !== p && i !== q), osh = keep.map(i => sh[i]), st = strides(sh), out = new Tensor(osh, []);
+    const N = out.size(), ost = strides(osh);
+    for (let x = 0; x < N; x++){
+      let base = 0; keep.forEach((i, k) => { base += (Math.floor(x / ost[k]) % osh[k]) * st[i]; });
+      let s = new Poly(); for (let d = 0; d < sh[p]; d++) s = pAdd(s, lt.T.data[base + d * st[p] + d * st[q]]);
+      out.data.push(s);
+    }
+    lt = { labels: keep.map(i => lt.labels[i]), T: out };
+  }
+}
+function ltContract(a, b){
+  const shared = a.labels.filter(l => b.labels.indexOf(l) >= 0);
+  const la = a.labels.filter(l => shared.indexOf(l) < 0), lb = b.labels.filter(l => shared.indexOf(l) < 0);
+  const dim = l => { const i = a.labels.indexOf(l); return i >= 0 ? a.T.shape[i] : b.T.shape[b.labels.indexOf(l)]; };
+  shared.forEach(l => { const x = a.T.shape[a.labels.indexOf(l)], y = b.T.shape[b.labels.indexOf(l)]; if (x !== y) throw bErr("添字 " + l + " の次元が合いません (" + x + " と " + y + ")"); });
+  const outL = la.concat(lb), osh = outL.map(dim), ssh = shared.map(dim), out = new Tensor(osh, []);
+  const sa = strides(a.T.shape), sb = strides(b.T.shape), ost = strides(osh), sst = strides(ssh);
+  const N = out.size(), S = ssh.reduce((x, y) => x * y, 1);
+  if (N * S > 2000000) throw bErr("縮約が大きすぎます (" + N * S + " 項)");
+  const posA = l => a.labels.indexOf(l), posB = l => b.labels.indexOf(l);
+  const aOut = la.map(l => [outL.indexOf(l), posA(l)]), bOut = lb.map(l => [outL.indexOf(l), posB(l)]), aSh = shared.map(posA), bSh = shared.map(posB);
+  for (let x = 0; x < N; x++){
+    let ba = 0, bb = 0;
+    aOut.forEach(([o, p]) => { ba += (Math.floor(x / ost[o]) % osh[o]) * sa[p]; });
+    bOut.forEach(([o, p]) => { bb += (Math.floor(x / ost[o]) % osh[o]) * sb[p]; });
+    let s = new Poly();
+    for (let y = 0; y < S; y++){
+      let ia = ba, ib = bb;
+      for (let k = 0; k < shared.length; k++){ const d = Math.floor(y / sst[k]) % ssh[k]; ia += d * sa[aSh[k]]; ib += d * sb[bSh[k]]; }
+      const u = a.T.data[ia]; if (pIsZero(u)) continue; const v = b.T.data[ib]; if (pIsZero(v)) continue;
+      s = pAdd(s, pMul(u, v));
+    }
+    out.data.push(s);
+  }
+  return { labels: outL, T: out };
+}
+function ltPermute(lt, labels){
+  const perm = labels.map(l => { const i = lt.labels.indexOf(l); if (i < 0) throw bErr("和の各項は同じ自由添字を持つ必要があります (" + l + " がありません)"); return i; });
+  const sh = perm.map(i => lt.T.shape[i]), st = strides(lt.T.shape), ost = strides(sh), out = new Tensor(sh, []);
+  for (let x = 0; x < out.size(); x++){ let off = 0; perm.forEach((i, k) => { off += (Math.floor(x / ost[k]) % sh[k]) * st[i]; }); out.data.push(lt.T.data[off]); }
+  return { labels: labels.slice(), T: out };
+}
+/* 絵記号の字句解析・構文解析 */
+function penTokenize(s){
+  const T = [], n = s.length; let i = 0;
+  const ws = c => c === undefined || /\s/.test(c);
+  while (i < n){
+    const c = s[i];
+    if (/\s/.test(c)){ i++; continue; }
+    if (c === "["){ const j = s.indexOf("]", i); if (j < 0) throw bErr("絵記号: [ が閉じていません"); const body = s.slice(i + 1, j).trim(), k = body.indexOf(":"); const name = (k < 0 ? body : body.slice(0, k)).trim(); if (!name) throw bErr("絵記号: 箱に名前がありません"); T.push({ t: "box", name, legs: k < 0 ? null : body.slice(k + 1).split(/[\s,]+/).filter(Boolean) }); i = j + 1; continue; }
+    if ("(){}".indexOf(c) >= 0){ T.push({ t: c }); i++; continue; }
+    if (c === "+"){ T.push({ t: "op", v: "+" }); i++; continue; }
+    if (c === "-" || c === "─"){
+      const prev = T[T.length - 1], glued = !ws(s[i - 1]) && prev && (prev.t === "box" || prev.t === "id");
+      let j = i; while (j < n && (s[j] === "-" || s[j] === "─")) j++;
+      if (glued && !ws(s[j])){ T.push({ t: "wire" }); i = j; } else { T.push({ t: "op", v: "-" }); i++; }
+      continue;
+    }
+    const m = /^[^\s\[\](){}+\-─]+/.exec(s.slice(i)); if (!m) throw bErr("絵記号: 解釈できない文字 " + c);
+    T.push({ t: "id", v: m[0] }); i += m[0].length;
+  }
+  T.push({ t: "eof" }); return T;
+}
+function penParse(src){
+  const T = penTokenize(String(src)); let p = 0, kc = 0;
+  const pk = k => T[p + (k || 0)], fail = msg => { throw bErr("絵記号: " + msg); };
+  const need = t => { if (pk().t !== t) fail("ここには " + t + " が必要です"); return T[p++]; };
+  const num = v => { const m = /^(-?\d+)(?:\/(\d+))?$/.exec(v); return m ? Rat.of(BigInt(m[1]), m[2] ? BigInt(m[2]) : 1n) : null; };
+  function expr(){
+    const terms = []; let sign = 1;
+    if (pk().t === "op"){ sign = T[p++].v === "-" ? -1 : 1; }
+    terms.push({ sign, term: term() });
+    while (pk().t === "op"){ sign = T[p++].v === "-" ? -1 : 1; terms.push({ sign, term: term() }); }
+    return terms.length === 1 && terms[0].sign === 1 ? terms[0].term : { t: "sum", terms };
+  }
+  function term(){ const items = []; while (pk().t !== "eof" && pk().t !== ")" && pk().t !== "op") items.push(factor()); if (!items.length) fail("項が空です"); return { t: "prod", items }; }
+  function chain(){
+    const boxes = []; let left = null;
+    if (pk().t === "id"){ left = T[p++].v; need("wire"); }
+    let b = need("box"); const first = { t: "box", name: b.name, legs: b.legs, wired: [] }; boxes.push(first);
+    if (left !== null) first.wired.push(left);
+    while (pk().t === "wire"){
+      p++;
+      if (pk().t === "box"){ const lab = "k" + (++kc), nb = T[p++], x = { t: "box", name: nb.name, legs: nb.legs, wired: [lab] }; boxes[boxes.length - 1].wired.push(lab); boxes.push(x); }
+      else if (pk().t === "id"){ boxes[boxes.length - 1].wired.push(T[p++].v); break; }
+      else fail("線の先には箱か添字名が必要です");
+    }
+    boxes.forEach(x => { if (x.wired.length){ if (x.legs) fail("[" + x.name + ":…] と添字を書いた箱は線でつながず、同じ添字名で縮約します"); x.legs = x.wired; } delete x.wired; });
+    return boxes;
+  }
+  function factor(){
+    const t = pk();
+    if (t.t === "box" || (t.t === "id" && pk(1).t === "wire")){ const bs = chain(); return bs.length === 1 ? bs[0] : { t: "prod", items: bs, chain: true }; }
+    if (t.t === "id"){
+      if ((t.v === "S" || t.v === "A") && pk(1).t === "{"){ p += 2; const labels = []; while (pk().t === "id") labels.push(T[p++].v); need("}"); if (labels.length !== 2) fail("対称化の棒は 2 本の線に掛けます: S{i j}"); return { t: "sym", anti: t.v === "A", labels }; }
+      const r = num(t.v); if (r){ p++; return { t: "num", v: r }; }
+      fail("箱は [" + t.v + "] のように角括弧で書きます");
+    }
+    if (t.t === "("){
+      p++; const h = pk();
+      if (h.t === "id" && ["d", "D", "∂", "∇"].indexOf(h.v) >= 0){
+        p++; const items = [];
+        while (!(pk().t === "id" && pk(1).t === ")")){
+          if (pk().t === "eof" || pk().t === ")") fail("微分の輪は (d 中身 添字) と書きます");
+          if (pk().t === "id" && pk(1).t !== "wire" && !num(pk().v)) items.push({ t: "box", name: T[p++].v, legs: null }); else items.push(factor());
+        }
+        if (!items.length) fail("微分の輪の中身がありません");
+        const label = T[p++].v; need(")");
+        return { t: "d", cov: h.v === "D" || h.v === "∇", body: { t: "prod", items }, label };
+      }
+      if (h.t === "id" && (h.v === "I" || h.v === "∫")){
+        p++;
+        if (pk().t === "id" && pk(1).t === ")"){ const label = T[p++].v; p++; return { t: "ones", label }; }
+        const items = []; while (pk().t === "box" || pk().t === "(") items.push(factor());
+        if (!items.length) fail("積分は (I [箱] 変数) または (I [箱] 変数 下端 上端) と書きます");
+        const v = need("id").v, bounds = [];
+        while (pk().t !== ")"){ let sg = ""; if (pk().t === "op"){ sg = T[p++].v === "-" ? "-" : ""; } if (pk().t !== "id") fail("積分の端が不正です"); bounds.push(sg + T[p++].v); }
+        p++; if (bounds.length !== 0 && bounds.length !== 2) fail("積分の端は下端と上端の 2 つです");
+        return { t: "I", body: { t: "prod", items }, v, bounds };
+      }
+      const e = expr(); need(")"); return { t: "group", e };
+    }
+    fail("解釈できない絵記号です");
+  }
+  const ast = expr(); if (pk().t !== "eof") fail("余分な記号があります");
+  return ast;
+}
+/* 絵記号の評価。ctx = { lookup(name), coords } */
+function penEval(nd, ctx){
+  switch (nd.t){
+    case "num": return { labels: [], T: Tensor.scalar(pConst(nd.v)) };
+    case "group": return penEval(nd.e, ctx);
+    case "box": {
+      let T; const v = ctx.lookup(nd.name);
+      if (v !== undefined && v !== null && !isFn(v)) T = tensorOf(v);
+      else if (["ε", "E", "eps"].indexOf(nd.name) >= 0){ if (!nd.legs) throw bErr("絵記号: ε は [ε:i j k] のように足を書きます"); T = leviCivita(nd.legs.length); }
+      else throw bErr("絵記号: 箱 [" + nd.name + "] に入れる値がありません (" + nd.name + " <- … で定義します)");
+      if (!nd.legs){ nd.rlegs = T.shape.map(() => "f" + (++ctx.auto)); }
+      else { if (nd.legs.length !== T.shape.length) throw bErr("絵記号: [" + nd.name + "] は " + T.shape.length + " 階ですが、線が " + nd.legs.length + " 本です"); nd.rlegs = nd.legs.slice(); }
+      nd.kind = v instanceof Knot ? "knot" : "tensor";
+      return ltTrace({ labels: nd.rlegs.slice(), T });
+    }
+    case "prod": {
+      const parts = [], ones = [], syms = [];
+      nd.items.forEach(it => { if (it.t === "ones") ones.push(it.label); else if (it.t === "sym") syms.push(it); else parts.push(penEval(it, ctx)); });
+      if (!parts.length) throw bErr("絵記号: 縮約する箱がありません");
+      const cnt = new Map(); nd.items.forEach(it => penRawLabels(it).forEach(l => cnt.set(l, (cnt.get(l) || 0) + 1)));
+      cnt.forEach((c, l) => { if (c > 2) throw bErr("絵記号: 添字 " + l + " が 3 回以上現れています (線は 2 つの端しか持ちません)"); });
+      let acc = parts[0]; for (let i = 1; i < parts.length; i++) acc = ltContract(acc, parts[i]);
+      ones.forEach(l => { const i = acc.labels.indexOf(l); if (i < 0) throw bErr("絵記号: (I " + l + ") の添字 " + l + " は自由添字ではありません"); const one = new Tensor([acc.T.shape[i]], []); for (let k = 0; k < acc.T.shape[i]; k++) one.data.push(pConst(1)); acc = ltContract(acc, { labels: [l], T: one }); });
+      syms.forEach(sy => {
+        const [a, b] = sy.labels; if (acc.labels.indexOf(a) < 0 || acc.labels.indexOf(b) < 0) throw bErr("絵記号: 棒を掛ける " + a + ", " + b + " は自由添字ではありません");
+        const sw = ltPermute(acc, acc.labels.map(l => l === a ? b : l === b ? a : l)), half = Rat.of(1, 2);
+        acc = { labels: acc.labels, T: new Tensor(acc.T.shape, acc.T.data.map((p, i) => pScale(sy.anti ? pSub(p, sw.T.data[i]) : pAdd(p, sw.T.data[i]), half))) };
+      });
+      return acc;
+    }
+    case "d": {
+      const body = penEval(nd.body, ctx), used = new Set(); body.T.data.forEach(p => pVarsUsed(p).forEach(v => used.add(v)));
+      const coords = ctx.coords.length && Array.from(used).every(v => ctx.coords.indexOf(v) >= 0) ? ctx.coords : Array.from(used).sort((a, b) => a - b);   /* ring の座標。中身が環の外の変数 (A, t …) を含むなら、その変数で微分 */
+      if (!coords.length) throw bErr("絵記号: 微分する変数がありません (ring x, y で座標を宣言します)");
+      nd.coords = coords.map(v => VARS[v]);
+      const T = new Tensor(body.T.shape.concat([coords.length]), []);
+      body.T.data.forEach(p => coords.forEach(v => T.data.push(pDiff(p, v))));
+      return ltTrace({ labels: body.labels.concat([nd.label]), T });
+    }
+    case "I": {
+      const body = penEval(nd.body, ctx), vi = VARS.indexOf(nd.v);
+      if (vi < 0) throw bErr("絵記号: 積分変数 " + nd.v + " は多項式の変数ではありません");
+      const bound = s => { const m = /^(-?\d+)(?:\/(\d+))?$/.exec(s); if (m) return pConst(Rat.of(BigInt(m[1]), m[2] ? BigInt(m[2]) : 1n)); const neg = s[0] === "-", v = ctx.lookup(neg ? s.slice(1) : s); if (v === undefined || v === null) throw bErr("絵記号: 積分の端 " + s + " が未定義です"); return neg ? pNeg(toPoly(v)) : toPoly(v); };
+      const f = nd.bounds.length ? (lo => hi => p => { const F = pInteg(p, vi); return pSub(pSubst(F, vi, hi), pSubst(F, vi, lo)); })(bound(nd.bounds[0]))(bound(nd.bounds[1])) : p => pInteg(p, vi);
+      return { labels: body.labels, T: new Tensor(body.T.shape, body.T.data.map(f)) };
+    }
+    case "sum": {
+      let acc = null;
+      nd.terms.forEach(tm => {
+        let x = penEval(tm.term, ctx);
+        if (acc){ if (x.labels.length !== acc.labels.length) throw bErr("絵記号: 和の各項は同じ本数の自由な線を持つ必要があります"); x = ltPermute(x, acc.labels); }
+        const data = x.T.data.map((p, i) => { const q = tm.sign < 0 ? pNeg(p) : p; return acc ? pAdd(acc.T.data[i], q) : q; });
+        acc = { labels: x.labels, T: new Tensor(x.T.shape, data) };
+      });
+      return acc;
+    }
+    case "ones": case "sym": throw bErr("絵記号: " + (nd.t === "ones" ? "(I 添字)" : "対称化の棒") + " は箱と並べて使います");
+  }
+  throw bErr("絵記号: 未知の節です");
+}
+function penRawLabels(nd){
+  switch (nd.t){
+    case "box": return nd.rlegs || nd.legs || [];
+    case "prod": return [].concat(...nd.items.map(penRawLabels));
+    case "group": return nd.e.t === "sum" ? [] : penRawLabels(nd.e);
+    case "d": return penRawLabels(nd.body).concat([nd.label]);
+    case "I": return penRawLabels(nd.body);
+    case "ones": return [nd.label];
+  }
+  return [];
+}
+function penEinsum(nd){
+  switch (nd.t){
+    case "num": return nd.v.toString();
+    case "group": return "(" + penEinsum(nd.e) + ")";
+    case "box": return nd.name + ((nd.rlegs || nd.legs || []).length ? "_{" + (nd.rlegs || nd.legs).join(" ") + "}" : "");
+    case "prod": return nd.items.map(penEinsum).join(" ");
+    case "d": return (nd.cov ? "∇_" : "∂_") + nd.label + "(" + penEinsum(nd.body) + ")";
+    case "I": return "∫" + (nd.bounds.length ? "[" + nd.bounds.join("→") + "]" : "") + "(" + penEinsum(nd.body) + ")d" + nd.v;
+    case "ones": return "∫·d" + nd.label;
+    case "sym": return (nd.anti ? "Asym(" : "Sym(") + nd.labels.join(",") + ")";
+    case "sum": return nd.terms.map((tm, i) => (tm.sign < 0 ? "− " : i ? "+ " : "") + penEinsum(tm.term)).join(" ");
+  }
+  return "?";
+}
+/* 結び目 → Penrose のテンソル網。交点 = 4 本足の箱 R, 切り口 = cup–cap, 閉包 = μ を挟んだ輪 */
+function ybTensor(s){
+  const A2 = pVar("A", 2), Ai2 = pVar("A", -2), a = s === "e" ? new Poly() : pVar("A", s > 0 ? 1 : -1), b = s === "e" ? pConst(1) : pVar("A", s > 0 ? -1 : 1), T = new Tensor([2, 2, 2, 2], []);
+  for (let x = 0; x < 16; x++){
+    const i0 = (x >> 3) & 1, i1 = (x >> 2) & 1, o0 = (x >> 1) & 1, o1 = x & 1; let p = new Poly();
+    if (i0 === o0 && i1 === o1) p = pAdd(p, a);
+    if (i0 !== i1 && o0 !== o1) p = pAdd(p, pMul(b, i0 === o0 ? pNeg(i0 === 0 ? A2 : Ai2) : pConst(1)));
+    T.data.push(p);
+  }
+  return T;
+}
+function penroseKnotNetwork(K){
+  if (K.n > 6) throw bErr("Penrose のテンソル網は紐 6 本までにしています");
+  const mu = new Tensor([2, 2], [pNeg(pVar("A", 2)), new Poly(), new Poly(), pNeg(pVar("A", -2))]);
+  const cur = []; for (let p = 0; p < K.n; p++) cur.push("t" + p);
+  const parts = []; let c = 0;
+  K.w.forEach(l => { const x = "w" + (++c), y = "w" + (++c); parts.push({ labels: [cur[l.i], cur[l.i + 1], x, y], T: ybTensor(l.s), name: l.s === "e" ? "E" : l.s > 0 ? "R" : "R⁻¹" }); cur[l.i] = x; cur[l.i + 1] = y; });
+  for (let p = 0; p < K.n; p++) parts.push({ labels: [cur[p], "t" + p], T: mu, name: "μ" });
+  return parts;
+}
+function penroseKnotValue(K){
+  let acc = null;
+  penroseKnotNetwork(K).forEach(q => { const x = ltTrace({ labels: q.labels.slice(), T: q.T }); acc = acc ? ltContract(acc, x) : x; });
+  if (acc.labels.length) throw bErr("結び目のテンソル網に開いた線が残りました");
+  return pDivExact(acc.T.data[0], pSub(pNeg(pVar("A", 2)), pVar("A", -2)));
+}
+/* 絵記号の値 (図式オブジェクト) */
+class PDiag {
+  constructor(src, ast, knot){ this.src = src; this.ast = ast; this.knot = knot || null; }
+  evaluate(I){
+    if (this.knot) return { labels: [], T: Tensor.scalar(penroseKnotValue(this.knot)) };
+    return penEval(this.ast, { lookup: name => { const sc = I.globals.find(name); return sc ? sc.v.get(name) : I.polyVars.has(name) ? pVar(name) : undefined; }, coords: I.ringVars, auto: 0 });
+  }
+  einsum(I){
+    if (this.knot){ const ps = penroseKnotNetwork(this.knot); return ps.map(q => q.name + "_{" + q.labels.join(" ") + "}").join(" ") + " / δ → ⟨K⟩"; }
+    const r = this.evaluate(I); return penEinsum(this.ast) + " → R" + (r.labels.length ? "_{" + r.labels.join(" ") + "}" : " (スカラー)");
+  }
+  toString(){ return "絵記号〈" + (this.knot ? "結び目のテンソル網: " + this.knot.wordStr() : this.src) + "〉"; }
+}
+/* 絵記号の図 (SVG) */
+function penDraw(D, I){
+  if (D.knot) return svgWrap(drawBraid(D.knot, { penrose: true }));
+  D.evaluate(I);                                           /* 足の名前 (rlegs) を確定させる */
+  const out = [], BH = 30, FS = 12;
+  const depth = nd => nd.t === "d" ? 1 + depth(nd.body) : nd.t === "I" ? depth(nd.body) : nd.t === "prod" ? Math.max(0, ...nd.items.map(depth)) : nd.t === "group" ? depth(nd.e) : nd.t === "sum" ? Math.max(0, ...nd.terms.map(t => depth(t.term))) : 0;
+  const maxD = depth(D.ast), yTop = 16 + 14 * maxD, yBot = yTop + BH, yFree = yBot + 14 * maxD + 62;
+  const text = (x, y, s, o) => '<text x="' + f1(x) + '" y="' + f1(y) + '" font-size="' + ((o && o.size) || FS) + '" fill="' + ((o && o.fill) || "#dbe4ff") + '" text-anchor="' + ((o && o.anchor) || "middle") + '" font-family="' + ((o && o.font) || "monospace") + '">' + escXml(s) + '</text>';
+  function lay(nd, x, legs, bars){                         /* 幅を返す */
+    switch (nd.t){
+      case "num": out.push(text(x + 12, yTop + 20, nd.v.toString(), { size: 14 })); return 24;
+      case "box": {
+        const ls = nd.rlegs || [], w = Math.max(40, 16 * ls.length + 14, nd.name.length * 9 + 18), knot = nd.kind === "knot";
+        out.push('<rect x="' + f1(x) + '" y="' + yTop + '" width="' + w + '" height="' + BH + '" rx="' + (knot ? 15 : 6) + '" fill="#151b2c" stroke="' + (knot ? "#2dd4bf" : "#c8a44a") + '" stroke-width="1.8"/>' + text(x + w / 2, yTop + 20, nd.name, { size: 13 }));
+        ls.forEach((l, i) => legs.push({ label: l, x: x + w * (i + 1) / (ls.length + 1), y: yBot }));
+        return w;
+      }
+      case "prod": { let cx = x; nd.items.forEach((it, i) => { const w = lay(it, cx, legs, bars); cx += w + (w && i < nd.items.length - 1 ? 16 : 0); }); return cx - x; }
+      case "group": return lay(nd.e, x, legs, bars);
+      case "d": {
+        const lv = depth(nd), pad = 12, w = lay(nd.body, x + pad, legs, bars) + 2 * pad, y0 = yTop - 12 * lv, y1 = yBot + 12 * lv;
+        out.push('<rect x="' + f1(x) + '" y="' + f1(y0) + '" width="' + f1(w) + '" height="' + f1(y1 - y0) + '" rx="16" fill="none" stroke="#a78bfa" stroke-width="2"/>');
+        out.push('<rect x="' + f1(x + w / 2 - 9) + '" y="' + f1(y0 - 8) + '" width="18" height="16" fill="#0d1120"/>' + text(x + w / 2, y0 + 5, nd.cov ? "∇" : "∂", { size: 14, fill: "#a78bfa" }));
+        legs.push({ label: nd.label, x: x + w - 10, y: y1, hoop: true });
+        return w;
+      }
+      case "I": {
+        out.push(text(x + 9, yTop + 30, "∫", { size: 40, fill: "#60a5fa", font: "serif" }));
+        if (nd.bounds.length) out.push(text(x + 20, yTop - 2, nd.bounds[1], { size: 9, fill: "#8b97b8" }) + text(x + 6, yBot + 16, nd.bounds[0], { size: 9, fill: "#8b97b8" }));
+        const w = lay(nd.body, x + 26, legs, bars);
+        out.push(text(x + 26 + w + 14, yTop + 20, "d" + nd.v, { size: 13, fill: "#60a5fa" }));
+        return w + 26 + 30;
+      }
+      case "ones": out.push('<circle cx="' + f1(x + 12) + '" cy="' + (yTop + 15) + '" r="11" fill="#151b2c" stroke="#60a5fa" stroke-width="1.8"/>' + text(x + 12, yTop + 20, "∫", { size: 14, fill: "#60a5fa", font: "serif" })); legs.push({ label: nd.label, x: x + 12, y: yTop + 26 }); return 24;
+      case "sym": bars.push(nd); return 0;
+    }
+    return 0;
+  }
+  let yEnd = yFree;
+  function termDraw(nd, x){
+    const legs = [], bars = [], w = lay(nd, x, legs, bars), by = new Map();
+    legs.forEach(l => { if (!by.has(l.label)) by.set(l.label, []); by.get(l.label).push(l); });
+    const freeX = new Map(), arcs = [], frees = []; let low = 0;
+    by.forEach((ls, label) => {
+      if (ls.length >= 2){ const a = ls[0], b = ls[1], yd = Math.max(a.y, b.y) + 20 + Math.min(150, Math.abs(b.x - a.x) * 0.34), bot = (Math.max(a.y, b.y) + 3 * yd) / 4; arcs.push({ a, b, yd, bot, label }); low = Math.max(low, bot + 12); }
+      else { frees.push({ a: ls[0], label }); freeX.set(label, ls[0].x); }
+    });
+    const yF = Math.max(yFree, low + 26); yEnd = Math.max(yEnd, yF);
+    arcs.forEach(q => {
+      out.push('<path d="M' + f1(q.a.x) + ',' + f1(q.a.y) + ' C' + f1(q.a.x) + ',' + f1(q.yd) + ' ' + f1(q.b.x) + ',' + f1(q.yd) + ' ' + f1(q.b.x) + ',' + f1(q.b.y) + '" ' + strokeAttr("#2dd4bf", 2) + '/>');
+      out.push(text((q.a.x + q.b.x) / 2, q.bot + 10, q.label, { size: 9, fill: "#8b97b8" }));
+    });
+    frees.forEach(q => out.push('<path d="M' + f1(q.a.x) + ',' + f1(q.a.y) + ' L' + f1(q.a.x) + ',' + f1(yF) + '" ' + strokeAttr(q.a.hoop ? "#a78bfa" : "#c8a44a", 2) + '/>' + text(q.a.x, yF + 14, q.label, { size: 11, fill: "#dbe4ff" })));
+    bars.forEach((b, k) => {
+      const xs = b.labels.map(l => freeX.get(l)).filter(v => v !== undefined); if (xs.length < 2) return;
+      const x0 = Math.min(...xs) - 9, x1 = Math.max(...xs) + 9, y = yF - 16 - 9 * k;
+      if (!b.anti) out.push('<path d="M' + f1(x0) + ',' + y + ' L' + f1(x1) + ',' + y + '" ' + strokeAttr("#f472b6", 5) + '/>');
+      else { let d = "M" + f1(x0) + "," + y; for (let xx = x0, up = true; xx < x1; xx += 6, up = !up) d += " Q" + f1(xx + 3) + "," + (y + (up ? -5 : 5)) + " " + f1(Math.min(xx + 6, x1)) + "," + y; out.push('<path d="' + d + '" ' + strokeAttr("#f472b6", 2.6) + '/>'); }
+    });
+    return w;
+  }
+  let x = 16;
+  if (D.ast.t === "sum") D.ast.terms.forEach((tm, i) => { if (i || tm.sign < 0){ out.push(text(x + 8, yTop + 21, tm.sign < 0 ? "−" : "+", { size: 18 })); x += 26; } x += termDraw(tm.term, x) + 14; });
+  else x += termDraw(D.ast, x) + 14;
+  return svgWrap({ w: Math.max(120, x + 6), h: yEnd + 24, body: out.join("") }, "kd pen");
+}
+/* 絵記号パレット */
+const PEN_PALETTE = [
+  ["テンソル", "[T:i j]", "箱から出る線が添字。線の本数 = 階数", "T"], ["縮約", "i-[A]-[B]-j", "線を結ぶと総和。行列の積", "C"],
+  ["輪 (トレース)", "[A:i i]", "両端を結んで閉じる", "O"], ["和・差", "i-[A]-j + i-[B]-j", "同じ線を持つ図式の足し引き", "P"],
+  ["ε (反対称)", "[ε:a b c]", "行列式・余因子・外積の素", "E"], ["微分の輪", "(d [f] m)", "輪で囲む。出る線が微分の添字", "D"],
+  ["積分", "(I [f] x 0 1)", "∫ で囲む。(I m) は添字 m の総和", "I"], ["対称化の棒", "S{i j}", "線束を横切る太い棒", "S"],
+  ["反対称化の棒", "A{i j}", "波線の棒", "W"], ["交点 R", "penrose(K)", "R = A·‖ + A⁻¹·≍ の 4 本足の箱", "X"],
+  ["分岐 -<", "K -< 1", "1 本のレーンを 2 本に切り分ける", "B"], ["合流 >-", "lanes >- skein", "レーンを 1 本に畳む", "M"],
+  ["比較 <=>", "K <=> L", "2 つを見比べ、結果でレーンを選ぶ", "Q"]
+];
+function penGlyph(code){
+  const g = "#c8a44a", w = "#2dd4bf", v = "#a78bfa", k = "#f472b6", box = (x, y, s) => '<rect x="' + x + '" y="' + y + '" width="26" height="20" rx="4" fill="#151b2c" stroke="' + g + '" stroke-width="1.6"/><text x="' + (x + 13) + '" y="' + (y + 14) + '" font-size="11" fill="#dbe4ff" text-anchor="middle" font-family="monospace">' + s + '</text>';
+  const ln = (d, c, sw) => '<path d="' + d + '" ' + strokeAttr(c || w, sw || 2) + '/>';
+  switch (code){
+    case "T": return box(27, 10, "T") + ln("M35,30 L35,52", g) + ln("M45,30 L45,52", g);
+    case "C": return box(8, 10, "A") + box(46, 10, "B") + ln("M21,30 C21,50 59,50 59,30") + ln("M12,30 L12,52", g) + ln("M68,30 L68,52", g);
+    case "O": return box(27, 10, "A") + ln("M35,30 C35,54 45,54 45,30");
+    case "P": return box(6, 16, "A") + '<text x="40" y="31" font-size="15" fill="#dbe4ff" text-anchor="middle">±</text>' + box(48, 16, "B");
+    case "E": return box(27, 10, "ε") + ln("M33,30 L30,52", g) + ln("M40,30 L40,52", g) + ln("M47,30 L50,52", g);
+    case "D": return '<rect x="18" y="8" width="44" height="34" rx="14" fill="none" stroke="' + v + '" stroke-width="2"/>' + box(27, 15, "f") + '<text x="40" y="13" font-size="11" fill="' + v + '" text-anchor="middle" style="paint-order:stroke" stroke="#0d1120" stroke-width="4">∂</text>' + ln("M54,42 L54,56", v);
+    case "I": return '<text x="20" y="42" font-size="38" fill="#60a5fa" text-anchor="middle" font-family="serif">∫</text>' + box(30, 14, "f") + '<text x="68" y="29" font-size="11" fill="#60a5fa" text-anchor="middle" font-family="monospace">dx</text>';
+    case "S": return box(27, 6, "T") + ln("M35,26 L35,54", g) + ln("M45,26 L45,54", g) + ln("M27,40 L53,40", k, 5);
+    case "W": return box(27, 6, "T") + ln("M35,26 L35,54", g) + ln("M45,26 L45,54", g) + ln("M27,40 Q30,35 33,40 Q36,45 39,40 Q42,35 45,40 Q48,45 53,40", k, 2.4);
+    case "X": return ln("M30,8 L50,52", g) + ln("M50,8 L30,52", SVG_BG, 8) + ln("M50,8 L30,52", w) + '<rect x="30" y="21" width="20" height="18" rx="4" fill="#151b2c" stroke="' + g + '" stroke-width="1.6"/><text x="40" y="34" font-size="11" fill="#dbe4ff" text-anchor="middle" font-family="monospace">R</text>';
+    case "B": return ln("M10,30 L34,30", g) + ln("M34,30 C48,30 50,14 70,14", w) + ln("M34,30 C48,30 50,46 70,46", v);
+    case "M": return ln("M10,14 C30,14 32,30 46,30", w) + ln("M10,46 C30,46 32,30 46,30", v) + ln("M46,30 L70,30", g);
+    case "Q": return ln("M8,18 L28,18", w) + ln("M8,42 L28,42", v) + '<rect x="28" y="12" width="24" height="36" rx="6" fill="#151b2c" stroke="' + g + '" stroke-width="1.6"/><text x="40" y="35" font-size="14" fill="#dbe4ff" text-anchor="middle">⋚</text>' + ln("M52,22 L72,14", g) + ln("M52,38 L72,46", g);
+  }
+  return "";
+}
+function paletteSVG(){
+  const cw = 270, ch = 66, cols = 2, rows = Math.ceil(PEN_PALETTE.length / cols); let body = "";
+  PEN_PALETTE.forEach((p, i) => {
+    const x = (i % cols) * cw, y = Math.floor(i / cols) * ch;
+    body += '<g transform="translate(' + x + ',' + y + ')"><rect x="2" y="2" width="' + (cw - 4) + '" height="' + (ch - 4) + '" rx="8" fill="none" stroke="#26304a"/><g transform="translate(4,2)">' + penGlyph(p[3]) + '</g>';
+    body += '<text x="88" y="20" font-size="11.5" fill="#c8a44a">' + escXml(p[0]) + '</text><text x="88" y="36" font-size="10.5" fill="#2dd4bf" font-family="monospace">' + escXml(p[1]) + '</text><text x="88" y="52" font-size="9" fill="#8b97b8">' + escXml(p[2]) + '</text></g>';
+  });
+  return svgWrap({ w: cw * cols, h: ch * rows, body }, "kd pal");
+}
+/* ───────── 13. 比較オブジェクト ─────────
+ * a <=> b は「見比べた結果」を値として持つ。真偽としても使え、-< でレーンを選べる。 */
+class Cmp {
+  constructor(l, r, same, ord, rows, note){ this.l = l; this.r = r; this.same = same; this.ord = ord; this.rows = rows; this.note = note; }
+  rel(){ return this.ord === null ? (this.same ? "=" : "≠") : this.ord < 0 ? "<" : this.ord > 0 ? ">" : "="; }
+}
+function mkCmp(a, b){
+  if (a instanceof Knot && b instanceof Knot){
+    const rows = [], add = (name, f) => { let x, y; try { x = f(a); y = f(b); } catch (e){ if (e && e.bada) return; throw e; } rows.push([name, valEq(x, y), x, y]); };
+    add("成分数", K => Rat.of(components(K)));
+    if (a.isBraid() && b.isBraid()){ add("Jones f(A)", jonesA); add("Alexander", alexander); add("行列式", knotDet); }
+    else add("ブラケット (±A^3k を除く)", K => { const p = bracket(K); return pIsZero(p) ? p : (q => (pLead(q)[1].n < 0n ? pNeg(q) : q))(pMulMono(p, minExps(p).map(x => -x))); });
+    const same = rows.every(r => r[1]), ident = a.key() === b.key();
+    return new Cmp(a, b, same, null, rows, ident ? "同じ図式" : same ? "調べた不変量では区別できない (同じ結び目とは限らない)" : "不変量が異なるので別の結び目");
+  }
+  let ord = null;
+  if ((a instanceof Rat || typeof a === "number") && (b instanceof Rat || typeof b === "number")) ord = a instanceof Rat && b instanceof Rat ? a.cmp(b) : Math.sign(toNum(a) - toNum(b));
+  else if (typeof a === "string" && typeof b === "string") ord = a < b ? -1 : a > b ? 1 : 0;
+  return new Cmp(a, b, ord === null ? valEq(a, b) : ord === 0, ord, [], "");
+}
+function cmpStr(c, I){
+  const nm = v => v instanceof Knot ? (v.name || v.wordStr()) : v instanceof Mat ? "行列(" + v.r + "×" + v.c + ")" : show(v, I);
+  let s = "比較〈" + nm(c.l) + " " + c.rel() + " " + nm(c.r);
+  if (c.rows.length) s += " | " + c.rows.map(r => r[0] + (r[1] ? " ✓" : " ✗")).join(", ");
+  return s + (c.note ? " | " + c.note : "") + "〉";
+}
 
 /* サンプルプログラム (コンソールの「例」と単体テストの両方で使う) */
 const SAMPLES = [
@@ -1986,9 +2488,147 @@ print "A = i での ⟨3_1⟩:", qbracket(knot("3_1"), cx(0, 1))
 表示 枝
 確認((枝 >- skein) == ブラケット(結), "切って合流")
 確認(解く(融合(結, 結び目("0_1"))) == 結, "自明な結び目との融合は元に戻る")
+` },
+  { id: "penrose", title: "⑩ Penrose の絵記号: 行列の四則・微分・積分", src: `# Penrose の絵記号: テンソル = 箱、添字 = 線、線を結ぶ = 縮約
+palette()
+A <- matrix([[1, 2], [3, 4]])
+B <- matrix([[5, 6], [7, 8]])
+
+# 乗法: 2 つの箱を線で結ぶ (行列の積)
+d <- penrose("i-[A]-[B]-j")
+draw(d)
+print einsum(d)
+print compute(d)
+check(compute(d) == A * B, "線で結ぶ = 行列の積")
+
+# 加法・減法: 同じ線を持つ図式を並べて足し引きする
+draw("i-[A]-j + i-[B]-j")
+check(pen("i-[A]-j + i-[B]-j") == A + B, "図式の和 = 行列の和")
+check(pen("i-[A]-j - 2 [B:i j]") == A - 2 * B, "図式の差とスカラー倍")
+
+# 輪: 線の両端を結ぶとトレース
+check(pen("[A:i i]") == trace(A), "輪 = トレース")
+
+# 行列式: ε の箱 2 つで行列を挟む  det M = (1/n!) ε ε M M M
+M <- matrix([[2, 0, 1], [1, 3, 0], [0, 1, 4]])
+draw("[ε:a b c][ε:p q r][M:a p][M:b q][M:c r]")
+check(pen("[ε:a b c][ε:p q r][M:a p][M:b q][M:c r]") / 6 == det(M), "ε·ε·M·M·M / 3! = det M")
+
+# 除法: 余因子も ε の絵で描ける。 A⁻¹ = 余因子ᵀ / det A
+C <- pen("[ε:a b][ε:p q][A:b q]")
+print "余因子行列 ="
+print C
+check(A * transpose(C) == det(A) * eye(2), "A · 余因子ᵀ = (det A)·1  ∴ 割り算ができる")
+
+# 微分: 箱を輪で囲む。輪から出る線が微分の添字
+ring x, y
+f <- x^2*y + y^3
+draw("(d [f] m)")
+print "勾配 ∂_m f        =", pen("(d [f] m)")
+print "ヘッセ行列 ∂_n∂_m f ="
+print pen("(d (d [f] m) n)")
+print "ラプラシアン ∂_m∂_m f =", pen("(d (d [f] m) m)")
+V <- [x*y, x + y^2]
+draw("(d [V:i] i)")
+print "発散 ∂_i V_i =", pen("(d [V:i] i)")
+print "回転 ∂_[j V_i] (反対称化の棒) ="
+print pen("(d [V:i] j) A{i j}")
+check(pen("(d (d [f] m) n) A{m n}") == zeros(2), "偏微分は可換: ヘッセ行列の反対称部分は 0")
+
+# 積分: ∫ で囲む
+draw("(I [f] x 0 1)")
+print "∫₀¹ f dx =", pen("(I [f] x 0 1)")
+print "∫ f dx   =", pen("(I [f] x)")
+F <- pen("(I [f] x)")
+check(pen("(d [F] m)")[1] == f, "積分して輪で囲むと元に戻る (微積分の基本定理)")
+print "添字の積分 (I j): 行の和 =", pen("[A:i j] (I j)")
+` },
+  { id: "penknot", title: "⑪ 結び目を絵記号で計算する", src: `# 結び目の図式はそのまま Penrose のテンソル網: 交点 = 4 本足の箱 R、閉じる線 = μ を挟んだ輪
+K <- knot("4_1")
+N <- penrose(K)
+draw(N)
+print einsum(N)
+print "縮約の結果 =", compute(N)
+check(compute(N) == bracket(K), "テンソル網の縮約 = Kauffman ブラケット")
+for nm in ["3_1", "5_2", "6_2", "hopf", "borromean"]
+  check(compute(penrose(knot(nm))) == bracket(knot(nm)), nm + ": 絵記号の縮約 = 状態和")
+end
+
+# 切る (-<) を絵記号の和で書く: ⟨K⟩ = A·[K_A] + A⁻¹·[K_B]
+lanes <- K -< 1
+KA <- lanes[1]
+KB <- lanes[2]
+Ai <- A^-1
+draw("[A] [KA] + [Ai] [KB]")
+check(pen("[A] [KA] + [Ai] [KB]") == pen("[K]"), "スケイン関係式を図式の和で")
+
+# 行列の乗法: Burau 行列の箱を線でつなぐと組みひもの表現になる
+S1 <- burau(braid(3, [1]))
+S2 <- burau(braid(3, [2]))
+draw("i-[S1]-[S2]-[S1]-j")
+check(pen("i-[S1]-[S2]-[S1]-j") == pen("i-[S2]-[S1]-[S2]-j"), "組みひも関係式 σ1σ2σ1 = σ2σ1σ2 (Reidemeister III)")
+check(pen("i-[S1]-[S2]-[S1]-j") == burau(braid(3, [1, 2, 1])), "箱の連結 = Burau 表現")
+
+# 行列式: Alexander 多項式を ε の絵で
+M <- minor(alexmatrix(K), 3, 3)
+print "ε ε M M / 2 =", pen("[ε:a b][ε:p q][M:a p][M:b q]") / 2, "   Δ(t) =", alexander(K)
+check(pen("[ε:a b][ε:p q][M:a p][M:b q]") / 2 == det(M), "Alexander 多項式 = ε の縮約")
+
+# 微分の輪を結び目に掛ける
+V <- jones(K)
+draw("(d [V] m)")
+print "dV/dt =", pen("(d [V] m)")[1]
+check(subst(pen("(d [V] m)")[1], t, 1) == 0, "V'(1) = 0 を輪で確かめる")
+print "d⟨K⟩/dA =", pen("(d [K] m)")[1]
+
+# 積分記号を結び目に掛ける
+D <- alexander(K)
+draw("(I [D] t 0 1)")
+print "∫₀¹ Δ dt =", pen("(I [D] t 0 1)")
+check(pen("(I [D] t 0 1)") == integ(D, t, 0, 1), "∫ の絵記号 = integ")
+` },
+  { id: "compare", title: "⑫ 比較オブジェクトと分岐オブジェクト", src: `# a <=> b は「見比べた結果」を値として持つ比較オブジェクト
+c <- knot("3_1") <=> knot("4_1")
+print c
+for line in why(c)
+  print "  ", line
+end
+
+# 鏡像は Alexander では見分けられないが Jones が見分ける
+print knot("3_1") <=> mirror(knot("3_1"))
+print knot("4_1") <=> mirror(knot("4_1"))
+print knot("granny") <=> knot("square")
+
+# 比較オブジェクトは -< でレーンを 1 本選ぶ分岐オブジェクトになる
+def 判定(a, b)
+  return (a <=> b) -< [def(x, y) "区別できない → そのまま: " + x end,
+                       def(x, y) "別物 → 融合: " + (x >- y) end]
+end
+print 判定(knot("3_1"), braid(3, [1, 1, 2, 1, 2, -1, 2, -2]))
+print 判定(knot("3_1"), knot("4_1"))
+
+# 順序のある値は 3 本のレーン [小, 等, 大]
+for n in [2, 5, 9]
+  print n, "は 5 より", (n <=> 5) -< [def(a, b) "小さい" end, def(a, b) "等しい" end, def(a, b) "大きい" end]
+end
+
+# 分岐文の主語にもなる
+branch crossings(knot("7_4")) <=> crossings(knot("5_2"))
+  -< "<" : print "7_4 の方が交点が少ない"
+  -< ">" : print "7_4 の方が交点が多い"
+  -< _ : print "同じ"
+end
+branch untie(braid(2, [1, -1])) <=> knot("unlink2")
+  -< true : print "σ1σ1⁻¹ は 2 成分の自明な絡み目と区別できない"
+  -< false : print "区別できる"
+end
+
+# 行列・多項式・Penrose の図式の値も比べられる
+P <- matrix([[0, 1], [1, 0]])
+print (pen("i-[P]-[P]-j") <=> eye(2))
+check(same(pen("i-[P]-[P]-j") <=> eye(2)), "P·P = 1 を比較オブジェクトで")
 ` }
 ];
-
 /* ───────── 11. 画面 ───────── */
 function $(id){ return document.getElementById(id); }
 const WB = { K: null, hist: [], mode: "A", view: "braid" };
@@ -2033,8 +2673,8 @@ function wbClick(k, isE){
     else wbSet(removeCrossing(K, k), "∅ 交点 " + k + " を外した (向きに沿う平滑化)");
   });
 }
-function conRender(items){
-  const out = $("out"); out.innerHTML = "";
+function conRender(items, target){
+  const out = target || $("out"); out.innerHTML = "";
   items.forEach(it => {
     if (it.t === "svg"){ const d = document.createElement("div"); d.className = "svgbox"; d.innerHTML = it.s; out.appendChild(d); }
     else out.appendChild(elText("pre", it.s, it.t === "err" ? "err" : it.t === "ok" ? "ok" : ""));
@@ -2046,6 +2686,32 @@ function conRun(){
   try { items = runBada($("conSrc").value); } catch (e){ items = [{ t: "err", s: "内部エラー: " + (e && e.message ? e.message : e) }]; }
   conRender(items);
   $("out").appendChild(elText("pre", "── " + (Date.now() - t0) + " ms", "dim"));
+}
+const PEN_EXAMPLES = [
+  { name: "積", defs: 'A <- matrix([[1, 2], [3, 4]])\nB <- matrix([[5, 6], [7, 8]])', src: "i-[A]-[B]-j" },
+  { name: "和・差", defs: 'A <- matrix([[1, 2], [3, 4]])\nB <- matrix([[5, 6], [7, 8]])', src: "i-[A]-j - 2 [B:i j]" },
+  { name: "輪 (トレース)", defs: 'A <- matrix([[1, 2], [3, 4]])', src: "[A:i k][A:k i]" },
+  { name: "行列式 (ε)", defs: 'M <- matrix([[2, 0, 1], [1, 3, 0], [0, 1, 4]])\nc <- 1/6', src: "[c][ε:a b c][ε:p q r][M:a p][M:b q][M:c r]" },
+  { name: "余因子 (除法)", defs: 'A <- matrix([[1, 2], [3, 4]])', src: "[ε:a b][ε:p q][A:b q]" },
+  { name: "勾配", defs: 'ring x, y\nf <- x^2*y + y^3', src: "(d [f] m)" },
+  { name: "ラプラシアン", defs: 'ring x, y\nf <- x^2*y + y^3', src: "(d (d [f] m) m)" },
+  { name: "回転", defs: 'ring x, y\nV <- [x*y, x + y^2]', src: "(d [V:i] j) A{i j}" },
+  { name: "積分", defs: 'ring x, y\nf <- x^2*y + y^3', src: "(I [f] x 0 1)" },
+  { name: "結び目の箱", defs: 'K <- knot("4_1")\nKA <- (K -< 1)[1]\nKB <- (K -< 1)[2]\nAi <- A^-1', src: "[A] [KA] + [Ai] [KB] - [K]" },
+  { name: "結び目の微分", defs: 'K <- knot("3_1")\nV <- jones(K)', src: "(d [V] m)" },
+  { name: "Burau の積", defs: 'S1 <- burau(braid(3, [1]))\nS2 <- burau(braid(3, [2]))', src: "i-[S1]-[S2]-[S1]-j" },
+  { name: "テンソル網", prog: 'K <- knot("3_1")\nN <- penrose(K)\ndraw(N)\nprint einsum(N)\nprint "縮約 =", compute(N)\ncheck(compute(N) == bracket(K), "テンソル網の縮約 = ブラケット")' }
+];
+function penProgram(){
+  const ex = PEN_EXAMPLES.find(e => e.prog && e.name === $("pnSrc").getAttribute("data-prog"));
+  if (ex && !$("pnSrc").value.trim()) return ex.prog;
+  const q = $("pnSrc").value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  return $("pnDefs").value + '\nd <- penrose("' + q + '")\ndraw(d)\nprint einsum(d)\nprint "値 ="\nprint compute(d)\n';
+}
+function penRun(){
+  let items;
+  try { items = runBada(penProgram()); } catch (e){ items = [{ t: "err", s: "内部エラー: " + (e && e.message ? e.message : e) }]; }
+  conRender(items, $("pnOut"));
 }
 function himoRun(){
   const box = $("hmOut"); box.innerHTML = "";
@@ -2131,6 +2797,19 @@ function boot(){
     else if (ev.key === "Tab"){ ev.preventDefault(); const ta = ev.target, p = ta.selectionStart; ta.value = ta.value.slice(0, p) + "  " + ta.value.slice(ta.selectionEnd); ta.selectionStart = ta.selectionEnd = p + 2; }
   });
   $("hmRun").addEventListener("click", himoRun);
+  $("pnPalette").innerHTML = paletteSVG();
+  PEN_EXAMPLES.forEach(ex => { const b = elText("button", ex.name, "act sub"); b.addEventListener("click", () => { $("pnDefs").value = ex.prog ? ex.prog : ex.defs; $("pnSrc").value = ex.src || ""; $("pnSrc").setAttribute("data-prog", ex.prog ? ex.name : ""); penRun(); }); $("pnEx").appendChild(b); });
+  $("pnDefs").value = PEN_EXAMPLES[0].defs; $("pnSrc").value = PEN_EXAMPLES[0].src;
+  $("pnRun").addEventListener("click", penRun);
+  $("pnSrc").addEventListener("keydown", ev => { if (ev.key === "Enter"){ ev.preventDefault(); penRun(); } });
+  $("pnToCon").addEventListener("click", () => { $("conSrc").value = penProgram(); document.querySelector('#tabs button[data-tab="con"]').click(); });
+  $("wbPen").addEventListener("click", () => wbTry(() => {
+    $("wbExtra").innerHTML = ""; const K = WB.K, D = new PDiag("", null, K), I = new Interp();
+    const v = penroseKnotValue(K), es = D.einsum(I);
+    wbExtraSvg(penDraw(D, I));
+    wbExtraText(["交点 = 4 本足の箱 R (R = A·‖ + A⁻¹·≍), 閉じる線 = μ を挟んだ輪", es.length > 300 ? es.slice(0, 300) + " …" : es, "縮約 = " + pStr(v), K.crossings() <= 14 ? (pEq(v, bracket(K)) ? "✔ 状態和のブラケットと一致" : "✘ 状態和と不一致") : "(状態和との照合は 14 交点まで)"]);
+  }));
+  penRun();
   WB.K = knotByName("4_1"); wbLog("📂 4_1 (8 の字結び目) を読み込んだ"); wbRender();
   himoRun();
 }
@@ -2140,7 +2819,7 @@ var BadaKnot = {
   mDet, mMul, mInv, mRank, mStr, smith, listToMat, wParse, foxDeriv, grAbel,
   mkKnot, knotByName, torusKnot, twistKnot, components, bracket, writhe, jonesA, jones, burau, alexMatrix, alexander, colorMatrix, knotDet, linkMatrix,
   smooth, cutLanes, flip, removeCrossing, mirror, inverse, compose, power, connectedSum, disjointUnion, dropComponent, untie, unknotting,
-  embed3d, gaussLinking, quantumBracket, yangBaxterResidual, drawKnot, skeinTree, plotSVG, runBada, show
+  Tensor, PDiag, Cmp, penParse, penroseKnotValue, penDraw, paletteSVG, mkCmp, leviCivita, tensorOf, tensorOut, embed3d, gaussLinking, quantumBracket, yangBaxterResidual, drawKnot, skeinTree, plotSVG, runBada, show
 };
 if (typeof document !== "undefined"){
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();

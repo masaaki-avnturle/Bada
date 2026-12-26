@@ -17,6 +17,8 @@
  *  11. 紐算 (四則)
  *  12. Bada 結 インタプリタ (<- / -< / >- ・クラス・分岐文・エラー)
  *  13. サンプルプログラム全件と図形出力
+ *  14. Penrose の絵記号 (縮約・四則・ε・微分の輪・積分・結び目のテンソル網)
+ *  15. 比較オブジェクト <=> と分岐
  */
 "use strict";
 const fs = require("fs");
@@ -270,6 +272,75 @@ E.SAMPLES.forEach(s => {
   ok(/<svg /.test(run("plot([t^2, t^3], t, -1, 1)")[0].s), "多項式のグラフ");
   ok(!/NaN|undefined/.test(svg + ring + tree), "SVG に NaN / undefined が混ざらない");
 }
+
+section("14. Penrose の絵記号");
+const AB = 'A <- matrix([[1, 2], [3, 4]])\nB <- matrix([[5, 6], [7, 8]])\n';
+eq(last(AB + 'pen("i-[A]-[B]-j") == A * B'), "true", "線で結ぶ = 行列の積 (Penrose Studio と同じ描画)");
+eq(last(AB + 'pen("i-[A]-[B]-j") == matrix([[19, 22], [43, 50]])'), "true", "bada_ruby の例と同じ値 [[19,22],[43,50]]");
+eq(last(AB + 'einsum(penrose("i-[A]-[B]-j"))'), "A_{i k1} B_{k1 j} → R_{i j}", "einsum 文字列");
+eq(last(AB + 'legs(penrose("j-[A]-[B]-i"))'), "[j, i]", "自由な線の順序");
+eq(last(AB + 'pen("[A:i k][B:k j]") == A * B'), "true", "同じ添字名で縮約");
+eq(last(AB + 'pen("[A:k i][B:k j]") == transpose(A) * B'), "true", "足の順序が転置を決める");
+eq(last(AB + 'pen("i-[A]-j + i-[B]-j") == A + B'), "true", "加法");
+eq(last(AB + 'pen("i-[A]-j - i-[B]-j") == A - B'), "true", "減法");
+eq(last(AB + 'pen("3 [A:i j] - 1/2 [B:i j]") == 3 * A - B / 2'), "true", "スカラー倍");
+eq(last(AB + 'pen("[A:i j] + [B:j i]") == A + transpose(B)'), "true", "和は添字名で揃える");
+eq(last(AB + 'pen("[A:i i]")'), "5", "輪 = トレース");
+eq(last(AB + 'pen("[A:i k][B:k i]") == trace(A * B)'), "true", "tr(AB)");
+eq(last(AB + 'pen("[A:i j][B:k l]")[1][2]'), "[[5, 6], [7, 8]]".replace("[[5, 6], [7, 8]]", "[[10, 12], [14, 16]]"), "並べるだけならテンソル積");
+eq(last(AB + 'pen("[ε:a b][ε:p q][A:a p][A:b q]") / 2 == det(A)'), "true", "2×2 の行列式を ε で");
+eq(last('M <- matrix([[2, 0, 1], [1, 3, 0], [0, 1, 4]])\npen("[ε:a b c][ε:p q r][M:a p][M:b q][M:c r]") / 6 == det(M)'), "true", "3×3 の行列式を ε で");
+eq(last('ring x, y, z\nM <- matrix([[x, 1, 0], [0, y, 1], [1, 0, z]])\npen("[ε:a b c][ε:p q r][M:a p][M:b q][M:c r]") / 6'), "x*y*z + 1", "多項式成分の行列式");
+eq(last(AB + 'C <- pen("[ε:a b][ε:p q][A:b q]")\nA * transpose(C) == det(A) * eye(2)'), "true", "余因子 (除法)");
+eq(last('M <- matrix([[2, 0, 1], [1, 3, 0], [0, 1, 4]])\nC <- pen("[ε:a b c][ε:p q r][M:b q][M:c r]") / 2\nM * transpose(C) == det(M) * eye(3)'), "true", "3×3 の余因子");
+eq(last('u <- [1, 2, 3]\nv <- [4, 5, 6]\npen("[ε:i j k][u:j][v:k]")'), "[-3, 6, -3]", "外積 u × v");
+eq(last('ring x, y\nf <- x^2*y + y^3\npen("(d [f] m)")'), "[2*x*y, x^2 + 3*y^2]", "微分の輪 = 勾配");
+eq(last('ring x, y\nf <- x^2*y + y^3\npen("(d f m)")'), "[2*x*y, x^2 + 3*y^2]", "Ruby 版と同じ (d X m) の略記");
+eq(last('ring x, y\nf <- x^2*y + y^3\npen("(d (d [f] m) m)")'), "8*y", "二重の輪を結ぶ = ラプラシアン");
+eq(last('ring x, y\nf <- x^2*y + y^3\npen("(d (d [f] m) n)") == jacob(pen("(d [f] m)"))'), "true", "ヘッセ行列");
+eq(last('ring x, y\nf <- x^2*y + y^3\npen("(d (d [f] m) n) A{m n}") == zeros(2)'), "true", "ヘッセ行列の反対称部分は 0");
+eq(last('ring x, y\nV <- [x*y, x + y^2]\npen("(d [V:i] i)")'), "3*y", "発散");
+eq(last('ring x, y\nV <- [x*y, x + y^2]\npen("(d [V:i] j) S{i j}") + pen("(d [V:i] j) A{i j}") == pen("(d [V:i] j)")'), "true", "対称部分 + 反対称部分 = 全体");
+eq(last('ring x, y\nf <- x^2*y + y^3\npen("(I [f] x 0 1)")'), "y^3 + (1/3)*y", "∫ の絵記号 (定積分)");
+eq(last('ring x, y\nf <- x^2*y + y^3\nF <- pen("(I [f] x)")\npen("(d [F] m)")[1] == f'), "true", "微積分の基本定理");
+eq(last(AB + 'pen("[A:i j] (I j)")'), "[3, 7]", "(I j) は添字の総和 (Ruby 版と同じ)");
+eq(last('K <- knot("3_1")\npen("(d [K] m)")[1] == diff(bracket(K), A)'), "true", "結び目の箱を輪で囲む");
+["0_1", "3_1", "4_1", "5_2", "6_1", "7_7", "hopf", "whitehead", "borromean", "unlink2"].forEach(nm => {
+  ok(E.pEq(E.penroseKnotValue(K(nm)), E.bracket(K(nm))), nm + ": テンソル網の縮約 = 状態和のブラケット");
+});
+ok(E.pEq(E.penroseKnotValue(E.smooth(K("4_1"), 2, "A")), E.bracket(E.smooth(K("4_1"), 2, "A"))), "切り口 e を含む図式のテンソル網");
+eq(last('K <- knot("4_1")\nx <- K -< 3\nKA <- x[1]\nKB <- x[2]\nAi <- A^-1\npen("[A] [KA] + [Ai] [KB] - [K]")'), "0", "スケイン関係式を図式の和で");
+eq(last('S1 <- burau(braid(3, [1]))\nS2 <- burau(braid(3, [2]))\npen("i-[S1]-[S2]-[S1]-j") == pen("i-[S2]-[S1]-[S2]-j")'), "true", "組みひも関係式を箱の連結で");
+ok(/3 回以上/.test(last(AB + 'pen("[A:i i][B:i j]")')), "線は 2 つの端しか持てない");
+ok(/階ですが/.test(last(AB + 'pen("[A:i j k]")')), "足の本数と階数の不一致");
+ok(/次元が合いません/.test(last('A <- matrix([[1, 2], [3, 4]])\nv <- [1, 2, 3]\npen("[A:i j][v:j]")')), "次元の不一致");
+ok(/入れる値がありません/.test(last('pen("i-[Z]-j")')), "未定義の箱");
+ok(/同じ/.test(last(AB + 'pen("[A:i j] + [B:i k]")')), "和の添字の不一致");
+{
+  const out = run(AB + 'ring x, y\nf <- x*y\ndraw("i-[A]-[B]-j")\ndraw("(d (d [f] m) n) S{m n}")\ndraw("(I [f] x 0 1)")\ndraw(penrose(knot("4_1")))\npalette()');
+  eq(out.filter(o => o.t === "svg").length, 5, "絵記号の図が 5 枚出る");
+  ok(out.every(o => o.t === "svg" && !/NaN|undefined/.test(o.s)), "絵記号の SVG に NaN / undefined が混ざらない");
+  eq((out[0].s.match(/<rect /g) || []).length, 2, "行列積の図には箱が 2 つ");
+  ok(/∂/.test(out[1].s) && /∫/.test(out[2].s), "輪には ∂、積分には ∫ が描かれる");
+  eq((out[3].s.match(/>R</g) || []).length + (out[3].s.match(/>R⁻¹</g) || []).length, 4, "4_1 のテンソル網には R の箱が 4 つ");
+  eq((out[3].s.match(/>μ</g) || []).length, 3, "閉じる線ごとに μ");
+}
+
+section("15. 比較オブジェクト");
+eq(last('same(knot("3_1") <=> knot("4_1"))'), "false", "3_1 と 4_1 は区別できる");
+eq(last('same(knot("3_1") <=> braid(3, [1, 1, 2, 1, 2, -1, 2, -2]))'), "true", "絡めた三葉は三葉と区別できない");
+eq(last('c <- knot("3_1") <=> mirror(knot("3_1"))\n[same(c), len(why(c))]'), "[false, 5]", "鏡像の三葉は Jones で区別できる");
+eq(last('same(knot("4_1") <=> mirror(knot("4_1")))'), "true", "8 の字と鏡像は区別できない");
+eq(last('same(knot("granny") <=> knot("square"))'), "false", "祖母結びと本結びは Jones で区別できる");
+ok(/Alexander ✓/.test(last('knot("granny") <=> knot("square")')) && /Jones f\(A\) ✗/.test(last('knot("granny") <=> knot("square")')), "祖母結びと本結び: Alexander は一致、Jones は不一致");
+eq(last('[rel(2 <=> 5), rel(5 <=> 5), rel(1/2 <=> 1/3)]'), "[<, =, >]", "数の比較");
+eq(last('[2, 5, 9] -< def(n) (n <=> 5) -< [def(a, b) "小" end, def(a, b) "等" end, def(a, b) "大" end] end'), "[小, 等, 大]", "3 レーンの分岐");
+eq(last('(knot("3_1") <=> knot("4_1")) -< [def(a, b) 0 end, def(a, b) crossings(a >- b) end]'), "7", "比較でレーンを選び融合する");
+eq(last('branch 3 <=> 3\n  -< "<" : "小"\n  -< "=" : "等"\n  -< _ : "大"\n  >- r\nend\nr'), "等", "分岐文の主語になる (関係)");
+eq(last('branch knot("3_1") <=> knot("5_1")\n  -< true : "同"\n  -< false : "異"\n  >- r\nend\nr'), "異", "分岐文の主語になる (真偽)");
+eq(last('r <- "異"\nif knot("3_1") <=> torus(2, 3)\n  r <- "同"\nend\nr'), "同", "if の条件として使える");
+eq(last('A <- matrix([[0, 1], [1, 0]])\nsame(pen("i-[A]-[A]-j") <=> eye(2))'), "true", "絵記号の値を比べる");
+ok(/比較 -< \[/.test(last('(1 <=> 2) -< 3')), "比較の分岐の誤用はエラーで説明する");
 
 console.log("\n" + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

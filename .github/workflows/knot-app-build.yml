@@ -4,7 +4,10 @@ name: Bada Knot app build (Android APK + Windows EXE + Ubuntu)
 #   <-  代入・継承
 #   -<  分岐 = 交点で紐を切り 2 通りに繋ぎ替える (A / B 平滑化)
 #   >-  合流 = 連結和 (融合)・レーンの畳み込み・行列と加群の直和
+#   <=> 比較 = 見比べた結果を値として持つ比較オブジェクト
 # 多項式・行列・加群・Fox 微分・Gauss 積分・擬似量子レジスタを結び目の上で計算する。
+# bada_ruby の Penrose Studio を融合し、Penrose の絵記号 (箱・線・輪・∫) で
+# 行列の四則・微分・積分と、結び目のテンソル網の縮約を行う。
 # これを
 #   - Android 向け APK
 #   - Windows 10/11 向け EXE (NSIS インストーラ + ポータブル)
@@ -50,7 +53,8 @@ jobs:
                                   "function foxDeriv", "class Knot", "function bracket", "function jones",
                                   "function alexander", "function cutLanes", "function untie", "function connectedSum",
                                   "function gaussIntegral", "function quantumBracket", "function flowBranch",
-                                  "function flowMerge", "class Interp", "function drawBraid", "function boot"]) {
+                                  "function flowMerge", "class Interp", "function drawBraid", "function penParse",
+                                  "function penEval", "function penroseKnotValue", "function mkCmp", "function boot"]) {
               if (!m[1].includes(marker)) { console.error("missing: " + marker); process.exit(1); }
             }
           '
