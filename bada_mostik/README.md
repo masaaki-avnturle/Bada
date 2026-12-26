@@ -166,6 +166,34 @@ v2.23.0 から、`bada_ruby` にある 2 つの部品を JavaScript に移して
 > - 測定 (`measure`) を使わないので、毎回同じ文になります。新しい機能を足したときは、`describe.bada` の文を、人が書き足す必要があります (数は、自動で変わります)。
 > - 普通の計算機の上の模擬です。本物の量子コンピューターの速さは出ません。
 
+### Bada 版の PenroseStudio を結合 (v2.30.0)
+
+bada_ruby には、**Bada 言語で書いた PenroseStudio** があります。これを、原本のまま読んで、BadaMostik の中で実行します。
+
+| 原本のファイル | 中身 |
+|---|---|
+| `bada_ruby/bada/lib/engines.bada` | `library Engines` — `penrose(drawing)` が、ネイティブの部品 `Penrose.compute` を呼ぶ |
+| `bada_ruby/bada/lib/core.bada`・`manifold.bada` | 土台のライブラリ (区切り線、多様体の量 H・Ξ・M・ζ ゲージ) |
+| `bada_ruby/bada/app/unknown_engine.bada` | アプリ本体 (`demo_penrose`・`analyze`・`main`) |
+
+- [`src/badalang.js`](src/badalang.js) が、Bada 言語 (bada_ruby の `Bada::Lang`) の小さな処理系です。`import`・`library`・`def`・`let`・`if`・`while`・`return`・`print` と、式 (四則・比較・呼び出し) を実行します。
+- ネイティブの部品は、JavaScript に移したものをつなぎます: `Penrose.compute` → `penrose.js`、`Manifold`・`Entropy`・`Special`・`Info` → `yamaguchi.js`。
+
+| コマンド | すること |
+|---|---|
+| `/penrose bada` | 原本の `demo_penrose()` を実行する |
+| `/penrose bada <絵記号>` | その絵記号で、`Engines.penrose` を呼ぶ |
+| `/penrose bada ソース` | 原本の `engines.bada` と `demo_penrose` を見る |
+| `/penrose bada アプリ [種=N] [質問]` | アプリ本体を実行する (多様体の量 → 情報生成エンジン → 絵記号) |
+
+- **原本との一致**: Bada 言語のプログラム 16 本 (原本の `demo_penrose`、絵記号 10 通り、多様体の量 4 通り、文法の確認 1 本) で、出力が、原本の Ruby の処理系と 1 文字ずつ同じ。
+
+> **正直な範囲**
+> - **Bada 版が出すのは、添字の式までです** (原本の `Penrose.compute` がそうなっています)。数値の計算・論文・プログラムは、これまでの `/penrose <絵記号> A=…`・`/penrose 論文 …` を使います。
+> - **アプリ本体のうち、`Prover` (命題の証明) と `Basal` (大脳基底核) の部品は、移していません。** その部分は、「移していない」と出ます。
+> - **情報生成エンジンは、種を決めて動かしています。** 原本は、実行のたびに違う乱数を使うので、その部分の文は、原本と同じにはなりません (種を決めたときの一致は、v2.26.0 で確かめてあります)。
+> - **処理系は、上の 4 つのファイルで使う文法だけです。** 指令オブジェクト (`<-`・`-<`・`>-` の方言)、配列と辞書、`loop`、外部の言語の `import` は、使えません。
+
 ### 鍵を持たないデジタル署名 (全部のアプリに共通)
 
 配布するファイル (APK・EXE・deb・AppImage) には、ビルドのたびに、**鍵を持たないデジタル署名**を付けて、その場で検証します ([`.github/actions/bada-sign`](../.github/actions/bada-sign/README.md))。このリポジトリの、ほかのアプリのビルドにも、同じ手順を入れてあります。
@@ -811,7 +839,7 @@ BadaGPT が出した厳密値を、「式 = 値」の命題 (有理数の恒等�
 
 ```sh
 node bada_mostik/tools/build.js              # 3 つのアプリの src/ と link.js から index.html を作り直す
-node bada_mostik/tools/test.js               # 単体テスト 369 項目
+node bada_mostik/tools/test.js               # 単体テスト 373 項目
 node bada_mostik/tools/e2e-test.js           # 実ブラウザ 133 項目 (Playwright と Chromium が必要。音声認識のマイクの確認には espeak-ng と ffmpeg も要る。CI では実行しない)
 node bada_mostik/tools/make-kit.js 出力先 "議題"   # 会議 → 製作 → 検算つきの成果物をコマンドラインで作る
 ```

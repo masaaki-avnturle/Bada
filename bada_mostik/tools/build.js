@@ -50,9 +50,10 @@ const linkLibs = [gpt("chat.js"), "window.BadaEngine = (function () {\n" + claud
   fs.readFileSync(path.join(root, "src", "vision.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "penrose.js"), "utf8"),
   // Yamaguchi Generator の雛形は、bada_ruby の原本から、そのまま取り出す
-  "var BADA_YAMAGUCHI_SRC = " + lit(Object.fromEntries([["generator", "generator.rb"], ["millennium", "millennium.rb"], ["thurston", "thurston.rb"], ["paper", "penrose/paper.rb"], ["codegen", "penrose/codegen.rb"], ["palette", "penrose/palette.rb"], ["info", "info_engine.rb"], ["catastrophe", "catastrophe.rb"]].map(([k, f]) => [k, fs.readFileSync(path.join(root, "..", "bada_ruby", "lib", "bada", f), "utf8")]))) + ";",
+  "var BADA_YAMAGUCHI_SRC = " + lit(Object.fromEntries([["generator", "generator.rb"], ["millennium", "millennium.rb"], ["thurston", "thurston.rb"], ["paper", "penrose/paper.rb"], ["codegen", "penrose/codegen.rb"], ["palette", "penrose/palette.rb"], ["info", "info_engine.rb"], ["catastrophe", "catastrophe.rb"], ["bada_core", "../../bada/lib/core.bada"], ["bada_manifold", "../../bada/lib/manifold.bada"], ["bada_engines", "../../bada/lib/engines.bada"], ["bada_app", "../../bada/app/unknown_engine.bada"]].map(([k, f]) => [k, fs.readFileSync(path.join(root, "..", "bada_ruby", "lib", "bada", f), "utf8")]))) + ";",
   fs.readFileSync(path.join(root, "src", "yamaguchi.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "studio.js"), "utf8"),
+  fs.readFileSync(path.join(root, "src", "badalang.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "galois.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "telepathy.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "family.js"), "utf8"),

@@ -16,7 +16,7 @@
  */
 (function (global) {
   "use strict";
-  var FILES = { generator: "generator.rb", millennium: "millennium.rb", thurston: "thurston.rb", paper: "penrose/paper.rb", codegen: "penrose/codegen.rb", palette: "penrose/palette.rb", info: "info_engine.rb", catastrophe: "catastrophe.rb" };
+  var FILES = { generator: "generator.rb", millennium: "millennium.rb", thurston: "thurston.rb", paper: "penrose/paper.rb", codegen: "penrose/codegen.rb", palette: "penrose/palette.rb", info: "info_engine.rb", catastrophe: "catastrophe.rb", bada_core: "../../bada/lib/core.bada", bada_manifold: "../../bada/lib/manifold.bada", bada_engines: "../../bada/lib/engines.bada", bada_app: "../../bada/app/unknown_engine.bada" };
   // 原本のソース (配布版では埋め込んだ文字列、Node ではファイル) を、書き換えずに読む
   function source(name) { return (global.BADA_YAMAGUCHI_SRC && global.BADA_YAMAGUCHI_SRC[name]) || (typeof require === "function" && typeof module !== "undefined" ? require("fs").readFileSync(require("path").join(__dirname, "..", "..", "bada_ruby", "lib", "bada", FILES[name]), "utf8") : ""); }
   var RB = source("generator");

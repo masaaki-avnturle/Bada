@@ -24,4 +24,11 @@ out[:studio]=studio.map{|d,v,q| s=Bada::Penrose::Studio.new; s.draw(d, values: v
 out[:cat]=mtexts.map{|t| c=Bada::Catastrophe.decompose(t); {t: t, controls: c[:controls], disc: c[:discriminant], on: c[:on_bifurcation], count: c[:branch_count], branches: c[:branches].map{|b| {index: b[:index], x: b[:x], target_h: b[:target_h], weight: b[:weight]}}}}
 out[:info]=mtexts.each_with_index.flat_map{|t,i| [[i+1,nil,16],[2026,corpus,16],[7,corpus,9]].map{|sd,cp,n| k=cp && Bada::Knowledge.new.ingest(cp); e=Bada::InfoEngine.new(knowledge: k, seed: sd); {t: t, seed: sd, corpus: !cp.nil?, n: n, render: e.render(t, branch_length: n), stab: Bada::InfoEngine.new(knowledge: (cp && Bada::Knowledge.new.ingest(cp)), seed: sd).generate(t, branch_length: n)[:catastrophe][:stabilized_target]}}}
 out[:palette]=Bada::Penrose::Palette.render
+# 2.30.0: Bada 言語で書いた PenroseStudio (bada/lib/engines.bada ほか) を、原本の処理系で実行する
+require "stringio"
+imp=%(import "lib/core.bada"\nimport "lib/manifold.bada"\nimport "lib/engines.bada"\n)
+app=File.read(File.expand_path("../../bada_ruby/bada/app/unknown_engine.bada", __dir__), encoding: "UTF-8")
+demo=app[/^def demo_penrose\(\)\n.*?^end$/m]
+bprogs=[imp+demo+"\ndemo_penrose()"] + pen.map{|d,_| imp+%(print Core.rule("ペンローズ絵記号 自動計算")\nprint Engines.penrose(#{JSON.generate(d)}))} + mtexts.map{|t| imp+%(let xi = Mani.report(#{JSON.generate(t)})\nprint Core.labeled("量子右作用 (Xi >- Xi)", Mani.quantum(#{JSON.generate(t)}))\nprint xi\nprint Core.max2(3, 7)\nprint Mani.zeta_gauge(#{JSON.generate(t)}) * 2 + 1)} + ["def f(a, b)\n  if a > b\n    return a\n  elsif a == b\n    return 0\n  else\n    return b\n  end\nend\nprint f(3, 7)\nprint f(4, 4)\nprint 1 + 2 * 3\nprint 7 / 2\nprint 7.0 / 2\nprint 0 - 7 / 2\nprint \"a\" + str(1.5)\nlet n = 0\nlet s = 0\nwhile n < 5\n  n = n + 1\n  s = s + n * n\nend\nprint s\nprint 1 < 2 and not (2 < 1)\nprint 0.00001234\nprint 1234567.5\nprint 2.0\nprint Special.gamma(5)\nprint Special.beta(2, 3)\nprint Entropy.of(\"abc abc x\")\nprint nil\nprint len(\"abc\")"]
+out[:bada]=bprogs.map{|src| io=StringIO.new; Bada::Lang.run(src, out: io); {src: src, out: io.string}}
 puts JSON.generate(out)
