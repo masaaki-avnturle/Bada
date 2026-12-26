@@ -1,0 +1,36 @@
+{
+  "name": "bada-knot",
+  "productName": "BadaKnot",
+  "version": "1.0.0",
+  "description": "Bada Musubi — a knot-algebra simulator for the Bada language. Strands are first-class values: the branch operator -< cuts a crossing into its two smoothings, the merge operator >- fuses knots (connected sum) or folds lanes back together, and <- assigns. Kauffman bracket, Jones and Alexander polynomials, Burau matrices via Fox calculus, Smith normal form and modules, Groebner bases, Gauss linking integrals and Yang-Baxter gates on a simulated qubit register. Self-contained HTML app.",
+  "author": "Masaaki Yamaguchi",
+  "license": "MIT",
+  "homepage": "https://github.com/masaaki-avnturle/Bada",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64",
+    "dist:linux": "electron-builder --linux --x64"
+  },
+  "devDependencies": { "electron": "^31.0.0", "electron-builder": "^24.13.3" },
+  "build": {
+    "appId": "io.github.masaaki_avnturle.badaknot",
+    "productName": "BadaKnot",
+    "publish": null,
+    "files": ["main.js", "preload.js", "package.json"],
+    "extraResources": [{ "from": "../www", "to": "www" }],
+    "directories": { "output": "dist" },
+    "win": {
+      "target": ["nsis", "portable"],
+      "artifactName": "BadaKnot-${version}-${arch}.${ext}"
+    },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
+    "portable": { "artifactName": "BadaKnot-${version}-portable.${ext}" },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Science",
+      "artifactName": "BadaKnot-${version}-${arch}.${ext}",
+      "maintainer": "masaaki-avnturle"
+    }
+  }
+}

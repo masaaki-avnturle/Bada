@@ -29,6 +29,26 @@
 
 ---
 
+## 🪢 ダウンロード — Bada 結(結び目代数シミュレータ)
+
+**量子プログラミング言語 Bada の `<-` 代入 / `-<` 分岐 / `>-` 合流で、結び目の紐を切り・解き・融合するアプリケーション。** 計算機代数システム Singular が環・イデアル・加群を扱うように、**紐を第一級の値**として扱う。`K -< 2` は 2 番目の交点で紐を切って 2 通りに繋ぎ替え(A / B 平滑化)、`lanes >- skein` はそれを Kauffman のスケイン関係式で 1 つに畳み、`K >- L` は 2 つの結び目を融合(連結和)する。クラスは `class B <- A` で継承し、`operator -<` / `operator >-` で分岐・合流を自分の型に定義でき、`branch … -< 条件 : 文 … >- 名前 end` の**分岐文**を持つ。この上で **Kauffman ブラケット・Jones・Alexander 多項式**、**Burau 行列と Fox 微分**、**スミス標準形と加群**(Alexander 加群・着色加群、`>-` で直和)、**グレブナー基底**(`ring` / `ideal` / `std` / `reduce`)、**四則演算**(整数を紐のひねり σ₁ᵏ とみなす紐算)、**微分・積分**(多項式と、3 次元に置いた紐の上の **Gauss の絡み目積分**)、**擬似量子レジスタ上の Yang–Baxter ゲート**を計算する。工房タブでは図式の交点をクリックして切る・入れ替える・外す、Reidemeister 移動で解く、成分を抜く(ボロミアン環は 1 本切ると残りがほどける)。依存ゼロ・単一 HTML・オフライン動作。
+
+### 👉 [**bada_knot/index.html をダウンロード**](bada_knot/index.html)
+
+上のリンクを開き **「Download raw file」(⬇ アイコン)** で保存 → ダブルクリックで起動(インストール不要)。
+
+#### 📱💻 ネイティブ アプリ (APK / Windows / Ubuntu)
+
+| プラットフォーム | ファイル |
+|:---|:---|
+| **Android** (APK) | `bada-knot-debug.apk` |
+| **Windows 10 / 11** | `BadaKnot-*-x64.exe` (NSIS インストーラ / ポータブル) |
+| **Ubuntu** | `BadaKnot-*-x86_64.AppImage` / `BadaKnot-*-amd64.deb` |
+
+ビルドは [`knot-app-build.yml`](.github/workflows/knot-app-build.yml) が実行します(`knot-v*` タグで Release へ添付 / `workflow_dispatch` で Actions アーティファクト。まだタグは打っていません)。文法・組み込み関数・検査内容・正直な範囲は [`bada_knot/`](bada_knot/) を参照。量子レジスタは古典計算機上のシミュレーションで、「解く」は発見的な探索です。
+
+---
+
 ## 🌈 ダウンロード — Bada GUI GPT(コードネーム Bifröst / 虹の橋)
 
 **ウルトラネットワークの zone:// プロトコルで、これまでの Bada アプリを一本に結合した GUI アプリ。全アプリを結合した OS のコードネームは Asgard。** メッセージを 1 通ずつ `zone://chat.or.jp/…` に封緘して送り、読むたびに DHT 解決 → Bell 対 QKD → Jones 鍵 AEAD 検証を通す **Bada chat**、Windows / macOS / Linux / Android の代表的な 32 形式を相互変換する **Bada FileMaker**(テキストの改行・文字コード、CSV / JSON / YAML / TOML / INI / plist / `.reg`、`.url` / `.webloc` / `.desktop`、パス、ZIP / tar、画像)、**BadaMostik**(BadaGPT カーネル・道場・遊・QuantOS・量子 Bada・Rails・トランスフォーマー・ZoneShield・Laevateinn・Mimir・クリアキャスト・SoundFilm・Requiem・Hologram・GUI IDE・未知事前エンジンに、Ω-Telepathy・位相量子回路・FileMaker・Asgard ランチャーを加えた **20 システム**、すべてに隠喩つき)を結合。**🏛 Asgard OS** 画面からは、これまでの Bada アプリ **42 本**を画面内のタスクとして並べて開けます。chat の文は BadaGPT パイプラインが振り分け、結果を**操作できる GUI 部品**で返します。入力はキーボード・**音声(合い言葉)**・**Ω-Telepathy**(熱エネルギー流体の順モデルを模擬赤外線カメラで観測し、Jones 多項式で位相検証する思考入力の**シミュレーション**)。組みひもを Yang–Baxter ゲートで実行する**位相量子回路**、各アプリの**隠喩**の対応表つき。依存ゼロ・単一 HTML・オフライン動作。

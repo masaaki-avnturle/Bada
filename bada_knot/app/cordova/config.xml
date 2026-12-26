@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Cordova config for the Android APK of Bada 結 (結び目代数シミュレータ).
+     ワークフロー (knot-app-build.yml) が cordova プロジェクトを作成し、
+     この config.xml と ../www (自己完結アプリ = bada_knot/index.html) を差し込みます。
+     アプリはネットワークを一切使わず、すべて端末内で完結します。 -->
+<widget id="io.github.masaaki_avnturle.badaknot" version="1.0.0"
+        xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0">
+  <name>BadaKnot</name>
+  <description>Bada 結 — 量子プログラミング言語 Bada の &lt;- 代入 / -&lt; 分岐 / &gt;- 合流で、結び目の紐を切り・解き・融合し、Kauffman ブラケット・Jones 多項式・Alexander 多項式、Burau 行列と Fox 微分、スミス標準形と加群、グレブナー基底、Gauss の絡み目積分、擬似量子レジスタ上の Yang–Baxter ゲートを計算する結び目代数シミュレータ</description>
+  <author email="masaaki.tabu4@gmail.com" href="https://github.com/masaaki-avnturle/Bada">Masaaki Yamaguchi</author>
+  <content src="index.html" />
+  <allow-intent href="http://*/*" />
+  <allow-intent href="https://*/*" />
+  <preference name="BackgroundColor" value="0xff0b0e14" />
+  <preference name="android-minSdkVersion" value="24" />
+  <preference name="AndroidWindowSplashScreenBackgroundColor" value="#0b0e14" />
+  <preference name="Orientation" value="default" />
+  <platform name="android">
+    <preference name="AndroidXEnabled" value="true" />
+  </platform>
+</widget>

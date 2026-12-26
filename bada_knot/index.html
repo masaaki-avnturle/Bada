@@ -1,0 +1,2150 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>Bada 結 — 結び目代数シミュレータ</title>
+<style>
+  :root{
+    --bg:#0b0e14; --bg2:#111623; --panel:#151b2c; --line:#26304a; --ink:#0d1120;
+    --tx:#dbe4ff; --dim:#8b97b8; --acc:#c8a44a; --acc2:#2dd4bf; --warn:#f59e0b; --err:#f87171;
+    --ket:#a78bfa; --ok:#4ade80;
+  }
+  *{ box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html,body{ height:100%; }
+  body{
+    background:radial-gradient(1200px 700px at 75% -10%, #1d2a3a 0%, var(--bg) 55%);
+    color:var(--tx); font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;
+    display:flex; flex-direction:column; overflow:hidden; line-height:1.7;
+  }
+  #top{ padding:12px 16px 8px; border-bottom:1px solid var(--line); background:rgba(11,14,20,.85); }
+  #top h1{ font-size:19px; letter-spacing:.06em; font-weight:600; }
+  #top h1 span{ color:var(--acc); font-size:23px; }
+  #top p{ font-size:11px; color:var(--dim); margin-top:3px; }
+  #tabs{ display:flex; gap:6px; padding:8px 12px; overflow-x:auto; border-bottom:1px solid var(--line); background:var(--bg2); }
+  #tabs button{
+    flex:0 0 auto; font-size:12.5px; padding:7px 13px; border-radius:999px; cursor:pointer;
+    background:var(--panel); color:var(--dim); border:1px solid var(--line); white-space:nowrap;
+  }
+  #tabs button.on{ color:#0b0e14; background:var(--acc); border-color:var(--acc); font-weight:600; }
+  main{ flex:1; overflow:auto; padding:16px 14px 60px; }
+  section{ display:none; max-width:1040px; margin:0 auto; }
+  section.on{ display:block; }
+  h2{ font-size:16px; margin:20px 0 8px; color:var(--acc); letter-spacing:.04em; }
+  h2:first-child{ margin-top:0; }
+  h3{ font-size:13.5px; margin:14px 0 6px; color:var(--acc2); }
+  p,li{ font-size:13px; }
+  ul,ol{ padding-left:1.35em; }
+  li{ margin:3px 0; }
+  .card{ background:linear-gradient(160deg,var(--panel),var(--bg2)); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin:10px 0; }
+  .dim{ color:var(--dim); }
+  .ok{ color:var(--ok); } .err{ color:var(--err); } .warn{ color:var(--warn); } .acc{ color:var(--acc); }
+  code, .mono{ font-family:ui-monospace,Consolas,"Courier New",monospace; font-size:12px; }
+  code{ background:var(--ink); border:1px solid var(--line); border-radius:5px; padding:1px 5px; color:var(--acc2); }
+  pre.code{ background:var(--ink); border:1px solid var(--line); border-radius:10px; padding:10px 12px; overflow-x:auto;
+            font-family:ui-monospace,Consolas,monospace; font-size:12px; color:var(--tx); line-height:1.6; margin:8px 0; }
+  button.act{
+    font-size:12.5px; padding:7px 13px; border-radius:9px; cursor:pointer; font-weight:600;
+    background:var(--acc); color:#0b0e14; border:1px solid var(--acc); margin:3px 5px 3px 0;
+  }
+  button.sub{ background:var(--panel); color:var(--tx); border:1px solid var(--line); font-weight:400; }
+  button.sub.on{ border-color:var(--acc2); color:var(--acc2); }
+  button.act:active{ transform:scale(.97); }
+  textarea, input[type=text], input[type=number], select{
+    background:var(--ink); color:var(--tx); border:1px solid var(--line); border-radius:9px;
+    padding:7px 9px; font-family:ui-monospace,Consolas,monospace; font-size:12.5px;
+  }
+  textarea{ width:100%; resize:vertical; line-height:1.55; tab-size:2; }
+  label{ font-size:12px; color:var(--dim); margin-right:4px; }
+  .row{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:6px 0; }
+  .grid2{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; }
+  @media (max-width:820px){ .grid2{ grid-template-columns:1fr; } }
+  .stage{ background:var(--ink); border:1px solid var(--line); border-radius:12px; padding:8px; overflow:auto; text-align:center; min-height:200px; }
+  svg.kd{ max-width:100%; height:auto; background:var(--ink); border-radius:8px; }
+  svg.kd .xr{ cursor:pointer; }
+  svg.kd .xr:hover{ stroke:#dbe4ff; stroke-width:1.5; stroke-dasharray:3 3; }
+  table.inv{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  table.inv td{ padding:4px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  table.inv td:first-child{ color:var(--dim); white-space:nowrap; width:1%; }
+  table.inv td:last-child{ font-family:ui-monospace,Consolas,monospace; font-size:12px; word-break:break-word; white-space:pre-wrap; }
+  .log{ max-height:190px; overflow:auto; font-family:ui-monospace,Consolas,monospace; font-size:11.5px; color:var(--dim); }
+  .log div{ padding:2px 0; border-bottom:1px dashed #1c2438; white-space:pre-wrap; }
+  #out{ background:var(--ink); border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-height:140px; overflow-x:auto; }
+  #out pre{ font-family:ui-monospace,Consolas,monospace; font-size:12px; white-space:pre-wrap; word-break:break-word; line-height:1.6; }
+  #out .svgbox{ margin:6px 0; overflow-x:auto; }
+  table.ref{ width:100%; border-collapse:collapse; font-size:12.5px; margin:6px 0; }
+  table.ref th, table.ref td{ border:1px solid var(--line); padding:5px 8px; text-align:left; vertical-align:top; }
+  table.ref th{ color:var(--acc2); font-weight:600; background:var(--bg2); }
+</style>
+</head>
+<body>
+<div id="top">
+  <h1><span>結</span> Bada 結 — 結び目代数シミュレータ</h1>
+  <p>量子プログラミング言語 Bada の <code>&lt;-</code> 代入 / <code>-&lt;</code> 分岐 / <code>&gt;-</code> 合流で、紐を切り・解き・融合し、多項式・行列・加群・微分・積分を結び目の上で計算する</p>
+</div>
+<div id="tabs">
+  <button data-tab="wb" class="on">🪢 工房</button>
+  <button data-tab="con">⌨ Bada コンソール</button>
+  <button data-tab="himo">➗ 紐算</button>
+  <button data-tab="doc">📖 文法と仕組み</button>
+</div>
+<main>
+
+<!-- ═════ 工房 ═════ -->
+<section id="tab-wb" class="on">
+  <div class="card">
+    <div class="row">
+      <label for="wbCat">結び目表</label><select id="wbCat"></select>
+      <button class="act" id="wbLoad">読み込む</button>
+      <label for="wbN" style="margin-left:10px">紐</label><input type="number" id="wbN" min="1" max="12" value="3" style="width:58px"/>
+      <label for="wbWord">語</label><input type="text" id="wbWord" value="1 -2 1 -2" style="flex:1; min-width:150px" placeholder="例: 1 -2 1 -2   (負 = 逆交点, e2 = 切り口)"/>
+      <button class="act sub" id="wbMake">この語で作る</button>
+    </div>
+    <div class="row">
+      <span class="dim" style="font-size:12px">交点をクリックすると:</span>
+      <button class="act sub on" data-mode="A">✂ 切る (A)</button>
+      <button class="act sub" data-mode="B">✂ 切る (B)</button>
+      <button class="act sub" data-mode="flip">⇄ 上下を入れ替える</button>
+      <button class="act sub" data-mode="remove">∅ 交点を外す</button>
+    </div>
+  </div>
+  <div class="grid2">
+    <div>
+      <div class="stage" id="wbSvg"></div>
+      <div class="row">
+        <button class="act" id="wbUntie">解く</button>
+        <button class="act sub" id="wbMirror">鏡像</button>
+        <button class="act sub" id="wbUndo">↩ 戻す</button>
+        <button class="act sub" id="wbView">表示: 組みひも</button>
+        <button class="act sub" id="wbCode">Bada コードにする</button>
+      </div>
+      <div class="row">
+        <label for="wbFuseSel">融合する相手</label><select id="wbFuseSel"></select>
+        <button class="act sub" id="wbFuse">融合 (連結和)</button>
+        <label for="wbDropSel" style="margin-left:8px">成分</label><select id="wbDropSel"></select>
+        <button class="act sub" id="wbDrop">切って抜く</button>
+      </div>
+      <div class="row">
+        <button class="act sub" id="wbTree">スケイン木</button>
+        <button class="act sub" id="wbGauss">Gauss 積分</button>
+        <button class="act sub" id="wbQuantum">量子レジスタで測る</button>
+        <button class="act sub" id="wbUnknot">結び目解消数</button>
+      </div>
+      <div id="wbExtra"></div>
+    </div>
+    <div>
+      <div class="card" style="margin-top:0">
+        <h3 style="margin-top:0">不変量</h3>
+        <table class="inv" id="wbInfo"></table>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">操作の記録</h3>
+        <div class="log" id="wbLog"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════ コンソール ═════ -->
+<section id="tab-con">
+  <div class="card">
+    <div class="row">
+      <label for="conSample">例</label><select id="conSample"></select>
+      <button class="act" id="conRun">▶ 実行 (Ctrl+Enter)</button>
+      <button class="act sub" id="conClear">出力を消す</button>
+    </div>
+    <textarea id="conSrc" rows="18" spellcheck="false"></textarea>
+  </div>
+  <div id="out"></div>
+</section>
+
+<!-- ═════ 紐算 ═════ -->
+<section id="tab-himo">
+  <div class="card">
+    <p>整数 <code>k</code> を「2 本の紐を <code>k</code> 回ひねったもの σ₁<sup>k</sup>」とみなします。足し算は紐をつなぐこと、引き算は逆ひねりをつないで Reidemeister II で打ち消すこと、掛け算はくり返し、割り算は束に切り分けることです。</p>
+    <div class="row">
+      <input type="number" id="hmA" value="5" min="-12" max="12" style="width:70px"/>
+      <select id="hmOp"><option value="add">＋ つなぐ</option><option value="sub">− 打ち消す</option><option value="mul">× くり返す</option><option value="div">÷ 切り分ける</option></select>
+      <input type="number" id="hmB" value="3" min="-12" max="12" style="width:70px"/>
+      <button class="act" id="hmRun">＝ 紐で計算</button>
+    </div>
+  </div>
+  <div id="hmOut"></div>
+</section>
+
+<!-- ═════ 解説 ═════ -->
+<section id="tab-doc">
+  <h2>このアプリは何か</h2>
+  <div class="card">
+    <p>計算機代数システム Singular が環・イデアル・加群を扱うように、<b>Bada 結</b> は<b>結び目の紐</b>を第一級の値として扱います。紐を切る・解く・融合するという手の操作と、多項式・行列・加群・微分・積分という代数の操作を、Bada の 3 つの矢印でつなぎます。</p>
+    <table class="ref">
+      <tr><th>演算子</th><th>意味</th><th>紐での姿</th></tr>
+      <tr><td><code>x &lt;- e</code></td><td>代入 / クラスの継承 <code>class B &lt;- A</code></td><td>紐に名前を付ける</td></tr>
+      <tr><td><code>a -&lt; b</code></td><td>分岐: 値をレーンに分ける</td><td>交点で紐を切り 2 通りに繋ぎ替える (<code>K -&lt; 2</code>)、リストの各要素へ関数を流す、数や多項式を束に切る</td></tr>
+      <tr><td><code>a &gt;- b</code></td><td>合流: レーンを 1 つに畳む</td><td>2 つの結び目の連結和 (<code>K &gt;- L</code>)、レーンの畳み込み (<code>lanes &gt;- skein</code>)、行列・加群の直和</td></tr>
+    </table>
+  </div>
+
+  <h2>文法</h2>
+  <div class="card">
+<pre class="code">K &lt;- knot("3_1")               # 結び目表から (0_1, 3_1 … 7_7, hopf, whitehead, borromean …)
+B &lt;- braid(3, [1, -2, 1, -2])  # 組みひも語から。i = σ_i, -i = σ_i⁻¹, "e2" = 切り口
+T &lt;- torus(2, 5)   W &lt;- twist(4)
+
+def f(x) return x * x end      # 関数。最後の式の値が返る。無名関数は def(x) … end
+class Himo &lt;- Base             # クラスと継承
+  def init(k) self.k &lt;- k end
+  operator -&lt; (i) … end        # 分岐・合流・四則を自分の型に定義できる
+  operator &gt;- (o) … end
+end
+K.jones()                      # x.f(…) は f(x, …) と同じ
+
+branch crossings(K)            # 分岐文: 最初に合致したレーンだけが走る
+  -&lt; 0 : print "自明"
+  -&lt; def(c) c &lt; 5 end : print "小さい"
+  -&lt; _ : print "大きい"
+  &gt;- 結果                      # 走ったレーンの値を受け取る (省略可)
+end
+
+if … elif … else … end    while … end    for x in list … end
+ring x, y, z order lp          # 多項式の変数と単項式順序 (lp / dp / Dp)。A, t, s は宣言済み</pre>
+    <p class="dim">数は有理数として厳密に計算します (<code>1/3 + 1/6</code> → <code>1/2</code>)。添字は Singular と同じく 1 始まりです。<code>a &gt; -b</code> は <code>a &gt; (-b)</code> と書いてください (<code>&gt;-</code> が合流になるため)。</p>
+  </div>
+
+  <h2>組み込み関数</h2>
+  <div class="card">
+    <table class="ref">
+      <tr><th>分野</th><th>関数</th></tr>
+      <tr><td>切る</td><td><code>K -&lt; k</code> / <code>cut(K, k)</code> (A・B 両方), <code>smooth(K, k, "A")</code>, <code>flip(K, k)</code>, <code>remove(K, k)</code>, <code>drop(K, c)</code> (成分を抜く), <code>skein3(K, k)</code></td></tr>
+      <tr><td>解く</td><td><code>untie(K)</code>, <code>steps()</code>, <code>trivial(K)</code>, <code>unknotting(K)</code></td></tr>
+      <tr><td>融合</td><td><code>K &gt;- L</code> / <code>fuse(K, L)</code> (連結和), <code>K + L</code> (分離和), <code>K * L</code> (紐の連結), <code>K ^ n</code>, <code>-K</code> / <code>mirror(K)</code>, <code>inv(K)</code></td></tr>
+      <tr><td>不変量</td><td><code>bracket</code>, <code>jones</code>, <code>jonesA</code>, <code>alexander</code>, <code>conway</code>, <code>det</code>, <code>writhe</code>, <code>components</code>, <code>crossings</code>, <code>linking(K, a, b)</code>, <code>linkmatrix</code>, <code>genus</code></td></tr>
+      <tr><td>多項式</td><td><code>diff(p, x)</code>, <code>integ(p, x)</code>, <code>integ(p, x, a, b)</code>, <code>subst(p, x, v)</code>, <code>evalf</code>, <code>deg</code>, <code>coef</code>, <code>lead</code>, <code>terms</code>, <code>gcd</code>, <code>divmod</code>, <code>ideal</code>, <code>std</code>, <code>reduce</code>, <code>jacob</code></td></tr>
+      <tr><td>行列</td><td><code>matrix([[…],[…]])</code>, <code>eye</code>, <code>zeros</code>, <code>det</code>, <code>rank</code>, <code>transpose</code>, <code>inverse</code>, <code>adj</code>, <code>trace</code>, <code>minor</code>, <code>smith</code>, <code>dsum</code>, <code>burau(K)</code>, <code>alexmatrix(K)</code>, <code>colormatrix(K)</code></td></tr>
+      <tr><td>加群</td><td><code>module(M)</code>, <code>alexmodule(K)</code>, <code>colormodule(K)</code>, <code>invariants</code>, <code>order</code>, <code>pres</code>, <code>M &gt;- N</code> (直和)</td></tr>
+      <tr><td>微分・積分</td><td><code>fox(語, 生成元)</code>, <code>abel</code>, <code>gauss(K, a, b)</code> (Gauss の絡み目積分)</td></tr>
+      <tr><td>紐算</td><td><code>twist(k)</code>, <code>num(K)</code>, <code>sadd</code>, <code>ssub</code>, <code>smul</code>, <code>sdiv</code>, <code>n -&lt; m</code></td></tr>
+      <tr><td>擬似量子</td><td><code>qbracket(K, A)</code>, <code>yangbaxter(A)</code>, <code>expi(θ)</code>, <code>cx(re, im)</code></td></tr>
+      <tr><td>図形</td><td><code>draw(K)</code>, <code>draw(K, "ring")</code>, <code>tree(K, 深さ)</code>, <code>plot(p, x, a, b)</code></td></tr>
+      <tr><td>日本語</td><td><code>結び目 組みひも 切る 解く 融合 鏡像 抜く ブラケット ジョーンズ アレクサンダー 行列式 絡み数 ガウス積分 微分 積分 行列 加群 基底 描く 表示 分岐 終 確認</code></td></tr>
+    </table>
+  </div>
+
+  <h2>仕組みと約束</h2>
+  <div class="card">
+    <ul>
+      <li><b>図式</b> ── n 本の紐の上の語で表し、上端と下端を閉じたもの (閉包) を結び目・絡み目とします。<code>σ_i</code> は正交点、<code>σ_i⁻¹</code> は負交点、<code>e_i</code> は交点を切って繋ぎ替えた跡 (cup–cap) です。</li>
+      <li><b>切る</b> ── 交点で 2 本を切り、もう一方の組み合わせで繋ぎ直します。A・B の 2 通りがあり、<code>⟨K⟩ = A⟨K_A⟩ + A⁻¹⟨K_B⟩</code> (Kauffman のスケイン関係式) が成り立ちます。全交点を切り尽くした状態和がブラケット多項式で、<code>V(t) = (−A³)^{−w}⟨K⟩</code> に <code>A = t^{−1/4}</code> を入れたものが Jones 多項式です。成分数が偶数のときは半整数べきになるため <code>s = t^{1/2}</code> で表示します。</li>
+      <li><b>解く</b> ── Reidemeister 移動 (R-I = Markov 安定化の解除、R-II = 逆交点の打ち消し、R-III = 組みひも関係式) を幅優先で探して交点を減らします。</li>
+      <li><b>融合</b> ── 連結和は 1 本の紐を共有させて 2 つの語を並べます。Jones 多項式は積に、着色加群は直和になります。</li>
+      <li><b>行列・加群</b> ── 組みひも群の自由群への作用を Fox 微分し <code>t</code> へ可換化したものが Burau 行列です。<code>I − ρ(β)</code> の小行列式が Alexander 多項式、<code>t = −1</code> での整数行列のスミス標準形が二重分岐被覆の <code>H₁</code> を与えます。</li>
+      <li><b>積分</b> ── 閉じた組みひもを 3 次元空間に置き、Gauss の二重線積分 <code>(1/4π)∮∮ (r₁−r₂)·(dr₁×dr₂)/|r₁−r₂|³</code> を数値的に評価します。輪表示はその埋め込みを真上から見た図です。</li>
+      <li><b>擬似量子</b> ── 紐 1 本を量子ビット 1 個に対応させ、交点に Yang–Baxter ゲート <code>R = A·I + A⁻¹·E</code> を掛けて量子トレースを取るとブラケットに一致します。</li>
+    </ul>
+  </div>
+
+  <h2>正直な範囲</h2>
+  <div class="card">
+    <ul>
+      <li>量子レジスタは古典計算機上の<b>状態ベクトルのシミュレーション</b>です。<code>R</code> は一般の <code>A</code> ではユニタリではなく (<code>A = i</code> などの特別な値でのみユニタリ)、量子的な高速化を主張するものではありません。</li>
+      <li><b>解く</b>は探索の打ち切りがある発見的手続きです。ほどけた場合は実際の移動列が証拠になりますが、ほどけなかったことは「ほどけない」ことの証明ではありません。結び目解消数は、与えた図式の交点入れ替えで得られる<b>上界</b>です。</li>
+      <li>状態和は <code>2^交点数</code> 個の項を数えるため、ブラケットは 18 交点までに制限しています。</li>
+      <li>Jones・Alexander・絡み数・Gauss 積分は向きが要るので、<code>e</code> を含まない閉じた組みひもに対してだけ計算します。切った後の図式にはブラケットを使います。</li>
+      <li>結び目表の語は 7 交点までの素な結び目といくつかの絡み目です。Alexander 多項式と行列式は表の値と一致することをテストで確かめていますが、鏡像のどちらを載せるかは文献により異なります。</li>
+      <li>グレブナー基底は有理数係数の Buchberger 算法で、教育用の規模を想定しています。</li>
+    </ul>
+  </div>
+</section>
+</main>
+<script>
+"use strict";
+/* ════════════════════════════════════════════════════════════════════
+ * Bada 結 (Musubi) — 結び目代数シミュレータ
+ *   1. 有理数・複素数            2. ローラン多項式・グレブナー基底
+ *   3. 行列・スミス標準形・加群    4. 自由群環と Fox 微分
+ *   5. 結び目図式 (組みひも + 平滑化) と不変量
+ *   6. 切る・解く・融合            7. 3 次元埋め込みと Gauss 積分
+ *   8. 擬似量子レジスタ上の Yang–Baxter ゲート
+ *   9. Bada 結 方言インタプリタ (<- 代入 / -< 分岐 / >- 合流)
+ *  10. 図形 (SVG)                 11. 画面
+ * ════════════════════════════════════════════════════════════════════ */
+function bErr(msg){ const e = new Error(msg); e.bada = true; return e; }
+
+/* ───────── 1. 有理数 (BigInt) と複素数 ───────── */
+function bgcd(a, b){ if (a < 0n) a = -a; if (b < 0n) b = -b; while (b){ const t = a % b; a = b; b = t; } return a; }
+class Rat {
+  constructor(n, d){ this.n = n; this.d = d; }
+  static of(n, d){
+    n = BigInt(n); d = d === undefined ? 1n : BigInt(d);
+    if (d === 0n) throw bErr("0 で割ることはできません");
+    if (d < 0n){ n = -n; d = -d; }
+    const g = bgcd(n, d);
+    return g > 1n ? new Rat(n / g, d / g) : new Rat(n, d);
+  }
+  add(o){ return Rat.of(this.n * o.d + o.n * this.d, this.d * o.d); }
+  sub(o){ return Rat.of(this.n * o.d - o.n * this.d, this.d * o.d); }
+  mul(o){ return Rat.of(this.n * o.n, this.d * o.d); }
+  div(o){ return Rat.of(this.n * o.d, this.d * o.n); }
+  neg(){ return new Rat(-this.n, this.d); }
+  isZero(){ return this.n === 0n; }
+  isInt(){ return this.d === 1n; }
+  cmp(o){ const x = this.n * o.d - o.n * this.d; return x < 0n ? -1 : x > 0n ? 1 : 0; }
+  num(){ return Number(this.n) / Number(this.d); }
+  toString(){ return this.d === 1n ? String(this.n) : this.n + "/" + this.d; }
+}
+const Q0 = Rat.of(0), Q1 = Rat.of(1);
+class Cx {
+  constructor(re, im){ this.re = re; this.im = im || 0; }
+  add(o){ return new Cx(this.re + o.re, this.im + o.im); }
+  sub(o){ return new Cx(this.re - o.re, this.im - o.im); }
+  mul(o){ return new Cx(this.re * o.re - this.im * o.im, this.re * o.im + this.im * o.re); }
+  inv(){ const m = this.re * this.re + this.im * this.im; return new Cx(this.re / m, -this.im / m); }
+  div(o){ return this.mul(o.inv()); }
+  abs(){ return Math.hypot(this.re, this.im); }
+  pow(k){ let b = k < 0 ? this.inv() : this, r = new Cx(1, 0); k = Math.abs(k); while (k){ if (k & 1) r = r.mul(b); b = b.mul(b); k >>= 1; } return r; }
+}
+function fmtNum(x){ if (!isFinite(x)) return String(x); const r = Number(x.toPrecision(10)); return Object.is(r, -0) ? "0" : String(r); }
+
+/* ───────── 2. ローラン多項式 (係数 ℚ) ───────── */
+const VARS = [];
+let ORDER = { type: "dp", prec: [] };
+let _rank = null;
+function varIndex(name){ let i = VARS.indexOf(name); if (i < 0){ VARS.push(name); i = VARS.length - 1; _rank = null; } return i; }
+function setOrder(type, prec){ ORDER = { type, prec }; _rank = null; }
+function rankList(){
+  if (_rank && _rank.length === VARS.length) return _rank;
+  const r = ORDER.prec.slice();
+  for (let i = 0; i < VARS.length; i++) if (r.indexOf(i) < 0) r.push(i);
+  return (_rank = r);
+}
+class Poly { constructor(){ this.m = new Map(); } }
+function eTrim(e){ let k = e.length; while (k > 0 && e[k - 1] === 0) k--; if (k !== e.length) e = e.slice(0, k); return e; }
+function eAdd(a, b){ const n = Math.max(a.length, b.length), r = new Array(n); for (let i = 0; i < n; i++) r[i] = (a[i] || 0) + (b[i] || 0); return eTrim(r); }
+function eSub(a, b){ const n = Math.max(a.length, b.length), r = new Array(n); for (let i = 0; i < n; i++) r[i] = (a[i] || 0) - (b[i] || 0); return eTrim(r); }
+function eDiv(a, b){ const n = Math.max(a.length, b.length), r = new Array(n); for (let i = 0; i < n; i++){ r[i] = (a[i] || 0) - (b[i] || 0); if (r[i] < 0) return null; } return eTrim(r); }
+function pPut(m, e, c){
+  const k = e.join(","), o = m.get(k);
+  if (o){ const s = o[1].add(c); if (s.isZero()) m.delete(k); else m.set(k, [e, s]); }
+  else if (!c.isZero()) m.set(k, [e, c]);
+}
+function pTerm(e, c){ const p = new Poly(); pPut(p.m, eTrim(e), c); return p; }
+function pConst(c){ return pTerm([], c instanceof Rat ? c : Rat.of(c)); }
+function pVar(name, k){ const i = varIndex(name), e = new Array(i + 1).fill(0); e[i] = k === undefined ? 1 : k; return pTerm(e, Q1); }
+function pIsZero(p){ return p.m.size === 0; }
+function pIsConst(p){ return p.m.size === 0 || (p.m.size === 1 && p.m.has("")); }
+function pConstVal(p){ const o = p.m.get(""); return o ? o[1] : Q0; }
+function pAdd(a, b){ const p = new Poly(); for (const [k, v] of a.m) p.m.set(k, v); for (const [e, c] of b.m.values()) pPut(p.m, e, c); return p; }
+function pNeg(a){ const p = new Poly(); for (const [k, [e, c]] of a.m) p.m.set(k, [e, c.neg()]); return p; }
+function pSub(a, b){ return pAdd(a, pNeg(b)); }
+function pScale(a, c){ const p = new Poly(); if (c.isZero()) return p; for (const [k, [e, x]] of a.m) p.m.set(k, [e, x.mul(c)]); return p; }
+function pMul(a, b){ const p = new Poly(); for (const [e1, c1] of a.m.values()) for (const [e2, c2] of b.m.values()) pPut(p.m, eAdd(e1, e2), c1.mul(c2)); return p; }
+function pMulMono(a, ex){ const p = new Poly(); for (const [e, c] of a.m.values()){ const e2 = eAdd(e, ex); p.m.set(e2.join(","), [e2, c]); } return p; }
+function pPow(a, n){
+  if (n < 0){
+    if (a.m.size !== 1) throw bErr("負のべきは単項式にしか取れません");
+    const [e, c] = a.m.values().next().value;
+    return pPow(pTerm(e.map(x => -x), Q1.div(c)), -n);
+  }
+  let r = pConst(1), b = a;
+  while (n){ if (n & 1) r = pMul(r, b); n >>= 1; if (n) b = pMul(b, b); }
+  return r;
+}
+function pEq(a, b){ return pIsZero(pSub(a, b)); }
+function mcmp(a, b){
+  const rk = rankList();
+  if (ORDER.type !== "lp"){
+    let da = 0, db = 0; for (const x of a) da += x; for (const x of b) db += x;
+    if (da !== db) return da - db;
+  }
+  if (ORDER.type === "dp"){
+    for (let j = rk.length - 1; j >= 0; j--){ const v = rk[j], x = a[v] || 0, y = b[v] || 0; if (x !== y) return y - x; }
+    return 0;
+  }
+  for (const v of rk){ const x = a[v] || 0, y = b[v] || 0; if (x !== y) return x - y; }
+  return 0;
+}
+function pTerms(p){ return Array.from(p.m.values()).sort((x, y) => mcmp(y[0], x[0])); }
+function pLead(p){ let best = null; for (const t of p.m.values()) if (!best || mcmp(t[0], best[0]) > 0) best = t; return best; }
+function pStr(p){
+  const ts = pTerms(p); if (!ts.length) return "0";
+  const rk = rankList(); let s = "";
+  ts.forEach(([e, c], idx) => {
+    const mono = [];
+    for (const v of rk){ const x = e[v] || 0; if (x) mono.push(VARS[v] + (x === 1 ? "" : "^" + x)); }
+    const neg = c.n < 0n, ac = neg ? c.neg() : c, m = mono.join("*");
+    const cs = ac.isInt() ? ac.toString() : "(" + ac.toString() + ")";
+    const body = !m ? ac.toString() : (ac.n === 1n && ac.d === 1n) ? m : cs + "*" + m;
+    s += idx === 0 ? (neg ? "-" : "") + body : (neg ? " - " : " + ") + body;
+  });
+  return s;
+}
+function pNegShift(p){ const s = []; for (const [e] of p.m.values()) for (let i = 0; i < e.length; i++) if (e[i] < 0 && -e[i] > (s[i] || 0)){ while (s.length <= i) s.push(0); s[i] = -e[i]; } for (let i = 0; i < s.length; i++) s[i] = s[i] || 0; return s; }
+function pDivModNN(a, b){
+  const [be, bc] = pLead(b); let p = a, q = new Poly(), r = new Poly(), guard = 0;
+  while (p.m.size){
+    const [pe, pc] = pLead(p), d = eDiv(pe, be);
+    if (d){ const t = pTerm(d, pc.div(bc)); pPut(q.m, d, pc.div(bc)); p = pSub(p, pMul(t, b)); }
+    else { pPut(r.m, pe, pc); p = pSub(p, pTerm(pe, pc)); }
+    if (++guard > 50000) throw bErr("多項式の割り算が終わりません");
+  }
+  return [q, r];
+}
+function pDivMod(a, b){
+  if (pIsZero(b)) throw bErr("0 で割ることはできません");
+  const sa = pNegShift(a), sb = pNegShift(b);
+  const [q, r] = pDivModNN(pMulMono(a, sa), pMulMono(b, sb));
+  return [pMulMono(q, eSub(sb, sa)), pMulMono(r, sa.map(x => -x))];
+}
+function pDivExact(a, b){
+  if (b.m.size === 1){ const [e, c] = b.m.values().next().value; return pScale(pMulMono(a, e.map(x => -x)), Q1.div(c)); }
+  const [q, r] = pDivMod(a, b);
+  if (!pIsZero(r)) throw bErr("割り切れません: (" + pStr(a) + ") / (" + pStr(b) + ")");
+  return q;
+}
+function pDiff(p, vi){ const r = new Poly(); for (const [e, c] of p.m.values()){ const x = e[vi] || 0; if (!x) continue; const e2 = e.slice(); e2[vi] = x - 1; pPut(r.m, eTrim(e2), c.mul(Rat.of(x))); } return r; }
+function pInteg(p, vi){
+  const r = new Poly();
+  for (const [e, c] of p.m.values()){
+    const x = e[vi] || 0; if (x === -1) throw bErr("x^-1 の積分は対数になり、多項式環の外に出ます");
+    const e2 = e.slice(); while (e2.length <= vi) e2.push(0); e2[vi] = x + 1; pPut(r.m, eTrim(e2), c.div(Rat.of(x + 1)));
+  }
+  return r;
+}
+function pSubst(p, vi, val){
+  let r = new Poly(); const cache = new Map();
+  for (const [e, c] of p.m.values()){
+    const x = e[vi] || 0; const e2 = e.slice(); if (vi < e2.length) e2[vi] = 0;
+    if (!cache.has(x)) cache.set(x, pPow(val, x));
+    r = pAdd(r, pMul(pTerm(e2, c), cache.get(x)));
+  }
+  return r;
+}
+function pDeg(p, vi){ let d = null; for (const [e] of p.m.values()){ const x = vi === undefined ? e.reduce((s, y) => s + y, 0) : (e[vi] || 0); if (d === null || x > d) d = x; } return d === null ? -1 : d; }
+function pMinDeg(p, vi){ let d = null; for (const [e] of p.m.values()){ const x = e[vi] || 0; if (d === null || x < d) d = x; } return d === null ? 0 : d; }
+function pCoef(p, vi, k){ const r = new Poly(); for (const [e, c] of p.m.values()) if ((e[vi] || 0) === k){ const e2 = e.slice(); if (vi < e2.length) e2[vi] = 0; pPut(r.m, eTrim(e2), c); } return r; }
+function pVarsUsed(p){ const s = new Set(); for (const [e] of p.m.values()) e.forEach((x, i) => { if (x) s.add(i); }); return Array.from(s); }
+function pEvalNum(p, vals){           /* vals: Map(変数番号 → Cx) */
+  let s = new Cx(0, 0);
+  for (const [e, c] of p.m.values()){
+    let t = new Cx(c.num(), 0);
+    for (let i = 0; i < e.length; i++) if (e[i]){ const v = vals.get(i); if (!v) throw bErr("変数 " + VARS[i] + " に値がありません"); t = t.mul(v.pow(e[i])); }
+    s = s.add(t);
+  }
+  return s;
+}
+function pMonic(p){ const l = pLead(p); return l ? pScale(p, Q1.div(l[1])) : p; }
+function pGcd(a, b){                  /* 1 変数のユークリッド互除法 */
+  const used = new Set(pVarsUsed(a).concat(pVarsUsed(b)));
+  if (used.size > 1) throw bErr("gcd は 1 変数多項式のみ対応です");
+  a = pMulMono(a, pNegShift(a)); b = pMulMono(b, pNegShift(b));
+  while (!pIsZero(b)){ const r = pDivModNN(a, b)[1]; a = b; b = r; }
+  return pIsZero(a) ? a : pMonic(a);
+}
+/* グレブナー基底 (Buchberger) */
+function pCheckNN(p){ for (const [e] of p.m.values()) for (const x of e) if (x < 0) throw bErr("グレブナー基底は負べきを含まない多項式が対象です"); }
+function eLcm(a, b){ const n = Math.max(a.length, b.length), r = new Array(n); for (let i = 0; i < n; i++) r[i] = Math.max(a[i] || 0, b[i] || 0); return eTrim(r); }
+function normalForm(p, G){
+  const r = new Poly(); let guard = 0;
+  while (p.m.size){
+    const [pe, pc] = pLead(p); let hit = false;
+    for (const g of G){ const d = eDiv(pe, g.le); if (d){ p = pSub(p, pMul(pTerm(d, pc.div(g.lc)), g.p)); hit = true; break; } }
+    if (!hit){ pPut(r.m, pe, pc); p = pSub(p, pTerm(pe, pc)); }
+    if (++guard > 200000) throw bErr("簡約が終わりません");
+  }
+  return r;
+}
+function gItem(p){ p = pMonic(p); const l = pLead(p); return { p, le: l[0], lc: l[1] }; }
+function groebner(F){
+  const G = []; F.forEach(f => { pCheckNN(f); if (!pIsZero(f)) G.push(gItem(f)); });
+  const pairs = []; for (let i = 0; i < G.length; i++) for (let j = 0; j < i; j++) pairs.push([j, i]);
+  let guard = 0;
+  while (pairs.length){
+    const [i, j] = pairs.shift(), a = G[i], b = G[j], l = eLcm(a.le, b.le);
+    if (l.join(",") === eAdd(a.le, b.le).join(",")) continue;          /* 積規準 */
+    const s = pSub(pMul(pTerm(eSub(l, a.le), Q1), a.p), pMul(pTerm(eSub(l, b.le), Q1), b.p));
+    const h = normalForm(s, G);
+    if (!pIsZero(h)){ G.push(gItem(h)); for (let k = 0; k < G.length - 1; k++) pairs.push([k, G.length - 1]); }
+    if (++guard > 4000 || G.length > 300) throw bErr("グレブナー基底の計算が大きくなりすぎました");
+  }
+  let M = G.filter((g, i) => !G.some((h, j) => j !== i && eDiv(g.le, h.le) && (h.le.join(",") !== g.le.join(",") || j < i)));
+  M = M.map((g, i) => gItem(normalForm(g.p, M.filter((_, j) => j !== i))));
+  M.sort((x, y) => mcmp(x.le, y.le));
+  return M.map(g => g.p);
+}
+
+/* ───────── 3. 行列・スミス標準形・加群 ───────── */
+class Mat {
+  constructor(r, c, a){ this.r = r; this.c = c; this.a = a; }
+  static zero(r, c){ const a = []; for (let i = 0; i < r; i++){ const row = []; for (let j = 0; j < c; j++) row.push(new Poly()); a.push(row); } return new Mat(r, c, a); }
+  static eye(n){ const m = Mat.zero(n, n); for (let i = 0; i < n; i++) m.a[i][i] = pConst(1); return m; }
+  copy(){ return new Mat(this.r, this.c, this.a.map(r => r.slice())); }
+}
+function mAdd(A, B, sgn){ if (A.r !== B.r || A.c !== B.c) throw bErr("行列の型が合いません"); const M = Mat.zero(A.r, A.c); for (let i = 0; i < A.r; i++) for (let j = 0; j < A.c; j++) M.a[i][j] = sgn < 0 ? pSub(A.a[i][j], B.a[i][j]) : pAdd(A.a[i][j], B.a[i][j]); return M; }
+function mMul(A, B){ if (A.c !== B.r) throw bErr("行列の積: 列数 " + A.c + " と行数 " + B.r + " が合いません"); const M = Mat.zero(A.r, B.c); for (let i = 0; i < A.r; i++) for (let j = 0; j < B.c; j++){ let s = new Poly(); for (let k = 0; k < A.c; k++) if (!pIsZero(A.a[i][k]) && !pIsZero(B.a[k][j])) s = pAdd(s, pMul(A.a[i][k], B.a[k][j])); M.a[i][j] = s; } return M; }
+function mScale(A, p){ const M = Mat.zero(A.r, A.c); for (let i = 0; i < A.r; i++) for (let j = 0; j < A.c; j++) M.a[i][j] = pMul(A.a[i][j], p); return M; }
+function mMap(A, f){ const M = Mat.zero(A.r, A.c); for (let i = 0; i < A.r; i++) for (let j = 0; j < A.c; j++) M.a[i][j] = f(A.a[i][j]); return M; }
+function mT(A){ const M = Mat.zero(A.c, A.r); for (let i = 0; i < A.r; i++) for (let j = 0; j < A.c; j++) M.a[j][i] = A.a[i][j]; return M; }
+function mPow(A, n){ if (A.r !== A.c) throw bErr("べきは正方行列のみ"); if (n < 0) throw bErr("行列の負べきは inverse を使ってください"); let R = Mat.eye(A.r), B = A; while (n){ if (n & 1) R = mMul(R, B); n >>= 1; if (n) B = mMul(B, B); } return R; }
+function mMinor(A, i, j){ const a = []; for (let r = 0; r < A.r; r++){ if (r === i) continue; const row = []; for (let c = 0; c < A.c; c++) if (c !== j) row.push(A.a[r][c]); a.push(row); } return new Mat(A.r - 1, A.c - 1, a); }
+function mDet(A){                      /* Bareiss の分数なし消去 */
+  if (A.r !== A.c) throw bErr("行列式は正方行列のみ");
+  const n = A.r; if (n === 0) return pConst(1);
+  const a = A.a.map(r => r.slice()); let sign = 1, prev = pConst(1);
+  for (let k = 0; k < n - 1; k++){
+    if (pIsZero(a[k][k])){
+      let s = -1; for (let i = k + 1; i < n; i++) if (!pIsZero(a[i][k])){ s = i; break; }
+      if (s < 0) return new Poly();
+      const t = a[k]; a[k] = a[s]; a[s] = t; sign = -sign;
+    }
+    for (let i = k + 1; i < n; i++) for (let j = k + 1; j < n; j++)
+      a[i][j] = pDivExact(pSub(pMul(a[i][j], a[k][k]), pMul(a[i][k], a[k][j])), prev);
+    prev = a[k][k];
+  }
+  return sign < 0 ? pNeg(a[n - 1][n - 1]) : a[n - 1][n - 1];
+}
+function mRank(A){
+  const a = A.a.map(r => r.slice()); let rank = 0;
+  for (let c = 0; c < A.c && rank < A.r; c++){
+    let s = -1; for (let i = rank; i < A.r; i++) if (!pIsZero(a[i][c])){ s = i; break; }
+    if (s < 0) continue;
+    const t = a[rank]; a[rank] = a[s]; a[s] = t;
+    for (let i = rank + 1; i < A.r; i++) if (!pIsZero(a[i][c])){
+      const f = a[i][c], g = a[rank][c];
+      for (let j = 0; j < A.c; j++) a[i][j] = pSub(pMul(a[i][j], g), pMul(a[rank][j], f));
+    }
+    rank++;
+  }
+  return rank;
+}
+function mAdj(A){ if (A.r !== A.c) throw bErr("余因子行列は正方行列のみ"); const n = A.r, M = Mat.zero(n, n); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++){ const d = mDet(mMinor(A, i, j)); M.a[j][i] = (i + j) % 2 ? pNeg(d) : d; } return M; }
+function mInv(A){ const d = mDet(A); if (pIsZero(d)) throw bErr("行列式が 0 なので逆行列はありません"); if (d.m.size !== 1) throw bErr("行列式 " + pStr(d) + " が単元でないため、この環では逆行列を持ちません"); return mScale(mAdj(A), pPow(d, -1)); }
+function mTrace(A){ let s = new Poly(); for (let i = 0; i < Math.min(A.r, A.c); i++) s = pAdd(s, A.a[i][i]); return s; }
+function mDsum(A, B){ const M = Mat.zero(A.r + B.r, A.c + B.c); for (let i = 0; i < A.r; i++) for (let j = 0; j < A.c; j++) M.a[i][j] = A.a[i][j]; for (let i = 0; i < B.r; i++) for (let j = 0; j < B.c; j++) M.a[A.r + i][A.c + j] = B.a[i][j]; return M; }
+function mEq(A, B){ if (A.r !== B.r || A.c !== B.c) return false; for (let i = 0; i < A.r; i++) for (let j = 0; j < A.c; j++) if (!pEq(A.a[i][j], B.a[i][j])) return false; return true; }
+function mIsInt(A){ return A.a.every(r => r.every(p => pIsConst(p) && pConstVal(p).isInt())); }
+function mStr(A){
+  if (!A.r || !A.c) return "[ ] (" + A.r + "×" + A.c + ")";
+  const s = A.a.map(r => r.map(pStr)), w = [];
+  for (let j = 0; j < A.c; j++) w.push(Math.max.apply(null, s.map(r => r[j].length)));
+  return s.map(r => "│ " + r.map((x, j) => x.padStart(w[j])).join("  ") + " │").join("\n");
+}
+function smith(A){                     /* 整数行列のスミス標準形 → 対角成分 */
+  if (!mIsInt(A)) throw bErr("スミス標準形は整数行列が対象です");
+  const a = A.a.map(r => r.map(p => pConstVal(p).n)), R = A.r, C = A.c, diag = [];
+  const abs = x => x < 0n ? -x : x;
+  for (let t = 0; t < Math.min(R, C); t++){
+    let guard = 0;
+    for (;;){
+      let pi = -1, pj = -1;
+      for (let i = t; i < R; i++) for (let j = t; j < C; j++) if (a[i][j] !== 0n && (pi < 0 || abs(a[i][j]) < abs(a[pi][pj]))){ pi = i; pj = j; }
+      if (pi < 0) return diag;
+      let tmp = a[t]; a[t] = a[pi]; a[pi] = tmp;
+      for (let i = 0; i < R; i++){ const x = a[i][t]; a[i][t] = a[i][pj]; a[i][pj] = x; }
+      const p = a[t][t]; let clean = true;
+      for (let i = t + 1; i < R; i++){ const q = a[i][t] / p; if (q !== 0n) for (let j = t; j < C; j++) a[i][j] -= q * a[t][j]; if (a[i][t] !== 0n) clean = false; }
+      for (let j = t + 1; j < C; j++){ const q = a[t][j] / p; if (q !== 0n) for (let i = t; i < R; i++) a[i][j] -= q * a[i][t]; if (a[t][j] !== 0n) clean = false; }
+      if (clean){
+        let bad = -1;
+        for (let i = t + 1; i < R && bad < 0; i++) for (let j = t + 1; j < C; j++) if (a[i][j] % p !== 0n){ bad = i; break; }
+        if (bad < 0) break;
+        for (let j = t; j < C; j++) a[t][j] += a[bad][j];
+      }
+      if (++guard > 10000) throw bErr("スミス標準形が収束しません");
+    }
+    diag.push(abs(a[t][t]));
+  }
+  return diag;
+}
+/* 加群: 表示行列 (行 = 関係式, 列 = 生成元) で与える有限表示加群 */
+class Mod {
+  constructor(pres, label){ this.pres = pres; this.label = label || ""; }
+  isZ(){ return mIsInt(this.pres); }
+  invariants(){ const d = smith(this.pres); return { free: this.pres.c - d.length, torsion: d.filter(x => x > 1n) }; }
+  order(){ if (this.pres.r !== this.pres.c) throw bErr("位数イデアルの生成元は正方の表示行列から求めます"); return mDet(this.pres); }
+  describe(){
+    if (this.isZ()){
+      const v = this.invariants(), parts = [];
+      if (v.free === 1) parts.push("ℤ"); else if (v.free > 1) parts.push("ℤ^" + v.free);
+      v.torsion.forEach(d => parts.push("ℤ/" + d));
+      return parts.length ? parts.join(" ⊕ ") : "0";
+    }
+    let s = "有限表示加群 (生成元 " + this.pres.c + ", 関係式 " + this.pres.r + ")";
+    if (this.pres.r === this.pres.c) s += ", 位数イデアル (" + pStr(normUnit(this.order())) + ")";
+    return s;
+  }
+}
+function normUnit(p){                 /* 単元 ±x^k を掛けて正規化: 最低次 0・最高次係数 > 0 */
+  if (pIsZero(p)) return p;
+  p = pMulMono(p, minExps(p).map(x => -x));
+  const l = pLead(p); return l[1].n < 0n ? pNeg(p) : p;
+}
+function minExps(p){ let n = 0; for (const [e] of p.m.values()) n = Math.max(n, e.length); const s = new Array(n).fill(Infinity); for (const [e] of p.m.values()) for (let i = 0; i < n; i++) s[i] = Math.min(s[i], e[i] || 0); return s; }
+
+/* ───────── 4. 自由群環 ℤ[F] と Fox 微分 ───────── */
+function wReduce(w){ const r = []; for (const l of w){ const t = r[r.length - 1]; if (t && t[0] === l[0] && t[1] === -l[1]) r.pop(); else r.push(l); } return r; }
+function wKey(w){ return w.map(l => l[0] + (l[1] < 0 ? "^-1" : "")).join("*"); }
+function wParse(s){
+  const w = [];
+  String(s).split(/[\s*]+/).filter(Boolean).forEach(tok => {
+    const m = /^([^\^]+)(?:\^(-?\d+))?$/.exec(tok); if (!m) throw bErr("語の書式が不正です: " + tok);
+    const k = m[2] === undefined ? 1 : parseInt(m[2], 10);
+    for (let i = 0; i < Math.abs(k); i++) w.push([m[1], k < 0 ? -1 : 1]);
+  });
+  return wReduce(w);
+}
+class GRing {
+  constructor(){ this.m = new Map(); }
+  put(w, c){ const k = wKey(w), o = this.m.get(k), s = (o ? o[1] : 0n) + c; if (s === 0n) this.m.delete(k); else this.m.set(k, [w, s]); return this; }
+  toString(){
+    if (!this.m.size) return "0"; let s = "", first = true;
+    for (const [k, [, c]] of this.m){
+      const neg = c < 0n, ac = neg ? -c : c, body = !k ? String(ac) : ac === 1n ? k : ac + "*" + k;
+      s += first ? (neg ? "-" : "") + body : (neg ? " - " : " + ") + body; first = false;
+    }
+    return s;
+  }
+}
+/* ∂w/∂x = Σ (接頭語) · (x なら 1, x⁻¹ なら −x⁻¹) */
+function foxDeriv(w, gen){
+  const g = new GRing();
+  for (let k = 0; k < w.length; k++) if (w[k][0] === gen){
+    if (w[k][1] > 0) g.put(wReduce(w.slice(0, k)), 1n); else g.put(wReduce(w.slice(0, k + 1)), -1n);
+  }
+  return g;
+}
+function grAbel(g, name){ let p = new Poly(); for (const [w, c] of g.m.values()){ let k = 0; for (const l of w) k += l[1]; p = pAdd(p, pScale(pVar(name || "t", k), Rat.of(c))); } return p; }
+
+/* ───────── 5. 結び目図式 ─────────
+ * n 本の紐の上の語。文字は { i: 位置 (0 始まり), s: +1 | −1 | "e" }。
+ *   +1 = σ_i (正交点)   −1 = σ_i⁻¹ (負交点)   "e" = 平滑化で生じた cup–cap (Temperley–Lieb の e_i)
+ * 語の上端と下端を閉じた図式 (閉包) を結び目・絡み目とみなす。 */
+class Knot {
+  constructor(n, w, name){ this.n = n; this.w = w; this.name = name || ""; }
+  isBraid(){ return this.w.every(l => l.s !== "e"); }
+  crossings(){ return this.w.filter(l => l.s !== "e").length; }
+  wordStr(){ return this.w.length ? this.w.map(l => l.s === "e" ? "e" + (l.i + 1) : "σ" + (l.i + 1) + (l.s < 0 ? "⁻¹" : "")).join(" ") : "ε"; }
+  codes(){ return this.w.map(l => l.s === "e" ? "e" + (l.i + 1) : (l.i + 1) * l.s); }
+  toString(){ return "結び目⟨" + (this.name ? this.name + ": " : "") + "紐 " + this.n + " 本, " + this.wordStr() + "⟩"; }
+  key(){ return this.n + ":" + this.w.map(l => l.i + (l.s === "e" ? "e" : l.s > 0 ? "+" : "-")).join(""); }
+}
+function mkKnot(n, codes, name){
+  n = Number(n); if (!(n >= 1 && n <= 12) || n !== Math.floor(n)) throw bErr("紐の本数は 1〜12 の整数です");
+  const w = codes.map(c => {
+    let i, s;
+    if (typeof c === "string"){ const m = /^e(\d+)$/.exec(c.trim()); if (m){ i = parseInt(m[1], 10) - 1; s = "e"; } else { const v = parseInt(c, 10); if (!v) throw bErr("語の文字が不正です: " + c); i = Math.abs(v) - 1; s = v > 0 ? 1 : -1; } }
+    else { const v = Number(c); if (!v || v !== Math.floor(v)) throw bErr("語の文字が不正です: " + c); i = Math.abs(v) - 1; s = v > 0 ? 1 : -1; }
+    if (i < 0 || i > n - 2) throw bErr("σ" + (i + 1) + " は紐 " + n + " 本の上では使えません");
+    return { i, s };
+  });
+  return new Knot(n, w, name);
+}
+const CATALOG = [
+  ["0_1", "自明な結び目", 1, []],
+  ["3_1", "三葉結び目", 2, [1, 1, 1]],
+  ["4_1", "8 の字結び目", 3, [1, -2, 1, -2]],
+  ["5_1", "五葉結び目 (ソロモンの封印結び)", 2, [1, 1, 1, 1, 1]],
+  ["5_2", "三重ねじれ結び目", 3, [1, 1, 1, 2, -1, 2]],
+  ["6_1", "荷役結び (スティーブドア)", 4, [1, 1, 2, -1, -3, 2, -3]],
+  ["6_2", "ミラー・インスティチュート結び目", 3, [1, 1, 1, -2, 1, -2]],
+  ["6_3", "6_3", 3, [1, 1, -2, 1, -2, -2]],
+  ["7_1", "七葉結び目", 2, [1, 1, 1, 1, 1, 1, 1]],
+  ["7_2", "7_2", 4, [1, 1, 1, 2, -1, 2, 3, -2, 3]],
+  ["7_3", "7_3", 3, [1, 1, 1, 1, 1, 2, -1, 2]],
+  ["7_4", "7_4", 4, [1, 1, 2, -1, 2, 2, 3, -2, 3]],
+  ["7_5", "7_5", 3, [1, 1, 1, 1, 2, -1, 2, 2]],
+  ["7_6", "7_6", 4, [1, 1, -2, 1, 3, -2, 3]],
+  ["7_7", "7_7", 4, [1, -2, 1, -2, 3, -2, 3]],
+  ["hopf", "ホップ絡み目", 2, [1, 1]],
+  ["solomon", "ソロモンの絡み目", 2, [1, 1, 1, 1]],
+  ["whitehead", "ホワイトヘッド絡み目", 3, [1, -2, 1, -2, -2]],
+  ["borromean", "ボロミアン環", 3, [1, -2, 1, -2, 1, -2]],
+  ["unlink2", "自明な 2 成分絡み目", 2, []],
+  ["granny", "祖母結び (3_1 # 3_1)", 3, [1, 1, 1, 2, 2, 2]],
+  ["square", "本結び (3_1 # 3_1 の鏡像)", 3, [1, 1, 1, -2, -2, -2]]
+];
+const CATALOG_ALIAS = { "unknot": "0_1", "trefoil": "3_1", "figure8": "4_1", "三葉": "3_1", "八の字": "4_1", "ホップ": "hopf", "ボロミアン": "borromean", "ホワイトヘッド": "whitehead", "自明": "0_1" };
+function knotByName(name){
+  const k = CATALOG_ALIAS[name] || name, c = CATALOG.find(x => x[0] === k);
+  if (!c) throw bErr("結び目表に " + name + " はありません (0_1, 3_1 … 7_7, hopf, whitehead, borromean など)");
+  return mkKnot(c[2], c[3], c[0]);
+}
+function torusKnot(p, q){ p = Number(p); q = Number(q); if (!(p >= 1) || !(q >= 0)) throw bErr("torus(p, q) は p ≥ 1, q ≥ 0"); const w = []; for (let r = 0; r < q; r++) for (let i = 1; i < p; i++) w.push(i); return mkKnot(p, w, "T(" + p + "," + q + ")"); }
+function twistKnot(k){ k = Number(k); const w = []; for (let i = 0; i < Math.abs(k); i++) w.push(k < 0 ? -1 : 1); return mkKnot(2, w, "紐数 " + k); }
+
+/* 図式の連結成分 (union–find)。mode[k]: 0 = 恒等, 1 = cup–cap, 2 = 交差 */
+function diagramClasses(n, w, mode){
+  const L = w.length, N = Math.max(1, L) * n, par = new Int32Array(N);
+  for (let i = 0; i < N; i++) par[i] = i;
+  let cnt = N;
+  const find = x => { while (par[x] !== x){ par[x] = par[par[x]]; x = par[x]; } return x; };
+  const uni = (a, b) => { a = find(a); b = find(b); if (a !== b){ par[a] = b; cnt--; } };
+  for (let k = 0; k < L; k++){
+    const b = k * n, nb = ((k + 1) % L) * n, i = w[k].i, md = mode[k];
+    for (let p = 0; p < n; p++){
+      if (p === i){
+        if (md === 0){ uni(b + p, nb + p); uni(b + p + 1, nb + p + 1); }
+        else if (md === 1){ uni(b + p, b + p + 1); uni(nb + p, nb + p + 1); }
+        else { uni(b + p, nb + p + 1); uni(b + p + 1, nb + p); }
+        p++;
+      } else uni(b + p, nb + p);
+    }
+  }
+  return { count: cnt, find };
+}
+function knotMode(K){ return K.w.map(l => l.s === "e" ? 1 : 2); }
+function components(K){ return diagramClasses(K.n, K.w, knotMode(K)).count; }
+
+/* Kauffman ブラケット ⟨K⟩ (状態和, ⟨○⟩ = 1)。正交点 σ = A·1 + A⁻¹·e, 負交点 σ⁻¹ = A⁻¹·1 + A·e */
+const MAX_STATE_CROSSINGS = 18;
+function bracket(K){
+  const cr = []; K.w.forEach((l, k) => { if (l.s !== "e") cr.push(k); });
+  const N = cr.length;
+  if (N > MAX_STATE_CROSSINGS) throw bErr("交点が " + N + " 個あります。状態和は 2^N 個になるため " + MAX_STATE_CROSSINGS + " 交点までに制限しています");
+  const mode = K.w.map(l => l.s === "e" ? 1 : 0), counts = new Map();
+  for (let mask = 0; mask < (1 << N); mask++){
+    let expo = 0;
+    for (let j = 0; j < N; j++){
+      const k = cr[j], bit = (mask >> j) & 1;
+      mode[k] = ((K.w[k].s === 1) === (bit === 0)) ? 0 : 1;
+      expo += bit === 0 ? 1 : -1;
+    }
+    const loops = diagramClasses(K.n, K.w, mode).count, key = expo + "|" + loops;
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  const delta = pSub(pNeg(pVar("A", 2)), pVar("A", -2)), dp = [pConst(1)];
+  let r = new Poly();
+  for (const [key, c] of counts){
+    const [expo, loops] = key.split("|").map(Number);
+    while (dp.length < loops) dp.push(pMul(dp[dp.length - 1], delta));
+    r = pAdd(r, pScale(pMul(pVar("A", expo), dp[loops - 1]), Rat.of(c)));
+  }
+  return r;
+}
+function needBraid(K, what){ if (!K.isBraid()) throw bErr(what + " は向きの付いた閉じた組みひも (e を含まない図式) に対して定義しています。bracket はそのまま使えます"); }
+function writhe(K){ needBraid(K, "ねじれ数"); return K.w.reduce((s, l) => s + l.s, 0); }
+/* f_K(A) = (−A³)^{−w} ⟨K⟩  ― 全同位不変量。V_K(t) = f_K(t^{−1/4}) */
+function jonesA(K){ const w = writhe(K), f = bracket(K), m = pVar("A", -3 * w); return pMul(pScale(m, Rat.of(w % 2 ? -1 : 1)), f); }
+function jones(K){
+  const f = jonesA(K), ai = varIndex("A"); let div4 = true;
+  for (const [e] of f.m.values()){ const x = e[ai] || 0; if (x % 2 !== 0) throw bErr("Jones 多項式の指数が半整数に収まりません"); if (x % 4 !== 0) div4 = false; }
+  let r = new Poly();
+  for (const [e, c] of f.m.values()){ const x = e[ai] || 0; r = pAdd(r, pScale(div4 ? pVar("t", -x / 4) : pVar("s", -x / 2), c)); }
+  return r;
+}
+/* 紐の追跡: 各交点を通る 2 本の紐と、閉包がつくる成分 */
+function strandInfo(K){
+  needBraid(K, "成分の追跡");
+  const n = K.n, arr = []; for (let p = 0; p < n; p++) arr.push(p);
+  const cross = K.w.map(l => { const a = arr[l.i], b = arr[l.i + 1]; arr[l.i] = b; arr[l.i + 1] = a; return { a, b, s: l.s }; });
+  const next = new Array(n); arr.forEach((s, p) => { next[s] = p; });
+  const comp = new Array(n).fill(-1), comps = [];
+  for (let s = 0; s < n; s++) if (comp[s] < 0){ const c = comps.length, cyc = []; let x = s; while (comp[x] < 0){ comp[x] = c; cyc.push(x); x = next[x]; } comps.push(cyc); }
+  return { cross, next, comp, comps };
+}
+function linkMatrix(K){
+  const inf = strandInfo(K), m = inf.comps.length, tw = []; for (let i = 0; i < m; i++) tw.push(new Array(m).fill(0));
+  inf.cross.forEach(c => { const x = inf.comp[c.a], y = inf.comp[c.b]; if (x !== y){ tw[x][y] += c.s; tw[y][x] += c.s; } });
+  return tw.map(r => r.map(v => v / 2));
+}
+/* Burau 行列: σ_i の作用 x_i ↦ x_i x_{i+1} x_i⁻¹, x_{i+1} ↦ x_i を Fox 微分して t へ可換化 */
+let _foxBlock = null;
+function foxBlock(){
+  if (_foxBlock) return _foxBlock;
+  const img = [wParse("a b a^-1"), wParse("a")], B = Mat.zero(2, 2);
+  for (let r = 0; r < 2; r++) ["a", "b"].forEach((g, c) => { B.a[r][c] = grAbel(foxDeriv(img[r], g), "t"); });
+  return (_foxBlock = { pos: B, neg: mInv(B) });
+}
+function burauGen(n, i, s){ const M = Mat.eye(n), b = s > 0 ? foxBlock().pos : foxBlock().neg; for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++) M.a[i + r][i + c] = b.a[r][c]; return M; }
+function burau(K){ needBraid(K, "Burau 表現"); let M = Mat.eye(K.n); K.w.forEach(l => { M = mMul(M, burauGen(K.n, l.i, l.s)); }); return M; }
+function alexMatrix(K){ const B = burau(K), I = Mat.eye(K.n); return mAdd(I, B, -1); }      /* I − B: Alexander 行列 */
+function alexMinor(K){ const M = alexMatrix(K); return mMinor(M, K.n - 1, K.n - 1); }
+function alexander(K){ return normUnit(mDet(alexMinor(K))); }
+function colorMatrix(K){ const ti = varIndex("t"), m1 = pConst(-1); return mMap(alexMinor(K), p => pSubst(p, ti, m1)); }
+function knotDet(K){ const d = pConstVal(mDet(colorMatrix(K))); return d.n < 0n ? d.neg() : d; }
+function genusBound(K){ needBraid(K, "Seifert 種数"); const x = 2 - components(K) - K.n + K.w.length; return x / 2; }
+
+/* ───────── 6. 切る・解く・融合 ───────── */
+function crossingAt(K, k){
+  if (!(k >= 1 && k <= K.w.length) || k !== Math.floor(k)) throw bErr("交点番号 " + k + " は範囲外です (1〜" + K.w.length + ")");
+  const l = K.w[k - 1]; if (l.s === "e") throw bErr(k + " 番目は既に切って繋ぎ替えた箇所 (e) です");
+  return l;
+}
+function replaced(K, k, s, tag){ const w = K.w.slice(); if (s === null) w.splice(k - 1, 1); else w[k - 1] = { i: w[k - 1].i, s }; return new Knot(K.n, w, K.name ? K.name + tag : ""); }
+/* A 平滑化 / B 平滑化 (交点で紐を切り、繋ぎ替える)。⟨K⟩ = A⟨K_A⟩ + A⁻¹⟨K_B⟩ */
+function smooth(K, k, type){ const l = crossingAt(K, k), toId = (l.s === 1) === (type === "A"); return replaced(K, k, toId ? null : "e", "·" + type + k); }
+function cutLanes(K, ks){
+  ks = Array.from(new Set(ks)).sort((a, b) => b - a);
+  let lanes = [K];
+  ks.forEach(k => { const nx = []; lanes.forEach(x => { nx.push(smooth(x, k, "A")); nx.push(smooth(x, k, "B")); }); lanes = nx; });
+  return lanes;
+}
+function flip(K, k){ const l = crossingAt(K, k); return replaced(K, k, -l.s, "·反" + k); }
+function removeCrossing(K, k){ crossingAt(K, k); return replaced(K, k, null, "·0" + k); }
+function mirror(K){ return new Knot(K.n, K.w.map(l => ({ i: l.i, s: l.s === "e" ? "e" : -l.s })), K.name ? K.name + "*" : ""); }
+function inverse(K){ return new Knot(K.n, K.w.slice().reverse().map(l => ({ i: l.i, s: l.s === "e" ? "e" : -l.s })), K.name ? "(" + K.name + ")⁻¹" : ""); }
+function compose(a, b){ return new Knot(Math.max(a.n, b.n), a.w.concat(b.w), a.name && b.name ? a.name + "·" + b.name : ""); }
+function power(K, m){ if (m < 0) return power(inverse(K), -m); let w = []; for (let i = 0; i < m; i++) w = w.concat(K.w); return new Knot(K.n, w, K.name ? "(" + K.name + ")^" + m : ""); }
+/* 連結和 (融合): β₁ ∈ B_n と β₂ ∈ B_m を 1 本の紐を共有させて B_{n+m−1} に並べる */
+function connectedSum(a, b){ return new Knot(a.n + b.n - 1, a.w.concat(b.w.map(l => ({ i: l.i + a.n - 1, s: l.s }))), (a.name || "K") + " # " + (b.name || "K")); }
+function disjointUnion(a, b){ return new Knot(a.n + b.n, a.w.concat(b.w.map(l => ({ i: l.i + a.n, s: l.s }))), (a.name || "K") + " ⊔ " + (b.name || "K")); }
+/* 成分を 1 本切って抜き取る */
+function dropComponent(K, c){
+  const inf = strandInfo(K);
+  if (!(c >= 1 && c <= inf.comps.length)) throw bErr("成分番号 " + c + " は範囲外です (1〜" + inf.comps.length + ")");
+  if (inf.comps.length === 1) throw bErr("最後の 1 成分は抜き取れません");
+  const keep = s => inf.comp[s] !== c - 1, arr = []; for (let p = 0; p < K.n; p++) arr.push(p);
+  const w = [];
+  K.w.forEach(l => {
+    const a = arr[l.i], b = arr[l.i + 1];
+    if (keep(a) && keep(b)){ let idx = 0; for (let p = 0; p < l.i; p++) if (keep(arr[p])) idx++; w.push({ i: idx, s: l.s }); }
+    arr[l.i] = b; arr[l.i + 1] = a;
+  });
+  return new Knot(K.n - inf.comps[c - 1].length, w, K.name ? K.name + "∖成分" + c : "");
+}
+/* 解く: Reidemeister 移動による簡約。1 手で交点が減る箇所を探す */
+function simplifyOnce(n, w){
+  const L = w.length;
+  for (let a = 0; a < L; a++){
+    const la = w[a];
+    for (let d = 1; d < L; d++){
+      const b = (a + d) % L, lb = w[b];
+      if (lb.i === la.i){
+        if (la.s !== "e" && lb.s !== "e" && la.s === -lb.s) return { n, w: w.filter((_, x) => x !== a && x !== b), rule: "R-II (σ" + (la.i + 1) + " と σ" + (la.i + 1) + "⁻¹ が打ち消す)" };
+        if ((la.s === "e") !== (lb.s === "e")){ const kill = la.s === "e" ? b : a; return { n, w: w.filter((_, x) => x !== kill), rule: "R-I (e" + (la.i + 1) + " に接するひねりを解消)" }; }
+        break;
+      }
+      if (Math.abs(lb.i - la.i) < 2) break;
+    }
+  }
+  for (let a = 0; a < L && L >= 3; a++){
+    const b = (a + 1) % L, c = (a + 2) % L, x = w[a], y = w[b], z = w[c];
+    if (x.s === "e" && z.s === "e" && x.i === z.i && Math.abs(y.i - x.i) === 1){
+      if (y.s === "e") return { n, w: w.filter((_, k) => k !== b && k !== c), rule: "e" + (x.i + 1) + " e" + (y.i + 1) + " e" + (x.i + 1) + " = e" + (x.i + 1) + " (平面イソトピー)" };
+      return { n, w: w.filter((_, k) => k !== b && k !== c), rule: "R-I (e" + (x.i + 1) + " に挟まれたひねりを解消)" };
+    }
+  }
+  if (n >= 2){
+    const cnt = new Array(n - 1).fill(0); w.forEach(l => cnt[l.i]++);
+    if (cnt[n - 2] === 1) return { n: n - 1, w: w.filter(l => l.i !== n - 2), rule: "Markov 安定化の解除 (R-I: 外側の紐 " + n + " の輪を外す)" };
+    if (cnt[0] === 1) return { n: n - 1, w: w.filter(l => l.i !== 0).map(l => ({ i: l.i - 1, s: l.s })), rule: "Markov 安定化の解除 (R-I: 内側の紐 1 の輪を外す)" };
+  }
+  return null;
+}
+function wordKey(w){ return w.map(l => l.i + (l.s === "e" ? "e" : l.s > 0 ? "+" : "-")).join(" "); }
+function untieSearch(n, w, limit){
+  const L = w.length; if (L < 2) return null;
+  const seen = new Set([wordKey(w)]), queue = [{ w, path: [] }];
+  let head = 0;
+  while (head < queue.length && seen.size < limit){
+    const cur = queue[head++], nbs = [];
+    for (let a = 0; a < L; a++){
+      const b = (a + 1) % L, x = cur.w[a], y = cur.w[b];
+      if (a !== b && Math.abs(x.i - y.i) >= 2){ const v = cur.w.slice(); v[a] = y; v[b] = x; nbs.push([v, "交換 (離れた交点の入れ替え)"]); }
+      if (L >= 3){
+        const c = (a + 2) % L, z = cur.w[c];
+        if (x.s !== "e" && y.s !== "e" && z.s !== "e" && x.i === z.i && Math.abs(x.i - y.i) === 1 && (x.s === y.s || y.s === z.s)){
+          const v = cur.w.slice(); v[a] = { i: y.i, s: z.s }; v[b] = { i: x.i, s: y.s }; v[c] = { i: y.i, s: x.s };
+          nbs.push([v, "R-III (σ" + (x.i + 1) + "σ" + (y.i + 1) + "σ" + (x.i + 1) + " ↔ σ" + (y.i + 1) + "σ" + (x.i + 1) + "σ" + (y.i + 1) + ")"]);
+        }
+      }
+    }
+    for (const [v, name] of nbs){
+      const k = wordKey(v); if (seen.has(k)) continue; seen.add(k);
+      const path = cur.path.concat([{ w: v, rule: name }]);
+      if (simplifyOnce(n, v)) return path;
+      queue.push({ w: v, path });
+    }
+  }
+  return null;
+}
+function untie(K, limit){
+  let n = K.n, w = K.w.slice(); const steps = [];
+  const rec = rule => steps.push({ rule, n, word: new Knot(n, w).wordStr() });
+  for (let guard = 0; guard < 500; guard++){
+    const r = simplifyOnce(n, w);
+    if (r){ n = r.n; w = r.w; rec(r.rule); continue; }
+    const path = untieSearch(n, w, limit || 6000);
+    if (!path) break;
+    path.forEach(p => { w = p.w; rec(p.rule); });
+  }
+  return { knot: new Knot(n, w, K.name ? K.name + "↓" : ""), steps };
+}
+function isTrivialDiagram(K){ return K.w.length === 0; }
+/* 結び目解消数の上界: 交点を k 個入れ替えて自明な図式まで解けるか */
+function unknotting(K, maxFlips){
+  needBraid(K, "結び目解消数");
+  const N = K.w.length, one = pConst(1);
+  const tryK = (start, chosen, left) => {
+    if (left === 0){
+      const w = K.w.map((l, i) => chosen.indexOf(i) >= 0 ? { i: l.i, s: -l.s } : l), X = new Knot(K.n, w);
+      if (!pEq(jonesA(X), one)) return null;
+      const u = untie(X);
+      return { flips: chosen.map(i => i + 1), knot: X, proved: u.knot.w.length === 0 && u.knot.n === 1 };
+    }
+    for (let i = start; i < N; i++){ const r = tryK(i + 1, chosen.concat([i]), left - 1); if (r) return r; }
+    return null;
+  };
+  for (let k = 0; k <= Math.min(maxFlips || 3, N); k++){ const r = tryK(0, [], k); if (r) return r; }
+  return null;
+}
+
+/* ───────── 7. 3 次元埋め込みと Gauss の絡み目積分 ─────────
+ * 閉じた組みひもを z 軸のまわりに 1 周させる。位置 p の紐は半径 R0 + p、
+ * 交点では 2 本が半径を入れ替え、上を通る紐が +z 側へ逃げる。 */
+function embed3d(K, samples){
+  const inf = strandInfo(K), n = K.n, L = Math.max(1, K.w.length);
+  const m = samples || Math.max(24, Math.ceil(288 / L)), R0 = 2.2, h = 0.45;
+  const pos = []; for (let p = 0; p < n; p++) pos.push(p);         /* pos[s] = 紐 s の現在位置 */
+  const pts = []; for (let s = 0; s < n; s++) pts.push([]);
+  for (let k = 0; k < L; k++){
+    const l = K.w[k];
+    for (let s = 0; s < n; s++){
+      const p = pos[s]; let p2 = p, zs = 0;
+      if (l && p === l.i){ p2 = p + 1; zs = l.s; } else if (l && p === l.i + 1){ p2 = p - 1; zs = -l.s; }
+      for (let t = 0; t < m; t++){
+        const tau = t / m, th = 2 * Math.PI * (k + tau) / L, u = tau * tau * (3 - 2 * tau), r = R0 + p + (p2 - p) * u;
+        pts[s].push([r * Math.cos(th), r * Math.sin(th), zs * h * Math.sin(Math.PI * tau)]);
+      }
+      pos[s] = p2;
+    }
+  }
+  return inf.comps.map(cyc => { let a = []; cyc.forEach(s => { a = a.concat(pts[s]); }); return a; });
+}
+/* lk = (1/4π) ∮∮ (r₁ − r₂) · (dr₁ × dr₂) / |r₁ − r₂|³  ― 中点則による数値積分 */
+function gaussIntegral(c1, c2){
+  const seg = c => c.map((p, i) => { const q = c[(i + 1) % c.length]; return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, q[0] - p[0], q[1] - p[1], q[2] - p[2]]; });
+  const a = seg(c1), b = seg(c2); let sum = 0;
+  for (const x of a) for (const y of b){
+    const rx = x[0] - y[0], ry = x[1] - y[1], rz = x[2] - y[2], d = Math.pow(rx * rx + ry * ry + rz * rz, 1.5);
+    sum += (rx * (x[4] * y[5] - x[5] * y[4]) + ry * (x[5] * y[3] - x[3] * y[5]) + rz * (x[3] * y[4] - x[4] * y[3])) / d;
+  }
+  return sum / (4 * Math.PI);
+}
+function gaussLinking(K, a, b){
+  const cs = embed3d(K);
+  if (!(a >= 1 && a <= cs.length && b >= 1 && b <= cs.length) || a === b) throw bErr("gauss(K, a, b): 相異なる成分番号を 1〜" + cs.length + " で指定してください");
+  return gaussIntegral(cs[a - 1], cs[b - 1]);
+}
+
+/* ───────── 8. 擬似量子レジスタ上の Yang–Baxter ゲート ─────────
+ * 紐 1 本 = 量子ビット 1 個。交点 σ_i に R = A·I + A⁻¹·E_i を割り当てる。
+ * E は |01⟩,|10⟩ の上で [[−A², 1],[1, −A⁻²]]、E² = δE, δ = −A² − A⁻²。
+ * ⟨K⟩ = Tr(μ^{⊗n} ρ(β)) / δ,  μ = diag(−A², −A⁻²)。 */
+function ybApply(re, im, n, l, A, Ai){
+  const N = 1 << n, b0 = 1 << l.i, b1 = 1 << (l.i + 1), or = new Float64Array(N), oi = new Float64Array(N);
+  const A2 = A.mul(A), Ai2 = Ai.mul(Ai), d01 = new Cx(-A2.re, -A2.im), d10 = new Cx(-Ai2.re, -Ai2.im);
+  const ca = l.s === "e" ? new Cx(0, 0) : l.s > 0 ? A : Ai, cb = l.s === "e" ? new Cx(1, 0) : l.s > 0 ? Ai : A;
+  for (let x = 0; x < N; x++){
+    const v = new Cx(re[x], im[x]); let out = ca.mul(v);
+    const q0 = (x & b0) ? 1 : 0, q1 = (x & b1) ? 1 : 0;
+    if (q0 !== q1){
+      const y = x ^ b0 ^ b1, e = (q0 === 0 ? d01 : d10).mul(v).add(new Cx(re[y], im[y]));
+      out = out.add(cb.mul(e));
+    }
+    or[x] = out.re; oi[x] = out.im;
+  }
+  return [or, oi];
+}
+function quantumBracket(K, A){
+  const n = K.n; if (n > 10) throw bErr("擬似量子レジスタは 10 量子ビットまでです");
+  const N = 1 << n, Ai = A.inv(), A2 = A.mul(A), Ai2 = Ai.mul(Ai);
+  const mu = [new Cx(-A2.re, -A2.im), new Cx(-Ai2.re, -Ai2.im)], delta = mu[0].add(mu[1]);
+  let tr = new Cx(0, 0);
+  for (let x = 0; x < N; x++){
+    let re = new Float64Array(N), im = new Float64Array(N); re[x] = 1;
+    for (const l of K.w) [re, im] = ybApply(re, im, n, l, A, Ai);
+    let wgt = new Cx(1, 0); for (let p = 0; p < n; p++) wgt = wgt.mul(mu[(x >> p) & 1]);
+    tr = tr.add(wgt.mul(new Cx(re[x], im[x])));
+  }
+  return tr.div(delta);
+}
+/* Yang–Baxter 方程式 R₁R₂R₁ = R₂R₁R₂ の残差 (3 量子ビット) */
+function yangBaxterResidual(A){
+  const Ai = A.inv(); let worst = 0;
+  for (let x = 0; x < 8; x++){
+    const run = seq => { let re = new Float64Array(8), im = new Float64Array(8); re[x] = 1; seq.forEach(i => { [re, im] = ybApply(re, im, 3, { i, s: 1 }, A, Ai); }); return [re, im]; };
+    const [r1, i1] = run([0, 1, 0]), [r2, i2] = run([1, 0, 1]);
+    for (let y = 0; y < 8; y++) worst = Math.max(worst, Math.hypot(r1[y] - r2[y], i1[y] - i2[y]));
+  }
+  return worst;
+}
+
+/* ───────── 10. 図形 (SVG 文字列を生成する純関数) ───────── */
+const PALETTE = ["#c8a44a", "#2dd4bf", "#a78bfa", "#f87171", "#60a5fa", "#4ade80", "#f472b6", "#fb923c"];
+const SVG_BG = "#0d1120";
+function f1(x){ return (Math.round(x * 10) / 10).toString(); }
+function diagramColorFn(K){
+  const cls = diagramClasses(K.n, K.w, knotMode(K)), L = Math.max(1, K.w.length), map = new Map();
+  const col = (k, p) => { const r = cls.find((((k % L) + L) % L) * K.n + p); if (!map.has(r)) map.set(r, map.size); return PALETTE[map.get(r) % PALETTE.length]; };
+  for (let p = 0; p < K.n; p++) col(0, p);
+  return col;
+}
+function strokeAttr(c, wd){ return 'fill="none" stroke="' + c + '" stroke-width="' + wd + '" stroke-linecap="round"'; }
+/* 組みひも表示: 上から下へ語を読み、右側の弧で閉じる */
+function drawBraid(K, opt){
+  opt = opt || {};
+  const n = K.n, L = K.w.length, Ls = Math.max(1, L), dx = 34, dy = 34, pad = 14, sw = 3.2;
+  const rmax = (2 * n - 1) * dx / 2, x0 = pad + 6, y0 = pad + rmax, yB = y0 + Ls * dy;
+  const X = p => x0 + p * dx, Y = k => y0 + k * dy, col = diagramColorFn(K);
+  const W = X(n - 1) + n * dx + pad, H = yB + rmax + pad;
+  let under = "", over = "", hit = "";
+  for (let p = 0; p < n; p++){
+    const xr = X(n - 1) + (n - p) * dx, r = (xr - X(p)) / 2;
+    under += '<path d="M' + f1(X(p)) + ',' + f1(yB) + ' A' + f1(r) + ',' + f1(r) + ' 0 0 0 ' + f1(xr) + ',' + f1(yB) + ' L' + f1(xr) + ',' + f1(y0) + ' A' + f1(r) + ',' + f1(r) + ' 0 0 0 ' + f1(X(p)) + ',' + f1(y0) + '" ' + strokeAttr(col(0, p), sw) + ' opacity="0.55"/>';
+  }
+  if (!L) for (let p = 0; p < n; p++) under += '<path d="M' + f1(X(p)) + ',' + f1(y0) + ' L' + f1(X(p)) + ',' + f1(yB) + '" ' + strokeAttr(col(0, p), sw) + '/>';
+  K.w.forEach((l, k) => {
+    const ya = Y(k), yb = Y(k + 1), ym = (ya + yb) / 2, xa = X(l.i), xb = X(l.i + 1);
+    for (let p = 0; p < n; p++) if (p !== l.i && p !== l.i + 1) under += '<path d="M' + f1(X(p)) + ',' + f1(ya) + ' L' + f1(X(p)) + ',' + f1(yb) + '" ' + strokeAttr(col(k, p), sw) + '/>';
+    if (l.s === "e"){
+      const b = dy * 0.6;
+      under += '<path d="M' + f1(xa) + ',' + f1(ya) + ' C' + f1(xa) + ',' + f1(ya + b) + ' ' + f1(xb) + ',' + f1(ya + b) + ' ' + f1(xb) + ',' + f1(ya) + '" ' + strokeAttr(col(k, l.i), sw) + '/>';
+      under += '<path d="M' + f1(xa) + ',' + f1(yb) + ' C' + f1(xa) + ',' + f1(yb - b) + ' ' + f1(xb) + ',' + f1(yb - b) + ' ' + f1(xb) + ',' + f1(yb) + '" ' + strokeAttr(col(k + 1, l.i), sw) + '/>';
+    } else {
+      const lr = 'M' + f1(xa) + ',' + f1(ya) + ' C' + f1(xa) + ',' + f1(ym) + ' ' + f1(xb) + ',' + f1(ym) + ' ' + f1(xb) + ',' + f1(yb);   /* 左上 → 右下 */
+      const rl = 'M' + f1(xb) + ',' + f1(ya) + ' C' + f1(xb) + ',' + f1(ym) + ' ' + f1(xa) + ',' + f1(ym) + ' ' + f1(xa) + ',' + f1(yb);   /* 右上 → 左下 */
+      const ov = l.s > 0 ? [rl, col(k, l.i + 1)] : [lr, col(k, l.i)], un = l.s > 0 ? [lr, col(k, l.i)] : [rl, col(k, l.i + 1)];
+      under += '<path d="' + un[0] + '" ' + strokeAttr(un[1], sw) + '/>';
+      over += '<path d="' + ov[0] + '" ' + strokeAttr(SVG_BG, sw + 6) + '/><path d="' + ov[0] + '" ' + strokeAttr(ov[1], sw) + '/>';
+    }
+    if (opt.labels !== false){
+      hit += '<text x="' + f1(xa - 11) + '" y="' + f1(ym + 3) + '" font-size="9" fill="#8b97b8" text-anchor="end" font-family="monospace">' + (k + 1) + '</text>';
+      hit += '<circle class="xr" data-k="' + (k + 1) + '" data-e="' + (l.s === "e" ? 1 : 0) + '" cx="' + f1((xa + xb) / 2) + '" cy="' + f1(ym) + '" r="13" fill="transparent" stroke="none"/>';
+    }
+  });
+  return { w: W, h: H, body: under + over + hit };
+}
+/* 輪表示: Gauss 積分に使う 3 次元埋め込みを +z 側から見た図 */
+function drawRing(K, opt){
+  opt = opt || {};
+  const n = K.n, L = K.w.length, Ls = Math.max(1, L), R0 = 44, dr = 22, pad = 26, sw = 3.2, m = Math.max(18, Math.ceil(120 / Ls));
+  const Rm = R0 + (n - 1) * dr, c = Rm + pad, col = diagramColorFn(K);
+  const P = (r, th) => f1(c + r * Math.cos(th)) + ',' + f1(c - r * Math.sin(th));
+  const TH = k => 2 * Math.PI * k / Ls, RR = p => R0 + p * dr;
+  let under = "", over = "", hit = "";
+  const poly = (fn, color, isOver) => {
+    let d = ""; for (let t = 0; t <= m; t++){ const q = fn(t / m); d += (t ? " L" : "M") + P(q[0], q[1]); }
+    if (isOver) over += '<path d="' + d + '" ' + strokeAttr(SVG_BG, sw + 6) + '/><path d="' + d + '" ' + strokeAttr(color, sw) + '/>';
+    else under += '<path d="' + d + '" ' + strokeAttr(color, sw) + '/>';
+  };
+  for (let k = 0; k < Ls; k++){
+    const l = K.w[k], t0 = TH(k), t1 = TH(k + 1), dt = t1 - t0;
+    for (let p = 0; p < n; p++){
+      if (l && (p === l.i || p === l.i + 1)) continue;
+      poly(u => [RR(p), t0 + dt * u], col(k, p), false);
+    }
+    if (!l) continue;
+    const ra = RR(l.i), rb = RR(l.i + 1), sm = u => u * u * (3 - 2 * u);
+    if (l.s === "e"){
+      poly(u => [ra + (rb - ra) * u, t0 + 0.6 * dt * Math.sin(Math.PI * u) * 0.75], col(k, l.i), false);
+      poly(u => [ra + (rb - ra) * u, t1 - 0.6 * dt * Math.sin(Math.PI * u) * 0.75], col(k + 1, l.i), false);
+    } else {
+      poly(u => [ra + (rb - ra) * sm(u), t0 + dt * u], col(k, l.i), l.s > 0);        /* 外へ向かう紐: 正交点なら上 */
+      poly(u => [rb + (ra - rb) * sm(u), t0 + dt * u], col(k, l.i + 1), l.s < 0);
+    }
+    if (opt.labels !== false){
+      const tm = (t0 + t1) / 2, q = P(Rm + 14, tm).split(",");
+      hit += '<text x="' + q[0] + '" y="' + f1(Number(q[1]) + 3) + '" font-size="9" fill="#8b97b8" text-anchor="middle" font-family="monospace">' + (k + 1) + '</text>';
+      const cc = P((ra + rb) / 2, tm).split(",");
+      hit += '<circle class="xr" data-k="' + (k + 1) + '" data-e="' + (l.s === "e" ? 1 : 0) + '" cx="' + cc[0] + '" cy="' + cc[1] + '" r="12" fill="transparent" stroke="none"/>';
+    }
+  }
+  return { w: 2 * c, h: 2 * c, body: under + over + hit };
+}
+function svgWrap(d, cls){ return '<svg xmlns="http://www.w3.org/2000/svg" class="' + (cls || "kd") + '" viewBox="0 0 ' + f1(d.w) + ' ' + f1(d.h) + '" width="' + f1(d.w) + '" height="' + f1(d.h) + '">' + d.body + '</svg>'; }
+function drawKnot(K, style){ return svgWrap(style === "ring" ? drawRing(K) : drawBraid(K)); }
+function escXml(s){ return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+/* スケイン木: 交点を 1 つずつ切り分けた分岐のグラフ */
+function skeinTree(K, depth){
+  depth = Math.max(1, Math.min(4, depth || 2));
+  const build = (X, d) => {
+    const node = { K: X, kids: [] }, k = X.w.findIndex(l => l.s !== "e");
+    if (d > 0 && k >= 0) node.kids = [build(smooth(X, k + 1, "A"), d - 1), build(smooth(X, k + 1, "B"), d - 1)];
+    return node;
+  };
+  const root = build(K, depth), base = drawBraid(K, { labels: false });
+  const sc = Math.min(0.5, 120 / base.w, 150 / base.h), cw = base.w * sc + 22, ch = base.h * sc + 46;
+  let leaf = 0, maxd = 0;
+  const place = (nd, d) => { maxd = Math.max(maxd, d); if (!nd.kids.length){ nd.x = leaf++ * cw; nd.span = 1; } else { nd.kids.forEach(c => place(c, d + 1)); nd.x = (nd.kids[0].x + nd.kids[1].x) / 2; nd.span = nd.kids[0].span + nd.kids[1].span; } nd.y = d * ch; };
+  place(root, 0);
+  let body = "";
+  const emit = nd => {
+    const d = drawBraid(nd.K, { labels: false }), ox = nd.x + (cw - d.w * sc) / 2, cx = nd.x + cw / 2;
+    nd.kids.forEach((c, i) => {
+      const x2 = c.x + cw / 2;
+      body += '<path d="M' + f1(cx) + ',' + f1(nd.y + ch - 22) + ' L' + f1(x2) + ',' + f1(c.y + 2) + '" stroke="#26304a" stroke-width="1.5" fill="none"/>';
+      body += '<text x="' + f1((cx + x2) / 2 + (i ? 6 : -6)) + '" y="' + f1(nd.y + ch - 8) + '" font-size="11" fill="' + (i ? "#2dd4bf" : "#c8a44a") + '" text-anchor="' + (i ? "start" : "end") + '" font-family="monospace">' + (i ? "A⁻¹" : "A") + '</text>';
+      emit(c);
+    });
+    body += '<g transform="translate(' + f1(ox) + ',' + f1(nd.y + 4) + ') scale(' + sc.toFixed(3) + ')">' + d.body + '</g>';
+    const room = Math.floor(nd.span * cw / 5.6); let lab = pStr(bracket(nd.K)); if (lab.length > room) lab = lab.slice(0, room - 1) + "…";
+    body += '<text x="' + f1(cx) + '" y="' + f1(nd.y + base.h * sc + 16) + '" font-size="9" fill="#dbe4ff" text-anchor="middle" font-family="monospace">' + escXml(lab) + '</text>';
+  };
+  emit(root);
+  return svgWrap({ w: Math.max(1, leaf) * cw, h: (maxd + 1) * ch, body }, "kd tree");
+}
+/* 多項式のグラフ */
+function plotSVG(polys, vi, a, b){
+  const W = 480, H = 260, ml = 44, mr = 12, mt = 12, mb = 26, N = 240, series = [];
+  let lo = Infinity, hi = -Infinity;
+  polys.forEach(p => {
+    const pts = [];
+    for (let i = 0; i <= N; i++){
+      const x = a + (b - a) * i / N; let y = NaN;
+      try { const v = pEvalNum(p, new Map([[vi, new Cx(x, 0)]])); y = v.re; } catch (e){ if (e.bada && /値がありません/.test(e.message)) throw bErr("plot は 1 変数多項式が対象です"); }
+      if (isFinite(y)){ lo = Math.min(lo, y); hi = Math.max(hi, y); }
+      pts.push([x, y]);
+    }
+    series.push(pts);
+  });
+  if (!isFinite(lo)){ lo = -1; hi = 1; }
+  if (hi - lo < 1e-9){ hi += 1; lo -= 1; }
+  const px = x => ml + (x - a) / (b - a) * (W - ml - mr), py = y => mt + (hi - y) / (hi - lo) * (H - mt - mb);
+  let body = '<rect x="' + ml + '" y="' + mt + '" width="' + (W - ml - mr) + '" height="' + (H - mt - mb) + '" fill="none" stroke="#26304a"/>';
+  if (lo < 0 && hi > 0) body += '<path d="M' + ml + ',' + f1(py(0)) + ' L' + (W - mr) + ',' + f1(py(0)) + '" stroke="#8b97b8" stroke-width="1" stroke-dasharray="3 3"/>';
+  if (a < 0 && b > 0) body += '<path d="M' + f1(px(0)) + ',' + mt + ' L' + f1(px(0)) + ',' + (H - mb) + '" stroke="#8b97b8" stroke-width="1" stroke-dasharray="3 3"/>';
+  series.forEach((pts, si) => {
+    let d = "", pen = false;
+    pts.forEach(q => { if (!isFinite(q[1])){ pen = false; return; } d += (pen ? " L" : " M") + f1(px(q[0])) + ',' + f1(py(q[1])); pen = true; });
+    body += '<path d="' + d.trim() + '" ' + strokeAttr(PALETTE[si % PALETTE.length], 2) + '/>';
+  });
+  const tx = (x, y, s, anchor) => '<text x="' + f1(x) + '" y="' + f1(y) + '" font-size="10" fill="#8b97b8" text-anchor="' + anchor + '" font-family="monospace">' + escXml(s) + '</text>';
+  body += tx(ml - 5, py(hi) + 9, fmtNum(Number(hi.toPrecision(4))), "end") + tx(ml - 5, py(lo), fmtNum(Number(lo.toPrecision(4))), "end");
+  body += tx(px(a), H - 8, fmtNum(a), "start") + tx(px(b), H - 8, fmtNum(b), "end") + tx((ml + W - mr) / 2, H - 8, VARS[vi], "middle");
+  return svgWrap({ w: W, h: H, body }, "kd plot");
+}
+
+/* ───────── 9. Bada 結 方言インタプリタ ─────────
+ *   <-  代入・継承      -<  分岐 (切る・写す・ファンアウト)      >-  合流 (融合・畳み込み・直和)   */
+const KEYWORDS = new Set(["let", "def", "class", "operator", "end", "if", "elif", "else", "while", "for", "in", "return", "print", "ring", "branch", "true", "false", "null", "self", "super"]);
+const KW_ALIAS = { "表示": "print", "もし": "if", "でなければ": "else", "終": "end", "分岐": "branch", "関数": "def", "類": "class", "返す": "return", "環": "ring", "真": "true", "偽": "false", "繰返": "for" };
+const OPS2 = ["<-", "-<", ">-", "==", "!=", "<=", ">=", "&&", "||"], OPS1 = "+-*/^%<>!()[],.:=";
+function tokenize(src){
+  const T = [], n = src.length; let i = 0, line = 1, depth = 0;
+  const push = (t, v) => T.push({ t, v, line });
+  const idStart = c => /[A-Za-z_\u00C0-\u2FFF\u3040-\uFFEF]/.test(c), idPart = c => idStart(c) || /[0-9]/.test(c);
+  while (i < n){
+    const c = src[i];
+    if (c === "\n"){ if (depth === 0) push("nl"); line++; i++; continue; }
+    if (c === " " || c === "\t" || c === "\r" || c === "\u3000"){ i++; continue; }
+    if (c === "#" || (c === "/" && src[i + 1] === "/")){ while (i < n && src[i] !== "\n") i++; continue; }
+    if (c === ";"){ push("nl"); i++; continue; }
+    if (/[0-9]/.test(c)){
+      let j = i; while (j < n && /[0-9]/.test(src[j])) j++;
+      if (src[j] === "." && /[0-9]/.test(src[j + 1] || "")){ j++; while (j < n && /[0-9]/.test(src[j])) j++; }
+      push("num", src.slice(i, j)); i = j; continue;
+    }
+    if (c === '"'){
+      let j = i + 1, s = "";
+      while (j < n && src[j] !== '"'){ if (src[j] === "\\" && j + 1 < n){ j++; s += src[j] === "n" ? "\n" : src[j]; } else { if (src[j] === "\n") line++; s += src[j]; } j++; }
+      if (j >= n){ const e = bErr("文字列が閉じていません"); e.line = line; throw e; }
+      push("str", s); i = j + 1; continue;
+    }
+    if (idStart(c)){
+      let j = i; while (j < n && idPart(src[j])) j++;
+      let w = src.slice(i, j); if (KW_ALIAS[w]) w = KW_ALIAS[w];
+      push(KEYWORDS.has(w) ? "kw" : "id", w); i = j; continue;
+    }
+    const two = src.slice(i, i + 2);
+    if (OPS2.indexOf(two) >= 0){ push("op", two); i += 2; continue; }
+    if (OPS1.indexOf(c) >= 0){ if (c === "(" || c === "[") depth++; if ((c === ")" || c === "]") && depth > 0) depth--; push("op", c); i++; continue; }
+    const e = bErr("解釈できない文字: " + c); e.line = line; throw e;
+  }
+  push("nl"); push("eof");
+  return T;
+}
+class Parser {
+  constructor(src){ this.T = tokenize(src); this.p = 0; }
+  peek(k){ return this.T[this.p + (k || 0)]; }
+  next(){ return this.T[this.p++]; }
+  is(t, v){ const x = this.peek(); return x.t === t && (v === undefined || x.v === v); }
+  eat(t, v){ if (this.is(t, v)){ this.p++; return true; } return false; }
+  fail(msg){ const e = bErr(msg); e.line = this.peek().line; throw e; }
+  expect(t, v){ if (!this.is(t, v)) this.fail("ここには " + (v || t) + " が必要です (実際: " + (this.peek().v || this.peek().t) + ")"); return this.next(); }
+  skipNl(){ while (this.is("nl")) this.p++; }
+  program(){ const b = this.block(() => this.is("eof")); return b; }
+  block(stop){ const s = []; for (;;){ this.skipNl(); if (this.is("eof") || stop()) break; s.push(this.statement()); } return s; }
+  endKw(){ return this.is("kw", "end") || this.is("kw", "else") || this.is("kw", "elif"); }
+  params(){ const ps = []; this.expect("op", "("); if (!this.is("op", ")")){ do { ps.push(this.expect("id").v); } while (this.eat("op", ",")); } this.expect("op", ")"); return ps; }
+  body(){ const b = this.block(() => this.is("kw", "end")); this.expect("kw", "end"); return b; }
+  statement(){
+    const t = this.peek(), line = t.line; let s;
+    if (t.t === "kw"){
+      switch (t.v){
+        case "let": this.next(); s = this.assignOrExpr(true); break;
+        case "def": if (this.peek(1).t === "id"){ this.next(); const name = this.next().v; const params = this.params(); s = { k: "def", name, params, body: this.body() }; } else s = this.assignOrExpr(false); break;
+        case "class": {
+          this.next(); const name = this.expect("id").v; let parent = null;
+          if (this.eat("op", "<-")) parent = this.expect("id").v;
+          const methods = [], ops = [];
+          for (;;){
+            this.skipNl();
+            if (this.eat("kw", "end")) break;
+            if (this.eat("kw", "def")){ const mn = this.expect("id").v, ps = this.params(); methods.push({ name: mn, params: ps, body: this.body() }); }
+            else if (this.eat("kw", "operator")){ const op = this.expect("op").v, ps = this.params(); ops.push({ name: op, params: ps, body: this.body() }); }
+            else this.fail("class の中には def か operator を書きます");
+          }
+          s = { k: "class", name, parent, methods, ops }; break;
+        }
+        case "if": {
+          this.next(); const arms = []; let els = null;
+          let cond = this.expr(), blk = this.block(() => this.endKw()); arms.push([cond, blk]);
+          for (;;){
+            if (this.eat("kw", "elif")){ cond = this.expr(); blk = this.block(() => this.endKw()); arms.push([cond, blk]); }
+            else if (this.eat("kw", "else")){ els = this.block(() => this.is("kw", "end")); this.expect("kw", "end"); break; }
+            else { this.expect("kw", "end"); break; }
+          }
+          s = { k: "if", arms, els }; break;
+        }
+        case "while": { this.next(); const cond = this.expr(); s = { k: "while", cond, body: this.body() }; break; }
+        case "for": { this.next(); const v = this.expect("id").v; this.expect("kw", "in"); const it = this.expr(); s = { k: "for", v, it, body: this.body() }; break; }
+        case "return": { this.next(); let e = null; if (!this.is("nl") && !this.is("eof") && !this.endKw()) e = this.expr(); s = { k: "return", e }; break; }
+        case "print": { this.next(); const es = []; if (!this.is("nl") && !this.is("eof")){ do { es.push(this.expr()); } while (this.eat("op", ",")); } s = { k: "print", es }; break; }
+        case "ring": {
+          this.next(); const names = []; let order = "dp";
+          do { names.push(this.expect("id").v); } while (this.eat("op", ","));
+          if (this.eat("id", "order")) order = this.expect("id").v;
+          s = { k: "ring", names, order }; break;
+        }
+        case "branch": {
+          this.next(); const subject = this.expr(), lanes = []; let merge = null;
+          const stop = () => this.is("op", "-<") || this.is("op", ">-") || this.is("kw", "end");
+          for (;;){
+            this.skipNl();
+            if (this.eat("op", "-<")){
+              let pat = null;
+              if (this.is("id", "_") && this.peek(1).t === "op" && this.peek(1).v === ":") this.next(); else pat = this.expr();
+              this.expect("op", ":");
+              const blk = this.is("nl") ? this.block(stop) : [this.statement()];
+              lanes.push({ pat, body: blk });
+            } else if (this.eat("op", ">-")) merge = this.expect("id").v;
+            else if (this.eat("kw", "end")) break;
+            else this.fail("branch 文の中は「-< 条件 : 文」「>- 名前」「end」のいずれかです");
+          }
+          s = { k: "branch", subject, lanes, merge }; break;
+        }
+        default: s = this.assignOrExpr(false);
+      }
+    } else s = this.assignOrExpr(false);
+    s.line = line; return s;
+  }
+  assignOrExpr(must){
+    const e = this.expr();
+    if (this.eat("op", "<-") || (must && this.eat("op", "="))){
+      if (e.k !== "var" && e.k !== "attr" && e.k !== "index") this.fail("<- の左辺には変数・属性・添字を書きます");
+      return { k: "assign", target: e, value: this.expr() };
+    }
+    if (must) this.fail("let の後には「名前 <- 式」を書きます");
+    return { k: "expr", e };
+  }
+  expr(){ return this.orE(); }
+  bin(sub, ops, kind){ let l = sub.call(this); for (;;){ const t = this.peek(); if (t.t === "op" && ops.indexOf(t.v) >= 0){ this.next(); l = { k: kind, op: t.v, l, r: sub.call(this), line: t.line }; } else return l; } }
+  orE(){ return this.bin(this.andE, ["||"], "logic"); }
+  andE(){ return this.bin(this.cmpE, ["&&"], "logic"); }
+  cmpE(){ const l = this.flowE(), t = this.peek(); if (t.t === "op" && ["==", "!=", "<", ">", "<=", ">="].indexOf(t.v) >= 0){ this.next(); return { k: "cmp", op: t.v, l, r: this.flowE(), line: t.line }; } return l; }
+  flowE(){ return this.bin(this.addE, ["-<", ">-"], "flow"); }
+  addE(){ return this.bin(this.mulE, ["+", "-"], "bin"); }
+  mulE(){ return this.bin(this.unE, ["*", "/", "%"], "bin"); }
+  unE(){ const t = this.peek(); if (t.t === "op" && (t.v === "-" || t.v === "!")){ this.next(); return { k: "un", op: t.v, e: this.unE(), line: t.line }; } return this.powE(); }
+  powE(){ const l = this.postE(), t = this.peek(); if (t.t === "op" && t.v === "^"){ this.next(); return { k: "bin", op: "^", l, r: this.unE(), line: t.line }; } return l; }
+  args(){ const a = []; if (!this.is("op", ")")){ do { a.push(this.expr()); } while (this.eat("op", ",")); } this.expect("op", ")"); return a; }
+  postE(){
+    let e = this.primary();
+    for (;;){
+      const t = this.peek();
+      if (t.t !== "op") return e;
+      if (t.v === "("){ this.next(); e = { k: "call", f: e, args: this.args(), line: t.line }; }
+      else if (t.v === "["){ this.next(); const idx = [this.expr()]; if (this.eat("op", ",")) idx.push(this.expr()); this.expect("op", "]"); e = { k: "index", e, idx, line: t.line }; }
+      else if (t.v === "."){ this.next(); e = { k: "attr", e, name: this.expect("id").v, line: t.line }; }
+      else return e;
+    }
+  }
+  primary(){
+    const t = this.next();
+    if (t.t === "num"){
+      const m = /^(\d+)(?:\.(\d+))?$/.exec(t.v);
+      return { k: "lit", v: m[2] ? Rat.of(BigInt(m[1] + m[2]), 10n ** BigInt(m[2].length)) : Rat.of(BigInt(m[1])) };
+    }
+    if (t.t === "str") return { k: "lit", v: t.v };
+    if (t.t === "id") return { k: "var", name: t.v, line: t.line };
+    if (t.t === "kw"){
+      if (t.v === "true") return { k: "lit", v: true };
+      if (t.v === "false") return { k: "lit", v: false };
+      if (t.v === "null") return { k: "lit", v: null };
+      if (t.v === "self") return { k: "var", name: "self", line: t.line };
+      if (t.v === "def"){ const params = this.params(); return { k: "lambda", params, body: this.body() }; }
+      if (t.v === "super"){ this.expect("op", "("); return { k: "super", args: this.args(), line: t.line }; }
+    }
+    if (t.t === "op" && t.v === "("){ const e = this.expr(); this.expect("op", ")"); return e; }
+    if (t.t === "op" && t.v === "["){ const items = []; if (!this.is("op", "]")){ do { items.push(this.expr()); } while (this.eat("op", ",")); } this.expect("op", "]"); return { k: "list", items }; }
+    this.p--; this.fail("式が必要な位置に " + (t.v || t.t) + " があります");
+  }
+}
+
+class Env {
+  constructor(up){ this.up = up; this.v = new Map(); }
+  find(name){ for (let e = this; e; e = e.up) if (e.v.has(name)) return e; return null; }
+  get(name){ const e = this.find(name); return e ? e.v.get(name) : undefined; }
+  has(name){ return !!this.find(name); }
+  set(name, val){ (this.find(name) || this).v.set(name, val); }
+  def(name, val){ this.v.set(name, val); }
+}
+class ReturnSignal { constructor(v){ this.v = v; } }
+const isFn = v => v && typeof v === "object" && (v.kind === "fn" || v.kind === "bi" || v.kind === "class");
+const isInst = v => v && typeof v === "object" && v.kind === "inst";
+const isPolyLike = v => v instanceof Rat || v instanceof Poly;
+function norm(v){ if (v instanceof Poly && pIsConst(v)) return pConstVal(v); if (typeof v === "bigint") return Rat.of(v); if (v === undefined) return null; return v; }
+function toPoly(v){ if (v instanceof Poly) return v; if (v instanceof Rat) return pConst(v); throw bErr("多項式が必要です (実際: " + typeName(v) + ")"); }
+function toInt(v, what){ if (v instanceof Rat && v.isInt()) return Number(v.n); if (typeof v === "number" && v === Math.floor(v)) return v; throw bErr((what || "引数") + " は整数で指定します (実際: " + show(v) + ")"); }
+function toNum(v){ if (v instanceof Rat) return v.num(); if (typeof v === "number") return v; throw bErr("数値が必要です (実際: " + typeName(v) + ")"); }
+function toCx(v){ if (v instanceof Cx) return v; return new Cx(toNum(v), 0); }
+function toKnot(v){ if (v instanceof Knot) return v; throw bErr("結び目が必要です (実際: " + typeName(v) + ")"); }
+function toMat(v){ if (v instanceof Mat) return v; if (Array.isArray(v)) return listToMat(v); throw bErr("行列が必要です (実際: " + typeName(v) + ")"); }
+function toList(v){ if (Array.isArray(v)) return v; throw bErr("リストが必要です (実際: " + typeName(v) + ")"); }
+function varOf(v){
+  if (v instanceof Poly && v.m.size === 1){ const [e, c] = v.m.values().next().value; const nz = e.map((x, i) => [x, i]).filter(q => q[0]); if (nz.length === 1 && nz[0][0] === 1 && c.cmp(Q1) === 0) return nz[0][1]; }
+  throw bErr("変数を指定してください (実際: " + show(v) + ")");
+}
+function listToMat(rows){
+  if (!rows.length) return Mat.zero(0, 0);
+  if (!Array.isArray(rows[0])) rows = [rows];
+  const c = rows[0].length;
+  return new Mat(rows.length, c, rows.map(r => { if (!Array.isArray(r) || r.length !== c) throw bErr("行列の各行は同じ長さのリストにします"); return r.map(toPoly); }));
+}
+function typeName(v){
+  if (v === null || v === undefined) return "null"; if (v instanceof Rat) return "数"; if (typeof v === "number") return "実数"; if (v instanceof Cx) return "複素数";
+  if (typeof v === "string") return "文字列"; if (typeof v === "boolean") return "真偽"; if (v instanceof Poly) return "多項式"; if (v instanceof Mat) return "行列";
+  if (v instanceof Knot) return "結び目"; if (v instanceof Mod) return "加群"; if (v instanceof GRing) return "群環"; if (Array.isArray(v)) return "リスト";
+  if (isInst(v)) return v.cls.name; if (v.kind === "class") return "クラス"; if (isFn(v)) return "関数"; return "値";
+}
+function show(v, I){
+  if (v === null || v === undefined) return "null";
+  if (v instanceof Rat) return v.toString();
+  if (typeof v === "number") return fmtNum(v);
+  if (v instanceof Cx) return Math.abs(v.im) < 1e-12 ? fmtNum(v.re) : fmtNum(v.re) + (v.im < 0 ? " - " : " + ") + fmtNum(Math.abs(v.im)) + "i";
+  if (typeof v === "string") return v;
+  if (typeof v === "boolean") return v ? "true" : "false";
+  if (v instanceof Poly) return pStr(v);
+  if (v instanceof Mat) return mStr(v);
+  if (v instanceof Knot) return v.toString();
+  if (v instanceof Mod) return (v.label ? v.label + " ≅ " : "") + v.describe();
+  if (v instanceof GRing) return v.toString();
+  if (Array.isArray(v)) return "[" + v.map(x => x instanceof Mat ? "行列(" + x.r + "×" + x.c + ")" : show(x, I)).join(", ") + "]";
+  if (isInst(v)){
+    if (I){ const m = findMethod(v.cls, "str"); if (m) return show(I.call(m.fn, [], v, m.cls), I); }
+    return "<" + v.cls.name + " " + Array.from(v.f).map(([k, x]) => k + "=" + show(x, I)).join(" ") + ">";
+  }
+  if (v.kind === "class") return "<クラス " + v.name + ">";
+  if (isFn(v)) return "<関数 " + (v.name || "無名") + ">";
+  return String(v);
+}
+function truthy(v){ if (v === null || v === undefined || v === false) return false; if (v instanceof Rat) return !v.isZero(); if (typeof v === "number") return v !== 0; if (v instanceof Poly) return !pIsZero(v); return true; }
+function valEq(a, b){
+  a = norm(a); b = norm(b);
+  if (isPolyLike(a) && isPolyLike(b)) return pEq(toPoly(a), toPoly(b));
+  if ((a instanceof Rat || typeof a === "number") && (b instanceof Rat || typeof b === "number")) return toNum(a) === toNum(b);
+  if (a instanceof Knot && b instanceof Knot) return a.key() === b.key();
+  if (a instanceof Mat && b instanceof Mat) return mEq(a, b);
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => valEq(x, b[i]));
+  if (a instanceof Cx && b instanceof Cx) return a.re === b.re && a.im === b.im;
+  return a === b;
+}
+function findMethod(cls, name){ for (let c = cls; c; c = c.parent) if (c.methods.has(name)) return { fn: c.methods.get(name), cls: c }; return null; }
+function findOp(cls, name){ for (let c = cls; c; c = c.parent) if (c.ops.has(name)) return { fn: c.ops.get(name), cls: c }; return null; }
+
+function floatOp(op, x, y){
+  switch (op){ case "+": return x + y; case "-": return x - y; case "*": return x * y; case "/": return x / y; case "^": return Math.pow(x, y); case "%": return x - y * Math.floor(x / y); }
+}
+function arith(I, op, a, b){
+  if (isInst(a)){ const m = findOp(a.cls, op); if (m) return I.call(m.fn, [b], a, m.cls); throw bErr(a.cls.name + " には operator " + op + " が定義されていません"); }
+  if (typeof a === "string" || typeof b === "string"){ if (op === "+") return show(a, I) + show(b, I); throw bErr("文字列には + だけが使えます"); }
+  if (a instanceof Rat && b instanceof Rat){
+    switch (op){
+      case "+": return a.add(b); case "-": return a.sub(b); case "*": return a.mul(b); case "/": return a.div(b);
+      case "%": { if (!a.isInt() || !b.isInt()) throw bErr("% は整数どうしに使います"); if (b.isZero()) throw bErr("0 で割ることはできません"); const r = a.n % b.n; return Rat.of(r < 0n !== b.n < 0n && r !== 0n ? r + b.n : r); }
+      case "^": { const k = toInt(b, "指数"); if (k < 0 && a.isZero()) throw bErr("0 の負べきは定義されません"); const base = k < 0 ? Q1.div(a) : a; return Rat.of(base.n ** BigInt(Math.abs(k)), base.d ** BigInt(Math.abs(k))); }
+    }
+  }
+  if (a instanceof Knot){
+    if (op === "*" && b instanceof Knot) return compose(a, b);
+    if (op === "+" && b instanceof Knot) return disjointUnion(a, b);
+    if (op === "^") return power(a, toInt(b, "指数"));
+    throw bErr("結び目には * (紐の連結), ^ (べき), + (分離和), >- (連結和) が使えます");
+  }
+  if (Array.isArray(a) && Array.isArray(b) && op === "+") return a.concat(b);
+  if (a instanceof Mod && b instanceof Mod && op === "+") return new Mod(mDsum(a.pres, b.pres), a.label && b.label ? a.label + " ⊕ " + b.label : "");
+  if (a instanceof Mat || b instanceof Mat){
+    if (a instanceof Mat && b instanceof Mat){ if (op === "+") return mAdd(a, b, 1); if (op === "-") return mAdd(a, b, -1); if (op === "*") return mMul(a, b); }
+    else if (a instanceof Mat && isPolyLike(b)){ if (op === "*") return mScale(a, toPoly(b)); if (op === "/") return mMap(a, p => pDivExact(p, toPoly(b))); if (op === "^") return mPow(a, toInt(b, "指数")); }
+    else if (b instanceof Mat && isPolyLike(a) && op === "*") return mScale(b, toPoly(a));
+    throw bErr("行列に対する " + op + " はこの組み合わせでは定義されません");
+  }
+  if (a instanceof Cx || b instanceof Cx){
+    const x = toCx(a), y = toCx(b);
+    switch (op){ case "+": return x.add(y); case "-": return x.sub(y); case "*": return x.mul(y); case "/": return x.div(y); case "^": return x.pow(toInt(b, "指数")); }
+    throw bErr("複素数に " + op + " は使えません");
+  }
+  if (typeof a === "number" || typeof b === "number") return floatOp(op, toNum(a), toNum(b));
+  if (isPolyLike(a) && isPolyLike(b)){
+    const x = toPoly(a), y = toPoly(b);
+    switch (op){
+      case "+": return norm(pAdd(x, y)); case "-": return norm(pSub(x, y)); case "*": return norm(pMul(x, y));
+      case "/": return norm(pDivExact(x, y));
+      case "^": return norm(pPow(x, toInt(b, "指数")));
+    }
+  }
+  throw bErr(typeName(a) + " と " + typeName(b) + " に " + op + " は使えません");
+}
+/* 分岐 -< : 左の値をレーンへ分ける */
+function flowBranch(I, a, b){
+  if (isInst(a)){ const m = findOp(a.cls, "-<"); if (m) return I.call(m.fn, [b], a, m.cls); }
+  const fns = Array.isArray(b) && b.length && b.every(isFn) ? b : null;
+  if (a instanceof Knot && !isFn(b) && !fns) return cutLanes(a, (Array.isArray(b) ? b : [b]).map(x => toInt(x, "交点番号")));
+  if (a instanceof Rat && b instanceof Rat && a.isInt() && b.isInt()){
+    if (b.n <= 0n) throw bErr("数の紐を切る本数は正の整数です");
+    const q = a.n / b.n, r = a.n - q * b.n, lanes = []; for (let i = 0n; i < b.n; i++) lanes.push(Rat.of(q)); if (r !== 0n) lanes.push(Rat.of(r)); return lanes;
+  }
+  if (isPolyLike(a) && b instanceof Poly && !isFn(b)){ const vi = varOf(b), p = toPoly(a), lanes = []; for (let k = pDeg(p, vi); k >= pMinDeg(p, vi); k--){ const c = pCoef(p, vi, k); if (!pIsZero(c)) lanes.push(norm(pMul(c, pVar(VARS[vi], k)))); } return lanes; }
+  if (a instanceof Mat && !isFn(b) && !fns) throw bErr("行列の分岐は rows(M) -< 関数 と書きます");
+  if (Array.isArray(a)){
+    if (isFn(b)) return a.map(x => I.call(b, [x]));
+    if (fns){ const out = []; a.forEach(x => fns.forEach(f => out.push(I.call(f, [x])))); return out; }
+  } else {
+    if (isFn(b)) return [I.call(b, [a])];
+    if (fns) return fns.map(f => I.call(f, [a]));
+  }
+  throw bErr(typeName(a) + " -< " + typeName(b) + " は定義されていません");
+}
+/* 合流 >- : レーンを 1 つに畳む / 2 つのものを融合する */
+function flowMerge(I, a, b){
+  if (isInst(a)){ const m = findOp(a.cls, ">-"); if (m) return I.call(m.fn, [b], a, m.cls); }
+  if (Array.isArray(a)){
+    if (isFn(b)){ if (!a.length) return null; let acc = a[0]; for (let i = 1; i < a.length; i++) acc = I.call(b, [acc, a[i]]); return acc; }
+    return a.concat([b]);
+  }
+  if (a instanceof Knot && b instanceof Knot) return connectedSum(a, b);
+  if (a instanceof Mat && b instanceof Mat) return mDsum(a, b);
+  if (a instanceof Mod && b instanceof Mod) return new Mod(mDsum(a.pres, b.pres), a.label && b.label ? a.label + " ⊕ " + b.label : "");
+  if (isFn(b)) return I.call(b, [a]);
+  throw bErr(typeName(a) + " >- " + typeName(b) + " は定義されていません");
+}
+function compare(op, a, b){
+  let c;
+  if (typeof a === "string" && typeof b === "string") c = a < b ? -1 : a > b ? 1 : 0;
+  else if (a instanceof Rat && b instanceof Rat) c = a.cmp(b);
+  else { const x = toNum(a), y = toNum(b); c = x < y ? -1 : x > y ? 1 : 0; }
+  return op === "<" ? c < 0 : op === ">" ? c > 0 : op === "<=" ? c <= 0 : c >= 0;
+}
+
+const MAX_OPS = 3000000;
+class Interp {
+  constructor(){ this.out = []; this.globals = new Env(null); this.ops = 0; this.depth = 0; this.polyVars = new Set(["A", "t", "s"]); this.ringVars = []; this.lastSteps = []; this.globals.def("PI", Math.PI); }
+  emit(t, s){ this.out.push({ t, s }); }
+  run(src){
+    setOrder("dp", []); ["A", "t", "s"].forEach(varIndex);
+    try {
+      const prog = new Parser(src).program();
+      for (const st of prog){ const v = this.exec(st, this.globals); if (st.k === "expr" && v !== null && v !== undefined) this.emit("text", show(v, this)); }
+    } catch (e){
+      if (e instanceof ReturnSignal) return this.out;
+      if (e && e.bada) this.emit("err", (e.line ? "行 " + e.line + ": " : "") + e.message);
+      else if (e instanceof RangeError) this.emit("err", "再帰が深すぎます");
+      else throw e;
+    }
+    return this.out;
+  }
+  execBlock(stmts, env){ let v = null; for (const s of stmts) v = this.exec(s, env); return v; }
+  exec(s, env){
+    if (++this.ops > MAX_OPS) throw bErr("実行ステップが上限 (" + MAX_OPS + ") を超えました。無限ループの可能性があります");
+    try { return this.exec1(s, env); }
+    catch (e){ if (e && e.bada && !e.line) e.line = s.line; throw e; }
+  }
+  exec1(s, env){
+    switch (s.k){
+      case "expr": return this.ev(s.e, env);
+      case "assign": {
+        const v = this.ev(s.value, env), t = s.target;
+        if (t.k === "var") env.set(t.name, v);
+        else if (t.k === "attr"){ const o = this.ev(t.e, env); if (!isInst(o)) throw bErr("属性への代入はオブジェクトに対して行います"); o.f.set(t.name, v); }
+        else {
+          const o = this.ev(t.e, env), idx = t.idx.map(x => toInt(this.ev(x, env), "添字"));
+          if (Array.isArray(o)){ if (idx[0] < 1 || idx[0] > o.length + 1) throw bErr("添字 " + idx[0] + " は範囲外です"); o[idx[0] - 1] = v; }
+          else if (o instanceof Mat && idx.length === 2){ if (idx[0] < 1 || idx[0] > o.r || idx[1] < 1 || idx[1] > o.c) throw bErr("添字が行列の範囲外です"); o.a[idx[0] - 1][idx[1] - 1] = toPoly(v); }
+          else throw bErr("添字への代入はリストか行列 M[i,j] に対して行います");
+        }
+        return null;
+      }
+      case "def": env.def(s.name, { kind: "fn", name: s.name, params: s.params, body: s.body, env }); return null;
+      case "class": {
+        let parent = null;
+        if (s.parent){ parent = env.get(s.parent); if (!parent || parent.kind !== "class") throw bErr("親クラス " + s.parent + " が見つかりません"); }
+        const cls = { kind: "class", name: s.name, parent, methods: new Map(), ops: new Map() };
+        s.methods.forEach(m => cls.methods.set(m.name, { kind: "fn", name: m.name, params: m.params, body: m.body, env }));
+        s.ops.forEach(m => cls.ops.set(m.name, { kind: "fn", name: "operator " + m.name, params: m.params, body: m.body, env }));
+        env.def(s.name, cls); return null;
+      }
+      case "if": for (const [c, b] of s.arms) if (truthy(this.ev(c, env))) return this.execBlock(b, env); return s.els ? this.execBlock(s.els, env) : null;
+      case "while": { let v = null; while (truthy(this.ev(s.cond, env))){ v = this.execBlock(s.body, env); if (++this.ops > MAX_OPS) throw bErr("実行ステップが上限を超えました"); } return v; }
+      case "for": { let v = null; const it = this.ev(s.it, env); for (const x of toList(it instanceof Mat ? matRows(it) : it)){ env.set(s.v, x); v = this.execBlock(s.body, env); } return v; }
+      case "return": throw new ReturnSignal(s.e ? this.ev(s.e, env) : null);
+      case "print": this.emit("text", s.es.map(e => show(this.ev(e, env), this)).join(" ")); return null;
+      case "ring": {
+        const type = s.order === "lex" ? "lp" : s.order;
+        if (["lp", "dp", "Dp"].indexOf(type) < 0) throw bErr("単項式順序は lp (辞書式), dp (次数逆辞書式), Dp (次数辞書式) のいずれかです");
+        s.names.forEach(nm => { if (env.has(nm)) throw bErr(nm + " は既に変数として使われています"); this.polyVars.add(nm); });
+        this.ringVars = s.names.map(varIndex); setOrder(type, this.ringVars.slice()); return null;
+      }
+      case "branch": {
+        const subj = this.ev(s.subject, env); let val = null;
+        for (const lane of s.lanes){
+          let hit = lane.pat === null;
+          if (!hit){ const pv = this.ev(lane.pat, env); hit = isFn(pv) ? truthy(this.call(pv, [subj])) : (typeof pv === "boolean" && typeof subj !== "boolean") ? pv : valEq(subj, pv); }
+          if (hit){ val = this.execBlock(lane.body, env); break; }
+        }
+        if (s.merge) env.set(s.merge, val);
+        return null;
+      }
+    }
+    throw bErr("未知の文です");
+  }
+  getVar(name, env){
+    const sc = env.find(name); if (sc) return sc.v.get(name);
+    const bi = getBuiltin(name); if (bi) return bi;
+    if (this.polyVars.has(name)) return pVar(name);
+    throw bErr("未定義の名前: " + name + " (多項式の変数は ring " + name + " で宣言します)");
+  }
+  ev(n, env){
+    switch (n.k){
+      case "lit": return n.v;
+      case "var": try { return this.getVar(n.name, env); } catch (e){ if (e.bada && !e.line) e.line = n.line; throw e; }
+      case "list": return n.items.map(x => this.ev(x, env));
+      case "lambda": return { kind: "fn", name: "", params: n.params, body: n.body, env };
+      case "un": { const v = this.ev(n.e, env); if (n.op === "!") return !truthy(v); if (v instanceof Knot) return mirror(v); if (v instanceof Mat) return mScale(v, pConst(-1)); if (typeof v === "number") return -v; if (v instanceof Cx) return new Cx(-v.re, -v.im); if (isInst(v)) return arith(this, "*", v, Rat.of(-1)); return norm(pNeg(toPoly(v))); }
+      case "bin": return norm(arith(this, n.op, this.ev(n.l, env), this.ev(n.r, env)));
+      case "flow": { const a = this.ev(n.l, env), b = this.ev(n.r, env); return norm(n.op === "-<" ? flowBranch(this, a, b) : flowMerge(this, a, b)); }
+      case "logic": { const a = this.ev(n.l, env); if (n.op === "&&") return truthy(a) ? truthy(this.ev(n.r, env)) : false; return truthy(a) ? true : truthy(this.ev(n.r, env)); }
+      case "cmp": {
+        const a = this.ev(n.l, env), b = this.ev(n.r, env);
+        if (isInst(a)){ const m = findOp(a.cls, n.op); if (m) return this.call(m.fn, [b], a, m.cls); }
+        if (n.op === "==") return valEq(a, b); if (n.op === "!=") return !valEq(a, b);
+        return compare(n.op, a, b);
+      }
+      case "index": {
+        const o = this.ev(n.e, env), idx = n.idx.map(x => toInt(this.ev(x, env), "添字"));
+        if (o instanceof Mat){
+          if (idx.length === 2){ if (idx[0] < 1 || idx[0] > o.r || idx[1] < 1 || idx[1] > o.c) throw bErr("添字が行列の範囲外です"); return norm(o.a[idx[0] - 1][idx[1] - 1]); }
+          if (idx[0] < 1 || idx[0] > o.r) throw bErr("行番号が範囲外です"); return o.a[idx[0] - 1].map(norm);
+        }
+        const seq = o instanceof Knot ? o.codes().map(c => typeof c === "number" ? Rat.of(c) : c) : o;
+        if (!Array.isArray(seq) && typeof seq !== "string") throw bErr(typeName(o) + " には添字を使えません");
+        if (idx[0] < 1 || idx[0] > seq.length) throw bErr("添字 " + idx[0] + " は範囲外です (1〜" + seq.length + ")");
+        return seq[idx[0] - 1];
+      }
+      case "attr": { const o = this.ev(n.e, env); if (isInst(o)){ if (o.f.has(n.name)) return o.f.get(n.name); throw bErr(o.cls.name + " に属性 " + n.name + " はありません"); } throw bErr("属性 ." + n.name + " はオブジェクトに対して使います (メソッド呼び出しは x." + n.name + "(…) )"); }
+      case "super": {
+        const cls = env.get("__cls"), meth = env.get("__meth"), self = env.get("self");
+        if (!cls || !cls.parent) throw bErr("super は親クラスを持つクラスのメソッド内で使います");
+        const m = findMethod(cls.parent, meth); if (!m) throw bErr("親クラスに " + meth + " がありません");
+        return this.call(m.fn, n.args.map(x => this.ev(x, env)), self, m.cls);
+      }
+      case "call": {
+        const args = n.args.map(x => this.ev(x, env));
+        try {
+          if (n.f.k === "attr"){
+            const o = this.ev(n.f.e, env);
+            if (isInst(o)){
+              const m = findMethod(o.cls, n.f.name); if (m) return this.call(m.fn, args, o, m.cls);
+              if (o.f.has(n.f.name)) return this.call(o.f.get(n.f.name), args);
+            }
+            const sc = env.find(n.f.name), f = sc ? sc.v.get(n.f.name) : getBuiltin(n.f.name);
+            if (!isFn(f)) throw bErr(typeName(o) + " にメソッド " + n.f.name + " はありません");
+            return this.call(f, [o].concat(args));
+          }
+          return this.call(this.ev(n.f, env), args);
+        } catch (e){ if (e && e.bada && !e.line) e.line = n.line; throw e; }
+      }
+    }
+    throw bErr("未知の式です");
+  }
+  call(f, args, self, cls){
+    if (!f || typeof f !== "object") throw bErr("呼び出せない値です: " + show(f, this));
+    if (f.kind === "bi") return norm(f.f.apply(null, [this].concat(args)));
+    if (f.kind === "class"){
+      const o = { kind: "inst", cls: f, f: new Map() }, m = findMethod(f, "init");
+      if (m) this.call(m.fn, args, o, m.cls); else if (args.length) throw bErr(f.name + " には init がないので引数を取りません");
+      return o;
+    }
+    if (f.kind !== "fn") throw bErr("呼び出せない値です: " + show(f, this));
+    if (++this.depth > 300){ this.depth = 0; throw bErr("再帰が深すぎます (300 段)"); }
+    const env = new Env(f.env);
+    f.params.forEach((p, i) => env.def(p, i < args.length ? args[i] : null));
+    if (self){ env.def("self", self); env.def("__cls", cls); env.def("__meth", f.name); }
+    let v;
+    try { v = this.execBlock(f.body, env); }
+    catch (e){ if (e instanceof ReturnSignal) v = e.v; else { this.depth--; throw e; } }
+    this.depth--;
+    return v === undefined ? null : v;
+  }
+}
+function matRows(M){ return M.a.map(r => r.map(norm)); }
+
+/* 組み込み関数 */
+const BI = {};
+const BI_ALIAS = {
+  "結び目": "knot", "組みひも": "braid", "トーラス": "torus", "紐数": "twist", "交点数": "crossings", "成分数": "components", "ねじれ数": "writhe",
+  "切る": "cut", "平滑化": "smooth", "反転": "flip", "抜く": "drop", "鏡像": "mirror", "解く": "untie", "融合": "fuse", "分離和": "union",
+  "ブラケット": "bracket", "ジョーンズ": "jones", "アレクサンダー": "alexander", "行列式": "det", "絡み数": "linking", "ガウス積分": "gauss",
+  "微分": "diff", "積分": "integ", "代入": "subst", "行列": "matrix", "転置": "transpose", "階数": "rank", "逆行列": "inverse", "スミス": "smith",
+  "加群": "module", "基底": "std", "簡約": "reduce", "描く": "draw", "木": "tree", "グラフ": "plot", "確認": "check", "長さ": "len", "和": "add", "積": "mul"
+};
+function getBuiltin(name){ const k = BI_ALIAS[name] || name; return Object.prototype.hasOwnProperty.call(BI, k) ? BI[k] : null; }
+function defBI(name, f){ BI[name] = { kind: "bi", name, f }; }
+const ratI = x => Rat.of(Math.round(x));
+function twistOf(K, what){ K = toKnot(K); needBraid(K, what); return K; }
+(function(){
+  /* ── 結び目をつくる ── */
+  defBI("knot", (I, a, b) => typeof a === "string" ? knotByName(a) : mkKnot(toInt(a, "紐の本数"), toList(b).map(c => typeof c === "string" ? c : toInt(c, "語の文字"))));
+  defBI("braid", (I, a, b) => mkKnot(toInt(a, "紐の本数"), toList(b).map(c => typeof c === "string" ? c : toInt(c, "語の文字"))));
+  defBI("torus", (I, p, q) => torusKnot(toInt(p), toInt(q)));
+  defBI("twist", (I, k) => twistKnot(toInt(k)));
+  defBI("catalog", () => CATALOG.map(c => c[0]));
+  /* ── 図式の情報と不変量 ── */
+  defBI("crossings", (I, K) => ratI(toKnot(K).crossings()));
+  defBI("strands", (I, K) => ratI(toKnot(K).n));
+  defBI("components", (I, K) => ratI(components(toKnot(K))));
+  defBI("writhe", (I, K) => ratI(writhe(toKnot(K))));
+  defBI("num", (I, K) => ratI(writhe(toKnot(K))));
+  defBI("word", (I, K) => toKnot(K).codes().map(c => typeof c === "number" ? Rat.of(c) : c));
+  defBI("name", (I, K) => toKnot(K).name);
+  defBI("bracket", (I, K) => bracket(toKnot(K)));
+  defBI("jones", (I, K) => jones(toKnot(K)));
+  defBI("jonesA", (I, K) => jonesA(toKnot(K)));
+  defBI("alexander", (I, K) => alexander(toKnot(K)));
+  defBI("conway", (I, K) => { K = toKnot(K); if (components(K) !== 1) throw bErr("conway は 1 成分の結び目に対して定義しています"); const d = alexander(K), ti = varIndex("t"), g = pDeg(d, ti); if (g % 2) throw bErr("Alexander 多項式の次数が奇数です"); const p = pMul(d, pVar("t", -g / 2)); return pConstVal(pSubst(p, ti, pConst(1))).n < 0n ? pNeg(p) : p; });
+  defBI("burau", (I, K) => burau(toKnot(K)));
+  defBI("alexmatrix", (I, K) => alexMatrix(toKnot(K)));
+  defBI("colormatrix", (I, K) => colorMatrix(toKnot(K)));
+  defBI("det", (I, x) => x instanceof Knot ? knotDet(x) : mDet(toMat(x)));
+  defBI("linkmatrix", (I, K) => listToMat(linkMatrix(toKnot(K)).map(r => r.map(v => Rat.of(v)))));
+  defBI("linking", (I, K, a, b) => { const m = linkMatrix(toKnot(K)); a = toInt(a); b = toInt(b); if (a < 1 || b < 1 || a > m.length || b > m.length || a === b) throw bErr("linking(K, a, b): 相異なる成分番号を 1〜" + m.length + " で指定してください"); return Rat.of(m[a - 1][b - 1]); });
+  defBI("genus", (I, K) => { const g = genusBound(toKnot(K)); return g === Math.floor(g) ? Rat.of(g) : g; });
+  /* ── 切る・解く・融合 ── */
+  defBI("cut", (I, K, k) => cutLanes(toKnot(K), (Array.isArray(k) ? k : [k]).map(x => toInt(x, "交点番号"))));
+  defBI("smooth", (I, K, k, type) => { if (type !== "A" && type !== "B") throw bErr('smooth(K, k, "A" または "B")'); return smooth(toKnot(K), toInt(k, "交点番号"), type); });
+  defBI("flip", (I, K, k) => flip(toKnot(K), toInt(k, "交点番号")));
+  defBI("remove", (I, K, k) => removeCrossing(toKnot(K), toInt(k, "交点番号")));
+  defBI("drop", (I, K, c) => dropComponent(toKnot(K), toInt(c, "成分番号")));
+  defBI("mirror", (I, K) => mirror(toKnot(K)));
+  defBI("inv", (I, K) => inverse(toKnot(K)));
+  defBI("compose", (I, a, b) => compose(toKnot(a), toKnot(b)));
+  defBI("fuse", (I, a, b) => connectedSum(toKnot(a), toKnot(b)));
+  defBI("union", (I, a, b) => disjointUnion(toKnot(a), toKnot(b)));
+  defBI("untie", (I, K) => { const u = untie(toKnot(K)); I.lastSteps = u.steps; return u.knot; });
+  defBI("steps", (I, K) => (K === undefined ? I.lastSteps : untie(toKnot(K)).steps).map((s, i) => (i + 1) + ". " + s.rule + "  →  " + s.word + " (紐 " + s.n + " 本)"));
+  defBI("trivial", (I, K) => isTrivialDiagram(untie(toKnot(K)).knot));
+  defBI("unknotting", (I, K, mx) => { const r = unknotting(toKnot(K), mx === undefined ? 3 : toInt(mx)); if (!r) return null; return [Rat.of(r.flips.length), r.flips.map(x => Rat.of(x)), r.proved]; });
+  defBI("skein", (I, a, b) => { const br = x => x instanceof Knot ? bracket(x) : toPoly(x); return pAdd(pMul(pVar("A"), br(a)), pMul(pVar("A", -1), br(b))); });
+  defBI("skein3", (I, K, k) => { K = toKnot(K); k = toInt(k, "交点番号"); const l = crossingAt(K, k); return [l.s > 0 ? K : flip(K, k), l.s < 0 ? K : flip(K, k), removeCrossing(K, k)]; });
+  /* ── 積分・量子 ── */
+  defBI("gauss", (I, K, a, b) => gaussLinking(toKnot(K), a === undefined ? 1 : toInt(a), b === undefined ? 2 : toInt(b)));
+  defBI("qbracket", (I, K, A) => quantumBracket(toKnot(K), toCx(A)));
+  defBI("yangbaxter", (I, A) => yangBaxterResidual(toCx(A)));
+  defBI("cx", (I, re, im) => new Cx(toNum(re), im === undefined ? 0 : toNum(im)));
+  defBI("expi", (I, th) => new Cx(Math.cos(toNum(th)), Math.sin(toNum(th))));
+  defBI("re", (I, z) => toCx(z).re);
+  defBI("im", (I, z) => toCx(z).im);
+  defBI("evalf", (I, p, x, v) => { const r = pEvalNum(toPoly(p), new Map([[varOf(x), toCx(v)]])); return v instanceof Cx ? r : r.re; });
+  /* ── 多項式 (Singular 風) ── */
+  const eachPoly = (v, f) => v instanceof Mat ? mMap(v, f) : Array.isArray(v) ? v.map(x => norm(f(toPoly(x)))) : f(toPoly(v));
+  defBI("diff", (I, p, x) => { const vi = varOf(x); return eachPoly(p, q => pDiff(q, vi)); });
+  defBI("integ", (I, p, x, a, b) => {
+    const vi = varOf(x);
+    if (a === undefined) return eachPoly(p, q => pInteg(q, vi));
+    const F = pInteg(toPoly(p), vi);
+    if (typeof a === "number" || typeof b === "number"){ const ev = v => pEvalNum(F, new Map([[vi, toCx(v)]])).re; return ev(b) - ev(a); }
+    return pSub(pSubst(F, vi, toPoly(b)), pSubst(F, vi, toPoly(a)));
+  });
+  defBI("subst", (I, p, x, v) => { const vi = varOf(x), val = toPoly(v); return eachPoly(p, q => pSubst(q, vi, val)); });
+  defBI("deg", (I, p, x) => Rat.of(pDeg(toPoly(p), x === undefined ? undefined : varOf(x))));
+  defBI("coef", (I, p, x, k) => pCoef(toPoly(p), varOf(x), toInt(k)));
+  defBI("lead", (I, p) => { const l = pLead(toPoly(p)); return l ? pTerm(l[0], l[1]) : new Poly(); });
+  defBI("terms", (I, p) => pTerms(toPoly(p)).map(t => norm(pTerm(t[0], t[1]))));
+  defBI("gcd", (I, a, b) => {
+    if (a instanceof Rat && b instanceof Rat && a.isInt() && b.isInt()) return Rat.of(bgcd(a.n, b.n));
+    return pGcd(toPoly(a), toPoly(b));
+  });
+  defBI("divmod", (I, a, b) => {
+    if (a instanceof Rat && b instanceof Rat && a.isInt() && b.isInt()){ if (b.isZero()) throw bErr("0 で割ることはできません"); let q = a.n / b.n, r = a.n - q * b.n; if (r !== 0n && (r < 0n) !== (b.n < 0n)){ q -= 1n; r += b.n; } return [Rat.of(q), Rat.of(r)]; }
+    return pDivMod(toPoly(a), toPoly(b)).map(norm);
+  });
+  defBI("ideal", (I, ...ps) => (ps.length === 1 && Array.isArray(ps[0]) ? ps[0] : ps).map(p => norm(toPoly(p))));
+  defBI("std", (I, F) => groebner(toList(F).map(toPoly)).map(norm));
+  defBI("reduce", (I, p, G) => normalForm(toPoly(p), toList(G).map(toPoly).filter(g => !pIsZero(g)).map(gItem)));
+  defBI("jacob", (I, F, vars) => { const vs = vars === undefined ? I.ringVars : toList(vars).map(varOf); if (!vs.length) throw bErr("jacob: ring で変数を宣言するか、変数のリストを渡してください"); const fs = Array.isArray(F) ? F : [F]; return new Mat(fs.length, vs.length, fs.map(f => vs.map(v => pDiff(toPoly(f), v)))); });
+  /* ── 行列 ── */
+  defBI("matrix", (I, rows) => listToMat(toList(rows)));
+  defBI("eye", (I, n) => Mat.eye(toInt(n)));
+  defBI("zeros", (I, r, c) => Mat.zero(toInt(r), toInt(c === undefined ? r : c)));
+  defBI("transpose", (I, M) => mT(toMat(M)));
+  defBI("minor", (I, M, i, j) => { M = toMat(M); i = toInt(i); j = toInt(j); if (i < 1 || j < 1 || i > M.r || j > M.c) throw bErr("minor: 添字が範囲外です"); return mMinor(M, i - 1, j - 1); });
+  defBI("rank", (I, M) => Rat.of(mRank(toMat(M))));
+  defBI("adj", (I, M) => mAdj(toMat(M)));
+  defBI("inverse", (I, M) => mInv(toMat(M)));
+  defBI("trace", (I, M) => mTrace(toMat(M)));
+  defBI("rows", (I, M) => matRows(toMat(M)));
+  defBI("nrows", (I, M) => Rat.of(toMat(M).r));
+  defBI("ncols", (I, M) => Rat.of(toMat(M).c));
+  defBI("smith", (I, M) => smith(toMat(M)).map(d => Rat.of(d)));
+  defBI("dsum", (I, A, B) => mDsum(toMat(A), toMat(B)));
+  /* ── 加群 ── */
+  const toMod = v => { if (v instanceof Mod) return v; throw bErr("加群が必要です (実際: " + typeName(v) + ")"); };
+  defBI("module", (I, M, label) => new Mod(toMat(M), typeof label === "string" ? label : ""));
+  defBI("alexmodule", (I, K) => { K = toKnot(K); return new Mod(alexMinor(K), "Alexander 加群(" + (K.name || "K") + ")"); });
+  defBI("colormodule", (I, K) => { K = toKnot(K); return new Mod(colorMatrix(K), "H₁(二重分岐被覆; " + (K.name || "K") + ")"); });
+  defBI("invariants", (I, M) => { const v = toMod(M).invariants(); return [Rat.of(v.free), v.torsion.map(d => Rat.of(d))]; });
+  defBI("order", (I, M) => normUnit(toMod(M).order()));
+  defBI("pres", (I, M) => toMod(M).pres);
+  /* ── 自由群の Fox 微分 ── */
+  defBI("fox", (I, w, g) => foxDeriv(wParse(w), String(g)));
+  defBI("abel", (I, g) => { if (!(g instanceof GRing)) throw bErr("abel は fox の結果 (群環の元) に使います"); return grAbel(g, "t"); });
+  /* ── 紐算: 整数 k を 2 本の紐の k 回ひねり σ₁^k とみなす四則 ── */
+  defBI("sadd", (I, a, b) => { const u = untie(compose(twistOf(a, "紐算"), twistOf(b, "紐算"))); I.lastSteps = u.steps; return u.knot; });
+  defBI("ssub", (I, a, b) => { const u = untie(compose(twistOf(a, "紐算"), inverse(twistOf(b, "紐算")))); I.lastSteps = u.steps; return u.knot; });
+  defBI("smul", (I, a, b) => { const u = untie(power(twistOf(a, "紐算"), writhe(twistOf(b, "紐算")))); I.lastSteps = u.steps; return u.knot; });
+  defBI("sdiv", (I, a, b) => { const x = writhe(twistOf(a, "紐算")), y = writhe(twistOf(b, "紐算")); if (!y) throw bErr("ひねり 0 の紐では割れません"); const q = Math.trunc(x / y); return [twistKnot(q), twistKnot(x - q * y)]; });
+  /* ── 汎用 ── */
+  defBI("add", (I, a, b) => arith(I, "+", a, b));
+  defBI("sub", (I, a, b) => arith(I, "-", a, b));
+  defBI("mul", (I, a, b) => arith(I, "*", a, b));
+  defBI("max", (I, a, b) => compare(">=", a, b) ? a : b);
+  defBI("min", (I, a, b) => compare("<=", a, b) ? a : b);
+  defBI("len", (I, x) => Rat.of(x instanceof Knot ? x.w.length : typeof x === "string" ? x.length : toList(x).length));
+  defBI("range", (I, a, b) => { a = toInt(a); b = toInt(b); const r = []; for (let i = a; i <= b; i++) r.push(Rat.of(i)); return r; });
+  defBI("str", (I, x) => show(x, I));
+  defBI("type", (I, x) => typeName(x));
+  defBI("abs", (I, x) => x instanceof Cx ? x.abs() : x instanceof Rat ? (x.n < 0n ? x.neg() : x) : Math.abs(toNum(x)));
+  defBI("sqrt", (I, x) => Math.sqrt(toNum(x)));
+  defBI("float", (I, x) => toNum(x));
+  defBI("round", (I, x) => Rat.of(Math.round(toNum(x))));
+  defBI("push", (I, l, x) => { toList(l).push(x); return l; });
+  defBI("first", (I, l) => { l = toList(l); return l.length ? l[0] : null; });
+  defBI("last", (I, l) => { l = toList(l); return l.length ? l[l.length - 1] : null; });
+  defBI("sum", (I, l) => toList(l).reduce((s, x) => arith(I, "+", s, x), Q0));
+  defBI("prod", (I, l) => toList(l).reduce((s, x) => arith(I, "*", s, x), Q1));
+  defBI("map", (I, l, f) => toList(l).map(x => I.call(f, [x])));
+  defBI("filter", (I, l, f) => toList(l).filter(x => truthy(I.call(f, [x]))));
+  defBI("check", (I, cond, label) => { I.emit(truthy(cond) ? "ok" : "err", (truthy(cond) ? "✔ " : "✘ ") + (label === undefined ? "確認" : show(label, I))); return null; });
+  /* ── 図形 ── */
+  defBI("draw", (I, K, style) => { K = toKnot(K); I.emit("svg", drawKnot(K, style === "ring" || style === "輪" ? "ring" : "braid")); return null; });
+  defBI("tree", (I, K, d) => { I.emit("svg", skeinTree(toKnot(K), d === undefined ? 2 : toInt(d))); return null; });
+  defBI("plot", (I, p, x, a, b) => { const ps = (Array.isArray(p) ? p : [p]).map(toPoly); const lo = toNum(a), hi = toNum(b); if (!(hi > lo)) throw bErr("plot(p, x, a, b) は a < b"); I.emit("svg", plotSVG(ps, varOf(x), lo, hi)); return null; });
+})();
+function runBada(src){ return new Interp().run(src); }
+
+/* サンプルプログラム (コンソールの「例」と単体テストの両方で使う) */
+const SAMPLES = [
+  { id: "cut", title: "① 切る・解く・融合", src: `# 三葉結び目を作り、紐を切り、解き、融合する
+K <- knot("3_1")
+print K
+draw(K)
+print "ブラケット ⟨K⟩ =", bracket(K)
+print "Jones V(t)   =", jones(K)
+
+# -< 分岐: 1 番目の交点で紐を切り、2 通りに繋ぎ替える (A 平滑化 / B 平滑化)
+lanes <- K -< 1
+print "切った結果:", lanes
+draw(lanes[1])
+draw(lanes[2])
+
+# >- 合流: 2 本のレーンをスケイン関係式 ⟨K⟩ = A⟨K_A⟩ + A⁻¹⟨K_B⟩ で 1 つに戻す
+check((K -< 1 >- skein) == bracket(K), "切って合流すると元のブラケットに戻る")
+
+# 解く: 余計に絡めた紐を Reidemeister 移動でほどく
+T <- braid(3, [1, 1, 2, 1, 2, -1, 2, -2])
+U <- untie(T)
+print "解く前:", T
+print "解いた後:", U
+for line in steps()
+  print "  ", line
+end
+check(jones(T) == jones(U), "解いても Jones 多項式は変わらない")
+check(U == K, "ほどくと三葉結び目そのものになる")
+
+# 融合: 連結和 K >- K' 。Jones 多項式は積になる
+G <- K >- knot("4_1")
+print G
+draw(G)
+check(jones(G) == jones(K) * jones(knot("4_1")), "V(K # K') = V(K)·V(K')")
+` },
+  { id: "branch", title: "② 分岐文とオブジェクト指向", src: `# クラスは <- で継承し、operator で -< と >- を自分のものにできる
+class Himo
+  def init(k)
+    self.k <- k
+  end
+  def 交点()
+    return crossings(self.k)
+  end
+  def str()
+    return "紐〈" + name(self.k) + ", 交点 " + self.交点() + "〉"
+  end
+  operator -< (i)            # 切る: 2 本のレーン (どちらも Himo) に分岐
+    return (self.k -< i) -< def(x) Himo(x) end
+  end
+  operator >- (other)        # 融合: 連結和
+    return Himo(self.k >- other.k)
+  end
+end
+
+class Musubime <- Himo       # 継承
+  def init(nm)
+    super(knot(nm))
+    self.nm <- nm
+  end
+  def str()
+    return "結び目〈" + self.nm + ": V = " + jones(self.k) + "〉"
+  end
+end
+
+a <- Musubime("3_1")
+b <- Musubime("4_1")
+print a
+print b
+print a >- b
+print a -< 2
+
+# 分岐文: 最初に合致したレーンだけが走り、>- でその値を受け取る
+def 分類(K)
+  branch crossings(untie(K))
+    -< 0 : "ほどける"
+    -< def(c) c <= 4 end : "小さな結び目"
+    -< _ : "大きな結び目"
+    >- 答
+  end
+  return 答
+end
+for nm in ["0_1", "3_1", "4_1", "7_7"]
+  print nm, "→", 分類(knot(nm))
+end
+print "ねじっただけ →", 分類(braid(3, [1, -1, 2, -2]))
+
+# 分岐演算子 -< は全レーンへ流し、>- で畳む (map-reduce)
+print range(1, 5) -< def(x) x * x end >- add
+print knot("4_1") -< [jones, alexander, det]
+` },
+  { id: "singular", title: "③ Singular 風: 環・イデアル・行列", src: `# ring で変数と単項式順序を宣言する (lp = 辞書式, dp = 次数逆辞書式)
+ring x, y, z order lp
+f <- x^2 + y^2 + z^2 - 1
+g <- x^2 + z^2 - y
+h <- x - z
+I <- ideal(f, g, h)
+G <- std(I)                      # グレブナー基底
+print "std(I) ="
+for p in G
+  print "  ", p
+end
+print "reduce(x^3, G) =", reduce(x^3, G)
+check(reduce(f * y + g * z, G) == 0, "イデアルの元は 0 に簡約される")
+
+print "jacob(I) ="
+print jacob(I)
+
+M <- matrix([[x, 1, 0], [0, y, 1], [1, 0, z]])
+print "det(M) =", det(M)
+print "M * transpose(M) ="
+print M * transpose(M)
+print "rank(M) =", rank(M)
+
+# 多項式を変数 x の次数ごとに切り (-<)、項別に微分して合流 (>-)
+p <- 3*x^4 - 2*x^2*y + 7*x - 5
+print p -< x
+check((p -< x -< def(m) diff(m, x) end >- add) == diff(p, x), "項別微分の合流 = 微分")
+plot([x^3 - 3*x, diff(x^3 - 3*x, x)], x, -2.2, 2.2)
+` },
+  { id: "module", title: "④ 行列と加群", src: `# 結び目を行列へ: Burau 表現は Fox 微分から得られる
+print "∂(a b a⁻¹)/∂a =", fox("a b a^-1", "a"), "  →  t へ可換化:", abel(fox("a b a^-1", "a"))
+print "∂(a b a⁻¹)/∂b =", fox("a b a^-1", "b")
+
+K <- knot("4_1")
+print "Burau 行列 ρ(β) ="
+print burau(K)
+print "Alexander 行列 I − ρ(β) ="
+print alexmatrix(K)
+print "Δ(t) =", alexander(K)
+
+# 加群: Alexander 加群と、t = −1 での着色加群 (二重分岐被覆の H₁)
+print alexmodule(K)
+print colormodule(K)
+check(det(K) == abs(subst(alexander(K), t, -1)), "det K = |Δ(−1)|")
+
+# >- は加群の直和。連結和の着色加群は直和になる
+S <- colormodule(knot("3_1")) >- colormodule(knot("3_1"))
+print "直和:", S
+print "祖母結び:", colormodule(knot("granny"))
+check(invariants(S) == invariants(colormodule(knot("granny"))), "H₁(3_1 # 3_1) ≅ ℤ/3 ⊕ ℤ/3")
+
+# 整数行列のスミス標準形と有限表示加群
+M <- matrix([[2, 4, 4], [-6, 6, 12], [10, -4, -16]])
+print "smith(M) =", smith(M)
+print module(M, "coker M")
+` },
+  { id: "calculus", title: "⑤ 微分と積分", src: `K <- knot("3_1")
+V <- jones(K)
+print "V(t) =", V
+print "V(1)  =", subst(V, t, 1), "   (結び目なら必ず 1)"
+print "V'(1) =", subst(diff(V, t), t, 1), "   (結び目なら必ず 0)"
+print "V''(1) =", subst(diff(diff(V, t), t), t, 1), "  = −3·∇''(1) =", -3 * subst(diff(diff(conway(K), t), t), t, 1), "  (∇ = Conway 正規化した Δ)"
+for nm in ["4_1", "5_2", "6_3", "7_7"]
+  X <- knot(nm)
+  check(subst(diff(jones(X), t), t, 1) == 0 && subst(diff(diff(jones(X), t), t), t, 1) == -3 * subst(diff(diff(conway(X), t), t), t, 1), nm + ": V'(1) = 0, V''(1) = −3∇''(1)")
+end
+
+# 多項式の積分
+print "∫ Δ dt =", integ(alexander(K), t)
+print "∫₀¹ Δ dt =", integ(alexander(K), t, 0, 1)
+plot([alexander(K), alexander(knot("4_1"))], t, -1, 3)
+
+# Gauss の絡み目積分: 紐を 3 次元に置き、二重線積分で絡み数を読み取る
+for nm in ["hopf", "solomon", "whitehead"]
+  L <- knot(nm)
+  print nm, ": 交点から数えた絡み数 =", linking(L, 1, 2), "  Gauss 積分 =", gauss(L, 1, 2)
+end
+draw(knot("solomon"), "ring")
+check(abs(gauss(knot("solomon"), 1, 2) - 2) < 0.01, "積分で数えた絡み数 = 2")
+` },
+  { id: "himo", title: "⑥ 紐算: 紐の四則演算", src: `# 整数 k を「2 本の紐の k 回ひねり」とみなす。 num で数に戻す
+a <- twist(5)
+b <- twist(3)
+draw(a)
+print "5 + 3:", num(sadd(a, b)), "  (紐をつなぐ)"
+print "5 − 3:", num(ssub(a, b)), "  (逆向きのひねりをつなぎ、R-II で打ち消す)"
+for line in steps()
+  print "   ", line
+end
+print "5 × 3:", num(smul(a, b)), "  (紐を 3 回くり返す)"
+qr <- sdiv(twist(17), twist(5))
+print "17 ÷ 5: 商", num(qr[1]), "余り", num(qr[2]), "  (5 交点ずつの束に切り分ける)"
+
+# 数そのものも -< で切り、>- で合流できる
+print 17 -< 5
+check((17 -< 5 >- add) == 17, "切って合流すると元の数")
+
+# 偶数 2k のひねりを閉じると絡み数 k の絡み目になる。積分で数を読み戻す
+L <- twist(6)
+print "6 回ひねりの絡み数 =", linking(L, 1, 2), "  Gauss 積分 =", gauss(L, 1, 2)
+check(round(gauss(sadd(twist(4), twist(4)), 1, 2)) == 4, "(4 + 4) / 2 = 4 を積分で確認")
+
+# 有理数・多項式・行列の四則はそのまま書ける
+print 1/3 + 1/6, " ", (2/3)^-2, " ", 17 % 5
+print (t^2 - 1) / (t - 1)
+` },
+  { id: "borromean", title: "⑦ ボロミアン環を切る", src: `# 3 つの輪は、どの 2 つも絡んでいないのに全体は外れない
+B <- knot("borromean")
+draw(B, "ring")
+print "成分数:", components(B)
+print "絡み数行列:"
+print linkmatrix(B)
+print "Jones:", jones(B)
+check(!trivial(B), "3 つそろうとほどけない")
+
+# 1 本切って抜くと、残りの 2 本はほどける
+for c in range(1, 3)
+  R <- drop(B, c)
+  U <- untie(R)
+  print "成分", c, "を切る →", R, "→ 解く →", U
+  check(trivial(R), "成分 " + c + " を抜くと残りは自明")
+end
+
+# スケイン木: 交点を順に切り分ける分岐のグラフ
+tree(knot("3_1"), 3)
+print "結び目解消数の上界 (3_1, 4_1, 7_4):", unknotting(knot("3_1"))[1], unknotting(knot("4_1"))[1], unknotting(knot("7_4"))[1]
+` },
+  { id: "quantum", title: "⑧ 擬似量子レジスタで結び目を測る", src: `# 紐 1 本 = 量子ビット 1 個。交点 σ_i に Yang–Baxter ゲート R = A·I + A⁻¹·E を掛け、
+# 量子トレースを取ると Kauffman ブラケットになる
+A0 <- expi(0.7)
+print "Yang–Baxter 方程式 R₁R₂R₁ = R₂R₁R₂ の残差:", yangbaxter(A0)
+for nm in ["3_1", "4_1", "borromean"]
+  K <- knot(nm)
+  q <- qbracket(K, A0)
+  p <- evalf(bracket(K), A, A0)
+  print nm, ": 量子レジスタ =", q, "  多項式 =", p
+  check(abs(q - p) < 0.000001, nm + ": 量子トレース = 状態和の多項式")
+end
+# A = i では R はユニタリ (符号付き SWAP) になる
+print "A = i での ⟨3_1⟩:", qbracket(knot("3_1"), cx(0, 1))
+` },
+  { id: "jp", title: "⑨ 日本語表記", src: `結 <- 結び目("4_1")
+描く(結)
+表示 "交点数:", 交点数(結), " ねじれ数:", ねじれ数(結)
+表示 "ジョーンズ:", ジョーンズ(結)
+表示 "アレクサンダー:", アレクサンダー(結)
+分岐 行列式(結)
+  -< 1 : 表示 "着色できない"
+  -< 5 : 表示 "5 彩色できる"
+  -< _ : 表示 "その他"
+終
+枝 <- 切る(結, 2)
+表示 枝
+確認((枝 >- skein) == ブラケット(結), "切って合流")
+確認(解く(融合(結, 結び目("0_1"))) == 結, "自明な結び目との融合は元に戻る")
+` }
+];
+
+/* ───────── 11. 画面 ───────── */
+function $(id){ return document.getElementById(id); }
+const WB = { K: null, hist: [], mode: "A", view: "braid" };
+function elText(tag, text, cls){ const d = document.createElement(tag); d.textContent = text; if (cls) d.className = cls; return d; }
+function wbLog(msg, cls){ const box = $("wbLog"); box.insertBefore(elText("div", msg, cls), box.firstChild); }
+function wbSet(K, msg){ if (WB.K) WB.hist.push(WB.K); if (WB.hist.length > 80) WB.hist.shift(); WB.K = K; if (msg) wbLog(msg); wbRender(); }
+function wbTry(fn){ try { fn(); } catch (e){ if (e && e.bada) wbLog("⚠ " + e.message, "err"); else throw e; } }
+function safeVal(fn){ try { return fn(); } catch (e){ if (e && e.bada) return "— (" + e.message + ")"; throw e; } }
+function wbInfoRows(K){
+  const rows = [["語", K.wordStr()], ["紐の本数", String(K.n)], ["交点数", String(K.crossings())], ["成分数", String(components(K))]];
+  rows.push(["ブラケット ⟨K⟩", K.crossings() > 14 ? "— (交点が多いためコンソールで bracket(K) を実行してください)" : safeVal(() => pStr(bracket(K)))]);
+  if (K.isBraid()){
+    rows.push(["ねじれ数 w", String(writhe(K))]);
+    if (K.crossings() <= 14) rows.push(["Jones V", safeVal(() => pStr(jones(K)))]);
+    rows.push(["Alexander Δ", safeVal(() => pStr(alexander(K)))]);
+    rows.push(["行列式 det", safeVal(() => knotDet(K).toString())]);
+    rows.push(["着色加群", safeVal(() => new Mod(colorMatrix(K)).describe())]);
+    rows.push(["Seifert 種数 ≤", safeVal(() => fmtNum(genusBound(K)))]);
+    if (components(K) > 1) rows.push(["絡み数行列", safeVal(() => mStr(listToMat(linkMatrix(K).map(r => r.map(v => Rat.of(v))))))]);
+  } else rows.push(["向き付き不変量", "切り口 e を含むため Jones・Alexander は対象外 (ブラケットは有効)"]);
+  return rows;
+}
+function wbRender(){
+  const K = WB.K;
+  $("wbSvg").innerHTML = drawKnot(K, WB.view);
+  $("wbExtra").innerHTML = "";
+  const tb = $("wbInfo"); tb.innerHTML = "";
+  wbInfoRows(K).forEach(r => { const tr = document.createElement("tr"); tr.appendChild(elText("td", r[0])); tr.appendChild(elText("td", r[1])); tb.appendChild(tr); });
+  const sel = $("wbDropSel"); sel.innerHTML = "";
+  const nc = components(K); for (let c = 1; c <= nc; c++){ const o = elText("option", String(c)); o.value = String(c); sel.appendChild(o); }
+  $("wbN").value = String(K.n); $("wbWord").value = K.codes().join(" ");
+  $("wbView").textContent = "表示: " + (WB.view === "ring" ? "輪" : "組みひも");
+}
+function wbExtraSvg(svg){ const d = document.createElement("div"); d.className = "stage"; d.style.marginTop = "8px"; d.innerHTML = svg; $("wbExtra").appendChild(d); }
+function wbExtraText(lines){ const d = document.createElement("div"); d.className = "card"; lines.forEach(l => d.appendChild(elText("div", l, "mono"))); $("wbExtra").appendChild(d); }
+function wbClick(k, isE){
+  wbTry(() => {
+    const K = WB.K;
+    if (isE) throw bErr(k + " 番目は既に切ってある箇所です");
+    if (WB.mode === "A" || WB.mode === "B") wbSet(smooth(K, k, WB.mode), "✂ 交点 " + k + " を " + WB.mode + " 平滑化で切った");
+    else if (WB.mode === "flip") wbSet(flip(K, k), "⇄ 交点 " + k + " の上下を入れ替えた");
+    else wbSet(removeCrossing(K, k), "∅ 交点 " + k + " を外した (向きに沿う平滑化)");
+  });
+}
+function conRender(items){
+  const out = $("out"); out.innerHTML = "";
+  items.forEach(it => {
+    if (it.t === "svg"){ const d = document.createElement("div"); d.className = "svgbox"; d.innerHTML = it.s; out.appendChild(d); }
+    else out.appendChild(elText("pre", it.s, it.t === "err" ? "err" : it.t === "ok" ? "ok" : ""));
+  });
+  if (!items.length) out.appendChild(elText("pre", "(出力なし)", "dim"));
+}
+function conRun(){
+  const t0 = Date.now(); let items;
+  try { items = runBada($("conSrc").value); } catch (e){ items = [{ t: "err", s: "内部エラー: " + (e && e.message ? e.message : e) }]; }
+  conRender(items);
+  $("out").appendChild(elText("pre", "── " + (Date.now() - t0) + " ms", "dim"));
+}
+function himoRun(){
+  const box = $("hmOut"); box.innerHTML = "";
+  const add = (title, K, extra) => {
+    const c = document.createElement("div"); c.className = "card";
+    c.appendChild(elText("h3", title));
+    if (K){ const s = document.createElement("div"); s.className = "stage"; s.style.minHeight = "0"; s.innerHTML = drawKnot(K, "braid"); c.appendChild(s); }
+    (extra || []).forEach(l => c.appendChild(elText("div", l, "mono")));
+    box.appendChild(c);
+  };
+  try {
+    const a = parseInt($("hmA").value, 10), b = parseInt($("hmB").value, 10), op = $("hmOp").value;
+    if (!(Math.abs(a) <= 12) || !(Math.abs(b) <= 12)) throw bErr("−12 〜 12 の整数を入れてください");
+    const Ka = twistKnot(a), Kb = twistKnot(b);
+    add("a = " + a + " : " + Ka.wordStr(), Ka);
+    add("b = " + b + " : " + Kb.wordStr(), Kb);
+    if (op === "div"){
+      if (!b) throw bErr("ひねり 0 の紐では割れません");
+      const q = Math.trunc(a / b), r = a - q * b;
+      add("商 = " + q, twistKnot(q), [Math.abs(a) + " 個の交点を " + Math.abs(b) + " 個ずつの束に切り分けると " + Math.abs(q) + " 束"]);
+      add("余り = " + r, twistKnot(r), ["検算: " + q + " × " + b + " + " + r + " = " + (q * b + r)]);
+      return;
+    }
+    const raw = op === "add" ? compose(Ka, Kb) : op === "sub" ? compose(Ka, inverse(Kb)) : power(Ka, b);
+    const sym = op === "add" ? "+" : op === "sub" ? "−" : "×";
+    if (raw.w.length > 60) throw bErr("紐が長くなりすぎます (交点 " + raw.w.length + " 個)");
+    add("つないだ紐: " + raw.wordStr(), raw);
+    const u = untie(raw), val = writhe(raw), lines = u.steps.map((s, i) => (i + 1) + ". " + s.rule + " → " + s.word);
+    const res = twistKnot(val);
+    lines.push("ねじれ数 (σ₁ の指数和) = " + val + "   ∴ " + a + " " + sym + " " + b + " = " + val);
+    if (val !== 0 && val % 2 === 0 && Math.abs(val) <= 24) lines.push("閉じると 2 成分の絡み目。Gauss 積分 = " + fmtNum(gaussLinking(res, 1, 2)) + " ≈ 絡み数 " + (val / 2) + " = 結果 ÷ 2");
+    add("結果 = " + val, res, lines);
+  } catch (e){ if (e && e.bada) box.appendChild(elText("div", "⚠ " + e.message, "err")); else throw e; }
+}
+function boot(){
+  document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+    document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id === "tab-" + b.getAttribute("data-tab")));
+  }));
+  ["wbCat", "wbFuseSel"].forEach(id => CATALOG.forEach(c => { const o = elText("option", c[0] + "  " + (c[1] === c[0] ? "" : c[1])); o.value = c[0]; $(id).appendChild(o); }));
+  $("wbCat").value = "4_1"; $("wbFuseSel").value = "3_1";
+  $("wbLoad").addEventListener("click", () => wbTry(() => { const K = knotByName($("wbCat").value); wbSet(K, "📂 " + K.name + " を読み込んだ"); }));
+  $("wbMake").addEventListener("click", () => wbTry(() => { const K = mkKnot(parseInt($("wbN").value, 10), $("wbWord").value.split(/[\s,]+/).filter(Boolean)); wbSet(K, "✎ 語から作成: " + K.wordStr()); }));
+  document.querySelectorAll("button[data-mode]").forEach(b => b.addEventListener("click", () => { WB.mode = b.getAttribute("data-mode"); document.querySelectorAll("button[data-mode]").forEach(x => x.classList.toggle("on", x === b)); }));
+  $("wbSvg").addEventListener("click", ev => { const t = ev.target; if (t && t.getAttribute && t.getAttribute("class") === "xr") wbClick(parseInt(t.getAttribute("data-k"), 10), t.getAttribute("data-e") === "1"); });
+  $("wbUntie").addEventListener("click", () => wbTry(() => {
+    const u = untie(WB.K);
+    if (!u.steps.length){ wbLog("解く: これ以上減らせる移動は見つからなかった"); return; }
+    wbSet(u.knot, "🪢 解いた (" + u.steps.length + " 手): " + u.knot.wordStr());
+    u.steps.slice().reverse().forEach((s, i) => wbLog("   " + (u.steps.length - i) + ". " + s.rule + " → " + s.word));
+  }));
+  $("wbMirror").addEventListener("click", () => wbTry(() => wbSet(mirror(WB.K), "🪞 鏡像にした")));
+  $("wbUndo").addEventListener("click", () => { if (!WB.hist.length){ wbLog("これ以上は戻せない"); return; } WB.K = WB.hist.pop(); wbLog("↩ 戻した"); wbRender(); });
+  $("wbView").addEventListener("click", () => { WB.view = WB.view === "ring" ? "braid" : "ring"; wbRender(); });
+  $("wbFuse").addEventListener("click", () => wbTry(() => { const o = knotByName($("wbFuseSel").value); wbSet(connectedSum(WB.K, o), "🔗 " + o.name + " と融合 (連結和) した"); }));
+  $("wbDrop").addEventListener("click", () => wbTry(() => { const c = parseInt($("wbDropSel").value, 10); wbSet(dropComponent(WB.K, c), "✂ 成分 " + c + " を切って抜いた"); }));
+  $("wbTree").addEventListener("click", () => wbTry(() => { $("wbExtra").innerHTML = ""; if (WB.K.crossings() > 12) throw bErr("スケイン木は 12 交点までにしています"); wbExtraSvg(skeinTree(WB.K, 3)); }));
+  $("wbGauss").addEventListener("click", () => wbTry(() => {
+    $("wbExtra").innerHTML = ""; const lk = linkMatrix(WB.K), lines = [];
+    if (lk.length < 2) throw bErr("Gauss の絡み目積分には 2 成分以上が必要です");
+    for (let a = 1; a <= lk.length; a++) for (let b = a + 1; b <= lk.length; b++) lines.push("成分 " + a + "–" + b + ": Gauss 積分 = " + fmtNum(gaussLinking(WB.K, a, b)) + "   交点から数えた絡み数 = " + lk[a - 1][b - 1]);
+    wbExtraText(lines); wbExtraSvg(drawKnot(WB.K, "ring"));
+  }));
+  $("wbQuantum").addEventListener("click", () => wbTry(() => {
+    $("wbExtra").innerHTML = ""; const K = WB.K; if (K.crossings() > 14) throw bErr("比較用の状態和が大きすぎます (14 交点まで)");
+    const A = new Cx(Math.cos(0.7), Math.sin(0.7)), q = quantumBracket(K, A), p = pEvalNum(bracket(K), new Map([[varIndex("A"), A]]));
+    wbExtraText(["A = exp(0.7i), 量子ビット " + K.n + " 個, ゲート " + K.w.length + " 個", "量子トレース  ⟨K⟩ = " + show(q), "状態和の多項式 ⟨K⟩ = " + show(p), "差 = " + fmtNum(q.sub(p).abs()), "Yang–Baxter 残差 = " + fmtNum(yangBaxterResidual(A))]);
+  }));
+  $("wbUnknot").addEventListener("click", () => wbTry(() => {
+    $("wbExtra").innerHTML = ""; if (WB.K.crossings() > 12) throw bErr("探索は 12 交点までにしています");
+    if (components(WB.K) !== 1) throw bErr("結び目解消数は 1 成分の結び目に対して求めます");
+    const r = unknotting(WB.K, 3);
+    wbExtraText(r ? ["交点 [" + r.flips.join(", ") + "] の上下を入れ替えるとほどける", "結び目解消数 ≤ " + r.flips.length + (r.proved ? " (移動列で自明な図式まで到達)" : " (Jones 多項式が自明。移動列は未発見)")] : ["3 個までの入れ替えではほどけなかった"]);
+  }));
+  $("wbCode").addEventListener("click", () => { const K = WB.K; $("conSrc").value = "K <- braid(" + K.n + ", [" + K.codes().map(c => typeof c === "string" ? '"' + c + '"' : c).join(", ") + "])\ndraw(K)\nprint bracket(K)\n"; document.querySelector('#tabs button[data-tab="con"]').click(); });
+  SAMPLES.forEach(s => { const o = elText("option", s.title); o.value = s.id; $("conSample").appendChild(o); });
+  $("conSample").addEventListener("change", () => { const s = SAMPLES.find(x => x.id === $("conSample").value); if (s) $("conSrc").value = s.src; });
+  $("conSrc").value = SAMPLES[0].src;
+  $("conRun").addEventListener("click", conRun);
+  $("conClear").addEventListener("click", () => { $("out").innerHTML = ""; });
+  $("conSrc").addEventListener("keydown", ev => {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter"){ ev.preventDefault(); conRun(); }
+    else if (ev.key === "Tab"){ ev.preventDefault(); const ta = ev.target, p = ta.selectionStart; ta.value = ta.value.slice(0, p) + "  " + ta.value.slice(ta.selectionEnd); ta.selectionStart = ta.selectionEnd = p + 2; }
+  });
+  $("hmRun").addEventListener("click", himoRun);
+  WB.K = knotByName("4_1"); wbLog("📂 4_1 (8 の字結び目) を読み込んだ"); wbRender();
+  himoRun();
+}
+var BadaKnot = {
+  Rat, Cx, Poly, Mat, Mod, Knot, Interp, SAMPLES, CATALOG,
+  pVar, pConst, pAdd, pSub, pMul, pPow, pEq, pStr, pDiff, pInteg, pSubst, pEvalNum, pDivMod, pGcd, groebner, normalForm, gItem, setOrder, varIndex,
+  mDet, mMul, mInv, mRank, mStr, smith, listToMat, wParse, foxDeriv, grAbel,
+  mkKnot, knotByName, torusKnot, twistKnot, components, bracket, writhe, jonesA, jones, burau, alexMatrix, alexander, colorMatrix, knotDet, linkMatrix,
+  smooth, cutLanes, flip, removeCrossing, mirror, inverse, compose, power, connectedSum, disjointUnion, dropComponent, untie, unknotting,
+  embed3d, gaussLinking, quantumBracket, yangBaxterResidual, drawKnot, skeinTree, plotSVG, runBada, show
+};
+if (typeof document !== "undefined"){
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+}
+</script>
+</body>
+</html>
