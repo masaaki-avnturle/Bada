@@ -4,6 +4,8 @@
 Requiem BADA CCCXXXVI「Zeus e la dea」の 2 つの声を作る
   使い方: python make_voice336.py dea  <tablet209_voce_sola の wav> <出す wav>                       … 女神様の声 (G3 = 195.00 Hz を中心に)
             NOTE=52,55,57,60,62 を渡すと、E3・G3・A3・C4・D4 (イ短調の 5 音。11 本目の形の曲のための声)
+            REF=69:437 SPOSTA=14 NOTE=64,67,69,72,74 CASA_NOTA=69 を渡すと、4A = 437.00 Hz の格子の E4・G4・A4・C5・D5 (3 本目の、437 Hz の女神様)
+            SPECCHIO=scambio336.json を付けて zeus を呼ぶと、鏡ではなく、イ短調の 5 音の段で置き換えた、G3 = 195 Hz を中心にしたゼウス (3 本目)
           python make_voice336.py zeus <lirica の版の音の wav> <始まりの秒> <終わりの秒> <出す wav>   … ゼウスの声 (437 Hz の格子の声を、195 Hz を軸に鏡に映す)
   数字は specchio336.json (specchio336.rb が Bada 版 Penrose Studio で出したもの) から読む。同じ数字をここでも計算して、合わなければ止まる。
 
@@ -24,12 +26,14 @@ import numpy as np, soundfile as sf, scipy.signal as sg, scipy.ndimage as ni, py
 E = lambda k, d: float(os.environ.get(k, d))
 SR, FP, HOP = 44100, 5.0, 882
 QUI = os.path.dirname(os.path.abspath(__file__))
-PS = json.load(open(os.path.join(QUI, 'specchio336.json')))
+PS = json.load(open(os.path.join(QUI, os.environ.get('SPECCHIO', 'specchio336.json'))))     # SPECCHIO=scambio336.json で、3 本目の数字 (ゼウス 195 Hz、女神様 437 Hz)
 ASSE, LA = PS['asse_hz'], PS['la_voce_hz']
 STRATI = ((1.0, 1.0), (1.5, 0.45), (2.0, 0.35))                      # 光輪の 3 声: (高さの倍、重さ)
 PENA, PASSO, ALFA = E('PENA', '80'), E('PASSO', '8'), E('ALFA', '1')
 CASA = E('CASA', '6')                                                # 女神様: G3 にいるこまを、声の大きさ × CASA だけ軽くする
-WARP, TIENI = E('WARP', '0.82'), E('TIENI', '300')                   # ゼウス: 言葉の形の縮め方と、下へ延ばし始める高さ
+WARP, TIENI = E('WARP', '0.82'), E('TIENI', '300')
+REF_M, REF_HZ = (float(v) for v in os.environ.get('REF', '55:195').split(':'))   # 女神様の格子: 音の番号と Hz (渡さなければ G3 = 195 Hz。3 本目は REF=69:437)
+SPOSTA, CASA_NOTA = E('SPOSTA', '0'), int(E('CASA_NOTA', '55'))        # 読んだ抑揚を動かす半音 (3 本目は 14 = G3 から A4 へ)、軽くする音の番号 (3 本目は 69 = A4)                   # ゼウス: 言葉の形の縮め方と、下へ延ばし始める高さ
 
 def spettro(y, n=8192):
     f, t, Z = sg.stft(y, SR, nperseg=n, noverlap=n - HOP, window='hann', boundary='zeros', padded=True); return f, np.abs(Z)
@@ -78,8 +82,8 @@ def dea(y):
     k = np.arange(len(cand)); q0 = viterbi(-np.log(sal.T + 1e-3) * (0.05 + w[:, None]), 0.02 * np.abs(k[:, None] - k[None, :]))
     semi = 12 * np.log2(cand[q0] / ASSE)                                              # G3 = 195 Hz から数えた半音 (読んだ抑揚)
     semi = ni.uniform_filter1d(ni.median_filter(semi, 15, mode='nearest'), 30, mode='nearest')
-    NOTE = np.array([int(v) for v in os.environ.get('NOTE', '50,53,55,57,60').split(',')]); hz = ASSE * 2 ** ((NOTE - 55) / 12.0)       # D3 F3 G3 A3 C4 (楽器の格子)
-    c = w[:, None] * (ALFA * (semi[:, None] - (NOTE - 55)[None, :]) ** 2 - CASA * (NOTE == 55)[None, :])
+    NOTE = np.array([int(v) for v in os.environ.get('NOTE', '50,53,55,57,60').split(',')]); hz = REF_HZ * 2 ** ((NOTE - REF_M) / 12.0)   # 渡さなければ D3 F3 G3 A3 C4 (楽器の格子)
+    c = w[:, None] * (ALFA * (semi[:, None] + SPOSTA - (NOTE - 55)[None, :]) ** 2 - CASA * (NOTE == CASA_NOTA)[None, :])
     tr = (PENA + PASSO * np.abs(NOTE[:, None] - NOTE[None, :])) * (1 - np.eye(len(NOTE)))
     q = viterbi(c, tr); fm = linea(q, hz, nfr); ff, sp = forma(y, nfr); z = np.zeros(len(y) + SR)
     for (mult, g), rit in zip(STRATI, (0.0, 0.030, 0.055)):
@@ -90,7 +94,9 @@ def dea(y):
 def zeus(y):
     nfr = int(len(y) / SR * 1000 / FP) + 1; f, S = spettro(y); lv, w = forza(S)
     N = PS['note']; hv = np.array([n['hz_voce'] for n in N]); hz = np.array([n['hz_zeus'] for n in N])
-    assert np.abs(hz - ASSE * ASSE / hv).max() < 1e-9 and np.abs(hv - LA * 2 ** ((np.array([n['voce_midi'] for n in N]) - 69) / 12.0)).max() < 1e-9   # 検算: Penrose Studio の数字と、ここの計算
+    if PS.get('modo') == 'scambio': assert np.abs(hz - ASSE * 2 ** ((np.array([n['zeus_midi'] for n in N]) - 55) / 12.0)).max() < 1e-9   # 検算: ゼウスの音は、楽器の格子の上
+    else: assert np.abs(hz - ASSE * ASSE / hv).max() < 1e-9
+    assert np.abs(hv - LA * 2 ** ((np.array([n['voce_midi'] for n in N]) - 69) / 12.0)).max() < 1e-9   # 検算: Penrose Studio の数字と、ここの計算
     sal = pettine(f, S, hv); sal /= sal.max(0, keepdims=True) + 1e-12
     q = viterbi(-np.log(sal.T + 1e-3) * (0.05 + (w[:, None] > 0)), 2.0 * (1 - np.eye(len(hv))))
     f0 = linea(q, hz, nfr); ff, sp = forma(y, nfr)

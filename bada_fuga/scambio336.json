@@ -1,0 +1,85 @@
+{
+  "programma": "scambio336.rb (Bada::Penrose::Studio)",
+  "modo": "scambio",
+  "asse_hz": 195.0,
+  "la_voce_hz": 437.0,
+  "zeus_centro_hz": 195.0,
+  "dea_centro_hz": 437.0,
+  "einsum": {
+    "zeus": "P_{n k1} h_{k1} → R_{n}",
+    "uno_a_uno": "P_{n k} Q_{k m}",
+    "strumento": "D_{n k} u_{k}"
+  },
+  "griglia_la4_hz": 437.76019884065545,
+  "cents_relativi": 3.009013098814898,
+  "rapporto_griglie": 1.0017395854477242,
+  "errore_max_hz": 0.0,
+  "note": [
+    {
+      "voce_midi": 64,
+      "voce_nome": "E4",
+      "hz_voce": 327.3800962975549,
+      "zeus_midi": 50,
+      "zeus_nome": "D3",
+      "hz_zeus": 146.08493999547645,
+      "hz_strumento": 327.9496019489487,
+      "battito_hz": 0.569505651393797,
+      "battito_s": 1.7559088264578577
+    },
+    {
+      "voce_midi": 67,
+      "voce_nome": "G4",
+      "hz_voce": 389.32273982732823,
+      "zeus_midi": 52,
+      "zeus_nome": "E3",
+      "hz_zeus": 163.97480097447433,
+      "hz_strumento": 390.0,
+      "battito_hz": 0.6772601726717653,
+      "battito_s": 1.4765374376807638
+    },
+    {
+      "voce_midi": 69,
+      "voce_nome": "A4",
+      "hz_voce": 437.0,
+      "zeus_midi": 55,
+      "zeus_nome": "G3",
+      "hz_zeus": 195.0,
+      "hz_strumento": 437.7601988406555,
+      "battito_hz": 0.7601988406555051,
+      "battito_s": 1.3154453105160209
+    },
+    {
+      "voce_midi": 72,
+      "voce_nome": "C5",
+      "hz_voce": 519.683509256189,
+      "zeus_midi": 57,
+      "zeus_nome": "A3",
+      "hz_zeus": 218.88009942032772,
+      "hz_strumento": 520.5875431263133,
+      "battito_hz": 0.9040338701242945,
+      "battito_s": 1.106153246075295
+    },
+    {
+      "voce_midi": 74,
+      "voce_nome": "D5",
+      "hz_voce": 583.325016272305,
+      "zeus_midi": 60,
+      "zeus_nome": "C4",
+      "hz_zeus": 260.2937715631567,
+      "hz_strumento": 584.3397599819058,
+      "battito_hz": 1.0147437096007934,
+      "battito_s": 0.9854705089952283
+    },
+    {
+      "voce_midi": 76,
+      "voce_nome": "E5",
+      "hz_voce": 654.7601925951099,
+      "zeus_midi": 62,
+      "zeus_nome": "D4",
+      "hz_zeus": 292.1698799909529,
+      "hz_strumento": 655.8992038978975,
+      "battito_hz": 1.139011302787594,
+      "battito_s": 0.8779544132289289
+    }
+  ]
+}

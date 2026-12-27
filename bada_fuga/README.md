@@ -1,11 +1,38 @@
 # 🎤⚡🌙 Requiem BADA — Tablet Sessions CCCXXXVI · Zeus e la dea
 
-女神様の声 (195 Hz) と、437 Hz を 195 Hz の軸で鏡に映したゼウスの声 (87 Hz) が入る曲。楽器は何も加えない。これは音楽で、薬ではない。動画は 2 本:
+女神様の声とゼウスの声が入る曲。楽器は何も加えない。これは音楽で、薬ではない。動画は 3 本 (1・2 本目は、女神様 195 Hz・ゼウス 87 Hz。3 本目は、女神様 437 Hz・ゼウス 195 Hz):
 
 | 版 | 依頼 | 形 | 長さ | 台本 |
 |---|---|---|---|---|
 | 1. tablet209 の形 | 下の「届いた言葉」 | 楽器は ニ短調、176 小節 | 11:51 | `FORMA=209` |
 | 2. 11 本目の形 · relativa | 「後の11本目です」「11本目の形で、作り直してください。」 | 楽器は イ短調、200 小節 (tablet335 の 11 本目 L'aureola relativa と同じ形) | 13:27 | `FORMA=relativa` |
+| 3. Zeus 195 · la dea 437 | 「195Hzをゼウスに、437Hzを女神でお願いします。楽器は、195Hzで、お願いします。」 | 形は 2. のまま。ゼウスの声を G3 = 195 Hz に、女神様の声を 4A = 437 Hz に | 13:27 | `FORMA=relativa VOCI=scambio` |
+
+## 3. Zeus 195 · la dea 437 の版 (FORMA=relativa VOCI=scambio)
+
+2 人の高さを入れ替えた。形は 2. の版 (11 本目の形。イ短調、200 小節) のまま、と読んだ (私の判断)。1・2 本目は、そのまま残る。
+
+| | 高さ | 作り方 |
+|---|---|---|
+| 女神様 | 4A = **437.00 Hz** の格子。E4・G4・A4・C5・D5 (中心は A4) | `tablet209_voce_sola.mp3` の声の抑揚を 14 半音上げて読み、5 つの音に置く。光輪の重ね (5 度上・1 オクターヴ上) も付く。形 (フォルマント) は元のまま |
+| ゼウス | G3 = **195.00 Hz** の格子 (楽器と同じ)。D3・E3・G3・A3・C4・D4 (中心は G3) | lirica の版の声だけの所 (1・2 本目と同じ 2 つ) の節を読み、音を置き換える。形を 0.82 倍に縮めた、1 声の男の声 |
+| 楽器 | G3 = **195.00 Hz** の格子 (4A は 437.76 Hz)。イ短調 | 2. の版と同じ |
+
+- 女神様の格子 (437.00 Hz) と楽器の格子 (437.76 Hz) は、3.01 セント違う。合わせずに、そのまま残した (11 本目と同じ)。A4 で 0.76 Hz のうなり (1.3 秒に 1 回)。ゼウスは楽器と同じ格子なので、うなりは無い
+- ゼウスの音の置き換え (`scambio336.rb`。Penrose Studio の図式 `n-[P]-[h]`): イ短調の 5 音の並びの上で、1 段下げて 1 オクターヴ下げる。E4→D3、G4→E3、A4→G3、C5→A3、D5→C4、E5→D4。437 → 195 の比でそのまま下げると、C5 が B♭3 になって調の外に出るので、音階の段で下げた (私の判断)。`n-[P]-[Q]-m` が単位行列になる (1 対 1) ことと、`n-[D]-[u]` (女神様の音の、楽器の格子での相手) も、同じプログラムが出す
+- 2 人とも、楽器の調 (イ短調) の中の音だけを歌う (2. の版の B♭ は、もう無い)
+- 音の入りの秒、音量の決め方 (声 −22 dB、楽器 1 本 −27 dB、2 人の所はゼウスを 3 dB 小さく)、残響は、2. の版と同じ
+
+| 量った値 | |
+|---|---|
+| 曲の全体 | 807.0 秒、平均 −21.4 dB、山 −1.5 dB (wav) |
+| 女神様の声 | 音 44 個。A4 437.00 Hz に 64%、D5 583.33 Hz に 17%、C5 519.68 Hz に 14%、E4・G4 に 2% ずつ。スペクトルの山は 437.02・655.50・873.99 Hz |
+| ゼウスの声 A | 音 7 個。G3 195.00 Hz に 60%、E3 163.97 Hz に 28%、A3 218.88 Hz に 8%、D3 146.09 Hz に 4%。山は 195.00・389.97・585.04 Hz |
+| ゼウスの声 B | 音 9 個。G3 195.00 Hz に 88%、A3 に 10%、D3 に 2% |
+| 曲の中で | 女神様の A4 は 437.05 Hz (100〜130 秒)。ゼウスの G3 は 195.00 Hz (222〜230 秒、720〜735 秒)。2 人の所 (630〜660 秒) は 195.01 Hz と 437.01 Hz |
+| 段落ごとの平均 | I −20.6 dB、ゼウス A −20.3 dB、楽器だけ −23.7 dB、ゼウス B −19.7 dB、III −21.4 dB、2 人の所 −18.9 dB、IV −20.4 dB |
+
+**この版で気をつける所**: ゼウスの声は 146〜219 Hz (テノールのあたり)。1・2 本目の低い声 (58〜116 Hz) より、1 オクターヴと少し高い。女神様の声は、11 本目の声と同じ高さの決め方だが、今回の台本で作り直した別の声 (11 本目の声の wav は、手元に無い)。
 
 ## 2. 11 本目の形の版 (FORMA=relativa)
 
@@ -126,6 +153,12 @@ python3 make_voice336.py zeus src/lirica.wav 13.0 61.0 src/zeus_A.wav
 python3 make_voice336.py zeus src/lirica.wav 621.0 666.0 src/zeus_B.wav
 FORMA=209 python3 compose_tablet336.py src tablet336.wav tablet336.json && python3 video336.py tablet336.wav tablet336.json tablet336_zeus_e_la_dea.mp4
 FORMA=relativa python3 compose_tablet336.py src tablet336r.wav tablet336r.json && python3 video336.py tablet336r.wav tablet336r.json tablet336_zeus_e_la_dea_relativa.mp4
+# 3 本目
+ruby scambio336.rb > scambio336.json
+REF=69:437 SPOSTA=14 NOTE=64,67,69,72,74 CASA_NOTA=69 python3 make_voice336.py dea src/voce.wav src/dea437.wav
+SPECCHIO=scambio336.json python3 make_voice336.py zeus src/lirica.wav 13.0 61.0 src/zeus195_A.wav
+SPECCHIO=scambio336.json python3 make_voice336.py zeus src/lirica.wav 621.0 666.0 src/zeus195_B.wav
+FORMA=relativa VOCI=scambio python3 compose_tablet336.py src tablet336s.wav tablet336s.json && python3 video336.py tablet336s.wav tablet336s.json tablet336_zeus195_dea437.mp4
 ```
 
 届いた音と、できた mp4 は、リポジトリに入れていない。
