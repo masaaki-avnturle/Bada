@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bada 結 アプリ作成 — 絵記号版の論文からアプリを自動で作る</title><style>/*APP_CSS*/
+main{ max-width:1280px; } .cols{ display:grid; grid-template-columns:360px 1fr; gap:16px; align-items:start; } @media (max-width:900px){ .cols{ grid-template-columns:1fr; } }
+#drop{ border:2px dashed var(--line); border-radius:12px; padding:16px; text-align:center; color:var(--dim); font-size:13px; } #drop.over{ border-color:var(--acc); color:var(--fg); }
+#list{ max-height:62vh; overflow:auto; border:1px solid var(--line); border-radius:10px; margin-top:8px; } .it{ padding:7px 10px; border-bottom:1px solid var(--line); cursor:pointer; font-size:13px; } .it:hover{ background:#161d33; } .it.sel{ background:#1b2440; border-left:3px solid var(--acc); }
+.it small{ color:var(--dim); display:block; } iframe{ width:100%; height:78vh; border:1px solid var(--line); border-radius:12px; background:var(--bg); } #log div{ font-size:13px; margin:3px 0; }
+</style></head><body><main>
+<p><span class="badge">Bada 結 アプリ作成</span> <span class="dim">Penrose 絵記号版の論文から、式の計算アプリを自動で作る</span></p>
+<h1>自動アプリケーション作成</h1>
+<p class="dim">絵記号版の論文 (HTML / PDF / 仕様 JSON) を選ぶか落とすと、その論文の式を箱の値から計算するアプリを 1 枚の HTML として作ります。箱 = 入力、左辺が箱 1 つの式 = 定義 (<span class="mono">&lt;-</span>)、ほかの式 = 検算 (<span class="mono">&lt;=&gt;</span>)。同じ内容の Bada プログラムも書き出します。</p>
+<div class="cols"><div>
+  <div id="drop">ここに絵記号版のファイルを落とす<br>(<span class="mono">pdf-….html</span> / <span class="mono">….pdf</span> / <span class="mono">index.html</span> / 仕様 <span class="mono">.json</span>)<br><br><input type="file" id="pick" multiple accept=".html,.pdf,.json"></div>
+  <div id="log"></div>
+  <input type="text" id="q" placeholder="題名・ファイル名で絞り込む" style="margin-top:10px">
+  <div id="list"></div>
+</div><div>
+  <div class="card" id="info"><span class="dim">左の一覧から論文を選んでください。</span></div>
+  <div class="bar"><button id="save" disabled>アプリ (.html) を保存</button><button id="savebada" disabled>Bada プログラム (.bada) を保存</button><button id="open" disabled>別のタブで開く</button></div>
+  <iframe id="view" title="生成したアプリ"></iframe>
+</div></div>
+</main>
+<script>window.BADA_EMBED = true;</script>
+<script id="engine-src">/*ENGINE*/</script>
+<script id="core-src">/*CORE*/</script>
+<script type="application/json" id="specs">/*SPECS*/</script>
+<script>
+(function(){
+  "use strict";
+  const $ = id => document.getElementById(id), esc = AppGen.esc;
+  const specs = JSON.parse($("specs").textContent), custom = {};
+  const engineSrc = $("engine-src").textContent, coreSrc = $("core-src").textContent;
+  let cur = null, curHtml = "", curUrl = null;
+  const all = () => Object.assign({}, specs, custom);
+  const count = spec => (spec.sections || []).reduce((n, s) => n + (s.equations || []).length, 0);
+  function list(){
+    const q = $("q").value.trim().toLowerCase(), A = all();
+    $("list").innerHTML = Object.keys(A).filter(k => !q || (k + " " + A[k].title + " " + (A[k].source || "")).toLowerCase().indexOf(q) >= 0)
+      .map(k => '<div class="it' + (k === cur ? " sel" : "") + '" data-k="' + esc(k) + '"><b>' + esc(A[k].title) + "</b><small>" + esc(k) + " ・ 式 " + count(A[k]) + " 個" + (custom[k] ? " ・ 読み込んだ仕様" : "") + "</small></div>").join("");
+    Array.from($("list").children).forEach(el => { el.onclick = () => select(el.getAttribute("data-k")); });
+  }
+  function select(k){
+    const spec = all()[k]; if (!spec) return; cur = k; list();
+    const errs = AppGen.checkSpec(BadaKnot, spec);
+    if (errs.length){ $("info").innerHTML = '<b class="bad">この仕様からは作れません</b><br>' + errs.slice(0, 8).map(esc).join("<br>"); return; }
+    const s = AppGen.stats(BadaKnot, spec, 2);
+    curHtml = AppGen.buildApp(engineSrc, coreSrc, spec, k);
+    $("info").innerHTML = "<b>" + esc(spec.title) + '</b><br><span class="dim">' + esc(spec.source || k) + "</span><br>式 " + s.total + " 個 → 定義 " + s.def + "・検算 " + s.check + "・値だけ " + s.value + (s.failed ? ' ・ <span class="bad">計算できない式 ' + s.failed + "</span>" : "") + " ・ 入力の箱 " + s.vars + " 個 ・ アプリの大きさ " + Math.round(curHtml.length / 1024) + " KB"
+      + (s.errors.length ? '<div class="dim">' + s.errors.map(esc).join("<br>") + "</div>" : "");
+    if (curUrl) URL.revokeObjectURL(curUrl);
+    curUrl = URL.createObjectURL(new Blob([curHtml], { type: "text/html" })); $("view").src = curUrl;
+    ["save", "savebada", "open"].forEach(id => { $(id).disabled = false; });
+  }
+  const dl = (text, name, type) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); };
+  $("save").onclick = () => dl(curHtml, "app-" + cur + ".html", "text/html");
+  $("savebada").onclick = () => { const spec = all()[cur]; dl(AppGen.program(spec, AppGen.plan(BadaKnot, spec, 2)), cur + ".bada", "text/plain"); };
+  $("open").onclick = () => window.open(curUrl, "_blank");
+  $("q").oninput = list;
+  /* ファイル名から同梱の論文を探す。ダウンロードで付く "_1" や " (1)"、先頭の乱数は無視する */
+  function matchName(file){
+    const base = file.replace(/\.[^.]+$/, "").replace(/( \(\d+\)|_\d+)$/, "");
+    const keys = Object.keys(specs).sort((a, b) => b.length - a.length);
+    return keys.find(k => base === k) || keys.find(k => base.endsWith(k)) || keys.find(k => base.indexOf(k) >= 0) || null;
+  }
+  const log = (msg, cls) => { const d = document.createElement("div"); d.className = cls || "dim"; d.textContent = msg; $("log").prepend(d); };
+  async function take(files){
+    let last = null;
+    for (const f of files){
+      const name = f.name, ext = (name.split(".").pop() || "").toLowerCase();
+      try {
+        if (ext === "json"){
+          const spec = JSON.parse(await f.text()), k = name.replace(/\.json$/i, ""); custom[k] = spec; last = k; log(name + ": 仕様を読み込みました");
+        } else if (ext === "html" || ext === "htm"){
+          const text = await f.text(), m = text.match(/<script type="application\/json" id="penrose-spec">([\s\S]*?)<\/script>/);
+          if (m){ const k = name.replace(/\.html?$/i, ""); custom[k] = JSON.parse(m[1]); last = k; log(name + ": 埋め込まれた仕様を読み込みました"); }
+          else if (/論文集/.test((text.match(/<title>([^<]*)/) || [])[1] || "")){ log(name + ": 目次です。載っている " + Object.keys(specs).length + " 本は下の一覧から選べます"); }
+          else { const k = matchName(name); if (k){ last = k; log(name + " → 同梱の仕様 " + k); } else log(name + ": 仕様が埋め込まれておらず、同梱の論文にも一致しません", "bad"); }
+        } else if (ext === "pdf"){
+          const k = matchName(name); if (k){ last = k; log(name + " → 同梱の仕様 " + k + " (PDF の中身は読まず、ファイル名で対応づけます)"); } else log(name + ": 同梱の論文に一致するファイル名ではありません (PDF の中身からは仕様を読み取れません)", "bad");
+        } else log(name + ": 対応していない種類のファイルです", "bad");
+      } catch (e){ log(name + ": 読めません (" + e.message + ")", "bad"); }
+    }
+    list(); if (last) select(last);
+  }
+  const drop = $("drop");
+  drop.ondragover = e => { e.preventDefault(); drop.className = "over"; }; drop.ondragleave = () => { drop.className = ""; };
+  drop.ondrop = e => { e.preventDefault(); drop.className = ""; take(Array.from(e.dataTransfer.files)); };
+  $("pick").onchange = e => take(Array.from(e.target.files));
+  list();
+  window.AppMaker = { select, take, matchName };
+})();
+</script>
+</body></html>

@@ -50,7 +50,9 @@ a{ color:var(--acc2); } .dim{ color:var(--dim); font-size:13px; } .badge{ displa
 table{ border-collapse:collapse; font-size:13px; } td,th{ border:1px solid var(--line); padding:3px 10px; text-align:left; }
 ul.idx{ list-style:none; padding:0; } ul.idx li{ margin:8px 0; padding:10px 14px; background:var(--card); border:1px solid var(--line); border-radius:10px; }
 @page{ size:A4; margin:12mm; }`;
-function page(title, body){ return '<!DOCTYPE html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(title) + '</title><style>' + CSS + '</style></head><body><main>\n' + body + '\n</main></body></html>\n'; }
+const specJson = spec => JSON.stringify(spec, (k, v) => k[0] === "_" ? undefined : v).replace(/</g, "\\u003c");
+function page(title, body, spec){ if (spec) body += '\n<script type="application/json" id="penrose-spec">' + specJson(spec) + '</' + 'script>';
+  return '<!DOCTYPE html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(title) + '</title><style>' + CSS + '</style></head><body><main>\n' + body + '\n</main></body></html>\n'; }
 function renderPaper(spec, name, repoUrl){
   const out = [], src = repoUrl + "/blob/main/" + spec.source.split("/").map(encodeURIComponent).join("/");
   let n = 0, text = spec.title + " " + spec.summary;
@@ -77,7 +79,7 @@ function renderPaper(spec, name, repoUrl){
     '<tr><th>Thurston–Perelman の幾何</th><td>' + esc(pl.geometry) + ' (曲率 ' + pl.curvature.toFixed(2) + ', Perelman F = ' + pl.perelmanF.toFixed(4) + ')</td></tr>' +
     '<tr><th>ミレニアム 7 問への分解 (上位 3)</th><td>' + mil.decomposition.slice(0, 3).map(d => esc(d.name) + ' ' + d.score.toFixed(3)).join(' ／ ') + '</td></tr></table></div>');
   out.push('<p class="dim">' + (n ? 'この版は原論文から主要な式 ' + n + ' 個を選び、Penrose の図式記法に描き直した要約版です。' : 'この原論文には式が無いため、要旨だけを載せています。') + '原論文の全文・全式の再現ではありません。添字を持たない量 (関数・定数・作用素の記号) は線の出ない箱として描いています。図と添字の式は Bada 結 (<code>bada_knot/index.html</code>) のエンジンが仕様 <code>spec/' + esc(name) + '.json</code> から生成しました。</p>');
-  return { html: page(spec.title + " — Penrose 絵記号版", out.join("\n")), count: n };
+  return { html: page(spec.title + " — Penrose 絵記号版", out.join("\n"), spec), count: n };
 }
 async function main(){
   const [cmd, ...args] = process.argv.slice(2);

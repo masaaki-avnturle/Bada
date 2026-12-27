@@ -110,6 +110,10 @@ Ruby 版との違い: 成分は浮動小数ではなく厳密な有理数・多�
 `sketch("…")` は箱に値を入れず、式を**記号のまま**絵にします (`sketch("[R:μ ν] - 1/2 [g:μ ν] [R:α α]")`)。
 これを使って、[`tuplenetwork`](https://github.com/masaaki-avnturle/tuplenetwork) の PDF 44 本・式 660 個を Penrose の絵記号で描き直した要約版が [`papers/`](papers/) にあります (目次は [`papers/index.html`](papers/index.html)、生成は `tools/penrose-paper.js`)。
 
+## 🏭 アプリを自動で作る
+
+[`appmaker/index.html`](appmaker/index.html) は、絵記号版の論文から**式の計算アプリ**を自動で作ります。箱を入力欄に、左辺が箱 1 つの式を定義 (`<-`) に、ほかの式を検算 (`<=>`) にして、1 枚の HTML と同じ内容の Bada プログラムを書き出します。44 本・660 式のうち 659 式が計算できます。箱の値は仮の値で、検算は論文の正しさの判定ではありません。詳しくは [`appmaker/README.md`](appmaker/README.md)。
+
 ## ⋚ 比較オブジェクト
 
 ```bada

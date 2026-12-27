@@ -24,6 +24,8 @@ node ../tools/penrose-paper.js build spec . --pdf       # HTML と PDF と目次
   "reading": "…" }
 ```
 
+各論文の HTML には仕様が埋め込んであり、[`../appmaker/`](../appmaker/) に落とすと、その論文の式の計算アプリを自動で作れます。
+
 ## 読むときの注意
 
 - **要約版です。** 各論文から式を選んで描き直したもので、全文・全式の再現ではありません。式の無い随筆・詩など 4 本 (`antigravity`, `definition_mercy`, `octave74`, `loveletter_from_me`) は要旨だけです。
