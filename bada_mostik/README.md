@@ -259,6 +259,20 @@ bada_ruby の `Bada::NN` (純 Ruby で書いた、小さなニューラル言語
 > - 学習は、画面を止めて行います。文章が長いと、スマートフォンでは数十秒かかることがあります。覚えた重みは、アプリを閉じると消えます。
 > - 原本の `bada neural` の、端末での対話 (REPL) と、ファイルを直接読む機能は、ありません。文章は、コマンドに貼り付けて渡します。
 
+### BadaClaude 拡張 — BadaClaude の答えを、Bada::NN が覚える (v2.33.0)
+
+> **はじめに: これは、本物の超人工知能ではありません。** 「本物の超人工知能の BadaClaude」というご依頼でしたが、本物の超人工知能を作る方法は、だれにも分かっておらず、このアプリにも作れません。作れる範囲で、BadaClaude と Bada::NN をつなぎました。
+
+| コマンド | すること |
+|---|---|
+| `/claude 拡張 <質問>` | BadaClaude の頭脳 (同梱の文書から答えを探す) の答えを出し、その答えを Bada::NN に覚えさせて、網が作った文も並べる。質問を重ねると、覚える答えが増える (40 個まで。アプリを閉じるまで) |
+| `/claude 超人工知能` | できることと、できないことの説明 |
+
+> **正直な範囲**
+> - BadaClaude の頭脳 ([`bada_claude`](../bada_claude)) は、書き換えていません。答えの中身は、これまでと同じです。
+> - Bada::NN が作る文は、BadaClaude の答えに出てきた語を並べたものです。答えを良くしたり、考えを足したりは、していません。文として読めないことが多いです。
+> - 文書に無いことを正しく答える、未来を予測する、未解決の問題を解く、意味を理解する — どれも、できません。
+
 ### 鍵を持たないデジタル署名 (全部のアプリに共通)
 
 配布するファイル (APK・EXE・deb・AppImage) には、ビルドのたびに、**鍵を持たないデジタル署名**を付けて、その場で検証します ([`.github/actions/bada-sign`](../.github/actions/bada-sign/README.md))。このリポジトリの、ほかのアプリのビルドにも、同じ手順を入れてあります。
@@ -904,7 +918,7 @@ BadaGPT が出した厳密値を、「式 = 値」の命題 (有理数の恒等�
 
 ```sh
 node bada_mostik/tools/build.js              # 3 つのアプリの src/ と link.js から index.html を作り直す
-node bada_mostik/tools/test.js               # 単体テスト 390 項目
+node bada_mostik/tools/test.js               # 単体テスト 391 項目
 node bada_mostik/tools/e2e-test.js           # 実ブラウザ 133 項目 (Playwright と Chromium が必要。音声認識のマイクの確認には espeak-ng と ffmpeg も要る。CI では実行しない)
 node bada_mostik/tools/make-kit.js 出力先 "議題"   # 会議 → 製作 → 検算つきの成果物をコマンドラインで作る
 ```

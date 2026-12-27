@@ -1097,6 +1097,14 @@ console.log("擬似量子の模擬 (状態ベクトル) と、グローバーの
       && /読み込めません/.test(yp.onCommand("神経読込 {")) && /学習できません/.test(yp.onCommand("神経学習 ！！")) && /\/yamaguchi 神経学習/.test(yp.onCommand("")) && /小さなニューラルネットワーク Bada::NN/.test(L.disclosure()) && !/fetch|XMLHttpRequest|localStorage|document\.|eval\(|new Function|Math\.random/.test(src),
       "/yamaguchi 神経学習 が、原本と同じ損失の表示を出す。神経 <質問> の応答が、原本と同じ。神経保存・神経読込 が動く。限界を言い、開示にも載る。通信・保存・DOM・eval・Math.random を使わない", o1.slice(0, 300));
   }
+  console.log("BadaClaude 拡張 (BadaClaude の答えを、Bada::NN が覚える)");
+  {
+    const cp = L.plugins().filter(p => p.id === "claude")[0], q = "ゼータ関数とベータ関数の関係は?", plain = L.askClaude(q).text, x1 = cp.onCommand("拡張 " + q), n1 = L.claudeNN().texts.length, x1b = (() => { const c = new L.nn.Chat({ seed: 42 }); L.claudeNN().texts.forEach(t => c.learn(t)); c.train({ epochs: 8, maxSamples: 4000 }); return c.reply(q, { length: 24 }).generated.text; })(), x2 = cp.onCommand("拡張 エントロピーとは"), asi = cp.onCommand("超人工知能");
+    const gen = x1.split("【Bada::NN が、BadaClaude の答え 1 個を覚えて作った文】\n")[1].split("\n")[0], vocab = new Set(L.yamaguchi.tokenize(plain).concat(["<unk>", "<bos>"]));
+    ok(x1.indexOf("【BadaClaude の答え】\n" + plain) === 0 && gen === x1b && gen.split(" ").length === 24 && gen.split(" ").every(t => vocab.has(t)) && /損失 \d+\.\d{4} → \d+\.\d{4}/.test(x1) && n1 === 1 && L.claudeNN().texts.length === 2 && /答え 2 個を覚えて/.test(x2)
+      && [x1, x2, asi].every(o => /これは、本物の超人工知能ではありません。本物の超人工知能を作る方法は、だれにも分かっておらず/.test(o)) && /できないこと:/.test(asi) && /未来を予測すること/.test(asi) && /\/claude 拡張 <質問>/.test(cp.onCommand("")) && /BadaClaude 拡張 \(\/claude 拡張。[^"]*本物の超人工知能ではない/.test(L.disclosure()),
+      "/claude 拡張 <質問>: BadaClaude の答えを、そのまま出し、Bada::NN がその答えを覚えて、覚えた語だけで文を作る (同じ手順なら同じ文)。質問を重ねると、覚える答えが増える。どの出力も、本物の超人工知能ではないことを言う。開示にも載る", x1.slice(-500));
+  }
   console.log("上書きインストールのための、デジタル署名と版の番号");
   {
     const wf = fs.readFileSync(path.join(__dirname, "..", "..", ".github", "workflows", "badamostik-app-build.yml"), "utf8"), sh = fs.readFileSync(path.join(__dirname, "sign-apk.sh"), "utf8"), cfg = fs.readFileSync(path.join(__dirname, "..", "app", "cordova", "config.xml"), "utf8"), pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "app", "electron", "package.json"), "utf8"));
