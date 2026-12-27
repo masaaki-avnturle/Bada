@@ -1,15 +1,21 @@
 # -*- coding: utf-8 -*-
 """ゼウスの声から、動かずに鳴り続ける高い倍音 (キーンと残る音) を取り除く (Requiem BADA — Tablet Sessions CCCXXXVII の 2 本目)
+3 本目では、ゼウスの声を丸ごと引く (tutto に SENZA=1) のと、低い所の動かない音 (ブーという音の候補) を数える (bassi) のに使う
 
   python3 zeus337.py voce  <lirica の版の音の wav> <出すフォルダ>
       ゼウスの声 A・B を作る。元の作り方のままの声 (zeus_A.wav・zeus_B.wav)、高い倍音を消した声 (zeus_A_limpido.wav・zeus_B_limpido.wav)、
       消した分だけの音 (zeus_A_tolto.wav・zeus_B_tolto.wav)。どれも 44.1 kHz、モノラル、32 ビット浮動小数。音の並びは zeus_A.json・zeus_B.json
   python3 zeus337.py tutto <「全部が 195 Hz」の版の wav> <声のフォルダ> <出す wav>
       その版の音から、ゼウスの声の「消した分」だけを引く (声の 4 回の入りの全部で)。ほかの音は、動かさない
+      環境変数 SENZA=1 で、ゼウスの声を丸ごと引く (3 本目。声を曲から外す)
   python3 zeus337.py dea   <G = 195 Hz の版の wav> <声のフォルダ> <出す wav>
       その版の音に、高い倍音を消したゼウスの声を重ねる (環境変数 ENTRA = 入りの秒、FORTE = 鳴っている所の平均 dB、QUALE = A か B。渡さなければ 153 秒、−26.5 dB、B)
   python3 zeus337.py conta <wav> [始まりの秒 終わりの秒]
       動かない細い山 (1.8〜9 kHz) を、長さごとに数える (aspro337.py の misura と同じ拾い方)
+  python3 zeus337.py bassi <wav> [区切りの秒 ...]
+      低い所 (40〜1800 Hz) で、同じ高さのまま鳴り続ける音を、長さごとに数える (「ブーという音」の候補を探す物差し。3 本目)。区切りの秒を並べると、その間ごとに出す
+  python3 zeus337.py prova <出すフォルダ>
+      bassi の確かめ用の音を 5 つ作って、量る
 
   元の声の作り方 (別の枝 claude/friendly-babbage-f1wgoc のコミット 8a85ff18 の make_voice336.py の zeus、SPECCHIO=scambio336.json と同じ計算):
     lirica の版 (tablet335_lirica_437Hz.mp4) の、声だけが鳴る 2 つの所 (A = 13〜61 秒、B = 621〜666 秒) の節を読む (4A = 437 Hz の格子の E4・G4・A4・C5・D5・E5)。
@@ -139,10 +145,10 @@ def catena(x, k, coda=True):
 def fai_tutto(src, vdir, out):
     import soundfile as sf, scipy.signal as sg
     x, sr = sf.read(src, always_2d=True, dtype='float64'); assert sr == SR and x.shape[1] == 2
-    hp = sg.butter(2, 28, 'high', fs=SR, output='sos')
+    hp = sg.butter(2, 28, 'high', fs=SR, output='sos'); cosa = '' if os.environ.get('SENZA') == '1' else '_tolto'    # 引くもの: 消した分だけ (2 本目) か、声の全部 (SENZA=1。3 本目)
     for t, q, db in ZT:
         v = stereo(os.path.join(vdir, 'zeus_%s.wav' % q)); k = 10 ** (VOCE_DB / 20.0) / forza_media(sparge(v))          # 倍率は、元の声で決める (その版と同じ)
-        r = catena(stereo(os.path.join(vdir, 'zeus_%s_tolto.wav' % q)), k) * 10 ** (db / 20.0); pad = SR; r = np.concatenate([np.zeros((pad, 2)), r, np.zeros((pad, 2))])
+        r = catena(stereo(os.path.join(vdir, 'zeus_%s%s.wav' % (q, cosa))), k) * 10 ** (db / 20.0); pad = SR; r = np.concatenate([np.zeros((pad, 2)), r, np.zeros((pad, 2))])
         r = sg.sosfiltfilt(hp, r, axis=0) * GUADAGNO; o = int(t * SR) - pad; a = max(o, 0); b = min(o + len(r), len(x)); x[a:b] -= r[a - o:b - o]
         print('ゼウスの声 %s (%.0f 秒から、%+.0f dB): 引いた音の平均 %.1f dB、山 %.1f dB' % (q, t, db, 10 * np.log10(np.mean(r[pad:-pad] ** 2) + 1e-20), 20 * np.log10(np.abs(r).max() + 1e-12)))
     sf.write(out, x, SR, subtype='PCM_24'); print('%s: %.1f 秒、平均 %.2f dB、山 %.2f dB' % (out, len(x) / SR, 10 * np.log10(np.mean(x ** 2)), 20 * np.log10(np.abs(x).max())))
@@ -174,6 +180,60 @@ def conta(p, t0=0.0, t1=1e9):
     return r
 
 
+def bassi(p, tagli=(), zitto=False):
+    """低い所 (40〜1800 Hz) で、同じ高さのまま鳴り続ける音を数える。こま 16384 標本 (372 ms、2.69 Hz おき)、46 ms おき。0.23 秒でならしてから見る。
+    山 = まわり (1/3 オクターヴの幅でならした dB の値) より 12 dB 以上高い所。全体より 45 dB より下の山は数えない。同じ高さ = 1 点 (2.7 Hz) より大きくずれない。0.35 秒より短いものは数えない。
+    強さの割合 = 3 秒より長く残る山の強さ (山のまわり 5 点) ÷ その間の全体の強さ。返すもの: 山の一覧 (高さ、始まり、長さ)、区切りごとの数字"""
+    import soundfile as sf, scipy.signal as sg, scipy.ndimage as ni
+    N, HP, LO, HI = 16384, 2048, 40.0, 1800.0
+    with sf.SoundFile(p) as fh: FS = fh.samplerate; x = fh.read(dtype='float32', always_2d=True)
+    win = sg.get_window('hann', N).astype(np.float32); wn = float((win ** 2).sum()); f = np.fft.rfftfreq(N, 1.0 / FS); FPS = FS / HP
+    kA, kB = np.searchsorted(f, LO * 0.7), np.searchsorted(f, HI * 1.3); k0, k1 = np.searchsorted(f, LO), np.searchsorted(f, HI)
+    nfr = (len(x) - N) // HP + 1; Pb = np.zeros((kB - kA, nfr)); tot = np.zeros(nfr)
+    for i0 in range(0, nfr, 512):                                   # こまを 512 個ずつ (長い音でも、場所を取りすぎないように)
+        i1 = min(i0 + 512, nfr)
+        for c in range(x.shape[1]):
+            fr = np.lib.stride_tricks.sliding_window_view(x[i0 * HP:(i1 - 1) * HP + N, c], N)[::HP]; Q = np.abs(np.fft.rfft(fr * win, axis=1)).astype(np.float64) ** 2 / x.shape[1] / wn / N * 4
+            Pb[:, i0:i1] += Q[:, kA:kB].T; tot[i0:i1] += Q.sum(1) / 2                  # tot = 1 標本あたりの強さ (二乗の平均)
+    PW = np.maximum(ni.uniform_filter1d(Pb, 5, axis=1, mode='nearest'), 0.0); L = 10 * np.log10(PW + 1e-20)     # 0.23 秒でならす (無音の所で、丸めの誤差が負にならないように 0 で止める)
+    F = np.empty((k1 - k0, nfr)); orli = [LO * 2 ** (i / 2.0) for i in range(int(np.ceil(2 * np.log2(HI / LO))) + 1)]      # 床の幅は、半オクターヴごとに決める
+    for a_, b_ in zip(orli[:-1], orli[1:]):
+        ia, ib = np.searchsorted(f, a_), min(np.searchsorted(f, b_), k1)
+        if ib > ia: F[ia - k0:ib - k0] = ni.uniform_filter1d(L, max(int(round(np.sqrt(a_ * b_) * (2 ** (1 / 6.0) - 2 ** (-1 / 6.0)) / f[1])) | 1, 9), axis=0, mode='nearest')[ia - kA:ib - kA]
+    Ph = PW[k0 - kA:k1 - kA]; Ld = L[k0 - kA:k1 - kA]; K5 = ni.uniform_filter1d(Ph, 5, axis=0, mode='constant') * 5 / 2      # 山のまわり 5 点の和の半分 = その正弦波の強さ
+    pk = ((Ld - F) >= 12.0) & (Ph >= np.roll(Ph, 1, 0)) & (Ph >= np.roll(Ph, -1, 0)) & (Ph > tot[None, :] * 10 ** (-4.5))
+    nrun = int(round(0.35 * FPS)); run = ni.uniform_filter1d(ni.maximum_filter(pk, size=(3, 1)).astype(np.float32), nrun, axis=1, mode='constant') > 0.93; keep = pk & ni.maximum_filter(run, size=(1, nrun))
+    lab, nl = ni.label(ni.maximum_filter(keep, size=(3, 1)), structure=np.ones((3, 3))); rows = []; lungo = np.zeros(nfr); ogni = np.zeros(nfr)
+    for i, sl in enumerate(ni.find_objects(lab)):
+        m = (lab[sl] == i + 1) & keep[sl]; col = np.where(m.any(0))[0]; r = np.where(m, Ph[sl], 0).argmax(0)[col]; e = K5[sl][r, col]; w = Ph[sl][r, col]
+        rows.append(((f[k0 + sl[0].start + r] * w).sum() / (w.sum() + 1e-30), sl[1].start / FPS, len(col) / FPS)); ogni[sl[1].start + col] += e
+        if len(col) / FPS >= 3: lungo[sl[1].start + col] += e
+    rows = np.array(rows).reshape(-1, 3); tagli = list(tagli) or [0.0, nfr / FPS]; out = []
+    for a, b in zip(tagli[:-1], tagli[1:]):
+        q = rows[(rows[:, 1] + rows[:, 2] / 2 >= a) & (rows[:, 1] + rows[:, 2] / 2 < b)]; L3 = q[q[:, 2] >= 3]; ia, ib = int(a * FPS), min(int(b * FPS), nfr); E = tot[ia:ib].sum() + 1e-30
+        d = dict(a=a, b=b, n=[int(((q[:, 2] >= lo) & (q[:, 2] < hi)).sum()) for lo, hi in ((0.35, 1), (1, 3), (3, 6), (6, 1e9))], insieme=float(L3[:, 2].sum() / (b - a)), parte=float(100 * lungo[ia:ib].sum() / E), tutte=float(100 * ogni[ia:ib].sum() / E),
+                 lunga=float(q[:, 2].max()) if len(q) else 0.0, prime=L3[np.argsort(-L3[:, 2])][:8]); out.append(d)
+        if not zitto:
+            print('%s %.0f〜%.0f 秒 | 0.35〜1 秒: %d 本 | 1〜3 秒: %d 本 | 3〜6 秒: %d 本 | 6 秒より長い: %d 本 | 3 秒より長い山: 同時に平均 %.2f 本、強さの割合 %.1f%% (0.35 秒より長い山の全部で %.1f%%)、いちばん長い %.1f 秒 | 長い順: %s'
+                  % (os.path.basename(p), a, b, d['n'][0], d['n'][1], d['n'][2], d['n'][3], d['insieme'], d['parte'], d['tutte'], d['lunga'], ' '.join('%.0f Hz (%.0f 秒、%.0f 秒から)' % (v[0], v[2], v[1]) for v in d['prime'])))
+    return rows, out
+def prova(out):
+    """bassi の確かめ: 答えの分かっている音を作って、量る"""
+    import soundfile as sf, scipy.signal as sg
+    os.makedirs(out, exist_ok=True); rng = np.random.default_rng(337); n = SR * 20; t = np.arange(n) / SR
+    def rosa():
+        X = np.fft.rfft(rng.standard_normal(n)); fr = np.fft.rfftfreq(n, 1.0 / SR); X[1:] /= np.sqrt(fr[1:]); X[0] = 0; return np.fft.irfft(X, n)
+    def sega(f0, vib=0.0, su=1500.0):                               # 倍音が 1/n の強さで並ぶ音 (su Hz まで)。vib = 高さの揺れ (セント、5.5 Hz)
+        ph = 2 * np.pi * np.cumsum(f0 * 2 ** (vib / 1200.0 * np.sin(2 * np.pi * 5.5 * t))) / SR; return sum(np.sin(h * ph) / h for h in range(1, int(su / f0) + 1))
+    liv = lambda x, d: x * 10 ** (d / 20.0) / np.sqrt(np.mean(x ** 2))
+    nota = np.zeros(n)
+    for i in range(10): a = i * 2 * SR; nota[a:a + 2 * SR] = sega(195.0 * 2 ** ((0, 2, 3, 5, 8)[i % 5] / 12.0))[:2 * SR] * np.hanning(2 * SR) ** 0.25      # 2 秒ごとに音が替わる (隣の音と、同じ高さの倍音を持たない 5 つの音)
+    for nm, x, atteso in (('rosa', liv(rosa(), -20), '長い山 0 本、0%'), ('fermo', liv(sega(195.0), -20), '195 Hz の倍音 7 本 (195〜1365 Hz) が 20 秒、100% に近い'),
+                          ('fermo_rosa', liv(sega(195.0), -30) + liv(rosa(), -20), '雑音より 10 dB 小さい同じ音 (音の強さは全体の 9%)。雑音に近い山は、とぎれて拾う。割合は 9% より小さく出る'),
+                          ('vibrato', liv(sega(195.0, 30.0), -20), '高さを ±30 セント、5.5 Hz で揺らした同じ音。揺れの両端が、動かない山として残る。伸びた音として数える'), ('note', liv(nota, -20), '2 秒ごとに高さが替わる音。3 秒より長い山 0 本')):
+        sf.write(os.path.join(out, nm + '.wav'), np.stack([x, x], 1), SR, subtype='PCM_24'); print('--', nm, '(出るはず: %s)' % atteso); bassi(os.path.join(out, nm + '.wav'), [1.0, 19.0])
+
+
 if __name__ == '__main__':
     A = sys.argv[1:]
     if len(A) == 3 and A[0] == 'voce':
@@ -188,4 +248,6 @@ if __name__ == '__main__':
     elif len(A) == 4 and A[0] == 'tutto': fai_tutto(*A[1:])
     elif len(A) == 4 and A[0] == 'dea': fai_dea(*A[1:])
     elif len(A) in (2, 4) and A[0] == 'conta': conta(A[1], *[float(v) for v in A[2:4]])
+    elif len(A) >= 2 and A[0] == 'bassi': bassi(A[1], [float(v) for v in A[2:]])
+    elif len(A) == 2 and A[0] == 'prova': prova(A[1])
     else: sys.exit(__doc__)

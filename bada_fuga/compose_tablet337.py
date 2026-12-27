@@ -2,6 +2,7 @@
 """Requiem BADA — Tablet Sessions CCCXXXVII · Ritagli limpidi · 195 Hz
 3 本の動画の音から、きつい音と金属の高い音のない所だけを切り取って、つないだ曲。音は、切り取ったまま。
 2 本目 (VERSIONE=2) · La dea ascolta Zeus: 同じ形のまま、ゼウスの声から、動かずに鳴り続ける高い倍音を取り除いて、女神様の声 (tablet209 の声の録音) と重ねた版。
+3 本目 (VERSIONE=3) · Senza ronzio: ブーと鳴っていたゼウスの声を、曲から外した版。声を外すと線を超える所 (1 本目の II) は、切り取りごと外した。4 つの切り取り、74 小節。
 
   python3 compose_tablet337.py <3 本の音の wav のあるフォルダ> [出す楽譜 = score_tablet337.json]
     フォルダの中: g195.wav (G = 195 Hz の版)、grave.wav (55 / 195 Hz の版)、tutto.wav (「全部が 195 Hz」の版)。どれも 44.1 kHz、ステレオ。
@@ -9,6 +10,7 @@
     楽譜の隣に、空の bank_empty.json を置く ({"recordings": {}, "samples": []} だけ)
   環境変数: LIV = 全体の大きさを変える dB (何も書かなければ 0 = 切り取ったままの大きさ)
             VERSIONE = 2 で、2 本目。フォルダの中は g195z.wav・grave.wav・tuttoz.wav (g195z.wav と tuttoz.wav は、zeus337.py の dea と tutto が作る。README)
+            VERSIONE = 3 で、3 本目。フォルダの中は g195.wav・grave.wav・tuttos.wav (tuttos.wav は、SENZA=1 を付けた zeus337.py の tutto が作る。README)
 """
 import sys, os, json
 WDIR = os.path.abspath(sys.argv[1]); OUT = sys.argv[2] if len(sys.argv) > 2 else 'score_tablet337.json'
@@ -18,7 +20,7 @@ import compose
 import numpy as np, soundfile as sf
 
 BPM, TOTAL = 60.0, 89
-VER = os.environ.get('VERSIONE', '1')                        # 1 = Ritagli limpidi、2 = La dea ascolta Zeus
+VER = os.environ.get('VERSIONE', '1')                        # 1 = Ritagli limpidi、2 = La dea ascolta Zeus、3 = Senza ronzio
 BANKP = os.path.join(os.path.dirname(os.path.abspath(OUT)), 'bank_empty.json')
 #        (段落, 元の音, 元の音の中の始まりの秒, 終わりの秒, 曲の中の始まりの秒, 入りにかける秒, 消え際にかける秒, 画面の帯の名前)
 TAGLI = [('I', 'g195', 13.0, 207.0, 8.0, 0.03, 3.0, 'G = 195 Hz の版の 0:13〜3:27 — 光輪の声とトラック 18'),
@@ -47,6 +49,18 @@ if VER == '2':
            (73, 'V. トラック 8 とトラック 18 (イ短調)', '「全部が 195 Hz」の版の 6:28〜7:08'),
            (82, 'VI. トラック 18 の終わり (ニ短調)', 'G = 195 Hz の版の 11:12 から、終わりまで')]
     LOOP = {'g195z': LOOP['g195'], 'grave': LOOP['grave'], 'tuttoz': LOOP['tutto']}
+if VER == '3':
+    # tuttos = 「全部が 195 Hz」の版 − ゼウスの声の全部。1 本目の II (ゼウスの声の切り取り) は、声を外すと 12 小節のうち 10 小節が線を超えるので、置かない。低い声の段の入りは 2 秒 (前の声が終わったあとの谷を浅くする)
+    TOTAL = 74
+    TAGLI = [('I', 'g195', 13.0, 207.0, 8.0, 0.03, 3.0, 'G = 195 Hz の版の 0:13〜3:27 — 女神様の声 (tablet209 の声の録音) とトラック 18'),
+             ('II', 'grave', 36.0, 72.0, 200.0, 2.0, 4.0, '55 / 195 Hz の版の 0:36〜1:12 — 低い光輪の声とトラック 18'),
+             ('III', 'tuttos', 388.0, 428.0, 232.0, 4.0, 4.0, '「全部が 195 Hz」の版の 6:28〜7:08 — トラック 8 とトラック 18 (ゼウスの声は引いてある)'),
+             ('IV', 'g195', 672.0, 698.0, 268.0, 4.0, 0.5, 'G = 195 Hz の版の 11:12 から終わりまで — トラック 18')]
+    SEC = [(0, 'I. 女神様の声とトラック 18 (ニ短調)', 'G = 195 Hz の版 (tablet335 の 6 本目) の 0:13〜3:27 を、そのまま。女神様の声 = tablet209 の声の録音'),
+           (50, 'II. 低い光輪の声とトラック 18 (ニ短調)', '55 / 195 Hz の版 (tablet335 の 14 本目) の 0:36〜1:12。ゼウスの声の切り取りは、ここにあったが、外した'),
+           (58, 'III. トラック 8 とトラック 18 (イ短調)', '「全部が 195 Hz」の版の 6:28〜7:08。ゼウスの声は、この版の全部の所から引いてある'),
+           (67, 'IV. トラック 18 の終わり (ニ短調)', 'G = 195 Hz の版の 11:12 から、終わりまで')]
+    LOOP = {'g195': LOOP['g195'], 'grave': LOOP['grave'], 'tuttos': LOOP['tutto']}
 
 def rms(p):                                                  # 録音の全体の rms (synth.py の faithful の段は、これを 0.1 にそろえる)
     s, n = 0.0, 0
@@ -89,6 +103,11 @@ if VER == '2':
                 subtitle='ゼウスの声から、動かずに残る高い倍音を取り除いて、女神様の声と重ねた。調律は G3 = 195 Hz。♩=60',
                 footer=['ゼウスの声は、音の高さが動かないので、1.9 kHz より上の倍音が、同じ高さのまま 10 秒より長く鳴っていた。その倍音だけを取り除いた (息の成分と、1.5 kHz より下は、元のまま)。',
                         '女神様の声 = tablet209 の声の録音。楽器が消えたあとの声に、ゼウスの声を 3 dB 小さく重ねた。曲の形は tablet337 のまま。楽器は何も加えない。これは音楽で、薬ではない。'])
+if VER == '3':
+    META.update(title='Requiem BADA — CCCXXXVII · Senza ronzio · 195 Hz',
+                subtitle='ブーと鳴っていたゼウスの声を、曲から外した。調律は G3 = 195 Hz。♩=60',
+                footer=['ゼウスの声は、音の高さがまったく動かない作りで、低い倍音が 14 秒、同じ高さのまま鳴り続けていた (ブーという音)。その声を、曲から外した。',
+                        'ゼウスの声がいた 12 小節は、声を外すと 10 小節が、きつい音の線を超える。それで、切り取りごと外した。楽器は何も加えない。これは音楽で、薬ではない。'])
 
 if __name__ == '__main__':
     compose.main(OUT, seed=337, bpm=BPM, builder=build, meta=META, extras=extras)
