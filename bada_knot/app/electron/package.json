@@ -1,7 +1,7 @@
 {
   "name": "bada-knot",
   "productName": "BadaKnot",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Bada Musubi — a knot-algebra simulator for the Bada language. Strands are first-class values: the branch operator -< cuts a crossing into its two smoothings, the merge operator >- fuses knots (connected sum) or folds lanes back together, and <- assigns. Kauffman bracket, Jones and Alexander polynomials, Burau matrices via Fox calculus, Smith normal form and modules, Groebner bases, Gauss linking integrals and Yang-Baxter gates on a simulated qubit register. Self-contained HTML app.",
   "author": "Masaaki Yamaguchi",
   "license": "MIT",

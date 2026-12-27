@@ -33,6 +33,7 @@ on:
       - '**'
     paths:
       - 'bada_knot/index.html'
+      - 'bada_knot/appmaker/index.html'
       - 'bada_knot/app/**'
       - 'bada_knot/tools/engine-test.js'
       - '.github/workflows/knot-app-build.yml'
@@ -74,6 +75,11 @@ jobs:
         run: |
           set -e
           node bada_knot/tools/engine-test.js
+      - name: App maker tests (planner / Bada program writer / all bundled papers)
+        run: |
+          set -e
+          test -f bada_knot/appmaker/index.html
+          node bada_knot/tools/appgen-test.js
 
   android-apk:
     runs-on: ubuntu-latest
@@ -117,6 +123,8 @@ jobs:
         run: |
           mkdir -p bada_knot/app/www
           cp bada_knot/index.html bada_knot/app/www/index.html
+          mkdir -p bada_knot/app/www/appmaker
+          cp bada_knot/appmaker/index.html bada_knot/app/www/appmaker/index.html
       - name: Build debug APK (Cordova, pinned versions)
         run: |
           set -e
@@ -170,6 +178,8 @@ jobs:
         run: |
           mkdir -p bada_knot/app/www
           cp bada_knot/index.html bada_knot/app/www/index.html
+          mkdir -p bada_knot/app/www/appmaker
+          cp bada_knot/appmaker/index.html bada_knot/app/www/appmaker/index.html
       - name: Build Windows EXE (Electron)
         working-directory: bada_knot/app/electron
         run: |
@@ -209,6 +219,8 @@ jobs:
         run: |
           mkdir -p bada_knot/app/www
           cp bada_knot/index.html bada_knot/app/www/index.html
+          mkdir -p bada_knot/app/www/appmaker
+          cp bada_knot/appmaker/index.html bada_knot/app/www/appmaker/index.html
       - name: Build Ubuntu AppImage + deb (Electron)
         working-directory: bada_knot/app/electron
         run: |

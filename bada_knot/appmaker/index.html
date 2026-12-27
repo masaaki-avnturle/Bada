@@ -23,8 +23,9 @@ main{ max-width:1280px; } .cols{ display:grid; grid-template-columns:360px 1fr; 
 #drop{ border:2px dashed var(--line); border-radius:12px; padding:16px; text-align:center; color:var(--dim); font-size:13px; } #drop.over{ border-color:var(--acc); color:var(--fg); }
 #list{ max-height:62vh; overflow:auto; border:1px solid var(--line); border-radius:10px; margin-top:8px; } .it{ padding:7px 10px; border-bottom:1px solid var(--line); cursor:pointer; font-size:13px; } .it:hover{ background:#161d33; } .it.sel{ background:#1b2440; border-left:3px solid var(--acc); }
 .it small{ color:var(--dim); display:block; } iframe{ width:100%; height:78vh; border:1px solid var(--line); border-radius:12px; background:var(--bg); } #log div{ font-size:13px; margin:3px 0; }
+body.big iframe{ position:fixed; inset:44px 0 0 0; width:100%; height:calc(100% - 44px); z-index:5; border-radius:0; } body.big #open{ position:fixed; top:6px; right:10px; z-index:6; }
 </style></head><body><main>
-<p><span class="badge">Bada 結 アプリ作成</span> <span class="dim">Penrose 絵記号版の論文から、式の計算アプリを自動で作る</span></p>
+<p><a href="../index.html" title="Bada 結 本体へ戻る (../index.html が必要)">← Bada 結</a> &nbsp;<span class="badge">Bada 結 アプリ作成</span> <span class="dim">Penrose 絵記号版の論文から、式の計算アプリを自動で作る</span></p>
 <h1>自動アプリケーション作成</h1>
 <p class="dim">絵記号版の論文 (HTML / PDF / 仕様 JSON) を選ぶか落とすと、その論文の式を箱の値から計算するアプリを 1 枚の HTML として作ります。箱 = 入力、左辺が箱 1 つの式 = 定義 (<span class="mono">&lt;-</span>)、ほかの式 = 検算 (<span class="mono">&lt;=&gt;</span>)。同じ内容の Bada プログラムも書き出します。</p>
 <div class="cols"><div>
@@ -34,7 +35,7 @@ main{ max-width:1280px; } .cols{ display:grid; grid-template-columns:360px 1fr; 
   <div id="list"></div>
 </div><div>
   <div class="card" id="info"><span class="dim">左の一覧から論文を選んでください。</span></div>
-  <div class="bar"><button id="save" disabled>アプリ (.html) を保存</button><button id="savebada" disabled>Bada プログラム (.bada) を保存</button><button id="open" disabled>別のタブで開く</button></div>
+  <div class="bar"><button id="save" disabled>アプリ (.html) を保存</button><button id="savebada" disabled>Bada プログラム (.bada) を保存</button><button id="open" disabled>大きく表示</button></div>
   <iframe id="view" title="生成したアプリ"></iframe>
 </div></div>
 </main>
@@ -3401,7 +3402,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = AppGen;
   const dl = (text, name, type) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); };
   $("save").onclick = () => dl(curHtml, "app-" + cur + ".html", "text/html");
   $("savebada").onclick = () => { const spec = all()[cur]; dl(AppGen.program(spec, AppGen.plan(BadaKnot, spec, 2)), cur + ".bada", "text/plain"); };
-  $("open").onclick = () => window.open(curUrl, "_blank");
+  $("open").onclick = () => { const big = document.body.classList.toggle("big"); $("open").textContent = big ? "元の大きさに戻す" : "大きく表示"; };
   $("q").oninput = list;
   /* ファイル名から同梱の論文を探す。ダウンロードで付く "_1" や " (1)"、先頭の乱数は無視する */
   function matchName(file){
