@@ -36,6 +36,9 @@ out[:prover]=qs.map{|q| e=Bada::Prover::Engine.new; cs=e.imagine(q); {q: q, rend
 out[:basal]=qs.flat_map{|q| [42,1,7].map{|sd| e=Bada::Basal::AprioriEngine.new(seed: sd); r=e.deliberate(q); {q: q, seed: sd, render: e.render(q), render3: e.render(q, count: 3), titles: r[:order].map{|x| x[:conjecture].title}, level: r[:system].circuit.dopamine.level}}}
 sal=[[0.2,0.9,0.4],[1.0,1.0,1.0],[0.1,0.2,0.3,0.4,0.5,0.45],[2.0],[0.0,0.0]]
 out[:bselect]=sal.map{|s| c=Bada::Basal::CircuitFactory.build(s.length); i=c.select(s); {s: s, i: i, last: c.last.reject{|k,_| k==:selected}, diffuse: c.thermal.diffuse(s)}}
+# 2.32.0: BasalGangliaSampler (語を選ぶ方法として、大脳基底核の回路を使う)
+lg=[[0.1,5.0,0.2,0.3,0.4],[0.1,5.0,0.2,0.3,0.4,-1.0,0.0],[2.0,1.5,1.0,0.5,0.25,-0.5,-1.5,-2.5,-3.0,3.5,0.75,1.25],[0.3,0.2],[1.0],(0...70).map{|i| Math.sin(i*1.7)*3+i*0.01}]
+out[:sampler]=lg.flat_map{|l| [[5,0.8,7],[5,0.8,3],[8,0.8,1],[3,1.5,42],[64,0.8,9]].map{|k,t0,sd| s=Bada::Basal::BasalGangliaSampler.new(k: k, t0: t0, seed: sd); {l: l, k: k, t0: t0, seed: sd, picks: Array.new(40){s.pick(l)}}}}
 bprogs << imp+%(print Engines.prove("素数は無限にある", 5)\nprint Engines.deliberate("素数は無限にある", 5)\nprint Prover.count("Bada", 3)\nprint Basal.select(0.2, 0.9, 0.4))
 out[:bada]=bprogs.map{|src| io=StringIO.new; Bada::Lang.run(src, out: io); {src: src, out: io.string}}
 puts JSON.generate(out)

@@ -986,7 +986,7 @@ console.log("擬似量子の模擬 (状態ベクトル) と、グローバーの
     ok(St.palette() === ref.palette && St.GLYPHS.length === 13 && St.GLYPHS.map(g => g.key).join() === "tensor,wire,contraction,metric,cup,cap,delta,epsilon,nabla,partial,integral,symmetrize,antisymmetrize" && St.GLYPHS.every(g => g.glyph.length && g.token && g.name && g.math && g.meaning),
       "絵記号のパレット: 13 個の表と表示が、原本と 1 文字ずつ同じ (原本のファイルから取り出す)");
     const pp = L.plugins().filter(p => p.id === "penrose")[0], py = L.plugins().filter(p => p.id === "yamaguchi")[0], q = ref.info[0], oi = py.onCommand("情報 種=" + q.seed + " " + q.t), oc = py.onCommand("情報 種=2026 " + ref.info[1].t + " || " + ref.corpus);
-    ok(oi.indexOf(q.render) === 0 && /質問の答えを探したり、考えたりは、していません/.test(oi) && /枠組みの語彙/.test(oi) && oc.indexOf(ref.info[1].render) === 0 && /渡された文章の、2 つ続きの単位/.test(oc) && pp.onCommand("パレット").indexOf(ref.palette) === 0 && /説明だけです/.test(pp.onCommand("パレット")) && /\/penrose パレット/.test(pp.onCommand("")) && /\/yamaguchi 情報 \[種=N\]/.test(py.onCommand("")) && /情報生成エンジン/.test(L.disclosure()) && L.VERSION === "2.31.0",
+    ok(oi.indexOf(q.render) === 0 && /質問の答えを探したり、考えたりは、していません/.test(oi) && /枠組みの語彙/.test(oi) && oc.indexOf(ref.info[1].render) === 0 && /渡された文章の、2 つ続きの単位/.test(oc) && pp.onCommand("パレット").indexOf(ref.palette) === 0 && /説明だけです/.test(pp.onCommand("パレット")) && /\/penrose パレット/.test(pp.onCommand("")) && /\/yamaguchi 情報 \[種=N\]/.test(py.onCommand("")) && /情報生成エンジン/.test(L.disclosure()) && L.VERSION === "2.32.0",
       "/yamaguchi 情報 と /penrose パレット: 原本と同じ出力に、正直な範囲を添える。知識の文章は || のあとに書く。開示にも載る", oi.slice(-200));
   }
   console.log("アプリの説明文を作る、擬似量子のプログラム (describe.bada)");
@@ -1039,6 +1039,22 @@ console.log("擬似量子の模擬 (状態ベクトル) と、グローバーの
     ok(o1.indexOf(P.render("素数は無限にある")) === 0 && /本物の未解決問題を解くものでもありません/.test(o1) && /証明ではありません/.test(o1) && o2.indexOf(P.render("素数は無限にある", 2)) === 0 && !/命題3/.test(o2) && o3.indexOf(P.deliberateRender("素数は無限にある", { seed: 42 })) === 0 && /顕著さ/.test(o3) && /本物の脳の再現ではありません/.test(o3) && o4.indexOf(P.deliberateRender("素数は無限にある", { seed: 7 })) === 0 && o5.indexOf("# 定理 (Theorem): 想像した整除性（フェルマーの小定理型）") === 0 && /命題 3 \/ 5 の論文/.test(o5)
       && /\/yamaguchi 証明 \[数=N\]/.test(yp.onCommand("")) && /\/yamaguchi 基底核/.test(yp.onCommand("")) && /未知事前エンジン Prover と、大脳基底核の回路 Basal/.test(L.disclosure()) && !/fetch|XMLHttpRequest|localStorage|document\.|eval\(|new Function|Math\.random/.test(src),
       "/yamaguchi 証明・証明論文・基底核 が動き、限界 (型どおりの命題・本物の未解決問題は解かない・脳の再現ではない) を言う。開示にも載る。通信・保存・DOM・eval・Math.random を使わない", o5.slice(0, 200));
+  }
+  console.log("BasalGangliaSampler (大脳基底核の回路で、語を選ぶ)");
+  {
+    const P = L.prover, ref = JSON.parse(fs.readFileSync(path.join(__dirname, "ruby-ref.json"), "utf8"));
+    const bad = ref.sampler.filter(r => { const s = new P.Sampler({ k: r.k, t0: r.t0, seed: r.seed }); return r.picks.map(() => s.pick(r.l)).join() !== r.picks.join(); });
+    ok(ref.sampler.length === 30 && bad.length === 0 && ref.sampler.some(r => r.l.length === 70 && r.k === 64), "点数の並び 6 通り × 設定 5 通り (k = 3, 5, 8, 64。種 5 つ) で、40 回ずつ選んだ語が、原本と全部同じ (70 個の点数・64 チャンネルも)", bad.map(r => r.l.length + "/" + r.k + "/" + r.seed).join(" "));
+    const s = new P.Sampler({ k: 5, seed: 3 }), lg = [0.1, 5.0, 0.2, 0.3, 0.4, -1.0, 0.0], picks = Array.from({ length: 40 }, () => s.pick(lg)), tally = {}; picks.forEach(i => { tally[i] = (tally[i] || 0) + 1; });
+    const t1 = new P.Sampler({ k: 5, seed: 3 }); t1.pick(lg); const T1 = t1.last.temperature; for (let i = 0; i < 30; i++) t1.pick(lg); let threw = ""; try { t1.pick([1, 2]); } catch (e) { threw = e.message; }
+    ok(Object.keys(tally).sort((a, b) => tally[b] - tally[a])[0] === "1" && picks.every(i => i >= 0 && i < 5 && lg[i] >= 0.1) && t1.last.temperature < T1 && Math.abs(T1 - 0.8 / Math.log(1 + Math.E)) < 1e-12 && Math.abs(t1.last.p.reduce((a, b) => a + b, 0) - 1) < 1e-12 && /チャンネル/.test(threw) && new P.Sampler({}).pick([1]) === 0,
+      "いちばん点数の高い語を、いちばん多く選ぶ。選ぶのは上位 k 個の中だけ。選ぶたびに温度が下がる。点数の数を途中で減らすと、理由を言って止まる");
+    const corpus = "長い柱 1 本が、下から、円形の舞台を支えている。中央に、菱形の四角形が 1 つある。", g1 = P.samplerText(corpus, { seed: 7 }), g2 = P.samplerText(corpus, { seed: 7 }), g3 = P.samplerText(corpus, { seed: 8, length: 30 }), vocab = new Set(L.yamaguchi.tokenize(corpus));
+    ok(g1.text === g2.text && g1.tokens.length === 16 && g3.tokens.length === 30 && g1.text !== g3.text.slice(0, g1.text.length) && g1.tokens.every(t => vocab.has(t)) && g1.vocab === vocab.size && g1.steps.every(x => x.rank >= 1 && x.rank <= 8) && P.samplerText("あ", {}).error && Math.abs(g1.entropy - L.yamaguchi.shannon(g1.tokens)) < 1e-12,
+      "文章の続き方を数えて作った点数から、回路で文を作る: 同じ種なら同じ文。語は、もとの文章のものだけ。語が 1 種類なら、理由を言う");
+    const yp = L.plugins().filter(p => p.id === "yamaguchi")[0], o1 = yp.onCommand("語選び 種=7 k=5 回=40 0.1 5.0 0.2 0.3 0.4"), o2 = yp.onCommand("語生成 種=7 " + corpus), r7 = ref.sampler.filter(r => r.l.length === 5 && r.k === 5 && r.seed === 7)[0];
+    ok(o1.indexOf("回): " + r7.picks.join(" ")) > 0 && /本物の脳の再現ではありません/.test(o1) && o2.indexOf(g1.text) === 0 && /ニューラルネットワーク \(Bada::NN。学習が要る\) は、移していません/.test(o2) && /点数 \(数の並び\) を書いてください/.test(yp.onCommand("語選び あ")) && /\/yamaguchi 語選び/.test(yp.onCommand("")) && /BasalGangliaSampler は、この回路で語を選ぶ/.test(L.disclosure()),
+      "/yamaguchi 語選び が、原本と同じ番号を出す。/yamaguchi 語生成 が動き、ニューラルネットワークは移していないことを言う。開示にも載る", o1.slice(0, 300));
   }
   console.log("上書きインストールのための、デジタル署名と版の番号");
   {

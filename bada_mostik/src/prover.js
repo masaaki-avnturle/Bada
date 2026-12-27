@@ -6,6 +6,7 @@
  *     反証      = 具体的な反例が見つかった。
  *     未解決    = 決められない。限られた範囲を調べた証拠だけを出し、証明とは言わない。
  *   Basal: 皮質 → 線条体 D1 / D2・視床下核 → 淡蒼球外節 → 淡蒼球内節 → 視床 の、小さな回路。熱の拡散と、温度つきの選択 (ボルツマン) で、命題に取り組む順序を選び、結果を報酬として学習する。
+ *   BasalGangliaSampler: 語を選ぶ方法として、この回路を使う (原本 basal/sampler.rb)。
  * 作る命題は、型どおりの小さなものです。本物の未解決問題を解くものではありません。脳の模型は、数個の数の計算で、本物の脳の再現ではありません。
  * 通信・保存・DOM は使わない。乱数は、種から決まる (Ruby の Random と同じ並び)。
  */
@@ -112,8 +113,8 @@
   /* ---- 大脳基底核の回路 ---- */
   function relu(x) { return x > 0 ? x : 0; }
   function ksum(a) { var f = 0, c = 0; a.forEach(function (x) { var t = f + x; if (Math.abs(f) >= Math.abs(x)) c += (f - t) + x; else c += (x - t) + f; f = t; }); return f + c; }   // Ruby の Array#sum と同じ足し方 (丸めの誤差を補う)
-  // 自然対数。JavaScript の Math.log は、原本 (Ruby) と、最後の 1 桁が違うことがある (log 3)。回路が 6 個までの数を扱うときに使う 2 … 7 は、原本と同じ値を表で持つ
-  var LN = { 2: 0.6931471805599453, 3: 1.0986122886681098, 4: 1.3862943611198906, 5: 1.6094379124341003, 6: 1.791759469228055, 7: 1.9459101490553132 };
+  // 自然対数。JavaScript の Math.log は、原本 (Ruby) と、最後の 1 桁が違うことがある。2 … 64 の整数で違うのは 3 と 48 だけなので、その 2 つは、原本と同じ値を表で持つ
+  var LN = { 3: 1.0986122886681098, 48: 3.871201010907891 };
   function ln(x) { return LN[x] || Math.log(x); }
   function element(x) { if (x <= 1) return 1; var xl = x * ln(x); return Math.abs(xl) < 1e-9 ? 1 : 1 / (xl * xl); }
   function conductance(i, j, gain) { return i === j ? 0 : gain * element(Math.abs(i - j) + 2); }
@@ -160,7 +161,34 @@
   }
   // 数の並びから、いちばん強いものを 1 つ選ぶ (原本の Basal.select: 温度なし)
   function select(sal) { return new Circuit(sal.length, { gate: "argmax" }).select(sal.map(Number)); }
-  var api = { Q: Q, poly: { make: P, add: padd, sub: psub, mul: pmul, value: pval, shift: pshift, interpolate: interpolate, text: pstr, latex: platex, equal: peq }, closedForm: closedForm, proveIdentity: proveIdentity, proveDivisibility: proveDivisibility, empirical: empirical, inspect: inspect, seedOf: seedOf, imagine: imagine, discover: discover, render: render, paper: paper,
+  /* BasalGangliaSampler — 語 (トークン) を選ぶ方法として、大脳基底核の回路を使う (原本 basal/sampler.rb)
+   * ロジット (語ごとの点数) の上位 k 個を、皮質のチャンネルにして、回路が 1 つを選ぶ。回路は 1 度だけ作り、選ぶたびに温度が下がる。
+   * opts: { k (既定 8), t0 (既定 0.8), seed (既定 1。原本は、種が無ければ毎回違う乱数) } */
+  function Sampler(opts) {
+    opts = opts || {}; var k0 = opts.k == null ? 8 : opts.k, t0 = opts.t0 == null ? 0.8 : opts.t0, seed = opts.seed == null ? 1 : opts.seed, circuit = null, self = this;
+    this.pick = function (logits) {
+      var k = Math.min(k0, logits.length); if (!circuit) circuit = new Circuit(k, { t0: t0, gate: "boltzmann", seed: seed });
+      if (k !== circuit.n) throw new Error("この回路は " + circuit.n + " チャンネルで作ってあります。ロジットの数を途中で減らせません");
+      // 強い順に k 個 (同じ点数のものは、もとの順。原本の並べ替えは、同じ点数の順が決まっていない)
+      var top = logits.map(function (_, i) { return i; }).sort(function (a, b) { return logits[b] - logits[a] || a - b; }).slice(0, k), sal = top.map(function (i) { return logits[i]; }), m = Math.min.apply(null, sal);
+      var c = circuit.select(sal.map(function (v) { return v - m; })); self.last = { top: top, channel: c, p: circuit.last.p, temperature: circuit.last.temperature }; return top[c];
+    };
+  }
+  /* 文章の「2 つ続きの単位」を数えて、ロジットを作り、回路で語を選んで、文を作る。
+   * これは、原本のニューラルネットワーク (Bada::NN。学習が要る) の代わりに、数えるだけの模型をロジットの元にしたもの。
+   * → { tokens, text, entropy, vocab, steps: [{ token, rank, temperature }] } */
+  function samplerText(corpus, opts) {
+    opts = opts || {}; var toks = Y.tokenize(String(corpus)), vocab = [], id = {}, next = {}, freq = [];
+    toks.forEach(function (t, i) { if (id[t] == null) { id[t] = vocab.length; vocab.push(t); freq.push(0); } freq[id[t]]++; if (i) { var a = id[toks[i - 1]]; (next[a] = next[a] || {})[id[t]] = ((next[a] || {})[id[t]] || 0) + 1; } });
+    if (vocab.length < 2) return { tokens: [], text: "", entropy: 0, vocab: vocab.length, steps: [], error: "語が 2 種類以上要ります" };
+    var s = new Sampler({ k: opts.k, t0: opts.t0, seed: opts.seed }), cur = id[toks[0]], out = [], steps = [], n = opts.length == null ? 16 : opts.length;
+    for (var i = 0; i < n; i++) {
+      var row = next[cur] || {}, logits = vocab.map(function (_, j) { return Math.log((row[j] || 0) + 0.01 * freq[j] / toks.length); }), pick = s.pick(logits);
+      out.push(vocab[pick]); steps.push({ token: vocab[pick], rank: s.last.channel + 1, temperature: s.last.temperature, seen: !!row[pick] }); cur = pick;
+    }
+    return { tokens: out, text: out.join(" "), entropy: Y.shannon(out), vocab: vocab.length, steps: steps };
+  }
+  var api = { Sampler: Sampler, samplerText: samplerText, Q: Q, poly: { make: P, add: padd, sub: psub, mul: pmul, value: pval, shift: pshift, interpolate: interpolate, text: pstr, latex: platex, equal: peq }, closedForm: closedForm, proveIdentity: proveIdentity, proveDivisibility: proveDivisibility, empirical: empirical, inspect: inspect, seedOf: seedOf, imagine: imagine, discover: discover, render: render, paper: paper,
     Circuit: Circuit, conductance: conductance, boltzmann: boltzmann, salience: salience, deliberate: deliberate, deliberateRender: deliberateRender, select: select };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else global.BadaMostikProver = api;
 })(typeof window !== "undefined" ? window : typeof globalThis !== "undefined" ? globalThis : this);
