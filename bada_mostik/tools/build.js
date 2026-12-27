@@ -55,6 +55,7 @@ const linkLibs = [gpt("chat.js"), "window.BadaEngine = (function () {\n" + claud
   fs.readFileSync(path.join(root, "src", "studio.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "badalang.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "prover.js"), "utf8"),
+  fs.readFileSync(path.join(root, "src", "nn.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "galois.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "telepathy.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "family.js"), "utf8"),

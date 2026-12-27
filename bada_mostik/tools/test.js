@@ -986,7 +986,7 @@ console.log("擬似量子の模擬 (状態ベクトル) と、グローバーの
     ok(St.palette() === ref.palette && St.GLYPHS.length === 13 && St.GLYPHS.map(g => g.key).join() === "tensor,wire,contraction,metric,cup,cap,delta,epsilon,nabla,partial,integral,symmetrize,antisymmetrize" && St.GLYPHS.every(g => g.glyph.length && g.token && g.name && g.math && g.meaning),
       "絵記号のパレット: 13 個の表と表示が、原本と 1 文字ずつ同じ (原本のファイルから取り出す)");
     const pp = L.plugins().filter(p => p.id === "penrose")[0], py = L.plugins().filter(p => p.id === "yamaguchi")[0], q = ref.info[0], oi = py.onCommand("情報 種=" + q.seed + " " + q.t), oc = py.onCommand("情報 種=2026 " + ref.info[1].t + " || " + ref.corpus);
-    ok(oi.indexOf(q.render) === 0 && /質問の答えを探したり、考えたりは、していません/.test(oi) && /枠組みの語彙/.test(oi) && oc.indexOf(ref.info[1].render) === 0 && /渡された文章の、2 つ続きの単位/.test(oc) && pp.onCommand("パレット").indexOf(ref.palette) === 0 && /説明だけです/.test(pp.onCommand("パレット")) && /\/penrose パレット/.test(pp.onCommand("")) && /\/yamaguchi 情報 \[種=N\]/.test(py.onCommand("")) && /情報生成エンジン/.test(L.disclosure()) && L.VERSION === "2.32.0",
+    ok(oi.indexOf(q.render) === 0 && /質問の答えを探したり、考えたりは、していません/.test(oi) && /枠組みの語彙/.test(oi) && oc.indexOf(ref.info[1].render) === 0 && /渡された文章の、2 つ続きの単位/.test(oc) && pp.onCommand("パレット").indexOf(ref.palette) === 0 && /説明だけです/.test(pp.onCommand("パレット")) && /\/penrose パレット/.test(pp.onCommand("")) && /\/yamaguchi 情報 \[種=N\]/.test(py.onCommand("")) && /情報生成エンジン/.test(L.disclosure()) && L.VERSION === "2.33.0",
       "/yamaguchi 情報 と /penrose パレット: 原本と同じ出力に、正直な範囲を添える。知識の文章は || のあとに書く。開示にも載る", oi.slice(-200));
   }
   console.log("アプリの説明文を作る、擬似量子のプログラム (describe.bada)");
@@ -1053,8 +1053,49 @@ console.log("擬似量子の模擬 (状態ベクトル) と、グローバーの
     ok(g1.text === g2.text && g1.tokens.length === 16 && g3.tokens.length === 30 && g1.text !== g3.text.slice(0, g1.text.length) && g1.tokens.every(t => vocab.has(t)) && g1.vocab === vocab.size && g1.steps.every(x => x.rank >= 1 && x.rank <= 8) && P.samplerText("あ", {}).error && Math.abs(g1.entropy - L.yamaguchi.shannon(g1.tokens)) < 1e-12,
       "文章の続き方を数えて作った点数から、回路で文を作る: 同じ種なら同じ文。語は、もとの文章のものだけ。語が 1 種類なら、理由を言う");
     const yp = L.plugins().filter(p => p.id === "yamaguchi")[0], o1 = yp.onCommand("語選び 種=7 k=5 回=40 0.1 5.0 0.2 0.3 0.4"), o2 = yp.onCommand("語生成 種=7 " + corpus), r7 = ref.sampler.filter(r => r.l.length === 5 && r.k === 5 && r.seed === 7)[0];
-    ok(o1.indexOf("回): " + r7.picks.join(" ")) > 0 && /本物の脳の再現ではありません/.test(o1) && o2.indexOf(g1.text) === 0 && /ニューラルネットワーク \(Bada::NN。学習が要る\) は、移していません/.test(o2) && /点数 \(数の並び\) を書いてください/.test(yp.onCommand("語選び あ")) && /\/yamaguchi 語選び/.test(yp.onCommand("")) && /BasalGangliaSampler は、この回路で語を選ぶ/.test(L.disclosure()),
-      "/yamaguchi 語選び が、原本と同じ番号を出す。/yamaguchi 語生成 が動き、ニューラルネットワークは移していないことを言う。開示にも載る", o1.slice(0, 300));
+    ok(o1.indexOf("回): " + r7.picks.join(" ")) > 0 && /本物の脳の再現ではありません/.test(o1) && o2.indexOf(g1.text) === 0 && /数えるだけの模型です/.test(o2) && /神経学習/.test(o2) && /点数 \(数の並び\) を書いてください/.test(yp.onCommand("語選び あ")) && /\/yamaguchi 語選び/.test(yp.onCommand("")) && /BasalGangliaSampler は、この回路で語を選ぶ/.test(L.disclosure()),
+      "/yamaguchi 語選び が、原本と同じ番号を出す。/yamaguchi 語生成 が動き、数えるだけの模型であることと、ニューラルネットワークの使い方を言う。開示にも載る", o1.slice(0, 300));
+  }
+  console.log("Bada::NN (小さなニューラルネットワーク。原本の Ruby と比べる)");
+  {
+    const NN = L.nn, Y = L.yamaguchi, ref = JSON.parse(fs.readFileSync(path.join(__dirname, "nn-ref.json"), "utf8")), eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const md = (a, b) => { let d = 0; const f = (x, y) => Array.isArray(x) ? x.forEach((v, i) => f(v, y[i])) : (d = Math.max(d, Math.abs(x - y))); f(a, b); return d; };
+    const badSort = ref.sort.filter(([k, o]) => !eq(NN.sortBy(k.map((_, i) => i), i => k[i]), o)), badFmt = ref.fmt.filter(f => NN.fx(f[0], 4) !== f[1] || NN.fx(f[0], 2) !== f[2] || NN.fx(f[0], 3) !== f[3]);
+    ok(ref.sort.length === 162 && badSort.length === 0 && ref.shuffle.every(s => eq(NN.shuffle([...Array(s.n).keys()], new Y.Random(s.seed)), s.order)) && ref.fmt.length === 24 && badFmt.length === 0 && NN.fx(2.675, 2) === "2.68" && NN.fx(8.345, 2) === "8.34" && NN.fx(0.03125, 4) === "0.0312" && NN.fx(Infinity, 2) === "Inf",
+      "Ruby と同じ並べ方・丸め方: sort_by の同点の順 (162 通り。700 個の並びも)・shuffle の順・format(\"%.2f\") の丸め (2.675 → 2.68、8.345 → 8.34 のような、Ruby 独特のものも)", badSort.length + " / " + JSON.stringify(badFmt.slice(0, 3)));
+    const sm = ref.small, m = NN.mlpLm({ vocab: 7, dim: 3, context: 2, hidden: 4, seed: 9 }), loss = new NN.CrossEntropySoftmax(), init = eq(m.params().map(p => p.data), sm.init), l1 = loss.forward(m.forward([1, 4]), 3); m.zeroGrad(); m.backward(loss.backward());
+    const ets = new NN.EntropyTargetSampler({ targetH: 1.5, seed: 4 }), lg = [0.3, -1.2, 2.5, 0.0, 1.1, -0.4, 0.9], temps = [0.5, 1.0, 1.5, 2.0, 2.5].map(h => ets.temperatureFor(lg, h));
+    ok(init && l1 === sm.loss && md(m.params().map(p => p.grad), sm.grads) < 1e-15 && md(temps, sm.temps) < 1e-12 && temps.every((t, i) => i === 0 || t > temps[i - 1]) && eq(sm.picks.map(() => ets.pick(lg)), sm.picks)
+      && sm.correct.every(c => { const x = NN.correct(c[0]); return x.value === c[1] && Math.abs(x.residual - c[2]) < 1e-15; }) && sm.certify.every(c => { const x = NN.certify(c[0]); return Math.abs(x.certified - c[1]) < 1e-15 && x.conserved === c[2]; }),
+      "重みの初めの値と損失が、原本と 1 ビットも違わない。勾配は 1e-15 まで同じ。エントロピー目標の温度 (目標が高いほど、温度が高い) と、選んだ 30 語、誤りの訂正と不変量の認証も同じ");
+    // 数値微分で、誤差逆伝播を確かめる (原本の test_linear_gradient_check と同じ考え)
+    const gm = NN.mlpLm({ vocab: 6, dim: 3, context: 2, hidden: 5, seed: 1 }), gl = new NN.CrossEntropySoftmax(), f0 = () => gl.forward(gm.forward([2, 5]), 4); f0(); gm.zeroGrad(); gm.backward(gl.backward()); let gerr = 0, gn = 0;
+    gm.params().forEach(p => { const two = Array.isArray(p.data[0]), rows = two ? p.data : [p.data], grows = two ? p.grad : [p.grad]; rows.forEach((row, i) => row.forEach((v, j) => { if ((i * 7 + j) % 3) return; row[j] = v + 1e-5; const a = f0(); row[j] = v - 1e-5; const b = f0(); row[j] = v; gerr = Math.max(gerr, Math.abs((a - b) / 2e-5 - grows[i][j])); gn++; })); });
+    const pat = [], pv = [1, 2, 3, 4]; for (let i = 0; i < 40; i++) pat.push([[pv[i % 4], pv[(i + 1) % 4]], pv[(i + 2) % 4]]);
+    const om = NN.mlpLm({ vocab: 6, dim: 4, context: 2, hidden: 8, seed: 3 }), ot = new NN.Trainer(om, { optimizer: new NN.Adam({ lr: 0.05 }), seed: 1 }), first = ot.epoch(pat); let last = first; for (let i = 0; i < 15; i++) last = ot.epoch(pat);
+    const sg = NN.mlpLm({ vocab: 6, dim: 4, context: 2, hidden: 8, seed: 3, activation: "relu" }), st = new NN.Trainer(sg, { seed: 1 }), s1 = st.epoch(pat); let s2 = s1; for (let i = 0; i < 15; i++) s2 = st.epoch(pat);
+    ok(gerr < 1e-6 && gn >= 30 && last < first * 0.1 && last < 0.05 && new NN.GreedySampler().pick(om.forward([1, 2])) === 3 && new NN.GreedySampler().pick(om.forward([4, 1])) === 2 && s2 < s1 && Math.abs(NN.softmax([1, 2, 3, 4]).reduce((a, b) => a + b, 0) - 1) < 1e-12 && eq(NN.matvec([[1, 2], [3, 4]], [1, 1]), [3, 7]) && eq(NN.matvecT([[1, 2], [3, 4]], [1, 1]), [4, 6]),
+      "誤差逆伝播が、数値微分と合う (重み " + gn + " 個で確かめた)。繰り返しの並び 1 2 3 4 を覚えて、次の語を当てる (Adam)。SGD と ReLU でも、損失が下がる", gerr + " " + first + " " + last + " " + s1 + " " + s2);
+    const mixText = fs.readFileSync(path.join(__dirname, "..", "..", "bada_ruby", "corpus", "beta_global_manifold.txt"), "utf8").slice(0, 1500), rows = ref.chat.map(c => {
+      const chat = new NN.Chat({ seed: c.seed }).learn(c.text == null ? mixText : c.text), info = chat.train({ epochs: c.epochs, lr: c.lr, optimizer: c.optimizer }), g = o => new NN.NeuralGenerator(chat.model, chat.vocab, 2).generate(Object.assign({ prompt: c.asks[0][0], length: 12 }, o)).text;
+      return { c, chat, vocab: eq(chat.vocab.idToToken, c.vocab), samples: info.samples === c.samples, log: eq(info.log, c.log), wd: md(chat.model.params()[2].data, c.w2), ld: md(chat.model.forward([0, 0]), c.logits), greedy: g({}) === c.greedy, topk: g({ sampler: new NN.TopKSampler({ k: 5, temp: 0.9, seed: 5 }) }) === c.topk, temp: g({ sampler: new NN.TemperatureSampler({ temp: 0.7, seed: 5 }) }) === c.temp, asks: c.asks.map(([q, a]) => chat.ask(q, { length: 16 }) === a), ak: chat.akashic.length === c.akashic };
+    });
+    ok(rows.length === 4 && rows.every(r => r.vocab && r.samples && r.log) && rows.some(r => r.c.vocab.length > 100) && rows.some(r => r.c.optimizer === "sgd"), "文章 3 種類 (日本語・英語・原本の資料の初め 1,500 字) × 設定 4 通りで、語彙の並びと、世代ごとの損失の表示が、原本と同じ", rows.map(r => [r.vocab, r.samples, r.log].join()).join(" "));
+    ok(rows.every(r => r.greedy && r.topk && r.temp && r.ak && r.asks.every(Boolean)) && rows.reduce((n, r) => n + r.asks.length, 0) === 11 && rows.every(r => r.wd < 1e-9 && r.ld < 1e-8),
+      "同じ 4 通りで、学習のあとの文 (貪欲・top-k・温度) と、質問 11 個への応答の全文 (検索・生成・分岐・理論の分解) が、原本と 1 文字ずつ同じ。重みのずれは 1e-9 より小さい", rows.map(r => [r.greedy, r.topk, r.temp, r.asks.join("/"), r.wd.toExponential(1)].join()).join(" "));
+    // 原本が保存した model.json の形を読み込む。書き出して読み込み直す
+    const c0 = ref.chat[0], ld = NN.Chat.load(JSON.parse(JSON.stringify(c0.memento)), { seed: c0.seed }).learn(c0.text), back = NN.Chat.load(JSON.parse(JSON.stringify(rows[0].chat.save())));
+    let e1 = "", e2 = "", e3 = ""; try { NN.Chat.load({}); } catch (e) { e1 = e.message; } try { const bad = JSON.parse(JSON.stringify(c0.memento)); bad.model.weights[1].pop(); NN.Chat.load(bad); } catch (e) { e2 = e.message; } try { new NN.Chat().ask("a"); } catch (e) { e3 = e.message; }
+    ok(eq(ld.vocab.idToToken, c0.vocab) && md(ld.model.forward([0, 0]), c0.logits) < 1e-12 && c0.asks.every(([q, a]) => ld.ask(q, { length: 16 }) === a) && eq(back.model.forward([3, 4]), rows[0].chat.model.forward([3, 4])) && eq(Object.keys(rows[0].chat.save()), ["vocab", "config", "model"]) && /vocab・config・model/.test(e1) && /大きさ/.test(e2) && /train/.test(e3),
+      "原本 (Ruby) が学習して保存した model.json の形を読み込むと、質問 4 個への応答が、原本と同じ。書き出して読み込み直すと、同じ出力。形の合わないモデルは、理由を言って断る", e1 + " | " + e2);
+    const kb = new NN.Knowledge().ingest("The method shows a result.　全角の空白。\r\n\r\nSecond paragraph! Third? 終わり。"), ue = new NN.UnknownEngineSampler(new NN.GreedySampler(), { vocab: rows[0].chat.vocab, xiTarget: 0.05 });
+    ok(eq(kb.sentences.map(s => s.text), ["The method shows a result.", "　全角の空白。", "Second paragraph!", "Third?", "終わり。"]) && eq(kb.sentences.map(s => s.para), [0, 0, 1, 1, 1]) && /関連する記述/.test(NN.qaAnswer(kb, "method")) && /見つかりませんでした/.test(NN.qaAnswer(kb, "zzz")) && /低エントロピー文/.test(NN.qaAnswer(kb, "低エントロピー")) && /H=2\.000 に近い文/.test(NN.qaAnswer(kb, "H=2"))
+      && ue.pick([0, 5, 1], {}) === 1 && typeof ue.pick(rows[0].chat.model.forward([0, 0]), { generated: ["柱", "は"], targetH: 2 }) === "number" && NN.LIMITS.length === 4 && /大きな言語モデルではありません/.test(NN.LIMITS[0]) && /最後の 1 ビット/.test(NN.LIMITS[1]) && /未知のことを知る仕組みではありません/.test(NN.LIMITS[2]),
+      "文章を段落と文に分けて覚え (原本と同じく、全角の空白は削らない)、質問の種類 (言葉・エントロピー・不変量) で検索する。「未知エンジン」は、ほかの選び方を包んで動く。限界の説明が入っている");
+    const yp = L.plugins().filter(p => p.id === "yamaguchi")[0], n0 = L.nnChat() ? "" : yp.onCommand("神経 柱"), o1 = yp.onCommand("神経学習 種=42 " + c0.text), o2 = yp.onCommand("神経 長さ=16 " + c0.asks[0][0]), o3 = yp.onCommand("神経保存"), o4 = yp.onCommand("神経読込 " + JSON.stringify(L.nnChat().save())), o5 = yp.onCommand("神経 長さ=16 " + c0.asks[0][0]), src = fs.readFileSync(path.join(__dirname, "..", "src", "nn.js"), "utf8");
+    ok((n0 === "" || /まだ学習していません/.test(n0)) && c0.log.every(l => o1.indexOf(l) > 0) && /語彙 45 種類/.test(o1) && /意味を理解して答えることは、できません/.test(o1) && o2.indexOf(c0.asks[0][1]) === 0 && /Ω::DATABASE に 2 件記録/.test(o2) && /bada-nn-model\.json/.test(o3) && /モデルを読み込みました \(語彙 45 種類/.test(o4) && o5.indexOf(c0.asks[0][1].split("\n")[0]) === 0 && /該当する記述が見つかりませんでした/.test(o5)
+      && /読み込めません/.test(yp.onCommand("神経読込 {")) && /学習できません/.test(yp.onCommand("神経学習 ！！")) && /\/yamaguchi 神経学習/.test(yp.onCommand("")) && /小さなニューラルネットワーク Bada::NN/.test(L.disclosure()) && !/fetch|XMLHttpRequest|localStorage|document\.|eval\(|new Function|Math\.random/.test(src),
+      "/yamaguchi 神経学習 が、原本と同じ損失の表示を出す。神経 <質問> の応答が、原本と同じ。神経保存・神経読込 が動く。限界を言い、開示にも載る。通信・保存・DOM・eval・Math.random を使わない", o1.slice(0, 300));
   }
   console.log("上書きインストールのための、デジタル署名と版の番号");
   {
