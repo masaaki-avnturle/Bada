@@ -1,0 +1,20 @@
+  <section id="p-knot" role="tabpanel" aria-labelledby="tab-knot">
+    <div class="row"><label for="kpreset" style="margin:0">見本</label><select id="kpreset"></select></div>
+    <div class="cols">
+      <div><label for="braid">組みひもの言葉 — 数を並べる (1 = 1 番目と 2 番目のひもの交点。負の数は、上下が逆)</label><input type="text" id="braid" spellcheck="false" autocomplete="off"></div>
+      <div><label for="aval">A の値 (Penrose の図式で、数を計算するときに入れる。正の数)</label><input type="number" id="aval" value="1.2" min="0.1" max="5" step="0.1" style="max-width:140px"></div>
+    </div>
+    <div class="row"><button class="primary" id="kgo">計算する</button><span class="note" id="kinfo" aria-live="polite"></span></div>
+    <div class="cols">
+      <div class="panel"><h2>組みひもを閉じた形 (模式図)</h2><div id="kdiagram" role="img" aria-label="組みひもの図"></div><p class="note">実線が組みひも、点線が、上と下をつないで閉じる線です。</p></div>
+      <div class="panel"><h2>① Bada knot — Bada 言語の jones.bada で計算</h2><div class="scroll"><pre id="kout" aria-live="polite"></pre></div></div>
+    </div>
+    <div class="panel"><h2>② Penrose の図式 — 同じ組みひもを、テンソルの縮約にする</h2><div class="scroll"><pre id="tout" aria-live="polite"></pre></div></div>
+    <div class="panel"><h2>③ 2 つを比べる</h2><pre id="cmp" aria-live="polite"></pre></div>
+  </section>
+  <section id="p-kprog" role="tabpanel" aria-labelledby="tab-kprog" hidden>
+    <label for="kprog">Bada knot のプログラム — <code>#include jones.bada</code> で、原本のライブラリを読みます (<code>&lt;-</code> 代入、<code>-&lt;</code> 分岐、<code>-&gt;</code> 繰り返し)</label>
+    <textarea id="kprog" rows="12" spellcheck="false"></textarea>
+    <div class="row"><button class="primary" id="krun">実行</button><button id="kreset">いまの組みひもに戻す</button><span class="note" id="kruninfo" aria-live="polite"></span></div>
+    <div class="panel"><h2>出力</h2><div class="scroll"><pre id="kprogout" aria-live="polite"></pre></div></div>
+  </section>

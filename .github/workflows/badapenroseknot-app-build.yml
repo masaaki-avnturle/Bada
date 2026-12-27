@@ -1,0 +1,244 @@
+name: Bada Penrose Knot app build (Android APK + Windows EXE + Ubuntu)
+
+# bada_penrose_knot/ の Bada Penrose Knot — 結び目の Jones 多項式を、Bada 言語の Bada knot
+# (bada_webos/apps/lib/jones.bada) で計算し、同じ結び目を Penrose の図式 (テンソルの縮約) でも計算して比べるアプリ。これを
+#   - Android 向け APK
+#   - Windows 10/11 向け EXE (NSIS インストーラ + ポータブル)
+#   - Ubuntu 向け AppImage / deb
+# としてビルドします。アプリ本体は bada_penrose_knot/index.html の自己完結 HTML で、
+# bada_penrose_studio の画面、bada_mostik/src の計算の部品、bada_ruby と bada_webos の原本から tools/build.js が組み立てます。
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'GitHub Release に添付するタグ名 (例: badapenroseknot-v1.0.0)。空欄なら Actions アーティファクトのみ。'
+        required: false
+        default: ''
+  push:
+    tags:
+      - 'badapenroseknot-v*'
+    branches:
+      - '**'
+    paths:
+      - 'bada_penrose_knot/**'
+      - 'bada_mostik/src/penrose.js'
+      - 'bada_mostik/src/studio.js'
+      - 'bada_mostik/src/yamaguchi.js'
+      - 'bada_mostik/src/badalang.js'
+      - 'bada_mostik/src/prover.js'
+      - 'bada_ruby/bada/**'
+      - 'bada_penrose_studio/src/**'
+      - 'bada_webos/apps/lib/**'
+      - '.github/workflows/badapenroseknot-app-build.yml'
+      - '.github/actions/bada-sign/**'
+      - '.github/actions/bada-apk-sign/**'
+
+# id-token と attestations は、鍵を持たないデジタル署名 (.github/actions/bada-sign) のため
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  test-core:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      # 公開する版の名前を決める: 手動の実行で書いた名前、タグの push、または、この push で
+      # bada_penrose_knot/release.txt が変わったときの、その中身。どれでもなければ、公開しない (アーティファクトだけ)。
+      - name: Decide the release tag
+        id: plan
+        env:
+          INPUT_TAG: ${{ github.event.inputs.release_tag }}
+        run: |
+          TAG="$INPUT_TAG"
+          if [ -z "$TAG" ] && [ "$GITHUB_REF_TYPE" = "tag" ]; then TAG="$GITHUB_REF_NAME"; fi
+          if [ -z "$TAG" ] && [ "$GITHUB_EVENT_NAME" = "push" ] && git diff --name-only HEAD~1 HEAD | grep -qx 'bada_penrose_knot/release.txt'; then
+            TAG=$(head -1 bada_penrose_knot/release.txt | tr -d '[:space:]')
+          fi
+          case "$TAG" in ''|badapenroseknot-v[0-9]*) ;; *) echo "::error::版の名前は badapenroseknot-v… の形にしてください: $TAG"; exit 1;; esac
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "release tag: ${TAG:-(none)}"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: index.html is up to date with the sources
+        run: node bada_penrose_knot/tools/build.js --check
+      - name: Unit tests (same output as the original Ruby interpreter)
+        run: node bada_penrose_knot/tools/test.js
+
+  android-apk:
+    runs-on: ubuntu-latest
+    needs: test-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # setup-android の既定インストール対象 'tools' は SDK リポジトリから
+      # 廃止済みで、そのままだと "Failed to find package 'tools'" で落ちる。
+      # packages を空にして既定の導入を止め、必要な物は次のステップで明示的に入れる。
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+      - name: Install Android SDK packages (+ accept licenses)
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+      # ランナー標準の Gradle 9 は cordova-android 12 と非互換のため 7.6.4 を明示。
+      - name: Pin Gradle 7.6.4 (cordova-android 12 requires Gradle 7.x)
+        run: |
+          curl -sSL https://services.gradle.org/distributions/gradle-7.6.4-bin.zip -o "$HOME/gradle.zip"
+          unzip -q "$HOME/gradle.zip" -d "$HOME/gradle-dist"
+          echo "$HOME/gradle-dist/gradle-7.6.4/bin" >> "$GITHUB_PATH"
+          echo "CORDOVA_ANDROID_GRADLE_DISTRIBUTION_URL=https://services.gradle.org/distributions/gradle-7.6.4-bin.zip" >> "$GITHUB_ENV"
+      - name: Prepare www (self-contained app)
+        run: |
+          mkdir -p bada_penrose_knot/app/www
+          cp bada_penrose_knot/index.html bada_penrose_knot/app/www/index.html
+      - name: Build debug APK (Cordova, pinned versions)
+        run: |
+          set -e
+          gradle --version
+          npm install -g cordova@12.0.0
+          APP="bada_penrose_knot/app"
+          cordova create cordova-build io.github.masaaki_avnturle.badapenroseknot BadaPenroseKnot
+          rm -rf cordova-build/www
+          cp -r "$APP/www" cordova-build/www
+          cp "$APP/cordova/config.xml" cordova-build/config.xml
+          cd cordova-build
+          cordova platform add android@12.0.1
+          cordova build android --verbose
+      - name: Collect APK
+        run: |
+          set -e
+          mkdir -p out
+          APK=$(ls cordova-build/platforms/android/app/build/outputs/apk/debug/*.apk | head -1)
+          cp "$APK" out/bada-penrose-knot-debug.apk
+          ls -la out
+      # Secrets に鍵があれば、その鍵で APK に署名し直す (上書きインストールのため)。無ければ、何も変えない
+      - name: Stable-key APK signature (update installs)
+        uses: ./.github/actions/bada-apk-sign
+        with:
+          files: out/*.apk
+          keystore-b64: ${{ secrets.BADA_KEYSTORE_B64 || secrets.BADAMOSTIK_KEYSTORE_B64 }}
+          keystore-password: ${{ secrets.BADA_KEYSTORE_PASSWORD || secrets.BADAMOSTIK_KEYSTORE_PASSWORD }}
+      - name: Checksums (SHA-256)
+        run: cd out && sha256sum *.apk > bada-penrose-knot.apk.sha256 && cat bada-penrose-knot.apk.sha256
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: out/*.apk
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: badapenroseknot-android
+          path: out/*
+      - name: Attach APK to Release
+        if: needs.test-core.outputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.test-core.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Bada Penrose Knot ${{ needs.test-core.outputs.tag }}
+          files: out/*
+
+  windows-exe:
+    runs-on: windows-latest
+    needs: test-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Prepare www (self-contained app)
+        shell: bash
+        run: |
+          mkdir -p bada_penrose_knot/app/www
+          cp bada_penrose_knot/index.html bada_penrose_knot/app/www/index.html
+      - name: Build Windows EXE (Electron)
+        working-directory: bada_penrose_knot/app/electron
+        run: |
+          npm install
+          npm run dist
+      - name: Checksums (SHA-256)
+        shell: bash
+        working-directory: bada_penrose_knot/app/electron/dist
+        run: sha256sum *.exe > BadaPenroseKnot-windows.sha256 && cat BadaPenroseKnot-windows.sha256
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: bada_penrose_knot/app/electron/dist/*.exe
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: badapenroseknot-windows
+          path: |
+            bada_penrose_knot/app/electron/dist/*.exe
+            bada_penrose_knot/app/electron/dist/*.sha256
+      - name: Attach EXE to Release
+        if: needs.test-core.outputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.test-core.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Bada Penrose Knot ${{ needs.test-core.outputs.tag }}
+          files: |
+            bada_penrose_knot/app/electron/dist/*.exe
+            bada_penrose_knot/app/electron/dist/*.sha256
+
+  linux-app:
+    runs-on: ubuntu-latest
+    needs: test-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Prepare www (self-contained app)
+        run: |
+          mkdir -p bada_penrose_knot/app/www
+          cp bada_penrose_knot/index.html bada_penrose_knot/app/www/index.html
+      - name: Build Ubuntu AppImage + deb (Electron)
+        working-directory: bada_penrose_knot/app/electron
+        run: |
+          npm install
+          npm run dist:linux
+      - name: Checksums (SHA-256)
+        working-directory: bada_penrose_knot/app/electron/dist
+        run: sha256sum *.AppImage *.deb > BadaPenroseKnot-linux.sha256 && cat BadaPenroseKnot-linux.sha256
+      - name: Keyless digital signature (no secret key anywhere)
+        uses: ./.github/actions/bada-sign
+        with:
+          files: |
+            bada_penrose_knot/app/electron/dist/*.AppImage
+            bada_penrose_knot/app/electron/dist/*.deb
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: badapenroseknot-linux
+          path: |
+            bada_penrose_knot/app/electron/dist/*.AppImage
+            bada_penrose_knot/app/electron/dist/*.deb
+            bada_penrose_knot/app/electron/dist/*.sha256
+      - name: Attach Linux builds to Release
+        if: needs.test-core.outputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.test-core.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Bada Penrose Knot ${{ needs.test-core.outputs.tag }}
+          files: |
+            bada_penrose_knot/app/electron/dist/*.AppImage
+            bada_penrose_knot/app/electron/dist/*.deb
+            bada_penrose_knot/app/electron/dist/*.sha256
