@@ -142,7 +142,7 @@
    * 1. 質問を、サーストン・ペレルマン多様体に置く  2. カスプの安定な枝ごとに、目標のエントロピーで文を作る (乱数は、枝をまたいで続ける)  3. ミレニアム問題 7 つへ分解する
    * opts: { seed (既定 1), corpus (文章。無ければ、枠組みの語彙から), length (枝ごとの単位の数。既定 16) } */
   function info(question, opts) {
-    opts = opts || {}; var pl = place(question), dc = catastrophe(question), mil = decompose(question), targets = dc.branches.map(function (b) { return b.target_h; }), st = maker(opts);
+    opts = opts || {}; var pl = place(question), dc = catastrophe(question), mil = decompose(question), targets = dc.branches.map(function (b) { return b.target_h; }), st = opts.state || maker(opts);   // state を渡すと、乱数と表を、前の続きから使う (原本の InfoEngine を、使い回すとき)
     var branches = dc.branches.map(function (b) { var g = text({ state: st, target: b.target_h, length: opts.length || 16 }); return { index: b.index, equilibrium_x: b.x, weight: b.weight, target_entropy: b.target_h, text: g.text, entropy: g.entropy }; });
     return { question: String(question), placement: pl, catastrophe: { geometry: dc.geometry, controls: dc.controls, discriminant: dc.discriminant, on_bifurcation: dc.on_bifurcation, branch_count: dc.branch_count, stabilized_target: targets.length ? correct(targets).value : null }, branches: branches, millennium: mil, corpus: st.big.size > 0 };
   }

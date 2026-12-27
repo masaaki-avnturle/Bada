@@ -56,6 +56,9 @@ const linkLibs = [gpt("chat.js"), "window.BadaEngine = (function () {\n" + claud
   fs.readFileSync(path.join(root, "src", "badalang.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "prover.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "nn.js"), "utf8"),
+  // Bada 言語のアプリとライブラリ (bada_ruby/bada/ の app・std・lib) は、原本から、そのまま取り出す
+  "var BADA_LANG_SRC = " + lit(Object.fromEntries(["app", "std", "lib"].flatMap(d => fs.readdirSync(path.join(root, "..", "bada_ruby", "bada", d)).filter(f => f.endsWith(".bada")).sort().map(f => [d + "/" + f, fs.readFileSync(path.join(root, "..", "bada_ruby", "bada", d, f), "utf8")])))) + ";",
+  fs.readFileSync(path.join(root, "src", "lang.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "galois.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "telepathy.js"), "utf8"),
   fs.readFileSync(path.join(root, "src", "family.js"), "utf8"),

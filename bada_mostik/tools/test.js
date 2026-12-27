@@ -986,7 +986,7 @@ console.log("擬似量子の模擬 (状態ベクトル) と、グローバーの
     ok(St.palette() === ref.palette && St.GLYPHS.length === 13 && St.GLYPHS.map(g => g.key).join() === "tensor,wire,contraction,metric,cup,cap,delta,epsilon,nabla,partial,integral,symmetrize,antisymmetrize" && St.GLYPHS.every(g => g.glyph.length && g.token && g.name && g.math && g.meaning),
       "絵記号のパレット: 13 個の表と表示が、原本と 1 文字ずつ同じ (原本のファイルから取り出す)");
     const pp = L.plugins().filter(p => p.id === "penrose")[0], py = L.plugins().filter(p => p.id === "yamaguchi")[0], q = ref.info[0], oi = py.onCommand("情報 種=" + q.seed + " " + q.t), oc = py.onCommand("情報 種=2026 " + ref.info[1].t + " || " + ref.corpus);
-    ok(oi.indexOf(q.render) === 0 && /質問の答えを探したり、考えたりは、していません/.test(oi) && /枠組みの語彙/.test(oi) && oc.indexOf(ref.info[1].render) === 0 && /渡された文章の、2 つ続きの単位/.test(oc) && pp.onCommand("パレット").indexOf(ref.palette) === 0 && /説明だけです/.test(pp.onCommand("パレット")) && /\/penrose パレット/.test(pp.onCommand("")) && /\/yamaguchi 情報 \[種=N\]/.test(py.onCommand("")) && /情報生成エンジン/.test(L.disclosure()) && L.VERSION === "2.33.0",
+    ok(oi.indexOf(q.render) === 0 && /質問の答えを探したり、考えたりは、していません/.test(oi) && /枠組みの語彙/.test(oi) && oc.indexOf(ref.info[1].render) === 0 && /渡された文章の、2 つ続きの単位/.test(oc) && pp.onCommand("パレット").indexOf(ref.palette) === 0 && /説明だけです/.test(pp.onCommand("パレット")) && /\/penrose パレット/.test(pp.onCommand("")) && /\/yamaguchi 情報 \[種=N\]/.test(py.onCommand("")) && /情報生成エンジン/.test(L.disclosure()) && L.VERSION === "2.34.0",
       "/yamaguchi 情報 と /penrose パレット: 原本と同じ出力に、正直な範囲を添える。知識の文章は || のあとに書く。開示にも載る", oi.slice(-200));
   }
   console.log("アプリの説明文を作る、擬似量子のプログラム (describe.bada)");
@@ -1104,6 +1104,49 @@ console.log("擬似量子の模擬 (状態ベクトル) と、グローバーの
     ok(x1.indexOf("【BadaClaude の答え】\n" + plain) === 0 && gen === x1b && gen.split(" ").length === 24 && gen.split(" ").every(t => vocab.has(t)) && /損失 \d+\.\d{4} → \d+\.\d{4}/.test(x1) && n1 === 1 && L.claudeNN().texts.length === 2 && /答え 2 個を覚えて/.test(x2)
       && [x1, x2, asi].every(o => /これは、本物の超人工知能ではありません。本物の超人工知能を作る方法は、だれにも分かっておらず/.test(o)) && /できないこと:/.test(asi) && /未来を予測すること/.test(asi) && /\/claude 拡張 <質問>/.test(cp.onCommand("")) && /BadaClaude 拡張 \(\/claude 拡張。[^"]*本物の超人工知能ではない/.test(L.disclosure()),
       "/claude 拡張 <質問>: BadaClaude の答えを、そのまま出し、Bada::NN がその答えを覚えて、覚えた語だけで文を作る (同じ手順なら同じ文)。質問を重ねると、覚える答えが増える。どの出力も、本物の超人工知能ではないことを言う。開示にも載る", x1.slice(-500));
+  }
+  console.log("Bada 言語の全部の文法 (Bada::Lang) と OmegaChat (原本の Ruby と比べる)");
+  {
+    const G = L.lang, NN = L.nn, ref = JSON.parse(fs.readFileSync(path.join(__dirname, "lang-ref.json"), "utf8")), key = a => a.file.replace(/^app\/|\.bada$/g, "");
+    const badS = ref.snippets.filter(s => { const r = G.run(s.src, { seed: 42 }); return !(r.text === s.text && !!r.error === !!s.error); });
+    ok(ref.snippets.length === 132 && badS.length === 0 && ref.snippets.filter(s => s.error).length === 16,
+      "小さなプログラム 132 個 (整数と実数の割り算・%.6g の表示・配列・範囲・辞書・loop・無名関数・閉包・指令オブジェクト <- -< >-・library・丸め・組み込み・版の台帳・エラー 16 個) の出力が、原本と同じ", badS.map(s => s.src).slice(0, 3).join(" / "));
+    const runs = Object.fromEntries(G.APPS.map(a => [key(a), G.runApp(a.id, { seed: 42 })])), sorted = o => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]])), same = k => runs[k].ok && runs[k].text === ref.apps[k].text && sorted(runs[k].files) === sorted(ref.apps[k].files);
+    const exact = ["directive", "syntax", "genai_fpga", "self_evolve", "llm_versions", "multigpt", "native_engine", "unknown_engine", "directive_foreign"], badA = exact.filter(k => !same(k));
+    ok(G.APPS.length === 11 && Object.keys(ref.apps).length === 11 && badA.length === 0 && Object.keys(ref.apps.genai_fpga.files).length === 8 && Object.keys(ref.apps.self_evolve.files).length === 10 && ref.apps.multigpt.text.split("\n").length > 160,
+      "原本のアプリ 9 本 (directive・syntax・genai_fpga・self_evolve・llm_versions・multigpt・native_engine・unknown_engine・directive_foreign) は、出力の全部の行と、作られるファイル (Verilog と Bada のソース 19 個) が、原本と同じ", badA.join());
+    // 四則演算だけの関数に差し替えると、sin・cos を繰り返すアプリも、原本と同じになる (処理系そのものは同じ)
+    const TWO_PI = 6.283185307179586, LN2 = 0.6931471805599453, F = v => new G.Fl(v), n = x => x instanceof G.Fl ? x.v : x;
+    const D = { sin(x) { const r = x - Math.floor(x / TWO_PI) * TWO_PI; let t = r, s = r; for (let k = 1; k <= 30; k++) { t = -t * r * r / ((2 * k) * (2 * k + 1)); s += t; } return s; },
+      cos(x) { const r = x - Math.floor(x / TWO_PI) * TWO_PI; let t = 1, s = 1; for (let k = 1; k <= 30; k++) { t = -t * r * r / ((2 * k - 1) * (2 * k)); s += t; } return s; },
+      exp(x) { const y = x / 1024; let t = 1, s = 1; for (let k = 1; k <= 20; k++) { t = t * y / k; s += t; } for (let i = 0; i < 10; i++) s = s * s; return s; },
+      log(x) { let m = x, e = 0; while (m > 2) { m /= 2; e++; } while (m < 1) { m *= 2; e--; } const z = (m - 1) / (m + 1); let t = z, s = z; for (let k = 1; k <= 60; k++) { t = t * z * z; s += t / (2 * k + 1); } return 2 * s + e * LN2; },
+      atan(z) { if (z < 0) return -D.atan(-z); if (z > 1) return TWO_PI / 4 - D.atan(1 / z); for (let i = 0; i < 3; i++) z = z / (1 + Math.sqrt(1 + z * z)); let t = z, s = z; for (let k = 1; k <= 30; k++) { t = -t * z * z; s += t / (2 * k + 1); } return 8 * s; },
+      atan2(y, x) { if (x === 0) return y > 0 ? TWO_PI / 4 : y < 0 ? -TWO_PI / 4 : 0; const a = D.atan(y / x); return x > 0 ? a : y >= 0 ? a + TWO_PI / 2 : a - TWO_PI / 2; } };
+    const natives = { tan: x => F(D.sin(n(x)) / D.cos(n(x))), log2: x => F(D.log(n(x)) / LN2), atan2: (y, x) => F(D.atan2(n(y), n(x))), acos: x => { x = Math.max(-1, Math.min(1, n(x))); return F(D.atan2(Math.sqrt(1 - x * x), x)); }, pow: (a, b) => typeof a === "number" && typeof b === "number" ? Math.pow(a, b) : F(n(a) === 0 ? 0 : D.exp(n(b) * D.log(n(a)))) };
+    for (const k of ["sin", "cos", "exp", "log", "atan"]) natives[k] = x => F(D[k](n(x)));
+    const dc = G.runApp("consciousness", { seed: 42, natives }), dn = G.runApp("native", { seed: 42, natives }), rc = runs.consciousness, cl = rc.text.split("\n"), rl = ref.apps.consciousness.text.split("\n");
+    ok(dc.ok && dc.text === ref.det.consciousness.text && sorted(dc.files) === sorted(ref.det.consciousness.files) && dn.text === ref.det.native_engine.text && rc.ok && cl.length === rl.length && cl[0] === rl[0] && cl[1] === rl[1] && /^意識モーメント数   = \d+/.test(cl[2]) && Object.keys(rc.files).join() === "microtubule_array.v" && rc.files["microtubule_array.v"] === ref.apps.consciousness.files["microtubule_array.v"],
+      "consciousness.bada: sin・cos などを、四則演算だけの式に差し替えると、出力もファイルも原本と同じ (処理系は同じ)。差し替えないと、関数の最後の 1 ビットの違いが広がって、数字は違うが、行数・初めの 2 行・作られる Verilog は同じ", cl[2] + " / " + rl[2]);
+    const rf = runs.foreign, fl = ref.apps.foreign.text.split("\n");
+    ok(!rf.ok && /Ruby\.eval は、BadaMostik では使えません/.test(rf.error) && rf.out.length === 4 && rf.text === fl.slice(0, 4).join("\n") + "\n" && rf.foreignUsed.join() === "ruby:Math.sqrt,ruby:Math.hypot,ruby:JSON.generate" && runs.directive_foreign.foreignUsed.join() === "ruby:Math.sqrt,python:math.factorial,c:m.tgamma,python:math.sqrt"
+      && /使えません/.test(G.run('import "python:os as OS"\nprint OS.getcwd()').error) && /使えません/.test(G.run('print C.call("c", "getenv", "string", ["string"], ["HOME"])').error) && G.run('print C.call("c", "strlen", "int", ["string"], ["hello"]) + C.call("c", "abs", "int", ["int"], [0 - 7])').text === "12\n" && G.run('print Python.call("math", "isclose", [100, 101], [["rel_tol", 0.02]])').text === "true\n",
+      "外部の言語: foreign.bada は、初めの 4 行 (JavaScript の代役で計算できる行) は原本と同じで、Ruby.eval の行で、理由を言って止まる。代役の無いライブラリ・関数 (os・getenv) は、エラーになる。使った代役を報告する", rf.error);
+    const dd = G.dialectsDemo({}).join("\n") + "\n", base = new G.Dialect("bada"), ja = G.fork("bada-ja", base, d => { d.rename("def", "関数"); d.rename("end", "終"); d.rename("print", "表示"); d.rename("return", "返す"); d.builtin("二乗", x => x * x); }), pi = G.fork("bada-ja-π", ja, d => { d.builtin("円周率", () => new G.Fl(Math.PI)); d.note("adds 円周率 (pi)"); }), sci = G.fork("bada-ja-sci", ja, d => { d.ruby("Math", "M"); d.python("statistics", "Stat"); d.c("m", "LibM"); });
+    ok(dd === ref.dialects.text && sci.signature() === ref.dialects.signature && JSON.stringify(pi.diffFromParent()) === JSON.stringify(ref.dialects.diff) && ja.surfaceFor("def") === ref.dialects.surface && base.descendants().map(d => d.name).join() === ref.dialects.descendants.join() && JSON.stringify(G.versionsTable()) === JSON.stringify(ref.versions)
+      && G.run("表示 円周率() + 二乗(3)", { dialect: pi }).text === "12.1416\n" && /undefined variable 'def'|parse error/.test(G.run("def f()\nend", { dialect: ja }).error) && G.run("print 1").ok,
+      "方言 (Dialect・Reviser): 予約語の言い換え・組み込みの追加・系譜・署名・Ξ が、原本と同じ。bin/bada dialects と同じ実演が、同じ出力になる。版の台帳の表も同じ", dd.slice(0, 200));
+    const badO = ref.omega.filter(c => { const ch = new NN.OmegaChat({ seed: c.seed, corpus: c.text }); return !(c.asks.every(([q, a]) => ch.ask(q) === a) && ch.db.length === c.size); });
+    ok(ref.omega.length === 3 && badO.length === 0 && ref.omega[0].asks.length === 3 && /【レポート\/Web検索/.test(ref.omega[0].asks[0][1]) && !/【レポート/.test(ref.omega[2].asks[0][1]),
+      "OmegaChat (bada ask): 3 通り (日本語の知識・英語の知識・知識なし) で、続けて聞いた 7 つの質問の応答が、全部、原本と同じ。記録の件数も同じ", badO.map(c => c.seed).join());
+    const safe = G.run("while true\nend", { maxSteps: 5000 }), deep = G.run("def f(x)\n  return f(x + 1)\nend\nf(0)"), src = fs.readFileSync(path.join(__dirname, "..", "src", "lang.js"), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
+    ok(!safe.ok && /手順が多すぎます/.test(safe.error) && !deep.ok && /深すぎます|多すぎます/.test(deep.error) && G.run('write_file("a.txt", "x")\nprint read_file("a.txt")\nprint read_file("b.txt")').text === "x\nnil\n" && G.source("../../etc/passwd") === null && G.source("app/nope.bada") === null
+      && !/fetch\(|XMLHttpRequest|WebSocket|localStorage|indexedDB|document\.|\beval\(|new Function|Math\.random|writeFile/.test(src) && G.LIMITS.length === 6,
+      "安全: 終わらない繰り返し・再帰は、止めて理由を言う。write_file は、結果の中にだけ書く。原本の置き場の外は読めない。通信・保存・DOM・eval・Math.random・ディスクへの書き込みを使わない", safe.error);
+    const yp = L.plugins().filter(p => p.id === "yamaguchi")[0], oa = yp.onCommand("アプリ"), og = yp.onCommand("アプリ 種=42 genai"), of = yp.onCommand("ファイル candidate_1.v"), ol = yp.onCommand("言語 print [1..5] -< def(x) return x * x end >- def(a, b) return a + b end"), oe = yp.onCommand("言語 print 1 / 0"), oo = yp.onCommand("対話 種=42 柱は何を支えるか || " + ref.omega[0].text), oc = yp.onCommand("アプリ consciousness"), om = yp.onCommand("アプリ llm"), ox = yp.onCommand("アプリ foreign");
+    ok(G.APPS.every(a => oa.indexOf("/yamaguchi アプリ " + a.id + " — ") > 0) && og.indexOf(ref.apps.genai_fpga.text.replace(/\n$/, "")) > 0 && /作られたファイル 8 個 \(ディスクには書いていません\)/.test(og) && of === "── candidate_1.v ──\n" + ref.apps.genai_fpga.files["candidate_1.v"] && ol.indexOf("55\n") === 0 && /エラー: Bada: divided by 0/.test(oe) && oo.indexOf(ref.omega[0].asks[0][1]) === 0 && /意味を理解して答えているのでは、ありません/.test(oo)
+      && /最後の 1 ビットの違い/.test(oc) && /合成・検証・実機での動作は、していません/.test(oc) && /外の AI は呼ばれません/.test(om) && /ここで止まりました: Bada: Ruby\.eval/.test(ox) && /代役で計算しました: ruby:Math\.sqrt/.test(ox) && yp.onCommand("方言").indexOf(ref.dialects.text.trim()) === 0 && yp.onCommand("版").indexOf(ref.versions.join("\n")) === 0 && /そのアプリはありません/.test(yp.onCommand("アプリ nope")) && /そのファイルはありません/.test(yp.onCommand("ファイル nope")) && /\/yamaguchi アプリ \[名\]/.test(yp.onCommand("")) && /\/yamaguchi 対話/.test(yp.onCommand("")) && /Bada 言語の全部の文法の処理系/.test(L.disclosure()) && /外部の言語 \(Ruby・Python・C\) は、呼んでいません/.test(L.disclosure()),
+      "/yamaguchi アプリ・ファイル・言語・方言・版・対話 が動き、原本と同じ出力を出す。限界 (外部の言語は呼ばない・外の AI は呼ばない・回路は文字列だけ・意味は理解していない) を言い、開示にも載る", og.slice(0, 200));
   }
   console.log("上書きインストールのための、デジタル署名と版の番号");
   {

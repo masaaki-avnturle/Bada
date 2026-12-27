@@ -259,6 +259,40 @@ bada_ruby の `Bada::NN` (純 Ruby で書いた、小さなニューラル言語
 > - 学習は、画面を止めて行います。文章が長いと、スマートフォンでは数十秒かかることがあります。覚えた重みは、アプリを閉じると消えます。
 > - 原本の `bada neural` の、端末での対話 (REPL) と、ファイルを直接読む機能は、ありません。文章は、コマンドに貼り付けて渡します。
 
+### Bada 言語の全部の文法・原本のアプリ 11 本・OmegaChat (v2.34.0)
+
+bada_ruby に残っていた、次の 2 つを移しました。
+
+- **Bada::Lang** (`lib/bada/lang/` の字句・構文・実行・組み込み・方言・版の台帳。約 1,900 行) → [`src/lang.js`](src/lang.js)。
+  これまでの小さな処理系 (`badalang.js`。PenroseStudio 用) が扱わなかった文法を、全部扱います: 配列 `[a, b]`・範囲 `[a..b]`・辞書 `{k: v}`・添字・`arr` / `has` / `let 型 名`・`loop x in … ->`・無名関数 `def(x) … end`・**指令オブジェクト** (`<-` 代入・`-<` 分岐・`>-` 合流)・`library` の合成・方言。
+  これで、`bada_ruby/bada/app/` の**アプリ 11 本**と、`bada/std/`・`bada/lib/` のライブラリ 19 本を、**原本のまま** (書き換えずに) 読んで実行します。
+- **Bada::OmegaChat** (`lib/bada/chat.rb`。原本の `bada ask`) → `src/nn.js` の `OmegaChat`。質問を測る → 渡された文章から近い文を拾う → 雛形から理論・式を選ぶ → 単位を並べて文を作る → 情報生成、を 1 つにまとめた応答です。
+
+| コマンド | すること | 原本のコマンド |
+|---|---|---|
+| `/yamaguchi アプリ` | アプリ 11 本の一覧 | |
+| `/yamaguchi アプリ [種=N] <名>` | 原本のアプリを実行する (`directive`・`syntax`・`consciousness`・`genai`・`evolve`・`llm`・`gpt`・`native`・`engine`・`foreign`・`directive_foreign`) | `bada directive`・`syntax`・`consciousness`・`genai`・`evolve`・`gpt`・`lang`・`foreign` |
+| `/yamaguchi ファイル [名]` | アプリが作ったファイル (Verilog・Bada のソース・論文) の中身を見る。ディスクには書きません | |
+| `/yamaguchi 言語 [種=N] <ソース>` | 自分で書いた Bada 言語を実行する。例: `/yamaguchi 言語 print [1..5] -< def(x) return x * x end >- def(a, b) return a + b end` → `55` | `bada lang` |
+| `/yamaguchi 方言` | 予約語を言い換えた言語 (`bada-ja`: 関数・終・表示・返す) を分け、その子を作る実演 | `bada dialects` |
+| `/yamaguchi 版` | 版の台帳の表 | `bada llm versions` |
+| `/yamaguchi 対話 [種=N] <質問> [\|\| <文章>]` | OmegaChat の応答 | `bada ask` |
+
+**原本との一致** (参照値は [`tools/make-lang-ref.rb`](tools/make-lang-ref.rb) が、原本の Ruby で作る。原本は種を決めない乱数を使うので、比べるときは、両方とも種 42 にしています):
+
+- 小さなプログラム 132 個 (整数と実数の割り算・`%.6g` の表示・丸め・配列・辞書・閉包・指令オブジェクト・エラーになるもの 16 個) の出力が、全部同じ。
+- アプリ 9 本 (`directive`・`syntax`・`genai_fpga`・`self_evolve`・`llm_versions`・`multigpt`・`native_engine`・`unknown_engine`・`directive_foreign`) は、出力の全部の行と、作られるファイル 19 個が、原本と 1 文字ずつ同じ。
+- 方言の実演と、版の台帳の表も、同じ。OmegaChat は、3 通り (日本語の知識・英語の知識・知識なし) で、続けて聞いた質問 7 つの応答が、全部同じ。
+
+> **正直な範囲**
+> - **外部の言語 (Ruby・Python・C) は、呼んでいません。** ブラウザーに、その処理系が無いためです。原本は、`import "python:math as P"` などで本物を呼びます。ここでは、数学の関数など一部だけ、JavaScript の**代役**を置きました (使ったときは、出力に書きます)。代役が無い行で、プログラムは止まります。**`foreign.bada` は、5 つ目の出力にあたる `Ruby.eval` の行で止まり、最後まで動きません** (そこまでの 4 行の出力は、原本と同じ)。
+> - **`consciousness.bada` の数字は、原本と違います** (例: 意識モーメント数が、原本 32・ここでは 34)。`sin`・`cos` を何百回も繰り返す計算で、JavaScript と Ruby (C のライブラリ) の、関数の最後の 1 ビットの違い (入力の約 3 %。`atan2` は約 20 %) が広がるためです。`sin`・`cos` などを、四則演算だけの式に両方で差し替えると、出力もファイルも原本と同じになることを、テストで確かめています (処理系そのものは同じ)。行数・初めの 2 行・作られる Verilog は、差し替えなくても同じです。
+> - **版の台帳は、名前の表を上げ下げするだけです。** どの版を選んでも、外の AI は呼ばれません。原本は、API の鍵が環境変数にあると、外の AI に問い合わせますが、ここでは通信しません。いつも、鍵が無いときと同じ、手元の雛形の答えになります。表に並ぶ名前は、原本に書かれているままです。
+> - アプリの名前の「意識」「自己進化」「GenAI」「MultiGPT」は、原本のプログラムの名前です。意識や知能が生まれるわけではありません。応答は、雛形と、文字の数え方から作ったもので、質問の意味を理解して答えているのではありません。
+> - 回路 (Verilog) や「進化した」ソースは、文字列として作られるだけです。合成・検証・実機での動作は、していません。
+> - 整数は 2^53 までしか正確ではありません (Ruby は、桁数に限りがありません)。
+> - **移していないもの**: 端末での対話 (`bada repl`・`bada learn`。1 問ずつなら `/yamaguchi 対話`)、ファイルを直接読む機能、`bada serve` (同梱のモバイルアプリを配る HTTP サーバー)、`bada apk` (Android のビルドを起動するシェルスクリプト)。あとの 2 つは、ブラウザーの中のアプリでは作れません。原本の資料 (`corpus/`) も、埋め込んでいません。知識にする文章は、コマンドに貼り付けて渡します。
+
 ### BadaClaude 拡張 — BadaClaude の答えを、Bada::NN が覚える (v2.33.0)
 
 > **はじめに: これは、本物の超人工知能ではありません。** 「本物の超人工知能の BadaClaude」というご依頼でしたが、本物の超人工知能を作る方法は、だれにも分かっておらず、このアプリにも作れません。作れる範囲で、BadaClaude と Bada::NN をつなぎました。
@@ -918,7 +952,7 @@ BadaGPT が出した厳密値を、「式 = 値」の命題 (有理数の恒等�
 
 ```sh
 node bada_mostik/tools/build.js              # 3 つのアプリの src/ と link.js から index.html を作り直す
-node bada_mostik/tools/test.js               # 単体テスト 391 項目
+node bada_mostik/tools/test.js               # 単体テスト 399 項目
 node bada_mostik/tools/e2e-test.js           # 実ブラウザ 133 項目 (Playwright と Chromium が必要。音声認識のマイクの確認には espeak-ng と ffmpeg も要る。CI では実行しない)
 node bada_mostik/tools/make-kit.js 出力先 "議題"   # 会議 → 製作 → 検算つきの成果物をコマンドラインで作る
 ```

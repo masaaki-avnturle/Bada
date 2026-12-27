@@ -308,12 +308,32 @@
     chat.vocab = Vocab.fromList(data.vocab.id_to_token); chat.model = mlpLm({ vocab: chat.vocab.size(), dim: cfg.dim, context: cfg.context, hidden: cfg.hidden }); chat.model.loadMemento(data.model); return chat;
   };
 
+  /* ── OmegaChat (chat.rb): 網を使わない応答。質問を測る → 検索 → 理論・方程式・文の生成 (エントロピーで選ぶ) → 情報生成 → 記録 ── */
+  function OmegaChat(o) { o = o || {}; this.seed = o.seed == null ? 1 : o.seed; this.knowledge = new Knowledge(); this.db = []; if (o.corpus) this.knowledge.ingest(o.corpus, "input"); this.state = null; }
+  OmegaChat.prototype.reply = function (question) {
+    question = String(question); var stats = Y.invariant(question), hq = stats.entropy, cert = certify(question), targetH = correct([hq, hq * 1.02, hq * 0.98]).value, corpus = this.knowledge.corpus() || null;
+    if (!this.state) { this.state = Y.maker({ seed: this.seed, corpus: corpus }); this.infoState = Y.maker({ seed: this.seed, corpus: corpus }); }
+    var retrieved = this.knowledge.sentences.length ? qaAnswer(this.knowledge, question) : [], text = Y.text({ state: this.state, target: targetH }), eq = Y.equation(targetH), theory = Y.theory(targetH, 3);
+    this.db.push({ key: "Ω::q#" + this.db.length, text: "Q: " + question }); this.db.push({ key: "Ω::a#" + this.db.length, text: "A: " + theory.theory });
+    return { question: question, questionEntropy: hq, questionInvariant: stats.invariant, certifiedInvariant: cert.certified, invariantConserved: cert.conserved, targetEntropy: targetH, retrieval: retrieved, generatedText: text, equation: eq, theory: theory };
+  };
+  OmegaChat.prototype.ask = function (question, o) {
+    var r = this.reply(question), out = ["── OmegaChat (Bada/Ruby 分派) ──"];
+    out.push("質問エントロピー H_q = " + fx(r.questionEntropy, 4) + "  ·  多様体不変量 Ξ_q = " + fx(r.questionInvariant, 4));
+    out.push("可積分エラー修正後 Ξ = " + fx(r.certifiedInvariant, 4) + "  (保存=" + r.invariantConserved + ")  ·  目標エントロピー = " + fx(r.targetEntropy, 4)); out.push("");
+    if (typeof r.retrieval === "string" && r.retrieval !== "") { out.push("【レポート/Web検索（エントロピー・不変量近傍）】"); out.push(r.retrieval); out.push(""); }
+    out.push("【理論生成】"); out.push(r.theory.theory); out.push(""); out.push("【方程式生成】"); out.push(r.equation.equation); out.push("");
+    out.push("【言語生成 (H≈" + fx(r.generatedText.entropy, 2) + " / 目標" + fx(r.targetEntropy, 2) + ")】"); out.push(r.generatedText.text);
+    if (!o || o.info !== false) { out.push(""); out.push(Y.infoRender(question, { state: this.infoState })); }
+    return out.join("\n");
+  };
+
   var LIMITS = [
     "これは、大きな言語モデルではありません。渡した文章を、直前の 2 語から次の語を当てるように覚えるだけの、小さな網です (既定で、重みは 1 万数千個)。意味を理解して答えることは、できません。",
     "原本 (Ruby) と同じ手順で計算しますが、exp・log・tanh・累乗の最後の 1 ビットが、JavaScript と Ruby で違うことがあります。そのため、重みの小さな桁はずれます。短い学習では、表示する損失と、作る文は、原本と同じになることを確かめていますが、長い学習でいつも同じになる保証はありません。",
     "「未知エンジン」は、作っている文のエントロピーと不変量 Ξ を見て、語の点数を少し変える仕組みです。未知のことを知る仕組みではありません。",
     "学習は、この端末の中だけで行います。覚えた重みは、アプリを閉じると消えます (/yamaguchi 神経保存 で書き出せます)。"
   ];
-  var api = { sortBy: sortBy, ksum: ksum, fx: fx, matvec: matvec, matvecT: matvecT, softmax: softmax, randnMatrix: randnMatrix, Param: Param, EmbeddingConcat: EmbeddingConcat, Linear: Linear, Tanh: Tanh, ReLU: ReLU, buildLayer: buildLayer, Sequential: Sequential, CrossEntropySoftmax: CrossEntropySoftmax, mlpLm: mlpLm, SGD: SGD, Adam: Adam, Vocab: Vocab, CorpusAdapter: CorpusAdapter, shuffle: shuffle, Trainer: Trainer, lossLine: lossLine, median: median, correct: correct, certify: certify, distEntropy: distEntropy, GreedySampler: GreedySampler, TemperatureSampler: TemperatureSampler, TopKSampler: TopKSampler, EntropyTargetSampler: EntropyTargetSampler, UnknownEngineSampler: UnknownEngineSampler, NeuralGenerator: NeuralGenerator, Knowledge: Knowledge, qaAnswer: qaAnswer, Chat: Chat, LIMITS: LIMITS };
+  var api = { sortBy: sortBy, ksum: ksum, fx: fx, matvec: matvec, matvecT: matvecT, softmax: softmax, randnMatrix: randnMatrix, Param: Param, EmbeddingConcat: EmbeddingConcat, Linear: Linear, Tanh: Tanh, ReLU: ReLU, buildLayer: buildLayer, Sequential: Sequential, CrossEntropySoftmax: CrossEntropySoftmax, mlpLm: mlpLm, SGD: SGD, Adam: Adam, Vocab: Vocab, CorpusAdapter: CorpusAdapter, shuffle: shuffle, Trainer: Trainer, lossLine: lossLine, median: median, correct: correct, certify: certify, distEntropy: distEntropy, GreedySampler: GreedySampler, TemperatureSampler: TemperatureSampler, TopKSampler: TopKSampler, EntropyTargetSampler: EntropyTargetSampler, UnknownEngineSampler: UnknownEngineSampler, NeuralGenerator: NeuralGenerator, Knowledge: Knowledge, qaAnswer: qaAnswer, Chat: Chat, OmegaChat: OmegaChat, LIMITS: LIMITS };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else global.BadaMostikNN = api;
 })(typeof window !== "undefined" ? window : typeof globalThis !== "undefined" ? globalThis : this);
