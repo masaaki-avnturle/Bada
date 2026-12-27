@@ -39,17 +39,17 @@
 
 #### 📱💻 ネイティブ アプリ (APK / Windows / Ubuntu)
 
-**[Release `knot-v1.0.0`](https://github.com/masaaki-avnturle/Bada/releases/tag/knot-v1.0.0)** からダウンロードできます。
+**[Release `knot-v1.1.0`](https://github.com/masaaki-avnturle/Bada/releases/tag/knot-v1.1.0)** からダウンロードできます。
 
 | プラットフォーム | ファイル |
 |:---|:---|
-| **Android** (APK) | [`bada-knot-debug.apk`](https://github.com/masaaki-avnturle/Bada/releases/download/knot-v1.0.0/bada-knot-debug.apk) |
-| **Windows 10 / 11** インストーラ | [`BadaKnot-1.0.0-x64.exe`](https://github.com/masaaki-avnturle/Bada/releases/download/knot-v1.0.0/BadaKnot-1.0.0-x64.exe) |
-| **Windows 10 / 11** ポータブル (インストール不要) | [`BadaKnot-1.0.0-portable.exe`](https://github.com/masaaki-avnturle/Bada/releases/download/knot-v1.0.0/BadaKnot-1.0.0-portable.exe) |
-| **Ubuntu** AppImage | [`BadaKnot-1.0.0-x86_64.AppImage`](https://github.com/masaaki-avnturle/Bada/releases/download/knot-v1.0.0/BadaKnot-1.0.0-x86_64.AppImage) |
-| **Ubuntu** deb | [`BadaKnot-1.0.0-amd64.deb`](https://github.com/masaaki-avnturle/Bada/releases/download/knot-v1.0.0/BadaKnot-1.0.0-amd64.deb) |
+| **Android** (APK) | [`bada-knot-debug.apk`](https://github.com/masaaki-avnturle/Bada/releases/download/knot-v1.1.0/bada-knot-debug.apk) |
+| **Windows 10 / 11** インストーラ | [`BadaKnot-1.1.0-x64.exe`](https://github.com/masaaki-avnturle/Bada/releases/download/knot-v1.1.0/BadaKnot-1.1.0-x64.exe) |
+| **Windows 10 / 11** ポータブル (インストール不要) | [`BadaKnot-1.1.0-portable.exe`](https://github.com/masaaki-avnturle/Bada/releases/download/knot-v1.1.0/BadaKnot-1.1.0-portable.exe) |
+| **Ubuntu** AppImage | [`BadaKnot-1.1.0-x86_64.AppImage`](https://github.com/masaaki-avnturle/Bada/releases/download/knot-v1.1.0/BadaKnot-1.1.0-x86_64.AppImage) |
+| **Ubuntu** deb | [`BadaKnot-1.1.0-amd64.deb`](https://github.com/masaaki-avnturle/Bada/releases/download/knot-v1.1.0/BadaKnot-1.1.0-amd64.deb) |
 
-APK はデバッグ署名、EXE はコード署名なしです(Android は「提供元不明のアプリ」の許可、Windows は SmartScreen で「詳細情報 → 実行」が必要)。Ubuntu は `chmod +x BadaKnot-*.AppImage` で実行、または `sudo apt install ./BadaKnot-1.0.0-amd64.deb`。ビルドは [`knot-app-build.yml`](.github/workflows/knot-app-build.yml) が実行します(`bada_knot/app/release-tag.txt` のタグ名の Release に添付)。文法・組み込み関数・検査内容・正直な範囲は [`bada_knot/`](bada_knot/) を参照。量子レジスタは古典計算機上のシミュレーションで、「解く」は発見的な探索です。
+どの版にも**アプリ作成**(絵記号版の論文から式の計算アプリを自動で作る)が入っており、上部の「🏭 アプリ作成」から開けます。APK はデバッグ署名、EXE はコード署名なしです(Android は「提供元不明のアプリ」の許可、Windows は SmartScreen で「詳細情報 → 実行」が必要)。Ubuntu は `chmod +x BadaKnot-*.AppImage` で実行、または `sudo apt install ./BadaKnot-1.1.0-amd64.deb`。ビルドは [`knot-app-build.yml`](.github/workflows/knot-app-build.yml) が実行します(`bada_knot/app/release-tag.txt` のタグ名の Release に添付)。文法・組み込み関数・検査内容・正直な範囲は [`bada_knot/`](bada_knot/) を参照。量子レジスタは古典計算機上のシミュレーションで、「解く」は発見的な探索です。
 
 ---
 
