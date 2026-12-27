@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Cordova config for the Android APK of Bada Penrose Studio.
+     ワークフロー (badapenrose-app-build.yml) が cordova プロジェクトを作成し、
+     この config.xml と ../www (自己完結アプリ = bada_penrose_studio/index.html) を差し込みます。
+     通信はしません (権限も要りません)。 -->
+<widget id="io.github.masaaki_avnturle.badapenrosestudio" version="1.0.0"
+        xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0"
+        xmlns:android="http://schemas.android.com/apk/res/android">
+  <name>Bada Penrose Studio</name>
+  <description>Bada Penrose Studio — ペンローズの絵記号 (箱と線) を、Bada 言語で書いた PenroseStudio で計算するアプリ。</description>
+  <author href="https://github.com/masaaki-avnturle/Bada">Masaaki Yamaguchi</author>
+  <content src="index.html" />
+  <preference name="BackgroundColor" value="0xff0d1017" />
+  <preference name="android-minSdkVersion" value="24" />
+  <preference name="AndroidWindowSplashScreenBackgroundColor" value="#0d1017" />
+  <preference name="Orientation" value="default" />
+  <platform name="android">
+    <preference name="AndroidXEnabled" value="true" />
+    <edit-config file="app/src/main/AndroidManifest.xml" mode="merge" target="/manifest/application/activity">
+      <activity android:resizeableActivity="true" android:windowSoftInputMode="adjustResize" />
+    </edit-config>
+  </platform>
+</widget>

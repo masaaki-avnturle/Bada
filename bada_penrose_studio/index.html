@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Bada Penrose Studio</title>
+<style>
+  :root { color-scheme: dark; --bg: #0d1017; --panel: #151a24; --line: #2a3242; --ink: #e6e9ef; --dim: #9aa4b5; --accent: #7fb4ff; --ok: #8fd6a0; --bad: #ff9a8a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 system-ui, -apple-system, "Segoe UI", "Noto Sans JP", "Hiragino Sans", sans-serif; }
+  body { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  header { padding: 14px 16px 6px; max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .02em; }
+  header p { margin: 4px 0 0; color: var(--dim); font-size: 13px; }
+  nav { display: flex; gap: 6px; padding: 8px 16px; max-width: 980px; margin: 0 auto; overflow-x: auto; position: sticky; top: 0; background: var(--bg); z-index: 2; border-bottom: 1px solid var(--line); }
+  nav button { flex: none; }
+  main { max-width: 980px; margin: 0 auto; padding: 12px 16px 40px; }
+  section[hidden] { display: none; }
+  button, select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-height: 40px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button[aria-selected="true"], button.primary { background: #1d3557; border-color: var(--accent); }
+  label { display: block; color: var(--dim); font-size: 13px; margin: 10px 0 4px; }
+  textarea, input[type=text], input[type=number] { width: 100%; font: 14px/1.5 ui-monospace, "SFMono-Regular", Menlo, Consolas, "Noto Sans Mono CJK JP", monospace; color: var(--ink); background: #0a0d13; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  textarea { resize: vertical; white-space: pre; overflow: auto; tab-size: 2; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; align-items: center; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .cols { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+  .panel h2 { font-size: 14px; margin: 0 0 6px; color: var(--dim); font-weight: 600; }
+  pre { margin: 0; font: 13px/1.55 ui-monospace, "SFMono-Regular", Menlo, Consolas, "Noto Sans Mono CJK JP", monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .scroll { max-height: 60vh; overflow: auto; }
+  .err { color: var(--bad); }
+  .note { color: var(--dim); font-size: 13px; }
+  svg { display: block; max-width: 100%; height: auto; }
+  svg text { font: 14px ui-monospace, Menlo, Consolas, monospace; fill: var(--ink); }
+  svg .box { fill: #1d3557; stroke: var(--accent); stroke-width: 1.5; }
+  svg .wire { stroke: var(--ok); stroke-width: 2; fill: none; }
+  svg .free { stroke: var(--dim); stroke-width: 2; fill: none; }
+  svg .lab { fill: var(--dim); font-size: 12px; }
+  ul { margin: 6px 0; padding-left: 20px; }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bada Penrose Studio</h1>
+  <p>ペンローズの絵記号 (箱と線) を、Bada 言語で書いた PenroseStudio で計算します。<span id="ver"></span></p>
+</header>
+<nav role="tablist" aria-label="画面の切り替え">
+  <button role="tab" id="tab-studio" aria-controls="p-studio" aria-selected="true">図式</button>
+  <button role="tab" id="tab-bada" aria-controls="p-bada" aria-selected="false">Bada のプログラム</button>
+  <button role="tab" id="tab-app" aria-controls="p-app" aria-selected="false">アプリ本体</button>
+  <button role="tab" id="tab-src" aria-controls="p-src" aria-selected="false">原本のソース</button>
+  <button role="tab" id="tab-about" aria-controls="p-about" aria-selected="false">説明と限界</button>
+</nav>
+<main>
+  <section id="p-studio" role="tabpanel" aria-labelledby="tab-studio">
+    <div class="row"><label for="example" style="margin:0">見本</label><select id="example"></select></div>
+    <div class="cols">
+      <div><label for="drawing">絵記号 — 箱 [A] がテンソル、線 - | でつなぐと縮約、線の端の文字が自由添字</label><textarea id="drawing" rows="4" spellcheck="false"></textarea></div>
+      <div><label for="values">箱の値 — 1 行に 1 つ (書かなければ、添字の式だけ)</label><textarea id="values" rows="4" spellcheck="false"></textarea></div>
+    </div>
+    <div class="row">
+      <button class="primary" id="go-bada">Bada で計算</button>
+      <button id="go-num">数値を計算</button>
+      <button id="go-paper">論文</button>
+      <button id="go-code">Ruby のプログラム</button>
+      <button id="go-alone">単独で動く Ruby</button>
+      <button id="go-ask">自動解答</button>
+      <button id="go-pal">絵記号の一覧</button>
+    </div>
+    <div class="panel"><h2>図式</h2><div id="diagram" role="img" aria-label="図式"></div></div>
+    <div class="panel"><h2 id="out-title">結果</h2><div class="scroll"><pre id="out" aria-live="polite"></pre></div><div class="row"><button id="copy">結果をコピー</button><span class="note" id="copied" aria-live="polite"></span></div></div>
+  </section>
+  <section id="p-bada" role="tabpanel" aria-labelledby="tab-bada" hidden>
+    <label for="prog">Bada のプログラム — <code>Engines.penrose("…")</code> で絵記号を計算します</label>
+    <textarea id="prog" rows="12" spellcheck="false"></textarea>
+    <div class="row"><button class="primary" id="run">実行</button><button id="reset">見本に戻す</button><span class="note" id="runinfo" aria-live="polite"></span></div>
+    <div class="panel"><h2>出力</h2><div class="scroll"><pre id="progout" aria-live="polite"></pre></div></div>
+  </section>
+  <section id="p-app" role="tabpanel" aria-labelledby="tab-app" hidden>
+    <p class="note">原本のアプリ本体 <code>bada/app/unknown_engine.bada</code> を実行します: 多様体の量 → 情報生成エンジン → 証明 → 大脳基底核 → 絵記号。</p>
+    <label for="q">質問 (空なら、原本に書いてある質問)</label><input type="text" id="q">
+    <label for="seed">情報生成エンジンの種</label><input type="number" id="seed" value="1" min="0" style="max-width:140px">
+    <div class="row"><button class="primary" id="runapp">アプリ本体を実行</button></div>
+    <div class="panel"><h2>出力</h2><div class="scroll"><pre id="appout" aria-live="polite"></pre></div></div>
+  </section>
+  <section id="p-src" role="tabpanel" aria-labelledby="tab-src" hidden>
+    <div class="row"><label for="file" style="margin:0">ファイル</label><select id="file"></select></div>
+    <div class="panel"><h2 id="src-title"></h2><div class="scroll"><pre id="srcout"></pre></div></div>
+    <p class="note">bada_ruby にある原本を、書き換えずに、そのまま入れてあります。</p>
+  </section>
+  <section id="p-about" role="tabpanel" aria-labelledby="tab-about" hidden>
+    <div class="panel"><h2>絵記号の書き方</h2><pre>i-[A]-[B]-j        行列の積 (i と j が自由添字、A と B の間の線が縮約)
+[A]-[B]            内積
+i-[A]              線は、上下にも引けます
+   |
+  [B]-j
+(D A m)  ∇ (共変微分)     (d A m)  ∂ (偏微分)     (I m)  ∫ (積分)
+S{i j}   対称化            A{i j}   反対称化</pre></div>
+    <div class="panel"><h2>正直な範囲</h2><ul id="limits"></ul></div>
+  </section>
+</main>
+<script>
+var BADA_YAMAGUCHI_SRC = {"generator":"# frozen_string_literal: true\n\nrequire_relative \"entropy\"\nrequire_relative \"manifold\"\nrequire_relative \"error_correction\"\n\nmodule Bada\n  # Entropy-driven language / equation / theory generator.\n  #\n  # This is the \"language generation\" engine: given a target Shannon entropy H\n  # (derived from the question's own entropy and the global partial integral\n  # manifold invariant), it emits text, equations, and theory whose measured\n  # entropy converges to H. A bigram Markov chain over the corpus is sampled\n  # with a temperature that is tuned by the error corrector until the produced\n  # entropy matches the target on the rotational body.\n  class Generator\n    # Vocabulary of the framework (used for equation / theory synthesis).\n    SYMBOLS = %w[β(p,q) Γ(γ) ζ(s) π(χ,x) ∬1/(x·log x)² e^{-x·log x} ⊕(iℏ∇)^⊕L\n                 Ω::DATABASE x·log x e^{iθ} ∮e^{-□}d□ □=cos(ix log x)-i sin(ix log x)].freeze\n\n    EQUATION_TEMPLATES = [\n      \"ζ(s) = β(p,q)/log x = x·log x\",\n      \"β(p,q) = Γ(p)Γ(q)/Γ(p+q)\",\n      \"∬ 1/(x·log x)² dx_m = π(χ,x)∇ d∇\",\n      \"□ = 2(sin(ix·log x) + cos(ix·log x))\",\n      \"∮ e^{-□} d□ = π e,  e^π ≅ π^e\",\n      \"H = -Σ p·log₂ p,  Ξ = β(H+1, M+1)/log(N+1)\",\n      \"⊕(iℏ∇)^⊕L = e^{-x·log x}\",\n      \"Γ′(γ) dx_m = T,  ζ(s) e^{-f} dV = β(p,q)/log x\"\n    ].freeze\n\n    THEORY_TEMPLATES = [\n      \"大域的部分積分多様体 M 上で、エントロピー不変量 Ξ は複素回転体 e^{iθ} の下で保存される。\",\n      \"ガンマ関数 Γ(γ) の部分積分により β(p,q) が現れ、これが ζ(s)=x·log x のゲージを与える。\",\n      \"シャノンのエントロピー H を多様体線素 1/(x·log x)² で重み付け積分すると不変量 Ξ を得る。\",\n      \"特殊相対性理論のコマ幾何の可積分系がエラーを修正し、Ξ を閉軌道 ∮ 上で安定化させる。\",\n      \"未知エンジンは質問のエントロピー値 H_q を多様体不変量 Ξ_q に写し、近傍の知識を生成する。\"\n    ].freeze\n\n    def initialize(knowledge: nil, seed: nil)\n      @knowledge = knowledge\n      @rng = seed ? Random.new(seed) : Random.new\n      @bigrams = build_bigrams\n    end\n\n    # Generate text whose Shannon entropy converges to target_h.\n    # Returns { text:, entropy:, target:, invariant:, error: }.\n    def text(target_h: nil, length: 24, seed_word: nil)\n      target_h ||= @knowledge&.median_entropy || 3.0\n      best = nil\n      # Sweep temperature; pick the run whose entropy is closest to target.\n      temps = [0.3, 0.6, 0.9, 1.2, 1.6, 2.2, 3.0]\n      samples = []\n      temps.each do |t|\n        words = sample_chain(length, t, seed_word)\n        h = Entropy.shannon(Entropy.tokenize(words.join(\" \")))\n        samples \u003c\u003c h\n        cand = { text: words.join(\" \"), entropy: h, temp: t }\n        best = cand if best.nil? || (h - target_h).abs \u003c (best[:entropy] - target_h).abs\n      end\n      # Error-correct the achieved-entropy estimate on the rotational body.\n      corrected = ErrorCorrection.correct(samples)\n      best.merge(\n        target: target_h,\n        invariant: Manifold.xi(best[:text]),\n        corrected_entropy: corrected[:value],\n        error: (best[:entropy] - target_h).abs\n      )\n    end\n\n    # Generate an equation; entropy of the symbol string steers selection.\n    def equation(target_h: nil)\n      target_h ||= 3.0\n      pick = EQUATION_TEMPLATES.min_by { |e| (Entropy.of(e) - target_h).abs }\n      { equation: pick, entropy: Entropy.of(pick), target: target_h,\n        invariant: Manifold.xi(pick) }\n    end\n\n    # Generate a theory paragraph (sentence chain) at a target entropy.\n    def theory(target_h: nil, sentences: 3)\n      target_h ||= @knowledge&.median_entropy || 3.5\n      chosen = THEORY_TEMPLATES\n               .sort_by { |t| (Entropy.of(t) - target_h).abs }\n               .first(sentences)\n      body = chosen.join(\" \")\n      eq = equation(target_h: target_h)\n      {\n        theory: body,\n        equation: eq[:equation],\n        entropy: Entropy.of(body),\n        target: target_h,\n        invariant: Manifold.xi(body)\n      }\n    end\n\n    private\n\n    def build_bigrams\n      return {} unless @knowledge && !@knowledge.empty?\n      chain = Hash.new { |h, k| h[k] = Hash.new(0) }\n      @knowledge.sentences.each do |s|\n        toks = s.tokens\n        toks.each_cons(2) { |a, b| chain[a][b] += 1 }\n      end\n      chain\n    end\n\n    # Sample a Markov chain with temperature t (higher t -> higher entropy).\n    def sample_chain(length, temp, seed_word)\n      return synth_words(length, temp) if @bigrams.empty?\n      word = seed_word || @bigrams.keys.sample(random: @rng)\n      out = [word]\n      (length - 1).times do\n        nexts = @bigrams[word]\n        if nexts.nil? || nexts.empty?\n          word = @bigrams.keys.sample(random: @rng)\n        else\n          word = weighted_pick(nexts, temp)\n        end\n        out \u003c\u003c word\n      end\n      out\n    end\n\n    # Fallback synthesis from the framework vocabulary when no corpus is loaded.\n    def synth_words(length, temp)\n      pool = SYMBOLS + %w[manifold entropy gamma beta zeta rotation invariant\n                          tuplespace shannon integral theory unknown engine]\n      n = [(pool.length * (temp / 3.0)).ceil, 2].max\n      sub = pool.first(n)\n      Array.new(length) { sub.sample(random: @rng) }\n    end\n\n    # Temperature-scaled weighted sampling: counts^(1/temp).\n    def weighted_pick(counts, temp)\n      scaled = counts.map { |w, c| [w, (c.to_f**(1.0 / temp))] }\n      total = scaled.sum { |(_, v)| v }\n      r = @rng.rand * total\n      acc = 0.0\n      scaled.each do |w, v|\n        acc += v\n        return w if r \u003c= acc\n      end\n      scaled.last[0]\n    end\n  end\nend\n","millennium":"# frozen_string_literal: true\n\nrequire_relative \"special\"\nrequire_relative \"entropy\"\nrequire_relative \"manifold\"\n\nmodule Bada\n  # The seven Clay Mathematics Institute Millennium Prize Problems, each rooted\n  # in the global partial integral manifold ∬ 1/(x log x)² of the gamma function\n  # Γ, with a \"theory decomposition\" that splits a question across all seven.\n  #\n  # The reports already touch most of these: ζ/Γ (Riemann), cohomology & D-brane\n  # (Hodge), Thurston–Perelman & Ricci flow (Poincaré), quantum group / gauge\n  # (Yang–Mills), Ricci-style flow (Navier–Stokes), Shannon entropy (P vs NP),\n  # and L-functions of the gamma gauge (Birch–Swinnerton-Dyer).\n  module Millennium\n    module_function\n\n    PROBLEMS = [\n      {\n        key: :riemann, name: \"Riemann Hypothesis\", field: \"解析的数論\",\n        keywords: %w[zeta riemann prime gamma beta critical zeros リーマン ゼータ 素数 ガンマ 臨界],\n        signature: \"ζ(s) = β(p,q)/log x = x log x, Γ(p)Γ(q)/Γ(p+q)\",\n        link: \"ζ(s)=β(p,q)/log x のゲージそのもので、Γ の部分積分が臨界線を与える\"\n      },\n      {\n        key: :hodge, name: \"Hodge Conjecture\", field: \"代数幾何・コホモロジー\",\n        keywords: %w[hodge cohomology cohom dbrane brane sheaf cycle projection ホッジ コホモロジー 代数 層 サイクル],\n        signature: \"cohom D_χ(M)[I_m], D-brane isotopy, sheaf of manifold, double integrate of projection\",\n        link: \"コホモロジー類 cohom D_χ(M) が D-brane のアイソトピーとして多様体上に実現される\"\n      },\n      {\n        key: :poincare, name: \"Poincaré Conjecture (解決)\", field: \"幾何学的トポロジー\",\n        keywords: %w[poincare thurston perelman ricci flow geometriz sphere ポアンカレ サーストン ペレルマン リッチ 幾何化 多様体 トポロジー],\n        signature: \"d/dt g_ij = -2 R_ij, Thurston Perelman manifold, S^3 geometrization\",\n        link: \"Ricci 流 d/dt g_ij = -2R_ij が大域的多様体を S^3 へ幾何化する（ペレルマンにより解決）\"\n      },\n      {\n        key: :yang_mills, name: \"Yang–Mills Existence & Mass Gap\", field: \"場の量子論\",\n        keywords: %w[yang mills gauge quantum group mass gap quark gluon ヤン ミルズ ゲージ 質量 量子 クォーク 場],\n        signature: \"⊕(iℏ∇)^⊕L, quantum group, vector of constance for zeta function, quarks levels\",\n        link: \"ゲージ作用素 ⊕(iℏ∇)^⊕L の質量ギャップが ζ の量子群スペクトルとして現れる\"\n      },\n      {\n        key: :navier_stokes, name: \"Navier–Stokes Existence & Smoothness\", field: \"偏微分方程式・流体\",\n        keywords: %w[navier stokes flow smooth turbulence viscous gradient laplacian ナビエ ストークス 流体 滑らか 乱流 粘性],\n        signature: \"global partial differential equation, integrate of cut, -Δv + ∇_i∇_j v\",\n        link: \"大域的部分微分方程式の滑らかさが Ricci 流型の ∬1/(x log x)² 正則化で保たれる\"\n      },\n      {\n        key: :p_np, name: \"P vs NP\", field: \"計算複雑性\",\n        keywords: %w[complexity computation entropy shannon information polynomial 計算 複雑 エントロピー 情報 多項式 シャノン],\n        signature: \"Shannon entropy H = -Σ p log p, manifold entropy invariant Ξ\",\n        link: \"探索の困難さがシャノンエントロピー H と多様体不変量 Ξ の分解可能性として定式化される\"\n      },\n      {\n        key: :bsd, name: \"Birch–Swinnerton-Dyer Conjecture\", field: \"数論・楕円曲線\",\n        keywords: %w[birch swinnerton dyer elliptic curve lfunction rank バーチ 楕円曲線 楕円 階数 数論],\n        signature: \"L(E,s) at s=1, Γ-factor, rank of elliptic curve, β(p,q)/log x gauge\",\n        link: \"楕円曲線の L 関数 L(E,1) が Γ 因子つき β(p,q)/log x ゲージの階数として分解される\"\n      }\n    ].freeze\n\n    def problems\n      PROBLEMS\n    end\n\n    # Characteristic manifold invariant of each problem's signature text.\n    def signature_invariant(problem)\n      @sig_cache ||= {}\n      @sig_cache[problem[:key]] ||= Manifold.xi(problem[:signature])\n    end\n\n    # Gamma-function-rooted coupling: every problem is reached from the global\n    # partial integral manifold ∬ 1/(x log x)² of Γ. The coupling strength is\n    # the beta/zeta gauge between the question's invariant and the problem's.\n    def gamma_coupling(xi_q, problem)\n      xi_p = signature_invariant(problem)\n      # zeta gauge β(p,q)/log x with p,q from the two invariants\n      Special.zeta_gauge(xi_q + 1.0, xi_p + 1.0, 2.0 + (xi_q - xi_p).abs)\n    end\n\n    # Decompose a question's theory across all seven problems: rank by keyword\n    # overlap + manifold-invariant proximity + gamma coupling, and emit a theory\n    # fragment for each that starts from the global partial integral manifold.\n    def decompose_theory(text, top: 7)\n      raw = text.is_a?(String) ? text.downcase : Array(text).join(\" \").downcase\n      tokens = Entropy.tokenize(raw)\n      h = Entropy.shannon(tokens)\n      xi_q = Manifold.xi(tokens)\n\n      scored = PROBLEMS.map do |prob|\n        # Substring match (handles Japanese, which is tokenized per-character).\n        overlap = prob[:keywords].count { |k| raw.include?(k.downcase) }\n        xi_p = signature_invariant(prob)\n        proximity = 1.0 / (1.0 + (xi_q - xi_p).abs)\n        coupling = gamma_coupling(xi_q, prob)\n        score = overlap * 1.0 + proximity * 0.8 + coupling * 0.4\n        {\n          key: prob[:key], name: prob[:name], field: prob[:field],\n          score: score, overlap: overlap, invariant: xi_p,\n          coupling: coupling,\n          theory: \"#{prob[:name]}：ガンマ関数 Γ の大域的部分積分多様体 ∬1/(x·log x)² を起点に、\" \\\n                  \"#{prob[:link]}。(関連度 #{format('%.3f', score)}, Ξ=#{format('%.3f', xi_p)})\"\n        }\n      end\n\n      ranked = scored.sort_by { |s| -s[:score] }.first(top)\n      {\n        question_entropy: h,\n        question_invariant: xi_q,\n        origin: \"Γ → ∬ 1/(x·log x)² （ガンマ関数における大域的部分積分多様体）\",\n        dominant: ranked.first[:name],\n        decomposition: ranked\n      }\n    end\n  end\nend\n","thurston":"# frozen_string_literal: true\n\nrequire_relative \"special\"\nrequire_relative \"entropy\"\nrequire_relative \"manifold\"\n\nmodule Bada\n  # Thurston–Perelman manifold (geometrization), and placing a question's\n  # Shannon entropy onto it.\n  #\n  # The Bada1 report enumerates the eight model geometries\n  #   S^3, H^1×E^1, E^1, S^1×E^1, S^2×E^1, H^1×S^1, H^1, S^2×E\n  # and gives the Ricci flow  d/dt g_ij = -2 R_ij  together with Perelman's\n  # second-variation / adjoint-heat operator.\n  #\n  # We implement:\n  #   * the eight geometries with their curvature sign,\n  #   * Perelman's F-entropy functional driven by the Shannon measure\n  #         F(g,f) = ∫ (R + |∇f|²) e^{-f} dV ,   f = -log p  (so e^{-f}=p),\n  #   * a scalar Ricci-flow step (geometrization smoothing),\n  #   * place_entropy: map a question's entropy H onto one of the eight\n  #     geometries and return its Perelman F value (Shannon \"lifted\" onto the\n  #     Thurston–Perelman manifold).\n  module Thurston\n    module_function\n\n    # The eight model geometries, in the report's order, with a curvature value.\n    GEOMETRIES = [\n      { name: \"S^3\",      curvature: 1.0,  kind: :spherical },\n      { name: \"H^1×E^1\",  curvature: -0.5, kind: :mixed },\n      { name: \"E^1\",      curvature: 0.0,  kind: :flat },\n      { name: \"S^1×E^1\",  curvature: 0.3,  kind: :mixed },\n      { name: \"S^2×E^1\",  curvature: 0.6,  kind: :mixed },\n      { name: \"H^1×S^1\",  curvature: -0.3, kind: :mixed },\n      { name: \"H^1\",      curvature: -1.0, kind: :hyperbolic },\n      { name: \"S^2×E\",    curvature: 0.5,  kind: :mixed }\n    ].freeze\n\n    def geometries\n      GEOMETRIES\n    end\n\n    # Perelman F-entropy functional, discretized over a token distribution.\n    #   f_i = -ln p_i ,  e^{-f_i} = p_i ,\n    #   |∇f|²_i ≈ (f_{i+1} - f_i)² along the rank coordinate,\n    #   dV_i  = manifold line element 1/(x log x)² at rank x,\n    #   F = Σ_i (R + |∇f|²_i) p_i dV_i .\n    def perelman_f(dist, curvature)\n      return 0.0 if dist.nil? || dist.empty?\n      ps = dist.map { |(_, p)| p }\n      fs = ps.map { |p| -Math.log(p) }\n      f = 0.0\n      ps.each_index do |i|\n        gradf2 = i \u003c ps.length - 1 ? (fs[i + 1] - fs[i])**2 : 0.0\n        x = i + 2.0\n        dv = Manifold.element(x)\n        f += (curvature + gradf2) * ps[i] * dv\n      end\n      f\n    end\n\n    # Perelman W-entropy (a scale-aware refinement), τ = diffusion scale.\n    def perelman_w(dist, curvature, tau: 1.0)\n      return 0.0 if dist.nil? || dist.empty?\n      ps = dist.map { |(_, p)| p }\n      fs = ps.map { |p| -Math.log(p) }\n      n = ps.length.to_f\n      w = 0.0\n      ps.each_index do |i|\n        gradf2 = i \u003c ps.length - 1 ? (fs[i + 1] - fs[i])**2 : 0.0\n        w += (tau * (curvature + gradf2) + fs[i] - n) * ps[i]\n      end\n      w\n    end\n\n    # Scalar Ricci flow: a constant-curvature model where R(g) = k/g, so\n    #   dg/dt = -2 R(g) = -2k/g  ->  g(t)² = g0² - 4 k t.\n    # Spherical (k>0) collapses in finite time (the geometrization singularity);\n    # hyperbolic (k\u003c0) expands. Returns the trajectory of the metric scale.\n    def ricci_flow(curvature, g0: 1.0, dt: 0.05, steps: 20)\n      g = g0\n      traj = [g]\n      steps.times do\n        r = g.abs \u003c 1e-9 ? 0.0 : curvature / g\n        g -= 2.0 * r * dt\n        break if g \u003c= 0.0 # finite-time singularity (round-point collapse)\n        traj \u003c\u003c g\n      end\n      { trajectory: traj, final: traj.last, collapsed: g \u003c= 0.0 }\n    end\n\n    # Place a question's Shannon entropy onto the Thurston–Perelman manifold.\n    # Returns the geometry it lands in plus the Perelman entropy carried there.\n    def place_entropy(text)\n      tokens = text.is_a?(String) ? Entropy.tokenize(text) : text\n      h = Entropy.shannon(tokens)\n      dist = Entropy.distribution(tokens)\n      stats = Manifold.invariant(tokens)\n      h_norm = Entropy.normalized(tokens) # in [0,1]\n      idx = (h_norm * GEOMETRIES.length).floor.clamp(0, GEOMETRIES.length - 1)\n      geo = GEOMETRIES[idx]\n      f = perelman_f(dist, geo[:curvature])\n      w = perelman_w(dist, geo[:curvature])\n      flow = ricci_flow(geo[:curvature])\n      {\n        entropy: h,\n        entropy_normalized: h_norm,\n        invariant: stats[:invariant],\n        geometry: geo[:name],\n        curvature: geo[:curvature],\n        kind: geo[:kind],\n        perelman_f: f,        # Shannon entropy lifted onto the manifold\n        perelman_w: w,\n        ricci_final: flow[:final],\n        ricci_collapsed: flow[:collapsed]\n      }\n    end\n  end\nend\n","paper":"# frozen_string_literal: true\n\nrequire_relative \"canvas\"\nrequire_relative \"evaluator\"\nrequire_relative \"../millennium\"\nrequire_relative \"../manifold\"\nrequire_relative \"../thurston\"\n\nmodule Bada\n  module Penrose\n    # Generate a short research paper (Markdown + LaTeX) from a drawn Penrose\n    # diagram and its computation, grounded in the Bada manifold/Millennium\n    # theory. This is the \"論文作成\" output.\n    module PaperGenerator\n      module_function\n\n      def generate(diagram, question: nil, title: nil)\n        eval = Evaluator.evaluate(diagram)\n        ascii = Canvas.render(diagram)\n        topic = question || eval[:einsum]\n        xi = Manifold.invariant(topic)\n        place = Thurston.place_entropy(topic)\n        mil = Millennium.decompose_theory(topic)\n        title ||= \"ペンローズ図式 #{eval[:einsum].split('→').last.strip} の縮約と理論的分解\"\n\n        latex = einsum_to_latex(eval[:einsum])\n        result_str = format_result(eval)\n\n        \u003c\u003c~PAPER\n          # #{title}\n\n          **著者**: Bada/Ruby OmegaChat（自動生成） · **起点**: #{mil[:origin]}\n\n          ## 要旨 (Abstract)\n\n          本稿はロジャー・ペンローズの図式記法で描かれたテンソル図\n          を自動的に縮約（アインシュタインの総和）し、その結果を山口フレームワークの\n          大域的部分積分多様体 \\\\(\\\\iint 1/(x\\\\log x)^2\\\\) のエントロピー不変量\n          \\\\(\\\\Xi = #{format('%.4f', xi[:invariant])}\\\\) の下で解釈する。図式は\n          サーストン・ペレルマン多様体 \\\\(#{place[:geometry]}\\\\)（曲率 #{format('%.2f', place[:curvature])}）\n          に配置され、主たる理論分解先は **#{mil[:dominant]}** である。\n\n          ## 1. 図式 (Penrose diagram)\n\n          ```\n          #{ascii}\n          ```\n\n          ## 2. 方程式 (Einstein notation)\n\n          $$#{latex}$$\n\n          縮約された添字は図式上で結ばれた線に対応し、自由添字\n          \\\\(#{eval[:output].join(', ')}\\\\) が結果の脚（出力）となる。\n\n          ## 3. 計算結果 (Result)\n\n          #{result_str}\n\n          ## 4. 理論的分解 (Theory decomposition)\n\n          ガンマ関数 \\\\(\\\\Gamma\\\\) における大域的部分積分多様体を起点として、本図式は\n          クレイ・ミレニアム7問へ次のように分解される：\n\n          #{mil[:decomposition].first(3).map { |d| \"- **#{d[:name]}**（関連度 #{format('%.3f', d[:score])}）: #{d[:theory]}\" }.join(\"\\n\")}\n\n          ペレルマンの F-エントロピー汎関数は\n          \\\\(F = \\\\int (R+|\\\\nabla f|^2)e^{-f}dV = #{format('%.4f', place[:perelman_f])}\\\\)\n          を与え、リッチ流 \\\\(\\\\partial_t g_{ij} = -2R_{ij}\\\\) の下で\n          #{place[:ricci_collapsed] ? '有限時間特異点へ収束（幾何化）する' : '安定に発展する'}。\n\n          ## 5. 結論 (Conclusion)\n\n          描かれたペンローズ図式は機械的に縮約可能であり、その不変量は複素回転体\n          （特殊相対性理論のコマ幾何）の可積分系の下で保存される。本手法は図式から\n          自動で方程式・数値解・ソースコードを生成する。\n\n          ## 参考 (References)\n          - R. Penrose, *Applications of negative dimensional tensors* (1971).\n          - G. Perelman, *The entropy formula for the Ricci flow* (2002).\n          - C. Shannon, *A Mathematical Theory of Communication* (1948).\n          - M. Yamaguchi, *TupleSpace / Global Differential Manifold* (reports).\n        PAPER\n      end\n\n      def einsum_to_latex(s)\n        s.gsub(\"→\", \"\\\\;\\\\to\\\\;\")\n         .gsub(/_\\{([^}]*)\\}/) { \"_{#{$1.split.join('')}}\" }\n         .gsub(\"∇\", \"\\\\nabla \").gsub(\"∂\", \"\\\\partial \").gsub(\"∫\", \"\\\\int \")\n      end\n\n      def format_result(eval)\n        if eval[:scalar]\n          \"スカラー値: \\\\(#{format('%.6g', eval[:scalar])}\\\\)\"\n        elsif eval[:result]\n          \"テンソル成分:\\n\\n```\\n#{eval[:result].inspect}\\n```\"\n        else\n          \"（テンソル値が未指定のため記号式のみ。成分を与えると数値解を自動計算します。）\\n\\n\" \\\n          \"記号式: `#{eval[:einsum]}`\"\n        end\n      end\n    end\n  end\nend\n","codegen":"# frozen_string_literal: true\n\nrequire_relative \"diagram\"\nrequire_relative \"evaluator\"\n\nmodule Bada\n  module Penrose\n    # Generate runnable source code from a drawn Penrose diagram. This is the\n    # \"ソースコード生成\" output: a self-contained Ruby program that rebuilds the\n    # diagram via the DSL and computes the contraction.\n    module CodeGenerator\n      module_function\n\n      def ruby(diagram, drawing: nil)\n        r = diagram.resolve\n        lines = []\n        lines \u003c\u003c \"# Auto-generated by Bada::Penrose from a drawn diagram.\"\n        lines \u003c\u003c \"#   #{drawing.gsub(\"\\n\", ' / ')}\" if drawing\n        lines \u003c\u003c \"#   einsum: #{diagram.einsum_string}\"\n        lines \u003c\u003c \"require \\\"bada/penrose/diagram\\\"\"\n        lines \u003c\u003c \"require \\\"bada/penrose/evaluator\\\"\"\n        lines \u003c\u003c \"include Bada::Penrose\"\n        lines \u003c\u003c \"\"\n        lines \u003c\u003c \"diagram = Diagram.build do\"\n        diagram.nodes.each do |name, node|\n          val = node.value ? \", value: #{node.value.inspect}\" : \"\"\n          lines \u003c\u003c \"  tensor #{name.inspect}, legs: #{node.legs}#{val}\"\n        end\n        diagram.wires.each do |w|\n          lines \u003c\u003c \"  contract #{w.a.inspect}, #{w.b.inspect}\"\n        end\n        diagram.frees.each do |f|\n          lines \u003c\u003c \"  free #{f.slot.inspect}, #{f.label.inspect}\"\n        end\n        diagram.decorators.each do |d|\n          case d.type\n          when :nabla then lines \u003c\u003c \"  nabla #{Array(d.target).first.inspect}, #{d.label.inspect}\"\n          when :partial then lines \u003c\u003c \"  partial #{Array(d.target).first.inspect}, #{d.label.inspect}\"\n          when :integral then lines \u003c\u003c \"  integral #{d.label.inspect}\"\n          when :sym then lines \u003c\u003c \"  symmetrize #{Array(d.target).map(&:inspect).join(', ')}\"\n          when :antisym then lines \u003c\u003c \"  antisymmetrize #{Array(d.target).map(&:inspect).join(', ')}\"\n          end\n        end\n        lines \u003c\u003c \"end\"\n        lines \u003c\u003c \"\"\n        lines \u003c\u003c \"result = Evaluator.evaluate(diagram)\"\n        lines \u003c\u003c \"puts result[:einsum]\"\n        lines \u003c\u003c \"p result[:result]\"\n        lines.join(\"\\n\")\n      end\n\n      # A dependency-free pure-function version (no Bada require) that performs\n      # the same Einstein summation directly — useful as an exportable kernel.\n      def standalone_ruby(diagram)\n        r = diagram.resolve\n        out = r[:output]\n        node_specs = diagram.nodes.map do |name, node|\n          \"  # #{name}_{#{r[:assignment][name].join(' ')}}#{node.value ? \" = #{node.value.inspect}\" : ''}\"\n        end\n        \u003c\u003c~RUBY\n          # Standalone Einstein summation for: #{diagram.einsum_string}\n          # tensors are nested arrays; index names per tensor below:\n          #{node_specs.join(\"\\n\")}\n          def einsum(tensors, dims, output)\n            names = dims.keys\n            out_shape = output.map { |n| dims[n] }\n            res = Array.new(out_shape.reduce(1,:*), 0.0)\n            strides = ->(sh){ s=Array.new(sh.length,1); (sh.length-2).downto(0){|k| s[k]=s[k+1]*sh[k+1]}; s }\n            os = strides.call(out_shape)\n            ranges = names.map { |n| (0...dims[n]).to_a }\n            ranges.first.product(*ranges[1..]).each do |combo|\n              a = {}; names.each_with_index { |n,k| a[n]=combo[k] }\n              prod = tensors.reduce(1.0) { |m,(flat,idx,sh)|\n                st = strides.call(sh); off = idx.each_with_index.sum { |n,k| a[n]*st[k] }; m*flat[off]\n              }\n              off = output.each_with_index.sum { |n,k| a[n]*os[k] }\n              res[off] += prod\n            end\n            res\n          end\n        RUBY\n      end\n    end\n  end\nend\n","palette":"# frozen_string_literal: true\n\nmodule Bada\n  module Penrose\n    # Roger Penrose's graphical (diagrammatic) notation, as a palette of\n    # picture-symbols (絵記号). In Penrose notation a tensor is a shape whose\n    # emerging lines are its indices; joining two lines is contraction (an\n    # implicit Einstein sum); derivatives are drawn as a ring/hoop around an\n    # operand with one extra line (the derivative index); (anti)symmetrisation\n    # is a bar across a bundle of lines.\n    #\n    # Because this is a terminal app, the palette renders each symbol as ASCII\n    # art and records the drawing token used on the canvas plus its semantics.\n    module Palette\n      # key => { glyph:, token:, name:, math:, meaning: }\n      GLYPHS = {\n        tensor: {\n          glyph: [\"┌───┐\", \"│ T │\", \"└───┘\"], token: \"[T]\",\n          name: \"テンソル (tensor box)\", math: \"T^{..}_{..}\",\n          meaning: \"箱から出る線が添字。線の本数 = 階数。\"\n        },\n        wire: {\n          glyph: [\"─────\"], token: \"-\", name: \"添字線 (index wire)\",\n          math: \"index\", meaning: \"1本の線は1つの添字。\"\n        },\n        contraction: {\n          glyph: [\"[A]─[B]\"], token: \"[A]-[B]\", name: \"縮約 (contraction)\",\n          math: \"A^{.k} B_{k.} = Σ_k\", meaning: \"2つの線を繋ぐと、その添字で総和（縮約）。\"\n        },\n        metric: {\n          glyph: [\"┌───┐\", \"│ g │\", \"└───┘\"], token: \"[g]\",\n          name: \"計量 (metric)\", math: \"g_{μν}\", meaning: \"添字の上げ下げに使う対称テンソル。\"\n        },\n        cup: {\n          glyph: [\"╰───╯\"], token: \"U\", name: \"カップ (raise index)\",\n          math: \"g^{μν}\", meaning: \"線を折り返して添字を上げる。\"\n        },\n        cap: {\n          glyph: [\"╭───╮\"], token: \"N\", name: \"キャップ (lower index)\",\n          math: \"g_{μν}\", meaning: \"線を折り返して添字を下げる。\"\n        },\n        delta: {\n          glyph: [\"──δ──\"], token: \"=\", name: \"クロネッカー δ (identity wire)\",\n          math: \"δ^μ_ν\", meaning: \"まっすぐな線は恒等（クロネッカーのデルタ）。\"\n        },\n        epsilon: {\n          glyph: [\"┌───┐\", \"│ ε │\", \"└─╲─┘\"], token: \"[E]\",\n          name: \"レヴィ・チヴィタ ε (antisymmetric)\", math: \"ε_{μνρ...}\",\n          meaning: \"完全反対称テンソル。\"\n        },\n        nabla: {\n          glyph: [\"  ╭─∇─╮ \", \"  │ ▢ │ \", \"  ╰───╯ \", \"    │   \"], token: \"(D X)\",\n          name: \"共変微分 ∇ (covariant derivative ring)\",\n          math: \"∇_μ T\", meaning: \"オペランドを囲む輪。下に出る1本の線が微分の添字 μ。\"\n        },\n        partial: {\n          glyph: [\"  ╭─∂─╮ \", \"  │ ▢ │ \", \"  ╰───╯ \", \"    │   \"], token: \"(d X)\",\n          name: \"偏微分 ∂\", math: \"∂_μ f\", meaning: \"輪に ∂ を入れた偏微分。数値は有限差分で計算。\"\n        },\n        integral: {\n          glyph: [\"⌠      \", \"⎮ ▢ dμ \", \"⌡      \"], token: \"(I X dμ)\",\n          name: \"積分 ∫\", math: \"∫ T dμ\", meaning: \"オペランドを積分記号で囲む。添字 μ を縮約的に積む。\"\n        },\n        symmetrize: {\n          glyph: [\"═════\", \"[ T ]\"], token: \"S{...}\",\n          name: \"対称化 (symmetriser bar)\", math: \"T_{(μν)}\",\n          meaning: \"線束を横切る太いバー = 添字の対称化。\"\n        },\n        antisymmetrize: {\n          glyph: [\"≋≋≋≋≋\", \"[ T ]\"], token: \"A{...}\",\n          name: \"反対称化 (antisymmetriser bar)\", math: \"T_{[μν]}\",\n          meaning: \"波線のバー = 添字の反対称化。\"\n        }\n      }.freeze\n\n      module_function\n\n      def glyphs\n        GLYPHS\n      end\n\n      # Render the full palette as a printable string.\n      def render\n        out = []\n        out \u003c\u003c \"╔══════════════════════════════════════════════════════════════╗\"\n        out \u003c\u003c \"║  ロジャー・ペンローズ 絵記号パレット  (Penrose graphical)      ║\"\n        out \u003c\u003c \"╚══════════════════════════════════════════════════════════════╝\"\n        GLYPHS.each do |key, g|\n          out \u003c\u003c \"\"\n          out \u003c\u003c \"● #{g[:name]}   [#{key}]   描画トークン: #{g[:token].inspect}\"\n          out \u003c\u003c \"    #{g[:math]}\"\n          g[:glyph].each { |line| out \u003c\u003c \"      #{line}\" }\n          out \u003c\u003c \"    → #{g[:meaning]}\"\n        end\n        out \u003c\u003c \"\"\n        out \u003c\u003c \"描画の約束: 行に [A]-[B] と書くと A と B を縮約。両端の小文字/数字は自由添字。\"\n        out \u003c\u003c \"  例:  i-[A]-[B]-j   ⇒  A_{i k} B_{k j} → result_{i j}  (行列積)\"\n        out.join(\"\\n\")\n      end\n    end\n  end\nend\n","info":"# frozen_string_literal: true\n\nrequire_relative \"thurston\"\nrequire_relative \"catastrophe\"\nrequire_relative \"millennium\"\nrequire_relative \"generator\"\nrequire_relative \"error_correction\"\n\nmodule Bada\n  # InfoEngine — the information-generation function (Facade).\n  #\n  # Pipeline for a question:\n  #   1. Thurston: place the question's Shannon entropy onto the Thurston–\n  #      Perelman manifold (which model geometry, and its Perelman F-entropy).\n  #   2. Catastrophe: load that information into a cusp potential; its stable\n  #      equilibrium branches (separated by bifurcation/branch points) each get a\n  #      target entropy. Every branch generates a distinct fragment — this is the\n  #      \"decomposition / branch-point\" information generation.\n  #   3. Millennium: decompose the question's theory across the seven Clay\n  #      problems, all rooted in the gamma-function global partial integral\n  #      manifold.\n  #\n  # The per-branch target entropies are error-corrected on the complex-rotation\n  # integrable system before generation, so the branch set stays stable.\n  class InfoEngine\n    def initialize(knowledge: nil, seed: nil)\n      @generator = Generator.new(knowledge: knowledge, seed: seed)\n    end\n\n    def generate(question, branch_length: 16)\n      placement = Thurston.place_entropy(question)\n      decomp = Catastrophe.decompose(question)\n      millennium = Millennium.decompose_theory(question)\n\n      # Stabilise branch targets on the rotational body, then generate per branch.\n      targets = decomp[:branches].map { |b| b[:target_h] }\n      corrected = ErrorCorrection.correct(targets) unless targets.empty?\n\n      branches = decomp[:branches].map do |b|\n        gen = @generator.text(target_h: b[:target_h], length: branch_length)\n        {\n          index: b[:index],\n          equilibrium_x: b[:x],\n          weight: b[:weight],\n          target_entropy: b[:target_h],\n          text: gen[:text],\n          entropy: gen[:entropy]\n        }\n      end\n\n      {\n        question: question,\n        placement: placement,\n        catastrophe: {\n          geometry: decomp[:geometry],\n          controls: decomp[:controls],\n          discriminant: decomp[:discriminant],\n          on_bifurcation: decomp[:on_bifurcation],\n          branch_count: decomp[:branch_count],\n          stabilized_target: corrected && corrected[:value]\n        },\n        branches: branches,\n        millennium: millennium\n      }\n    end\n\n    # Human-readable rendering of an information-generation result.\n    def render(question, branch_length: 16)\n      r = generate(question, branch_length: branch_length)\n      p = r[:placement]\n      out = []\n      out \u003c\u003c \"── 情報生成エンジン (Thurston–Perelman / Catastrophe / Millennium) ──\"\n      out \u003c\u003c format(\"【サーストン・ペレルマン多様体】幾何=%s (曲率%.2f) · H=%.3f · Perelman F=%.4f · Ricci%s\",\n                    p[:geometry], p[:curvature], p[:entropy], p[:perelman_f],\n                    p[:ricci_collapsed] ? \"=有限時間特異点(崩壊)\" : format(\"→%.3f\", p[:ricci_final]))\n      out \u003c\u003c \"\"\n      c = r[:catastrophe]\n      out \u003c\u003c format(\"【カタストロフィ分岐（情報分解の分岐点）】カスプ判別式=%.4f%s · 分岐数=%d\",\n                    c[:discriminant], c[:on_bifurcation] ? \" (分岐点上!)\" : \"\", c[:branch_count])\n      r[:branches].each do |b|\n        out \u003c\u003c format(\"  分岐#%d (x=%.3f, 重み%.2f, 目標H=%.2f): %s\",\n                      b[:index], b[:equilibrium_x], b[:weight], b[:target_entropy], b[:text])\n      end\n      out \u003c\u003c \"\"\n      m = r[:millennium]\n      out \u003c\u003c \"【ミレニアム7問への理論分解】起点: #{m[:origin]}\"\n      out \u003c\u003c \"  主分解先: #{m[:dominant]}\"\n      m[:decomposition].each { |d| out \u003c\u003c \"  - #{d[:theory]}\" }\n      out.join(\"\\n\")\n    end\n  end\nend\n","catastrophe":"# frozen_string_literal: true\n\nrequire_relative \"entropy\"\nrequire_relative \"manifold\"\nrequire_relative \"thurston\"\n\nmodule Bada\n  # Thom's catastrophe theory as an *information generation* function.\n  #\n  # A question's entropy / manifold invariant is loaded as the control\n  # parameters of a catastrophe potential V(x). The equilibrium branches are the\n  # real critical points V'(x)=0; the bifurcation set (where the number of\n  # branches changes — the \"branch points of information decomposition\") is the\n  # discriminant V'=V''=0. Each stable branch seeds a distinct generated output,\n  # so one question forks into several information channels.\n  module Catastrophe\n    module_function\n\n    # The seven elementary catastrophes (codimension ≤ 4), with their potentials.\n    CATALOG = [\n      { key: :fold,        name: \"Fold\",              potential: \"x³ + a x\", controls: 1 },\n      { key: :cusp,        name: \"Cusp\",              potential: \"x⁴ + a x² + b x\", controls: 2 },\n      { key: :swallowtail, name: \"Swallowtail\",       potential: \"x⁵ + a x³ + b x² + c x\", controls: 3 },\n      { key: :butterfly,   name: \"Butterfly\",         potential: \"x⁶ + a x⁴ + b x³ + c x² + d x\", controls: 4 },\n      { key: :hyperbolic,  name: \"Hyperbolic umbilic\", potential: \"x³ + y³ + a x y + b x + c y\", controls: 3 },\n      { key: :elliptic,    name: \"Elliptic umbilic\",  potential: \"x³/3 - x y² + a(x²+y²) + b x + c y\", controls: 3 },\n      { key: :parabolic,   name: \"Parabolic umbilic\", potential: \"x²y + y⁴ + a x² + b y² + c x + d y\", controls: 4 }\n    ].freeze\n\n    def catalog\n      CATALOG\n    end\n\n    # Real roots of the depressed cubic x³ + p x + q = 0 (Cardano /\n    # trigonometric). For the cusp these are the equilibrium branches.\n    def cubic_real_roots(p, q)\n      if p.abs \u003c 1e-12 && q.abs \u003c 1e-12\n        return [0.0]\n      end\n      disc = -(4 * p**3 + 27 * q**2) # >0 : three real roots\n      if disc > 1e-12 && p \u003c 0\n        m = 2 * Math.sqrt(-p / 3.0)\n        theta = Math.acos((3 * q) / (p * m)) / 3.0 rescue 0.0\n        (0..2).map { |k| m * Math.cos(theta - 2 * Math::PI * k / 3.0) }.sort\n      else\n        # one real root via Cardano\n        d = (q / 2.0)**2 + (p / 3.0)**3\n        sq = Math.sqrt(d)\n        u = cbrt(-q / 2.0 + sq)\n        v = cbrt(-q / 2.0 - sq)\n        [u + v]\n      end\n    end\n\n    def cbrt(x)\n      x.negative? ? -((-x)**(1.0 / 3.0)) : x**(1.0 / 3.0)\n    end\n\n    # Cusp catastrophe analysis for control parameters (a, b).\n    #   V(x) = x⁴/4 + a x²/2 + b x ,  V'(x) = x³ + a x + b ,\n    #   V''(x) = 3x² + a .  Bifurcation set: 4a³ + 27b² = 0.\n    def cusp(a, b)\n      roots = cubic_real_roots(a, b)\n      branches = roots.map do |x|\n        v2 = 3 * x * x + a\n        { x: x, stable: v2 > 0, second_derivative: v2 }\n      end\n      disc = 4 * a**3 + 27 * b**2\n      {\n        controls: [a, b],\n        branches: branches,\n        stable_branches: branches.select { |br| br[:stable] },\n        branch_count: roots.length,\n        on_bifurcation: disc.abs \u003c 1e-3,\n        discriminant: disc # =0 on the cusp curve (the branch-point set)\n      }\n    end\n\n    # Information generation: map a question's information (Shannon entropy +\n    # manifold invariant) onto the cusp's controls, then return one generation\n    # \"seed\" per stable branch. Each seed carries a target entropy so the\n    # downstream generator produces a distinct fragment per branch.\n    #\n    # Returns { geometry:, controls:, branches: [ {target_h:, weight:, x:} ... ] }.\n    def decompose(text, span: 1.5)\n      tokens = text.is_a?(String) ? Entropy.tokenize(text) : text\n      h = Entropy.shannon(tokens)\n      hn = Entropy.normalized(tokens)\n      xi = Manifold.invariant(tokens)[:invariant]\n      place = Thurston.place_entropy(tokens)\n\n      # Map to cusp controls: a\u003c0 enables multi-branching; b breaks symmetry.\n      a = -3.0 * (0.2 + hn) # in roughly [-3.6, -0.6]\n      b = (xi - 0.05) * 4.0 # invariant offsets the fold\n      cusp_state = cusp(a, b)\n\n      stable = cusp_state[:stable_branches]\n      stable = cusp_state[:branches] if stable.empty?\n      total = stable.sum { |br| Math.exp(-br[:second_derivative].abs) } + 1e-9\n\n      branches = stable.each_with_index.map do |br, i|\n        weight = Math.exp(-br[:second_derivative].abs) / total\n        # branch x in roughly [-2,2] -> entropy multiplier\n        target_h = [h * (1.0 + span * Math.tanh(br[:x] / 2.0)), 0.3].max\n        { index: i, x: br[:x], target_h: target_h, weight: weight }\n      end\n\n      {\n        entropy: h,\n        invariant: xi,\n        geometry: place[:geometry],\n        perelman_f: place[:perelman_f],\n        controls: cusp_state[:controls],\n        on_bifurcation: cusp_state[:on_bifurcation],\n        discriminant: cusp_state[:discriminant],\n        branch_count: branches.length,\n        branches: branches\n      }\n    end\n  end\nend\n","bada_core":"# core.bada — Bada 言語で書かれた基盤ライブラリ\n# (Bada 言語のネイティブ橋渡し機能の上に、Bada 言語自身で構築)\n\nlibrary Core\n  # 区切り線\n  def rule(label)\n    return \"──────── \" + label + \" ────────\"\n  end\n\n  # 値を見出し付きで整形\n  def labeled(name, value)\n    return name + \" = \" + str(value)\n  end\n\n  # 2値の最大\n  def max2(a, b)\n    if a > b\n      return a\n    end\n    return b\n  end\nend\n","bada_manifold":"# manifold.bada — ガンマ関数における大域的部分積分多様体ライブラリ（Bada 言語）\n# ネイティブ Manifold / Entropy / Special を Bada 言語の関数として束ねる。\n\nimport \"lib/core.bada\"\n\nlibrary Mani\n  # 質問のシャノンエントロピー\n  def entropy(q)\n    return Entropy.of(q)\n  end\n\n  # 大域的部分積分多様体のエントロピー不変量 Ξ\n  def xi(q)\n    return Manifold.xi(q)\n  end\n\n  # ペレルマン的な多様体積分 ∬ 1/(x log x)^2\n  def integral(q)\n    return Manifold.perelman(q)\n  end\n\n  # 多様体の量子右作用 e^{-x log x}（旧 >- 演算子の数学を関数として呼ぶ）。\n  # >- は現在「合流（マージ）オブジェクト」演算子に再定義されたため関数版を使用。\n  def quantum(q)\n    let x = Manifold.xi(q)\n    return right_act(x, x)\n  end\n\n  # ベータ/ゼータ ゲージ ζ(s) = β(p,q)/log x\n  def zeta_gauge(q)\n    let x = Manifold.xi(q)\n    return Special.zeta_gauge(x + 1, x + 1, 3)\n  end\n\n  def report(q)\n    print Core.rule(\"大域的部分積分多様体\")\n    print Core.labeled(\"H (シャノン)\", entropy(q))\n    print Core.labeled(\"Xi (不変量)\", xi(q))\n    print Core.labeled(\"M (多様体積分)\", integral(q))\n    print Core.labeled(\"zeta ゲージ\", zeta_gauge(q))\n    return xi(q)\n  end\nend\n","bada_engines":"# engines.bada — 未知事前エンジン群を Bada 言語でまとめるライブラリ\n# 情報生成・命題証明・大脳基底核ゲーティング・ペンローズ図式を Bada から呼ぶ。\n\nlibrary Engines\n  # 情報生成（サーストン・ペレルマン / カタストロフィ / ミレニアム）\n  def info(q)\n    return Info.render(q)\n  end\n\n  # 未知事前エンジン：未解決風命題を想像して健全に証明\n  def prove(q, n)\n    return Prover.render(q, n)\n  end\n\n  # 大脳基底核の体内神経システムで取り組む順序を選択して証明\n  def deliberate(q, n)\n    return Basal.deliberate(q, n)\n  end\n\n  # ペンローズ絵記号を計算（アインシュタイン縮約）\n  def penrose(drawing)\n    return Penrose.compute(drawing)\n  end\nend\n","bada_app":"# unknown_engine.bada\n# 上のアプリケーション（未知事前エンジン）を、Bada 言語で構築したもの。\n# 必要なライブラリ(core/manifold/engines)も Bada 言語で作成済み。\n\nimport \"lib/core.bada\"\nimport \"lib/manifold.bada\"\nimport \"lib/engines.bada\"\n\n# 1つの質問を多様体で測り、各エンジンを順に駆動するアプリ本体\ndef analyze(q)\n  print \"================ Bada 未知事前エンジン ================\"\n  print \"質問: \" + q\n  print \"\"\n\n  # ① 大域的部分積分多様体で計測（Bada ライブラリ Mani 経由）\n  let xi = Mani.report(q)\n  print \"\"\n\n  # ② Bada 演算子による量子右作用  Ξ >- Ξ\n  print Core.labeled(\"量子右作用 (Xi >- Xi)\", Mani.quantum(q))\n  print \"\"\n\n  # ③ 情報生成エンジン\n  print Core.rule(\"情報生成エンジン\")\n  print Engines.info(q)\n  print \"\"\n\n  # ④ 未知事前エンジン：想像して健全に証明\n  print Core.rule(\"未知事前エンジン（証明）\")\n  print Engines.prove(q, 5)\n  print \"\"\n\n  # ⑤ 大脳基底核の体内神経システムで取り組む順序を選択\n  print Core.rule(\"大脳基底核ゲーティング\")\n  print Engines.deliberate(q, 5)\n  return xi\nend\n\n# ペンローズ絵記号も Bada から計算\ndef demo_penrose()\n  print Core.rule(\"ペンローズ絵記号 自動計算\")\n  print Engines.penrose(\"i-[A]-[B]-j\")\nend\n\ndef main()\n  let q = \"ガンマ関数における大域的部分積分多様体の未解決問題を想像して証明する\"\n  analyze(q)\n  print \"\"\n  demo_penrose()\nend\n\nmain()\n"};
+/*
+ * penrose.js — PenroseStudio (bada_ruby の Bada::Penrose) の、図式の読み取りと自動計算を、JavaScript に移したもの
+ *
+ * 元: bada_ruby/lib/bada/penrose/{canvas,diagram,tensor,evaluator}.rb (書き換えていない。同じ手順を、同じ順で行う)
+ *   絵記号: テンソルは箱 [X] (名前は 1 文字)。箱と箱を '-' (横) か '|' (縦) で結ぶと縮約。線の端の文字は、自由添字。
+ *   飾り: (D X m) ∇、(d X m) ∂、(I m) ∫、S{i j} 対称化、A{i j} 反対称化
+ *   例: i-[A]-[B]-j  ⇒  A_{i k1} B_{k1 j} → R_{i j} (行列の積)
+ * 計算は、結ばれた線に沿ったアインシュタインの総和。Ruby の原本の出力と、テストで突き合わせる。
+ * 論文の生成・ソースコードの生成・自動解答は、studio.js にある。
+ */
+(function (global) {
+  "use strict";
+  var LABEL = /[A-Za-z0-9μνρσ]/;
+  function tokenize(line, row) {
+    var ch = Array.from(line), toks = [], i = 0;
+    while (i < ch.length) {
+      if (ch[i] === "[" && i + 2 < ch.length && ch[i + 2] === "]") { toks.push({ type: "box", name: ch[i + 1], left: i, right: i + 2, row: row, col: i + 1 }); i += 3; }
+      else if (LABEL.test(ch[i])) { var j = i; while (j < ch.length && LABEL.test(ch[j])) j++; toks.push({ type: "label", name: ch.slice(i, j).join(""), left: i, right: j - 1, row: row, col: i }); i = j; }
+      else i++;
+    }
+    return toks;
+  }
+  function decorators(text, d) {
+    return text.replace(/\(D\s+(\w)\s+(\w+)\)/g, function (_, a, b) { d.decorators.push({ type: "nabla", target: a, label: b }); return ""; })
+      .replace(/\(d\s+(\w)\s+(\w+)\)/g, function (_, a, b) { d.decorators.push({ type: "partial", target: a, label: b }); return ""; })
+      .replace(/\(I\s+(\w+)\)/g, function (_, a) { d.decorators.push({ type: "integral", target: null, label: a }); return ""; })
+      .replace(/S\{([^}]*)\}/g, function (_, a) { d.decorators.push({ type: "sym", target: a.split(/[\s,]+/).filter(Boolean), label: null }); return ""; })
+      .replace(/A\{([^}]*)\}/g, function (_, a) { d.decorators.push({ type: "antisym", target: a.split(/[\s,]+/).filter(Boolean), label: null }); return ""; });
+  }
+  // 絵記号 → 図式 { nodes: Map(name → {name, legs, value}), wires, frees, decorators }
+  function parse(drawing, values) {
+    var d = { nodes: new Map(), wires: [], frees: [], decorators: [] }, lines = decorators(String(drawing), d).split("\n"), boxes = [], conns = [];
+    lines.forEach(function (line, r) {
+      var toks = tokenize(line, r), ch = Array.from(line);
+      toks.forEach(function (t) { if (t.type === "box") boxes.push(t); });
+      for (var k = 0; k + 1 < toks.length; k++) {
+        var a = toks[k], b = toks[k + 1], gap = ch.slice(a.right + 1, b.left);
+        if (!gap.length || !gap.every(function (c) { return c === "-"; })) continue;
+        conns.push(a.type === "box" && b.type === "box" ? ["cc", a, b] : a.type === "box" ? ["cf", a, b.name] : b.type === "box" ? ["cf", b, a.name] : null);
+      }
+    });
+    conns = conns.filter(Boolean);
+    boxes.forEach(function (top) {      // 縦の線: 箱の真下に '|' が続き、その下に箱がある
+      var r = top.row + 1, seen = false; while (r < lines.length && Array.from(lines[r])[top.col] === "|") { seen = true; r++; }
+      if (!seen) return; var bottom = boxes.filter(function (b) { return b.row === r && b.col === top.col; })[0]; if (bottom) conns.push(["cc", top, bottom]);
+    });
+    var legs = new Map(), inc = function (n) { legs.set(n, (legs.get(n) || 0) + 1); };
+    conns.forEach(function (c) { inc(c[1].name); if (c[0] === "cc") inc(c[2].name); });
+    legs.forEach(function (n, name) { d.nodes.set(name, { name: name, legs: n, value: values && values[name] != null ? values[name] : null }); });
+    var next = new Map(), take = function (n) { var k = next.get(n) || 0; next.set(n, k + 1); return k; };
+    conns.forEach(function (c) { if (c[0] === "cc") { var la = take(c[1].name), lb = take(c[2].name); d.wires.push({ a: [c[1].name, la], b: [c[2].name, lb] }); } else d.frees.push({ slot: [c[1].name, take(c[1].name)], label: c[2] }); });
+    return d;
+  }
+  // 添字の割り当て: 縮約した線は k1, k2, …、自由な足は、線の端の文字 (無ければ f1, f2, …)
+  function resolve(d) {
+    var assign = new Map(), output = [], auto = 0; d.nodes.forEach(function (n, name) { assign.set(name, new Array(n.legs).fill(null)); });
+    function set(slot, name) { if (!assign.has(slot[0])) throw new Error("unknown node " + slot[0]); assign.get(slot[0])[slot[1]] = name; }
+    d.wires.forEach(function (w, i) { set(w.a, "k" + (i + 1)); set(w.b, "k" + (i + 1)); });
+    d.frees.forEach(function (f) { set(f.slot, f.label); output.push(f.label); });
+    assign.forEach(function (legs) { legs.forEach(function (v, k) { if (v == null) { auto++; legs[k] = "f" + auto; output.push(legs[k]); } }); });
+    var integral = d.decorators.filter(function (x) { return x.type === "integral"; }).map(function (x) { return x.label; });
+    return { assignment: assign, output: output.filter(function (x) { return integral.indexOf(x) < 0; }), integral: integral };
+  }
+  function decoLabel(x) { return x.type === "nabla" ? "∇_" + x.label : x.type === "partial" ? "∂_" + x.label : x.type === "integral" ? "∫·d" + x.label : (x.type === "sym" ? "Sym(" : "Asym(") + x.target.join(",") + ")"; }
+  function einsumString(d) {
+    var r = resolve(d), parts = []; d.nodes.forEach(function (_, name) { parts.push(name + "_{" + r.assignment.get(name).join(" ") + "}"); });
+    return d.decorators.map(decoLabel).concat(parts).join(" ") + " → R_{" + r.output.join(" ") + "}";
+  }
+  function shapeOf(v) { var s = []; while (Array.isArray(v)) { s.push(v.length); v = v[0]; } return s; }
+  function flat(v, out) { if (Array.isArray(v)) v.forEach(function (x) { flat(x, out); }); else out.push(Number(v)); return out; }
+  function strides(shape) { var s = new Array(shape.length).fill(1); for (var k = shape.length - 2; k >= 0; k--) s[k] = s[k + 1] * shape[k + 1]; return s; }
+  function nested(shape, data) { if (!shape.length) return data[0]; var st = strides(shape); return (function build(dim, base) { var out = []; for (var i = 0; i < shape[dim]; i++) out.push(dim === shape.length - 1 ? data[base + i * st[dim]] : build(dim + 1, base + i * st[dim])); return out; })(0, 0); }
+  // アインシュタインの総和: output に無い添字を、すべて足し合わせる
+  function einsum(tensors, output) {
+    var dims = new Map();
+    tensors.forEach(function (t) { t.names.forEach(function (n, k) { if (dims.has(n) && dims.get(n) !== t.shape[k]) throw new Error("dimension mismatch on index " + n + ": " + dims.get(n) + " vs " + t.shape[k]); dims.set(n, t.shape[k]); }); });
+    var names = Array.from(dims.keys()), outShape = output.map(function (n) { if (!dims.has(n)) throw new Error("free index " + n + " not found"); return dims.get(n); }), ost = strides(outShape), total = names.reduce(function (p, n) { return p * dims.get(n); }, 1);
+    if (total > 2e5) throw new Error("添字の組み合わせが多すぎます (" + total + " 通り。20 万通りまで)");
+    var result = new Array(outShape.reduce(function (p, n) { return p * n; }, 1)).fill(0), cur = {}, pos = names.map(function (n) { return dims.get(n); });
+    tensors.forEach(function (t) { t.st = strides(t.shape); });
+    for (var c = 0; c < total; c++) {
+      var rem = c; for (var k = names.length - 1; k >= 0; k--) { cur[names[k]] = rem % pos[k]; rem = Math.floor(rem / pos[k]); }
+      var prod = 1; for (var ti = 0; ti < tensors.length && prod !== 0; ti++) { var t = tensors[ti], off = 0; for (var q = 0; q < t.names.length; q++) off += cur[t.names[q]] * t.st[q]; prod *= t.data[off]; }
+      if (prod === 0) continue; var oo = 0; output.forEach(function (n, k2) { oo += cur[n] * ost[k2]; }); result[oo] += prod;
+    }
+    return { names: output, shape: outShape, data: result };
+  }
+  function evaluate(d) {
+    var r = resolve(d), notes = [], types = d.decorators.map(function (x) { return x.type; }), tensors = [], ok = true;
+    if (types.indexOf("nabla") >= 0 || types.indexOf("partial") >= 0) notes.push("∇/∂ は構造的に保持（成分値が無いため数値評価は記号のまま）。");
+    d.nodes.forEach(function (node, name) {
+      if (!ok) return; if (node.value == null) { ok = false; return; }
+      var idx = r.assignment.get(name), shape = shapeOf(node.value); if (shape.length !== idx.length) throw new Error("node " + name + ": value rank " + shape.length + " != legs " + idx.length);
+      tensors.push({ names: idx, shape: shape, data: flat(node.value, []) });
+    });
+    var res = null;
+    if (ok && tensors.length) {
+      res = einsum(tensors, r.output);
+      d.decorators.forEach(function (x) {
+        if (x.type !== "sym" && x.type !== "antisym") return;
+        var ps = x.target.map(function (l) { return r.output.indexOf(l); }).filter(function (p) { return p >= 0; });
+        if (ps.length !== 2) { notes.push(x.type + " は2つの出力添字にのみ対応（" + x.target.join(",") + "）。"); return; }
+        var st = strides(res.shape), out = res.data.slice(), sign = x.type === "sym" ? 1 : -1;
+        for (var i = 0; i < out.length; i++) { var a = Math.floor(i / st[ps[0]]) % res.shape[ps[0]], b = Math.floor(i / st[ps[1]]) % res.shape[ps[1]], j = i + (b - a) * st[ps[0]] + (a - b) * st[ps[1]]; out[i] = 0.5 * (res.data[i] + sign * res.data[j]); }
+        res = { names: res.names, shape: res.shape, data: out };
+      });
+    } else if (!(tensors.length === 0 && ok)) notes.push("数値評価はテンソル値が未指定のためスキップ（記号式のみ）。");
+    return { einsum: einsumString(d), output: r.output, result: res ? nested(res.shape, res.data) : null, scalar: res && !res.shape.length ? res.data[0] : null, notes: notes };
+  }
+  function render(d) { var r = resolve(d), names = Array.from(d.nodes.keys()), deco = d.decorators.map(decoLabel), line = names.map(function (n) { return "[" + n + "]"; }).join("─"); return [(deco.length ? deco.join(" ") + "  " : "") + line, "  添字: " + names.map(function (n) { return n + ":" + r.assignment.get(n).join(","); }).join("  "), "  出力 (自由添字): " + r.output.join(", ")].join("\n"); }
+  function compute(drawing, values) { return evaluate(parse(drawing, values)); }
+  var api = { parse: parse, resolve: resolve, einsumString: einsumString, evaluate: evaluate, compute: compute, render: render, einsum: einsum };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else global.BadaMostikPenrose = api;
+})(typeof window !== "undefined" ? window : typeof globalThis !== "undefined" ? globalThis : this);
+
+/*
+ * yamaguchi.js — Yamaguchi Generator (bada_ruby の Bada::Generator。山口 / TupleSpace の枠組みの上の、エントロピーで選ぶ生成器) を、JavaScript に移したもの
+ *
+ * 元: bada_ruby/lib/bada/{generator,entropy,manifold,special}.rb (書き換えていない)
+ *   H  = シャノンのエントロピー (英数字の語と、日本語の 1 文字ずつを、単位にする)
+ *   M  = Σ p_i / (x log x)²、x = 順位 + 2 (大域的部分積分多様体の線素を、分布で重み付けした和)
+ *   Ξ  = β(H+1, M+1) / log(N+1)   (N = 単位の数)
+ *   式と理論の文は、原本の雛形 (式 8 個・理論 5 個) から、エントロピーが H にいちばん近いものを選ぶ
+ * 雛形の文字列は、原本の generator.rb から、そのまま取り出す (ここには書き写していない)。
+ * 2.24.0 で足したもの (どれも、Ruby の原本の出力と、テストで突き合わせる):
+ *   文章の生成 (text): 2 語のつながり (マルコフ連鎖) を、温度 7 通りでたどり、エントロピーが目標にいちばん近い文を選ぶ。
+ *     乱数は、Ruby の Random と同じメルセンヌ・ツイスター (種 → 同じ並び) を使うので、同じ種なら、原本と同じ文になる
+ *   誤りの訂正 (correct)、ミレニアム問題への理論の分解 (decompose)、サーストン・ペレルマン多様体への配置 (place)
+ *     元: bada_ruby/lib/bada/{knowledge,error_correction,millennium,thurston}.rb
+ * 選ばれる式は、文の文字の散らばり方で決まる。文の意味や、画像の内容を表す式ではない。
+ */
+(function (global) {
+  "use strict";
+  var FILES = { generator: "generator.rb", millennium: "millennium.rb", thurston: "thurston.rb", paper: "penrose/paper.rb", codegen: "penrose/codegen.rb", palette: "penrose/palette.rb", info: "info_engine.rb", catastrophe: "catastrophe.rb", bada_core: "../../bada/lib/core.bada", bada_manifold: "../../bada/lib/manifold.bada", bada_engines: "../../bada/lib/engines.bada", bada_app: "../../bada/app/unknown_engine.bada" };
+  // 原本のソース (配布版では埋め込んだ文字列、Node ではファイル) を、書き換えずに読む
+  function source(name) { return (global.BADA_YAMAGUCHI_SRC && global.BADA_YAMAGUCHI_SRC[name]) || (typeof require === "function" && typeof module !== "undefined" ? require("fs").readFileSync(require("path").join(__dirname, "..", "..", "bada_ruby", "lib", "bada", FILES[name]), "utf8") : ""); }
+  var RB = source("generator");
+  function list(name) { var m = RB.match(new RegExp(name + " = \\[([\\s\\S]*?)\\]\\.freeze")), out = []; if (m) m[1].replace(/"((?:[^"\\]|\\.)*)"/g, function (_, s) { out.push(s); return ""; }); return out; }
+  var EQUATIONS = list("EQUATION_TEMPLATES"), THEORIES = list("THEORY_TEMPLATES");
+  var TOKEN = /[A-Za-z0-9_]+|[一-鿿぀-ゟ゠-ヿ]/g, G = 7, C = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  function tokenize(text) { return String(text).match(TOKEN) || []; }
+  function counts(tokens) { var m = new Map(); tokens.forEach(function (t) { m.set(t, (m.get(t) || 0) + 1); }); return m; }
+  function shannon(tokens) { if (!tokens.length) return 0; var h = 0; counts(tokens).forEach(function (v) { var p = v / tokens.length; h -= p * Math.log2(p); }); return h; }
+  function entropy(text) { return shannon(tokenize(text)); }
+  function gamma(x) { if (x === 0) return Infinity; if (x < 0.5) return Math.PI / (Math.sin(Math.PI * x) * gamma(1 - x)); x -= 1; var a = C[0], t = x + G + 0.5; for (var i = 1; i < G + 2; i++) a += C[i] / (x + i); return Math.sqrt(2 * Math.PI) * Math.pow(t, x + 0.5) * Math.exp(-t) * a; }
+  function lg(x) { return Math.log(Math.abs(gamma(x))); }
+  function beta(p, q) { return Math.exp(lg(p) + lg(q) - lg(p + q)); }
+  function element(x) { if (x <= 1) return 1; var xl = x * Math.log(x); return Math.abs(xl) < 1e-9 ? 1 : 1 / (xl * xl); }
+  // → { entropy, manifold_integral, extent, beta, invariant }
+  function invariant(text) {
+    var tokens = tokenize(text), h = shannon(tokens), ps = []; counts(tokens).forEach(function (v) { ps.push(v / tokens.length); }); ps.sort(function (a, b) { return b - a; });
+    var m = ps.reduce(function (s, p, i) { return s + p * element(i + 2); }, 0), n = tokens.length, lx = Math.log(n + 1), b = beta(h + 1, m + 1);
+    return { entropy: h, manifold_integral: m, extent: n, beta: b, invariant: Math.abs(lx) < 1e-15 ? Infinity : b / lx };
+  }
+  function nearest(listed, h) { return listed.map(function (t, i) { return { t: t, d: Math.abs(entropy(t) - h), i: i }; }).sort(function (a, b) { return a.d - b.d || a.i - b.i; }); }
+  function equation(h) { if (h == null) h = 3; var e = nearest(EQUATIONS, h)[0].t; return { equation: e, entropy: entropy(e), target: h, invariant: invariant(e).invariant }; }
+  function theory(h, n) { if (h == null) h = 3.5; var body = nearest(THEORIES, h).slice(0, n || 3).map(function (x) { return x.t; }).join(" "); return { theory: body, equation: equation(h).equation, entropy: entropy(body), target: h, invariant: invariant(body).invariant }; }
+  // 文を解析する → { text, tokens, entropy, manifold_integral, invariant, equation, theory }
+  function analyze(text) { var inv = invariant(text), th = theory(inv.entropy, 3); return { text: String(text), tokens: inv.extent, entropy: inv.entropy, manifold_integral: inv.manifold_integral, beta: inv.beta, invariant: inv.invariant, equation: th.equation, equation_entropy: entropy(th.equation), theory: th.theory }; }
+
+  /* Ruby の Random と同じ乱数: メルセンヌ・ツイスター MT19937。種は init_genrand、実数は 53 ビット、sample は、上限までの数を、マスクして取り直す */
+  function Random(seed) {
+    var mt = new Uint32Array(624), idx = 624; mt[0] = seed >>> 0;
+    for (var j = 1; j < 624; j++) { var p = mt[j - 1] ^ (mt[j - 1] >>> 30); mt[j] = (Math.imul(1812433253, p) + j) >>> 0; }
+    function int32() {
+      if (idx >= 624) { for (var k = 0; k < 624; k++) { var y = (mt[k] & 0x80000000) | (mt[(k + 1) % 624] & 0x7fffffff); mt[k] = (mt[(k + 397) % 624] ^ (y >>> 1) ^ (y & 1 ? 0x9908b0df : 0)) >>> 0; } idx = 0; }
+      var v = mt[idx++]; v ^= v >>> 11; v ^= (v << 7) & 0x9d2c5680; v ^= (v << 15) & 0xefc60000; v ^= v >>> 18; return v >>> 0;
+    }
+    this.rand = function () { var a = int32() >>> 5, b = int32() >>> 6; return (a * 67108864 + b) / 9007199254740992; };
+    this.index = function (n) { if (n < 2) return 0; var limit = n - 1, mask = limit; mask |= mask >>> 1; mask |= mask >>> 2; mask |= mask >>> 4; mask |= mask >>> 8; mask |= mask >>> 16; for (;;) { var v = (int32() & mask) >>> 0; if (v <= limit) return v; } };
+    this.sample = function (arr) { return arr.length ? arr[this.index(arr.length)] : null; };
+  }
+  var SYMBOLS = ((RB.match(/SYMBOLS = %w\[([\s\S]*?)\]\.freeze/) || ["", ""])[1].match(/\S+/g) || []), POOL = SYMBOLS.concat((RB.match(/pool = SYMBOLS \+ %w\[([\s\S]*?)\]/) || ["", ""])[1].match(/\S+/g) || []);
+  function median(a) { if (!a.length) return 0; var s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+  // 誤りの訂正: 中央値から遠い標本ほど、ローレンツ因子で軽くして平均する → { value, residual, samples }
+  function correct(samples) {
+    if (!samples || !samples.length) return { value: 0, residual: 0, samples: 0 };
+    var med = median(samples), spread = Math.max(median(samples.map(function (x) { return Math.abs(x - med); })), 1e-9), acc = 0, weight = 0;
+    samples.forEach(function (s) { var v = Math.min(Math.abs(Math.abs(s - med) / (spread * 6)), 0.999999), w = Math.sqrt(1 - v * v); acc += s * w; weight += w; });
+    var est = weight === 0 ? med : acc / weight; return { value: est, residual: Math.sqrt(samples.reduce(function (t, s) { return t + (s - est) * (s - est); }, 0) / samples.length), samples: samples.length };
+  }
+  // 文章 (段落 → 文) を、知識として読む → { sentences: [{text, tokens, entropy}], median }
+  function knowledge(text) {
+    var out = []; String(text).replace(/\r\n/g, "\n").replace(/\r/g, "\n").split(/\n\s*\n/).map(function (p) { return p.trim(); }).filter(Boolean).forEach(function (p) {
+      p.split(/(?<=。|\.|\?|!|！)\s*/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (x) { var tk = tokenize(x); if (tk.length) out.push({ text: x, tokens: tk, entropy: shannon(tk) }); });
+    });
+    var hs = out.map(function (x) { return x.entropy; }).sort(function (a, b) { return a - b; });
+    return { sentences: out, median: hs.length ? hs[hs.length >> 1] : 0 };
+  }
+  /* 文章の生成 → { text, entropy, temp, target, invariant, corrected, error, corpus (知識を使ったか) }
+   * opts: { seed (既定 1), corpus (文章。無ければ、枠組みの語彙から), target (目標のエントロピー), length (既定 24), seedWord } */
+  // 生成器の状態 (乱数と、2 字のつながりの表)。原本の Generator と同じく、続けて文を作ると、乱数も表も、前の続きから使う
+  function maker(opts) {
+    opts = opts || {}; var kn = opts.corpus ? knowledge(opts.corpus) : null, big = new Map();
+    if (kn) kn.sentences.forEach(function (s) { for (var i = 0; i + 1 < s.tokens.length; i++) { if (!big.has(s.tokens[i])) big.set(s.tokens[i], new Map()); var m = big.get(s.tokens[i]); m.set(s.tokens[i + 1], (m.get(s.tokens[i + 1]) || 0) + 1); } });
+    return { rng: new Random(opts.seed == null ? 1 : opts.seed), kn: kn, big: big };
+  }
+  function text(opts) {
+    opts = opts || {}; var st = opts.state || maker(opts), rng = st.rng, kn = st.kn, big = st.big, length = opts.length || 24;
+    var target = opts.target != null ? opts.target : kn && kn.sentences.length ? kn.median : 3.0, usedCorpus = big.size > 0;
+    function chain(temp) {
+      if (!big.size) { var n = Math.max(Math.ceil(POOL.length * (temp / 3.0)), 2), sub = POOL.slice(0, n), ws = []; for (var i = 0; i < length; i++) ws.push(rng.sample(sub)); return ws; }
+      var word = opts.seedWord || rng.sample(Array.from(big.keys())), out = [word];
+      for (var k = 0; k < length - 1; k++) {
+        if (!big.has(word)) big.set(word, new Map());      // 原本と同じく、たどった語は、続きが無くても表に入る
+        var nexts = big.get(word);
+        if (!nexts.size) word = rng.sample(Array.from(big.keys()));
+        else { var sc = [], total = 0; nexts.forEach(function (c, w) { var v = Math.pow(c, 1 / temp); sc.push([w, v]); total += v; }); var r = rng.rand() * total, acc = 0, pick = sc[sc.length - 1][0]; for (var q = 0; q < sc.length; q++) { acc += sc[q][1]; if (r <= acc) { pick = sc[q][0]; break; } } word = pick; }
+        out.push(word);
+      }
+      return out;
+    }
+    var best = null, samples = [];
+    [0.3, 0.6, 0.9, 1.2, 1.6, 2.2, 3.0].forEach(function (t) { var words = chain(t), h = entropy(words.join(" ")); samples.push(h); if (!best || Math.abs(h - target) < Math.abs(best.entropy - target)) best = { text: words.join(" "), entropy: h, temp: t }; });
+    best.target = target; best.invariant = invariant(best.text).invariant; best.corrected = correct(samples).value; best.error = Math.abs(best.entropy - target); best.corpus = usedCorpus; best.samples = samples; return best;
+  }
+  /* ミレニアム問題 7 つへの、理論の分解 (表は、原本の millennium.rb から取り出す) */
+  var PROBLEMS = []; source("millennium").replace(/key: :(\w+), name: "([^"]*)", field: "([^"]*)",\s*keywords: %w\[([^\]]*)\],\s*signature: "([^"]*)",\s*link: "([^"]*)"/g, function (_, key, name, field, kw, sig, link) { PROBLEMS.push({ key: key, name: name, field: field, keywords: kw.match(/\S+/g) || [], signature: sig, link: link }); return ""; });
+  function decompose(textOrTopic, top) {
+    var raw = String(textOrTopic).toLowerCase(), inv = invariant(raw), xiQ = inv.invariant;
+    var scored = PROBLEMS.map(function (p, i) {
+      var overlap = p.keywords.filter(function (k) { return raw.indexOf(k.toLowerCase()) >= 0; }).length, xiP = p.xi == null ? (p.xi = invariant(p.signature).invariant) : p.xi, lx = Math.log(2 + Math.abs(xiQ - xiP));
+      var coupling = Math.abs(lx) < 1e-15 ? Infinity : beta(xiQ + 1, xiP + 1) / lx, score = overlap + (1 / (1 + Math.abs(xiQ - xiP))) * 0.8 + coupling * 0.4;
+      return { key: p.key, name: p.name, field: p.field, score: score, overlap: overlap, invariant: xiP, coupling: coupling, i: i, theory: p.name + "：ガンマ関数 Γ の大域的部分積分多様体 ∬1/(x·log x)² を起点に、" + p.link + "。(関連度 " + score.toFixed(3) + ", Ξ=" + xiP.toFixed(3) + ")" };
+    }).sort(function (a, b) { return b.score - a.score || a.i - b.i; }).slice(0, top || 7);
+    return { question_entropy: inv.entropy, question_invariant: xiQ, origin: "Γ → ∬ 1/(x·log x)² （ガンマ関数における大域的部分積分多様体）", dominant: scored[0].name, decomposition: scored };
+  }
+  /* サーストン・ペレルマン多様体への配置 (8 つの幾何の表は、原本の thurston.rb から取り出す) */
+  var GEOMETRIES = []; source("thurston").replace(/\{ name: "([^"]*)",\s*curvature: (-?[\d.]+),\s*kind: :(\w+) \}/g, function (_, name, c, kind) { GEOMETRIES.push({ name: name, curvature: Number(c), kind: kind }); return ""; });
+  function place(textIn) {
+    var tokens = tokenize(textIn), h = shannon(tokens), ps = []; counts(tokens).forEach(function (v) { ps.push(v / tokens.length); }); ps.sort(function (a, b) { return b - a; });
+    var vocab = ps.length, hn = vocab <= 1 ? 0 : h / Math.log2(vocab), geo = GEOMETRIES[Math.max(0, Math.min(GEOMETRIES.length - 1, Math.floor(hn * GEOMETRIES.length)))], fs = ps.map(function (p) { return -Math.log(p); }), f = 0, w = 0;
+    ps.forEach(function (p, i) { var g2 = i < ps.length - 1 ? (fs[i + 1] - fs[i]) * (fs[i + 1] - fs[i]) : 0; f += (geo.curvature + g2) * p * element(i + 2); w += ((geo.curvature + g2) + fs[i] - ps.length) * p; });
+    var g = 1, last = 1, collapsed = false; for (var s = 0; s < 20; s++) { var r = Math.abs(g) < 1e-9 ? 0 : geo.curvature / g; g -= 2 * r * 0.05; if (g <= 0) { collapsed = true; break; } last = g; }
+    return { entropy: h, entropy_normalized: hn, invariant: invariant(textIn).invariant, geometry: geo.name, curvature: geo.curvature, kind: geo.kind, perelman_f: f, perelman_w: w, ricci_final: last, ricci_collapsed: collapsed };
+  }
+  /* カタストロフィ (カスプ) による分岐 — 原本 catastrophe.rb の decompose と同じ計算
+   * V(x) = x⁴/4 + a x²/2 + b x の、つり合いの点 x³ + a x + b = 0 を解き、安定な枝ごとに、目標のエントロピーを決める */
+  function cbrt(x) { return x < 0 ? -Math.pow(-x, 1 / 3) : Math.pow(x, 1 / 3); }
+  function cubicRoots(p, q) {
+    if (Math.abs(p) < 1e-12 && Math.abs(q) < 1e-12) return [0];
+    var disc = -(4 * p * p * p + 27 * q * q);
+    if (disc > 1e-12 && p < 0) { var m = 2 * Math.sqrt(-p / 3), th = Math.acos((3 * q) / (p * m)) / 3; if (th !== th) th = 0; return [0, 1, 2].map(function (k) { return m * Math.cos(th - 2 * Math.PI * k / 3); }).sort(function (x, y) { return x - y; }); }
+    var d = (q / 2) * (q / 2) + (p / 3) * (p / 3) * (p / 3), sq = Math.sqrt(Math.max(d, 0)); return [cbrt(-q / 2 + sq) + cbrt(-q / 2 - sq)];
+  }
+  function cusp(a, b) {
+    var roots = cubicRoots(a, b), br = roots.map(function (x) { var v2 = 3 * x * x + a; return { x: x, stable: v2 > 0, second_derivative: v2 }; }), disc = 4 * a * a * a + 27 * b * b;
+    return { controls: [a, b], branches: br, stable_branches: br.filter(function (x) { return x.stable; }), branch_count: roots.length, on_bifurcation: Math.abs(disc) < 1e-3, discriminant: disc };
+  }
+  function catastrophe(textIn, span) {
+    if (span == null) span = 1.5; var tokens = tokenize(textIn), h = shannon(tokens), vocab = counts(tokens).size, hn = vocab <= 1 ? 0 : h / Math.log2(vocab), xi = invariant(textIn).invariant, pl = place(textIn);
+    var c = cusp(-3 * (0.2 + hn), (xi - 0.05) * 4), stable = c.stable_branches.length ? c.stable_branches : c.branches, total = stable.reduce(function (s, x) { return s + Math.exp(-Math.abs(x.second_derivative)); }, 0) + 1e-9;
+    var branches = stable.map(function (x, i) { return { index: i, x: x.x, target_h: Math.max(h * (1 + span * Math.tanh(x.x / 2)), 0.3), weight: Math.exp(-Math.abs(x.second_derivative)) / total }; });
+    return { entropy: h, invariant: xi, geometry: pl.geometry, perelman_f: pl.perelman_f, controls: c.controls, on_bifurcation: c.on_bifurcation, discriminant: c.discriminant, branch_count: branches.length, branches: branches };
+  }
+  /* 情報生成エンジン — 原本 info_engine.rb の generate と render と同じ流れ
+   * 1. 質問を、サーストン・ペレルマン多様体に置く  2. カスプの安定な枝ごとに、目標のエントロピーで文を作る (乱数は、枝をまたいで続ける)  3. ミレニアム問題 7 つへ分解する
+   * opts: { seed (既定 1), corpus (文章。無ければ、枠組みの語彙から), length (枝ごとの単位の数。既定 16) } */
+  function info(question, opts) {
+    opts = opts || {}; var pl = place(question), dc = catastrophe(question), mil = decompose(question), targets = dc.branches.map(function (b) { return b.target_h; }), st = maker(opts);
+    var branches = dc.branches.map(function (b) { var g = text({ state: st, target: b.target_h, length: opts.length || 16 }); return { index: b.index, equilibrium_x: b.x, weight: b.weight, target_entropy: b.target_h, text: g.text, entropy: g.entropy }; });
+    return { question: String(question), placement: pl, catastrophe: { geometry: dc.geometry, controls: dc.controls, discriminant: dc.discriminant, on_bifurcation: dc.on_bifurcation, branch_count: dc.branch_count, stabilized_target: targets.length ? correct(targets).value : null }, branches: branches, millennium: mil, corpus: st.big.size > 0 };
+  }
+  // 表示の見出しは、原本 info_engine.rb の render から取り出す (無ければ、同じ文字を使う)
+  var INFO_RB = source("info"), INFO_HEAD = (INFO_RB.match(/out << "(── [^"]*)"/) || [])[1] || "── 情報生成エンジン (Thurston–Perelman / Catastrophe / Millennium) ──";
+  function infoRender(question, opts) {
+    var r = info(question, opts), p = r.placement, c = r.catastrophe, m = r.millennium, out = [INFO_HEAD];
+    out.push("【サーストン・ペレルマン多様体】幾何=" + p.geometry + " (曲率" + p.curvature.toFixed(2) + ") · H=" + p.entropy.toFixed(3) + " · Perelman F=" + p.perelman_f.toFixed(4) + " · Ricci" + (p.ricci_collapsed ? "=有限時間特異点(崩壊)" : "→" + p.ricci_final.toFixed(3)));
+    out.push(""); out.push("【カタストロフィ分岐（情報分解の分岐点）】カスプ判別式=" + c.discriminant.toFixed(4) + (c.on_bifurcation ? " (分岐点上!)" : "") + " · 分岐数=" + c.branch_count);
+    r.branches.forEach(function (b) { out.push("  分岐#" + b.index + " (x=" + b.equilibrium_x.toFixed(3) + ", 重み" + b.weight.toFixed(2) + ", 目標H=" + b.target_entropy.toFixed(2) + "): " + b.text); });
+    out.push(""); out.push("【ミレニアム7問への理論分解】起点: " + m.origin); out.push("  主分解先: " + m.dominant); m.decomposition.forEach(function (d) { out.push("  - " + d.theory); });
+    return out.join("\n");
+  }
+  var api = { source: source, Random: Random, SYMBOLS: SYMBOLS, POOL: POOL, PROBLEMS: PROBLEMS, GEOMETRIES: GEOMETRIES, correct: correct, knowledge: knowledge, text: text, decompose: decompose, place: place, maker: maker, cusp: cusp, catastrophe: catastrophe, info: info, infoRender: infoRender, EQUATIONS: EQUATIONS, THEORIES: THEORIES, tokenize: tokenize, shannon: shannon, entropy: entropy, gamma: gamma, beta: beta, invariant: invariant, equation: equation, theory: theory, analyze: analyze };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else global.BadaMostikYamaguchi = api;
+})(typeof window !== "undefined" ? window : typeof globalThis !== "undefined" ? globalThis : this);
+
+/*
+ * studio.js — PenroseStudio (bada_ruby の Bada::Penrose::Studio) の、論文・ソースコード・自動解答を、JavaScript に移したもの
+ *
+ * 元: bada_ruby/lib/bada/penrose/{paper,codegen,studio}.rb (書き換えていない)
+ *   paper:      図式と計算結果から、論文 (Markdown + LaTeX) を作る。雛形は、原本の paper.rb から取り出して、式の部分だけを埋める
+ *   code:       図式を組み立て直して計算する、Ruby のプログラムを作る (bada_ruby が要る)
+ *   standalone: bada_ruby なしで動く、総和だけの Ruby の関数を作る。雛形は、原本の codegen.rb から取り出す
+ *   ask:        図式についての質問に、決まった形で答える (何を計算する図式か・主な理論の背景)
+ * どれも、Ruby の原本の出力と、1 文字ずつ同じになることを、テストで確かめる。
+ * 論文は、図式と数値を雛形に埋めたもので、新しい定理や証明を含まない。「理論的分解」は、言葉の重なりと不変量の近さで並べたもの。
+ */
+(function (global) {
+  "use strict";
+  var P = global.BadaMostikPenrose || require("./penrose.js"), Y = global.BadaMostikYamaguchi || require("./yamaguchi.js");
+  // Ruby の inspect と同じ書き方 (asFloat = true なら、整数も 19.0 のように書く)
+  function rfloat(x) { if (!isFinite(x)) return x > 0 ? "Infinity" : x < 0 ? "-Infinity" : "NaN"; var a = Math.abs(x); if (a !== 0 && (a < 1e-4 || a >= 1e16)) { var e = x.toExponential().split("e"), m = e[0].indexOf(".") < 0 ? e[0] + ".0" : e[0], n = Number(e[1]); return m + "e" + (n < 0 ? "-" : "+") + (Math.abs(n) < 10 ? "0" : "") + Math.abs(n); } return Number.isInteger(x) ? x + ".0" : String(x); }
+  function inspect(v, asFloat) { return Array.isArray(v) ? "[" + v.map(function (x) { return inspect(x, asFloat); }).join(", ") + "]" : typeof v === "string" ? JSON.stringify(v) : v == null ? "nil" : typeof v === "number" ? (asFloat || !Number.isInteger(v) ? rfloat(v) : String(v)) : String(v); }
+  // C の %.6g
+  function g6(x) { if (x === 0) return "0"; var e = Math.floor(Math.log10(Math.abs(x))), s = x.toPrecision(6); e = Number(Number(s).toExponential().split("e")[1]); if (e < -4 || e >= 6) { var p = Number(s).toExponential(5).split("e"), n = Number(p[1]); return p[0].replace(/\.?0+$/, "") + "e" + (n < 0 ? "-" : "+") + (Math.abs(n) < 10 ? "0" : "") + Math.abs(n); } return String(Number(s)); }
+  // Ruby の <<~TAG … TAG を、字下げを除いて取り出し、文字の部分と #{式} に分ける
+  function heredoc(src, tag) {
+    var m = src.match(new RegExp("<<~" + tag + "\\n([\\s\\S]*?)\\n[ \\t]*" + tag + "\\n")); if (!m) return [];
+    var lines = m[1].split("\n"), ind = Math.min.apply(null, lines.filter(function (l) { return l.trim(); }).map(function (l) { return l.match(/^ */)[0].length; })), body = lines.map(function (l) { return l.slice(Math.min(ind, l.match(/^ */)[0].length)); }).join("\n") + "\n", parts = [], lit = "", i = 0;
+    while (i < body.length) {
+      if (body[i] === "\\" && i + 1 < body.length) { lit += body[i + 1]; i += 2; }
+      else if (body[i] === "#" && body[i + 1] === "{") { var depth = 1, j = i + 2; while (j < body.length && depth) { if (body[j] === "{") depth++; else if (body[j] === "}") depth--; j++; } parts.push({ lit: lit }); lit = ""; parts.push({ expr: body.slice(i + 2, j - 1).trim() }); i = j; }
+      else { lit += body[i]; i++; }
+    }
+    parts.push({ lit: lit }); return parts;
+  }
+  function fill(parts, value) { return parts.map(function (p) { if (p.lit != null) return p.lit; var v = value(p.expr); if (v == null) throw new Error("雛形の式を埋められません: " + p.expr); return v; }).join(""); }
+  function answerValue(e) { return e.scalar != null ? g6(e.scalar) + " (スカラー)" : e.result != null ? inspect(e.result, true) : "（記号式のみ：成分値を与えると自動で数値解を計算）"; }
+  function latex(s) { return s.replace(/→/g, "\\;\\to\\;").replace(/_\{([^}]*)\}/g, function (_, a) { return "_{" + a.split(/\s+/).filter(Boolean).join("") + "}"; }).replace(/∇/g, "\\nabla ").replace(/∂/g, "\\partial ").replace(/∫/g, "\\int "); }
+  /* 論文 (Markdown + LaTeX) */
+  function paper(d, opts) {
+    opts = opts || {}; var e = P.evaluate(d), topic = opts.question || e.einsum, xi = Y.invariant(topic), pl = Y.place(topic), mil = Y.decompose(topic), title = opts.title || "ペンローズ図式 " + e.einsum.split("→").pop().trim() + " の縮約と理論的分解";
+    var result = e.scalar != null ? "スカラー値: \\(" + g6(e.scalar) + "\\)" : e.result != null ? "テンソル成分:\n\n```\n" + inspect(e.result, true) + "\n```" : "（テンソル値が未指定のため記号式のみ。成分を与えると数値解を自動計算します。）\n\n記号式: `" + e.einsum + "`";
+    return fill(heredoc(Y.source("paper"), "PAPER"), function (x) {
+      return x === "title" ? title : x === "mil[:origin]" ? mil.origin : x === "format('%.4f', xi[:invariant])" ? xi.invariant.toFixed(4) : x === "place[:geometry]" ? pl.geometry : x === "format('%.2f', place[:curvature])" ? pl.curvature.toFixed(2) : x === "mil[:dominant]" ? mil.dominant : x === "ascii" ? P.render(d) : x === "latex" ? latex(e.einsum) : x === "eval[:output].join(', ')" ? e.output.join(", ") : x === "result_str" ? result
+        : x.indexOf("mil[:decomposition].first(3)") === 0 ? mil.decomposition.slice(0, 3).map(function (q) { return "- **" + q.name + "**（関連度 " + q.score.toFixed(3) + "）: " + q.theory; }).join("\n") : x === "format('%.4f', place[:perelman_f])" ? pl.perelman_f.toFixed(4) : x.indexOf("place[:ricci_collapsed] ?") === 0 ? (pl.ricci_collapsed ? "有限時間特異点へ収束（幾何化）する" : "安定に発展する") : null;
+    });
+  }
+  /* Ruby のプログラム (bada_ruby の Diagram を組み立て直して計算する) */
+  function code(d, drawing) {
+    var L = ["# Auto-generated by Bada::Penrose from a drawn diagram."]; if (drawing) L.push("#   " + String(drawing).replace(/\n/g, " / "));
+    L.push("#   einsum: " + P.einsumString(d), "require \"bada/penrose/diagram\"", "require \"bada/penrose/evaluator\"", "include Bada::Penrose", "", "diagram = Diagram.build do");
+    d.nodes.forEach(function (n, name) { L.push("  tensor " + inspect(name) + ", legs: " + n.legs + (n.value != null ? ", value: " + inspect(n.value) : "")); });
+    d.wires.forEach(function (w) { L.push("  contract " + inspect(w.a) + ", " + inspect(w.b)); });
+    d.frees.forEach(function (f) { L.push("  free " + inspect(f.slot) + ", " + inspect(f.label)); });
+    d.decorators.forEach(function (x) { L.push(x.type === "nabla" ? "  nabla " + inspect(x.target) + ", " + inspect(x.label) : x.type === "partial" ? "  partial " + inspect(x.target) + ", " + inspect(x.label) : x.type === "integral" ? "  integral " + inspect(x.label) : "  " + (x.type === "sym" ? "symmetrize " : "antisymmetrize ") + x.target.map(function (t) { return inspect(t); }).join(", ")); });
+    L.push("end", "", "result = Evaluator.evaluate(diagram)", "puts result[:einsum]", "p result[:result]"); return L.join("\n");
+  }
+  /* bada_ruby なしで動く、総和だけの Ruby の関数 */
+  function standalone(d) {
+    var r = P.resolve(d), specs = []; d.nodes.forEach(function (n, name) { specs.push("  # " + name + "_{" + r.assignment.get(name).join(" ") + "}" + (n.value != null ? " = " + inspect(n.value) : "")); });
+    return fill(heredoc(Y.source("codegen"), "RUBY"), function (x) { return x === "diagram.einsum_string" ? P.einsumString(d) : x === "node_specs.join(\"\\n\")" ? specs.join("\n") : null; });
+  }
+  /* 自動解答 */
+  function ask(d, question) {
+    var e = P.evaluate(d), mil = Y.decompose(String(question) + " " + e.einsum);
+    return ["── ペンローズ図式 自動解答 (Bada/Ruby) ──", "図式: " + P.einsumString(d), "数値解: " + answerValue(e), "質問: " + question, "", "解答: この図式は " + (e.output.length ? "自由添字 " + e.output.join(",") + " を持つテンソル" : "スカラー") + "を、結ばれた線（縮約）に沿ったアインシュタイン総和として計算する。", "主たる理論的背景は " + mil.dominant + "（ガンマ関数の大域的部分積分多様体を起点）。"].concat(e.notes.map(function (n) { return "注: " + n; })).join("\n");
+  }
+  /* 絵記号のパレット — 表も、表示の文も、原本 penrose/palette.rb から取り出す */
+  function rbStr(x) { return x.replace(/\\(.)/g, "$1"); }
+  var PAL = Y.source("palette"), GLYPHS = [];
+  PAL.replace(/^ {8}(\w+): \{([\s\S]*?)^ {8}\}/gm, function (_, key, body) {
+    function f(n) { var m = body.match(new RegExp(n + ': "((?:[^"\\\\]|\\\\.)*)"')); return m ? rbStr(m[1]) : ""; }
+    var gl = []; ((body.match(/glyph: \[([\s\S]*?)\], token:/) || ["", ""])[1]).replace(/"((?:[^"\\]|\\.)*)"/g, function (_, x) { gl.push(rbStr(x)); return ""; });
+    GLYPHS.push({ key: key, glyph: gl, token: f("token"), name: f("name"), math: f("math"), meaning: f("meaning") }); return "";
+  });
+  function palette() {
+    var lines = []; (PAL.match(/def render([\s\S]*?)out\.join/) || ["", ""])[1].replace(/out << "((?:[^"\\]|\\.)*)"/g, function (_, x) { lines.push(x); return ""; });
+    var eachAt = lines.findIndex(function (x) { return x.indexOf("#{g[:name]}") >= 0; }), out = lines.slice(0, 3);
+    if (eachAt < 0) return "";
+    GLYPHS.forEach(function (g) {
+      out.push(""); out.push("● " + g.name + "   [" + g.key + "]   描画トークン: " + inspect(g.token)); out.push("    " + g.math);
+      g.glyph.forEach(function (l) { out.push("      " + l); }); out.push("    → " + g.meaning);
+    });
+    return out.concat(lines.slice(lines.length - 3).map(rbStr)).join("\n");
+  }
+  var api = { GLYPHS: GLYPHS, palette: palette, paper: paper, code: code, standalone: standalone, ask: ask, inspect: inspect, g6: g6, heredoc: heredoc };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else global.BadaMostikStudio = api;
+})(typeof window !== "undefined" ? window : typeof globalThis !== "undefined" ? globalThis : this);
+
+/* BadaMostik — Bada 言語 (bada_ruby の Bada::Lang) の、小さな処理系
+ *
+ * bada_ruby には、Bada 言語で書いた PenroseStudio がある:
+ *   bada/lib/engines.bada   library Engines … def penrose(drawing) return Penrose.compute(drawing) end
+ *   bada/lib/core.bada・manifold.bada   その土台 (区切り線・多様体の量)
+ *   bada/app/unknown_engine.bada   それらを使うアプリ本体 (demo_penrose・analyze・main)
+ * ここでは、その原本の .bada を、そのまま読んで実行する。Penrose・Manifold などの「ネイティブの部品」は、呼び出す側 (link.js) が、JavaScript に移したものを渡す。
+ *
+ * 実装している文法 (上の 4 つのファイルで使う部分):
+ *   import "…"・library 名 … end・def 名(引数) … end・let 名 = 式・名 = 式・if / elsif / else / end・while … end・return [式]・print 式
+ *   式: 数・文字列・true / false / nil・名前・呼び出し f(…)・部品の呼び出し 名.関数(…)・+ - * /・比較・and / or / not・( )
+ * 実装していないもの: 指令オブジェクト (<- -< >- の方言)・配列と辞書・loop・外部の言語の import (ruby: python: c:)。
+ * 通信・保存・DOM は使わない。
+ */
+(function (global) {
+  "use strict";
+  var KW = { import: 1, library: 1, def: 1, end: 1, let: 1, if: 1, elsif: 1, else: 1, while: 1, return: 1, print: 1, true: 1, false: 1, nil: 1, and: 1, or: 1, not: 1 };
+  function Fl(v) { this.v = v; }                       // Bada (Ruby) の実数。整数 (JavaScript の数) と区別する
+  function num(x) { return x instanceof Fl ? x.v : x; }
+  function isNum(x) { return typeof x === "number" || x instanceof Fl; }
+  function g6(v) { if (!isFinite(v)) return v > 0 ? "Inf" : v < 0 ? "-Inf" : "NaN"; var e = v === 0 ? 0 : Math.floor(Math.log10(Math.abs(v))); if (e < -4 || e >= 6) { var p = v.toExponential(5).split("e"), ex = Number(p[1]); return String(Number(p[0])) + "e" + (ex < 0 ? "-" : "+") + (Math.abs(ex) < 10 ? "0" : "") + Math.abs(ex); } return String(Number(v.toPrecision(6))); }
+  // 原本の stringify と同じ: 実数は、整数の値なら整数の形、そうでなければ %.6g
+  function stringify(x) { if (x instanceof Fl) return x.v === Math.round(x.v) && Math.abs(x.v) < 1e15 ? String(Math.round(x.v)) : g6(x.v); if (x == null) return "nil"; return String(x); }
+  function lex(src) {
+    var toks = [], re = /#[^\n]*|[ \t\r]+|(\n)|(\d+\.\d+|\d+)|"((?:[^"\\]|\\.)*)"|([A-Za-z_]\w*)|(==|!=|<=|>=|[-+*\/()<>=,.])/y, m, line = 1; re.lastIndex = 0;
+    while (re.lastIndex < src.length) {
+      var from = re.lastIndex; m = re.exec(src); if (!m) throw new Error(line + " 行目: 読めない文字 「" + src.substr(from, 8) + "」");
+      if (m[1]) { toks.push({ k: "nl", line: line }); line++; } else if (m[2] != null) toks.push({ k: "num", v: m[2].indexOf(".") >= 0 ? new Fl(Number(m[2])) : Number(m[2]), line: line });
+      else if (m[3] != null) toks.push({ k: "str", v: m[3].replace(/\\(.)/g, function (_, c) { return c === "n" ? "\n" : c === "t" ? "\t" : c; }), line: line });
+      else if (m[4] != null) toks.push({ k: KW[m[4]] === 1 && Object.prototype.hasOwnProperty.call(KW, m[4]) ? m[4] : "id", v: m[4], line: line }); else if (m[5] != null) toks.push({ k: m[5], line: line });
+    }
+    toks.push({ k: "eof", line: line }); return toks;
+  }
+  function parse(src) {
+    var t = lex(src), p = 0;
+    function at(k) { return t[p].k === k; }
+    function eat(k) { if (!at(k)) throw new Error(t[p].line + " 行目: ここに " + k + " が要ります (" + (t[p].v != null ? t[p].v : t[p].k) + ")"); return t[p++]; }
+    function nls() { while (at("nl")) p++; }
+    function body(stops) { var s = []; nls(); while (!stops[t[p].k]) { if (at("eof")) throw new Error("end が足りません"); s.push(stmt()); nls(); } return s; }
+    function stmt() {
+      var line = t[p].line;
+      if (at("import")) { p++; return { t: "import", path: eat("str").v }; }
+      if (at("library")) { p++; var ln = eat("id").v, lb = body({ end: 1 }); p++; return { t: "library", name: ln, body: lb }; }
+      if (at("def")) { p++; var dn = eat("id").v, ps = []; eat("("); while (!at(")")) { ps.push(eat("id").v); if (at(",")) p++; } p++; var db = body({ end: 1 }); p++; return { t: "def", name: dn, params: ps, body: db }; }
+      if (at("let")) { p++; var n = eat("id").v; eat("="); return { t: "set", name: n, e: expr(), decl: true }; }
+      if (at("if")) { p++; var arms = [{ c: expr(), b: body({ elsif: 1, else: 1, end: 1 }) }], el = null; while (at("elsif")) { p++; arms.push({ c: expr(), b: body({ elsif: 1, else: 1, end: 1 }) }); } if (at("else")) { p++; el = body({ end: 1 }); } eat("end"); return { t: "if", arms: arms, el: el }; }
+      if (at("while")) { p++; var wc = expr(), wb = body({ end: 1 }); p++; return { t: "while", c: wc, b: wb }; }
+      if (at("return")) { p++; return { t: "ret", e: at("nl") || at("eof") || at("end") ? null : expr() }; }
+      if (at("print")) { p++; return { t: "print", e: expr(), line: line }; }
+      if (at("id") && t[p + 1].k === "=") { var an = t[p].v; p += 2; return { t: "set", name: an, e: expr() }; }
+      return { t: "expr", e: expr() };
+    }
+    function bin(next, ops) { return function () { var l = next(); while (ops.indexOf(t[p].k) >= 0) { var o = t[p++].k, line = t[p - 1].line; l = { t: "bin", o: o, l: l, r: next(), line: line }; } return l; }; }
+    function args() { var a = []; eat("("); while (!at(")")) { a.push(expr()); if (at(",")) p++; } p++; return a; }
+    function prim() {
+      var k = t[p];
+      if (at("num") || at("str")) { p++; return { t: "lit", v: k.v }; }
+      if (at("true") || at("false") || at("nil")) { p++; return { t: "lit", v: k.k === "true" ? true : k.k === "false" ? false : null }; }
+      if (at("(")) { p++; var e = expr(); eat(")"); return e; }
+      if (at("-")) { p++; return { t: "neg", e: prim(), line: k.line }; }
+      if (at("not")) { p++; return { t: "not", e: prim() }; }
+      var id = eat("id").v;
+      if (at(".")) { p++; var mem = eat("id").v; return { t: "mcall", obj: id, name: mem, args: at("(") ? args() : [], line: k.line }; }
+      if (at("(")) return { t: "call", name: id, args: args(), line: k.line };
+      return { t: "var", name: id, line: k.line };
+    }
+    var mul = bin(prim, ["*", "/"]), add = bin(mul, ["+", "-"]), cmp = bin(add, ["==", "!=", "<", ">", "<=", ">="]), and = bin(cmp, ["and"]), expr = bin(and, ["or"]);
+    var prog = []; nls(); while (!at("eof")) { prog.push(stmt()); nls(); } return prog;
+  }
+  /* プログラムを実行する → { out: [print した行], steps, libraries, imported }
+   * opts: { load(path) → .bada の文字列 (import 用), modules: { 名: { 関数: fn } } (ネイティブの部品。実数は数で返してよい), natives: { 名: fn }, maxSteps } */
+  function run(src, opts) {
+    opts = opts || {}; var out = [], libs = {}, fns = {}, steps = 0, max = opts.maxSteps || 2e6, imported = [], RET = {};
+    var natives = { str: function (x) { return stringify(x); }, len: function (x) { return x != null && x.length != null ? x.length : 0; } };
+    Object.keys(opts.natives || {}).forEach(function (k) { natives[k] = opts.natives[k]; });
+    function wrap(v) { return typeof v === "number" ? new Fl(v) : v; }                    // ネイティブが返す数は、実数として扱う (原本も Float を返す)
+    function truthy(v) { return v !== false && v != null; }
+    function arith(o, a, b, line) {
+      if (o === "+" && typeof a === "string" && typeof b === "string") return a + b;
+      if (!isNum(a) || !isNum(b)) throw new Error(line + " 行目: 「" + o + "」は、数どうし (+ は文字列どうしも) にだけ使えます。数を文字列につなぐときは str(…) を使います");
+      var fl = a instanceof Fl || b instanceof Fl, x = num(a), y = num(b), r;
+      if (o === "+") r = x + y; else if (o === "-") r = x - y; else if (o === "*") r = x * y;
+      else { if (!fl && y === 0) throw new Error(line + " 行目: 0 で割れません"); r = fl ? x / y : Math.floor(x / y); }
+      return fl ? new Fl(r) : r;
+    }
+    function callFn(f, argv, lib) { var env = {}; f.params.forEach(function (q, i) { env[q] = argv[i]; }); try { exec(f.body, env, lib); } catch (x) { if (x && x.ret === RET) return x.v; throw x; } return null; }
+    function ev(e, env, lib) {
+      if (++steps > max) throw new Error("手順が多すぎます (" + max + " 回を超えました)");
+      switch (e.t) {
+        case "lit": return e.v;
+        case "var": if (Object.prototype.hasOwnProperty.call(env, e.name)) return env[e.name]; if (Object.prototype.hasOwnProperty.call(glob, e.name)) return glob[e.name]; throw new Error(e.line + " 行目: 未定義の名前 " + e.name);
+        case "neg": var nv = ev(e.e, env, lib); if (!isNum(nv)) throw new Error(e.line + " 行目: − は数に使います"); return nv instanceof Fl ? new Fl(-nv.v) : -nv;
+        case "not": return !truthy(ev(e.e, env, lib));
+        case "bin":
+          if (e.o === "and") { var la = ev(e.l, env, lib); return truthy(la) ? ev(e.r, env, lib) : la; }
+          if (e.o === "or") { var lo = ev(e.l, env, lib); return truthy(lo) ? lo : ev(e.r, env, lib); }
+          var a = ev(e.l, env, lib), b = ev(e.r, env, lib);
+          if (e.o === "==" || e.o === "!=") { var same = isNum(a) && isNum(b) ? num(a) === num(b) : a === b; return e.o === "==" ? same : !same; }
+          if (e.o === "<" || e.o === ">" || e.o === "<=" || e.o === ">=") { if (!(isNum(a) && isNum(b)) && !(typeof a === "string" && typeof b === "string")) throw new Error(e.line + " 行目: 比べられません"); var x = isNum(a) ? num(a) : a, y = isNum(b) ? num(b) : b; return e.o === "<" ? x < y : e.o === ">" ? x > y : e.o === "<=" ? x <= y : x >= y; }
+          return arith(e.o, a, b, e.line);
+        case "call":
+          var argv = e.args.map(function (q) { return ev(q, env, lib); }), f = (lib && libs[lib][e.name]) || fns[e.name];
+          if (f) return callFn(f, argv, lib && libs[lib][e.name] ? lib : null);
+          if (e.name === "str" || e.name === "len") return natives[e.name].apply(null, argv);       // 実数かどうかを、そのまま見る
+          if (natives[e.name]) return wrap(natives[e.name].apply(null, argv.map(function (v) { return v instanceof Fl ? v.v : v; })));
+          throw new Error(e.line + " 行目: 未定義の関数 " + e.name);
+        case "mcall":
+          var av = e.args.map(function (q) { return ev(q, env, lib); });
+          if (libs[e.obj]) { var lf = libs[e.obj][e.name]; if (!lf) throw new Error(e.line + " 行目: ライブラリ " + e.obj + " に、関数 " + e.name + " がありません"); return callFn(lf, av, e.obj); }
+          var mod = (opts.modules || {})[e.obj]; if (!mod) throw new Error(e.line + " 行目: 未定義の部品 " + e.obj);
+          if (!mod[e.name]) throw new Error(e.line + " 行目: 部品 " + e.obj + " に、関数 " + e.name + " がありません");
+          return wrap(mod[e.name].apply(null, av.map(function (v) { return v instanceof Fl ? v.v : v; })));
+      }
+      throw new Error("実行できない式です");
+    }
+    var glob = {};
+    function exec(list, env, lib) {
+      for (var i = 0; i < list.length; i++) {
+        var s = list[i];
+        if (s.t === "import") { if (/^(ruby|python|c)\s*:/.test(s.path)) throw new Error("外部の言語の import (" + s.path + ") は、BadaMostik の処理系では使えません"); if (imported.indexOf(s.path) < 0) imported.push(s.path); if (!opts.load) throw new Error("import の読み込み先がありません"); var text = opts.load(s.path); if (text == null) throw new Error("import: " + s.path + " が見つかりません"); exec(parse(text), glob, null); }
+        else if (s.t === "library") { libs[s.name] = libs[s.name] || {}; s.body.forEach(function (d) { if (d.t !== "def") throw new Error("library " + s.name + " の中は、def だけを書けます"); libs[s.name][d.name] = d; }); }
+        else if (s.t === "def") fns[s.name] = s;
+        else if (s.t === "set") env[s.name] = ev(s.e, env, lib);
+        else if (s.t === "if") { var done = false; for (var k = 0; k < s.arms.length && !done; k++) if (truthy(ev(s.arms[k].c, env, lib))) { exec(s.arms[k].b, env, lib); done = true; } if (!done && s.el) exec(s.el, env, lib); }
+        else if (s.t === "while") { while (truthy(ev(s.c, env, lib))) exec(s.b, env, lib); }
+        else if (s.t === "ret") throw { ret: RET, v: s.e ? ev(s.e, env, lib) : null };
+        else if (s.t === "print") out.push(stringify(ev(s.e, env, lib)));
+        else ev(s.e, env, lib);
+      }
+    }
+    try { exec(parse(src), glob, null); } catch (x) { if (x && x.ret === RET) { /* いちばん外の return は、そこで終わる */ } else throw x; }
+    return { out: out, steps: steps, libraries: Object.keys(libs), imported: imported };
+  }
+  var api = { Fl: Fl, g6: g6, stringify: stringify, parse: parse, run: run };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else global.BadaMostikBadaLang = api;
+})(typeof window !== "undefined" ? window : typeof globalThis !== "undefined" ? globalThis : this);
+
+/* BadaMostik — 未知事前エンジン (Prover) と、大脳基底核の体内神経システム (Basal)
+ *
+ * bada_ruby の Bada::Prover (lib/bada/prover/*.rb) と Bada::Basal (lib/bada/basal/*.rb) を、JavaScript に移したもの。
+ *   Prover: 質問の不変量 Ξ とエントロピー H から種を作り、5 種類の命題 (真の和の恒等式・偽の和の恒等式・真の整除性・偽の整除性・未解決型) を作って、判定する。
+ *     証明完了  = 完全に確かめられる方法だけ (多項式の和の閉形式 + 帰納法、剰余系の全数検査)。係数は、有理数 (分数) で、正確に計算する。
+ *     反証      = 具体的な反例が見つかった。
+ *     未解決    = 決められない。限られた範囲を調べた証拠だけを出し、証明とは言わない。
+ *   Basal: 皮質 → 線条体 D1 / D2・視床下核 → 淡蒼球外節 → 淡蒼球内節 → 視床 の、小さな回路。熱の拡散と、温度つきの選択 (ボルツマン) で、命題に取り組む順序を選び、結果を報酬として学習する。
+ * 作る命題は、型どおりの小さなものです。本物の未解決問題を解くものではありません。脳の模型は、数個の数の計算で、本物の脳の再現ではありません。
+ * 通信・保存・DOM は使わない。乱数は、種から決まる (Ruby の Random と同じ並び)。
+ */
+(function (global) {
+  "use strict";
+  function req(g, p) { return global[g] || (typeof require === "function" ? require(p) : null); }
+  var Y = req("BadaMostikYamaguchi", "./yamaguchi.js");
+  /* ---- 有理数 (分子・分母は整数。ここで扱う大きさでは、正確) ---- */
+  function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { var t = a % b; a = b; b = t; } return a || 1; }
+  function Q(n, d) { d = d == null ? 1 : d; if (d < 0) { n = -n; d = -d; } var g = gcd(n, d); return { n: n / g, d: d / g }; }
+  function qadd(a, b) { return Q(a.n * b.d + b.n * a.d, a.d * b.d); }
+  function qsub(a, b) { return Q(a.n * b.d - b.n * a.d, a.d * b.d); }
+  function qmul(a, b) { return Q(a.n * b.n, a.d * b.d); }
+  function qdiv(a, b) { return Q(a.n * b.d, a.d * b.n); }
+  function qeq(a, b) { return a.n === b.n && a.d === b.d; }
+  function qstr(a) { return a.n + "/" + a.d; }
+  var Z = Q(0);
+  /* ---- 多項式 (c[i] が x^i の係数) ---- */
+  function P(c) { c = c.map(function (v) { return typeof v === "number" ? Q(v) : v; }); while (c.length && c[c.length - 1].n === 0) c.pop(); return c; }
+  function padd(a, b) { var o = []; for (var i = 0; i < Math.max(a.length, b.length); i++) o.push(qadd(a[i] || Z, b[i] || Z)); return P(o); }
+  function psub(a, b) { var o = []; for (var i = 0; i < Math.max(a.length, b.length); i++) o.push(qsub(a[i] || Z, b[i] || Z)); return P(o); }
+  function pmul(a, b) { if (!a.length || !b.length) return []; var o = []; for (var k = 0; k < a.length + b.length - 1; k++) o.push(Z); a.forEach(function (x, i) { b.forEach(function (y, j) { o[i + j] = qadd(o[i + j], qmul(x, y)); }); }); return P(o); }
+  function peq(a, b) { return a.length === b.length && a.every(function (x, i) { return qeq(x, b[i]); }); }
+  function pval(a, n) { var acc = Z, x = typeof n === "number" ? Q(n) : n; for (var i = a.length - 1; i >= 0; i--) acc = qadd(qmul(acc, x), a[i]); return acc; }
+  function pint(a, n) { var acc = 0; for (var i = a.length - 1; i >= 0; i--) acc = acc * n + a[i].n; return acc; }
+  function pshift(a, d) { var r = []; a.forEach(function (c, i) { if (c.n === 0) return; var t = P([1]); for (var k = 0; k < i; k++) t = pmul(t, P([d, 1])); r = padd(r, pmul(t, [c])); }); return r; }
+  function interpolate(pts) { var r = []; pts.forEach(function (p, i) { var li = P([p[1]]); pts.forEach(function (q, j) { if (i === j) return; var den = Q(p[0] - q[0]); li = pmul(li, P([qdiv(Q(-q[0]), den), qdiv(Q(1), den)])); }); r = padd(r, li); }); return r; }
+  function pstr(a, v) {
+    v = v || "n"; if (!a.length) return "0"; var terms = [];
+    a.forEach(function (c, i) { if (c.n === 0) return; var cs = c.d === 1 ? String(c.n) : c.n + "/" + c.d, one = c.n === 1 && c.d === 1, neg = c.n === -1 && c.d === 1, base = i === 1 ? v : v + "^" + i; terms.push(i === 0 ? cs : one ? base : neg ? "-" + base : cs + base); });
+    return terms.reverse().join(" + ").split("+ -").join("- ");
+  }
+  function platex(a, v) { return pstr(a, v).replace(/\^(\d+)/g, "^{$1}"); }
+  /* ---- 証明 ---- */
+  var SYMBOL = { proved: "∎ 証明完了 (QED)", disproved: "✗ 反証（反例あり）", open: "? 未解決（経験的証拠のみ）" };
+  function proof(status, method, steps, counterexample, evidence) { return { status: status, method: method, steps: steps, counterexample: counterexample || null, evidence: evidence || null, symbol: SYMBOL[status] }; }
+  // Σ_{k=1}^n f(k) の閉形式を、点を通る多項式として作り、帰納法 (C(0) = 0、C(n) − C(n−1) − f(n) = 0) で確かめる
+  function closedForm(f) {
+    var deg = Math.max(f.length - 1, 0), pts = [], acc = Z;
+    for (var m = 0; m <= deg + 2; m++) { if (m >= 1) acc = qadd(acc, pval(f, m)); pts.push([m, acc]); }
+    var c = interpolate(pts), step = psub(psub(c, pshift(c, -1)), f);
+    return { c: c, verified: pval(c, 0).n === 0 && step.length === 0, step: step };
+  }
+  function proveIdentity(f, rhs) {
+    var cf = closedForm(f), c = cf.c, steps = ["1. 和 S(n)=Σ_{k=1}^n (" + pstr(f, "k") + ") の閉形式を有限差分で構成: S(n) = " + pstr(c), "2. 帰納法の基底: S(0) = " + qstr(pval(c, 0)) + " = 0 ✓", "3. 帰納法の段階: S(n) - S(n-1) - (" + pstr(f) + ") = " + pstr(cf.step) + " ≡ 0 ✓"];
+    if (!cf.verified) return proof("open", "induction", steps.concat(["閉形式の帰納検証に失敗（想定外）。"]));
+    if (peq(c, rhs)) return proof("proved", "閉形式 + 数学的帰納法", steps.concat(["4. 主張の右辺 R(n) = " + pstr(rhs) + " は閉形式 S(n) と多項式として一致。"]));
+    var n = null, acc = Z; for (var k = 1; k <= 1000; k++) { acc = qadd(acc, pval(f, k)); if (!qeq(acc, pval(rhs, k))) { n = k; break; } }
+    return proof("disproved", "閉形式比較", steps.concat(["4. しかし R(n) = " + pstr(rhs) + " ≠ S(n)。反例 n=" + n + "。"]), { n: n, lhs: pval(c, n), rhs: pval(rhs, n) });
+  }
+  // m | E(n) (すべての整数 n): E(n) mod m は n mod m だけで決まるので、0 … m−1 を全部調べれば、完全な証明になる
+  function proveDivisibility(e, m) {
+    if (!e.every(function (c) { return c.d === 1; })) return proof("open", "modular", ["E は整数係数でない。"]);
+    var res = []; for (var r = 0; r < m; r++) res.push([r, ((pint(e, r) % m) + m) % m]);
+    var bad = res.filter(function (x) { return x[1] !== 0; })[0], steps = ["1. E(n) = " + pstr(e) + " の値は n mod " + m + " のみに依存する（整数係数多項式）。", "2. 剰余系を全数検査 (mod " + m + "): " + res.map(function (x) { return "E(" + x[0] + ")≡" + x[1]; }).join(", ")];
+    if (!bad) return proof("proved", "剰余系の全数検査 (完全)", steps.concat(["3. すべての剰余で E≡0 (mod " + m + ") ⇒ 任意の整数 n で " + m + " | E(n)。"]));
+    return proof("disproved", "剰余系の全数検査", steps.concat(["3. E(" + bad[0] + ") ≡ " + bad[1] + " ≢ 0 (mod " + m + ")。反例 n=" + bad[0] + "。"]), { n: bad[0], value: pint(e, bad[0]), mod: m });
+  }
+  // 決められない命題: 範囲を調べるだけ。反例が無くても、証明とは言わない
+  function empirical(domain, description, pred) {
+    var bad = domain.filter(function (x) { return !pred(x); })[0];
+    if (bad != null) return proof("disproved", "経験的探索", [description + " の x=" + bad + " で反例を発見。"], { x: bad });
+    return proof("open", "経験的検証（証明ではない）", [description + " の検証範囲では反例なし。これは証拠であって証明ではない。"], null, { checked: domain.length, range: description });
+  }
+  function collatz(n) { var steps = 0; while (n !== 1) { n = n % 2 === 0 ? n / 2 : 3 * n + 1; if (++steps > 100000) return false; } return true; }
+  function primesUpto(n) { var s = [], o = []; for (var i = 2; i <= n; i++) { if (!s[i]) { o.push(i); for (var j = i * i; j <= n; j += i) s[j] = true; } } return o; }
+  function range(a, b, step) { var o = []; for (var i = a; i <= b; i += step || 1) o.push(i); return o; }
+  // Ruby の inspect と同じ形 (原本の出力と比べるため)
+  function inspect(h) { return "{" + Object.keys(h).map(function (k) { var v = h[k]; return ":" + k + "=>" + (v && v.d != null ? "(" + v.n + "/" + v.d + ")" : typeof v === "string" ? '"' + v + '"' : v == null ? "nil" : String(v)); }).join(", ") + "}"; }
+  /* ---- 想像: 質問から種を作り、命題を 5 つ作る (原本と同じ順に乱数を使う) ---- */
+  function seedOf(question) { var q = String(question), bytes = 0, u = unescape(encodeURIComponent(q)); for (var i = 0; i < u.length; i++) bytes += u.charCodeAt(i); return Math.trunc(Math.abs(Y.invariant(q).invariant) * 1e6) + Math.trunc(Y.entropy(q) * 1000) + bytes; }
+  function imagine(question, count) {
+    var rng = new Y.Random(seedOf(question)), cs = [];
+    function randPoly(deg) { var c = []; for (var i = 0; i <= deg; i++) c.push(1 + rng.index(4)); return P(c); }
+    (function () { var f = randPoly(1 + rng.index(2)), c = closedForm(f).c; cs.push({ title: "想像した和の恒等式（真）", statement: "Σ_{k=1}^n (" + pstr(f, "k") + ") = " + pstr(c), latex: "\\sum_{k=1}^{n}\\left(" + platex(f, "k") + "\\right) = " + platex(c), kind: "sum_identity", prove: function () { return proveIdentity(f, c); } }); })();
+    (function () { var f = randPoly(1 + rng.index(2)), wrong = padd(closedForm(f).c, P([0, 1])); cs.push({ title: "想像した和の恒等式（要検証）", statement: "Σ_{k=1}^n (" + pstr(f, "k") + ") = " + pstr(wrong), latex: "\\sum_{k=1}^{n}\\left(" + platex(f, "k") + "\\right) = " + platex(wrong), kind: "sum_identity", prove: function () { return proveIdentity(f, wrong); } }); })();
+    (function () { var a = rng.sample([3, 5, 7]), c = []; for (var i = 0; i <= a; i++) c.push(i === a ? 1 : i === 1 ? -1 : 0); var e = P(c); cs.push({ title: "想像した整除性（フェルマーの小定理型）", statement: "すべての整数 n について " + a + " | n^" + a + " - n", latex: a + " \\mid n^{" + a + "} - n \\quad \\forall n \\in \\mathbb{Z}", kind: "divisibility", prove: function () { return proveDivisibility(e, a); } }); })();
+    (function () { var m = rng.sample([5, 7]), e = P([0, -1, 1]); cs.push({ title: "想像した整除性（要検証）", statement: "すべての整数 n について " + m + " | n^2 - n", latex: m + " \\mid n^{2} - n \\quad \\forall n \\in \\mathbb{Z}", kind: "divisibility", prove: function () { return proveDivisibility(e, m); } }); })();
+    (function () {
+      var n;
+      if (rng.rand() < 0.5) { n = 300 + rng.index(200); cs.push({ title: "想像した未解決問題（コラッツ型）", statement: "1 ≤ k ≤ " + n + " のすべての k でコラッツ列は 1 に到達する", latex: "\\forall k\\in[1," + n + "]:\\; \\text{Collatz}(k)\\to 1", kind: "open", prove: function () { return empirical(range(1, n), "コラッツ k∈[1," + n + "]", collatz); } }); }
+      else { n = 200 + rng.index(200); if (n % 2) n += 1; cs.push({ title: "想像した未解決問題（ゴールドバッハ型）", statement: "4 ≤ 2m ≤ " + n + " のすべての偶数は2素数の和で書ける", latex: "\\forall\\,\\text{even } e\\in[4," + n + "]:\\; e=p+q,\\ p,q\\ \\text{prime}", kind: "open", prove: function () { var ps = primesUpto(n), set = {}; ps.forEach(function (p) { set[p] = 1; }); return empirical(range(4, n, 2), "ゴールドバッハ e∈[4," + n + "]", function (e) { return ps.some(function (p) { return p <= e - 2 && set[e - p]; }); }); } }); }
+    })();
+    cs = cs.slice(0, count == null ? 5 : Math.max(0, count)); cs.forEach(function (c, i) { c.id = i + 1; }); return cs;
+  }
+  function discover(question, count) { return imagine(question, count).map(function (c) { return { conjecture: c, proof: c.prove() }; }); }
+  function render(question, count) {
+    var rs = discover(question, count), q = String(question), out = ["── 未知事前エンジン (Unknown A-priori Engine) ──", "質問から想像（多様体不変量 Ξ=" + Y.invariant(q).invariant.toFixed(4) + ", 幾何=" + Y.place(q).geometry + "）。健全な自動推論で判定。", ""], n = { proved: 0, disproved: 0, open: 0 };
+    rs.forEach(function (r) {
+      var c = r.conjecture, p = r.proof; n[p.status]++;
+      out.push("【命題" + c.id + "】" + c.title, "  主張: " + c.statement, "  判定: " + p.symbol + "  （手法: " + p.method + "）"); p.steps.forEach(function (s) { out.push("    " + s); });
+      if (p.counterexample) out.push("    反例: " + inspect(p.counterexample)); if (p.evidence) out.push("    証拠: " + inspect(p.evidence)); out.push("");
+    });
+    out.push("要約: 証明 " + n.proved + " 件 / 反証 " + n.disproved + " 件 / 未解決 " + n.open + " 件。", "※ 未解決は経験的証拠であり証明ではない（健全性のため明示）。"); return out.join("\n");
+  }
+  // 命題 1 つの、証明の論文 (Markdown + LaTeX)
+  function paper(c) {
+    var p = c.prove(), xi = Y.invariant(c.statement).invariant, mil = Y.decompose(c.statement), verdict = { proved: "定理 (Theorem)", disproved: "反例による反証 (Refutation)", open: "予想 (Conjecture, 未解決)" }[p.status];
+    return ["# " + verdict + ": " + c.title, "", "**生成**: Bada/Ruby 未知事前エンジン · **起点**: " + mil.origin, "", "## 主張 (Statement)", "", "$$" + c.latex + "$$", "", "## 判定 (Verdict): " + p.symbol, "", "手法: **" + p.method + "**", "", "## 証明 / 検証 (Proof / Verification)", "",
+      p.steps.map(function (s, i) { return (i + 1) + ". " + s; }).join("\n"), p.counterexample ? "\n**反例**: `" + inspect(p.counterexample) + "`" : "", p.evidence ? "\n**経験的証拠**: `" + inspect(p.evidence) + "`（証明ではない）" : "", "", "## 文脈 (Context)", "",
+      "本命題の多様体不変量は \\(\\Xi = " + xi.toFixed(4) + "\\)。理論的には", "**" + mil.dominant + "** に最も近い（ガンマ関数の大域的部分積分多様体を起点とする分解）。", "", "## 健全性に関する注記 (Soundness)", "",
+      "本エンジンは、決定可能なクラス（多項式和の帰納法、剰余系の全数検査、有限領域）に", "ついてのみ「証明完了」と判定する。反例は健全な反証である。決定できない命題は", "「未解決」とし、経験的証拠のみを提示する（証明とは主張しない）。", ""].join("\n");
+  }
+  /* ---- 大脳基底核の回路 ---- */
+  function relu(x) { return x > 0 ? x : 0; }
+  function ksum(a) { var f = 0, c = 0; a.forEach(function (x) { var t = f + x; if (Math.abs(f) >= Math.abs(x)) c += (f - t) + x; else c += (x - t) + f; f = t; }); return f + c; }   // Ruby の Array#sum と同じ足し方 (丸めの誤差を補う)
+  // 自然対数。JavaScript の Math.log は、原本 (Ruby) と、最後の 1 桁が違うことがある (log 3)。回路が 6 個までの数を扱うときに使う 2 … 7 は、原本と同じ値を表で持つ
+  var LN = { 2: 0.6931471805599453, 3: 1.0986122886681098, 4: 1.3862943611198906, 5: 1.6094379124341003, 6: 1.791759469228055, 7: 1.9459101490553132 };
+  function ln(x) { return LN[x] || Math.log(x); }
+  function element(x) { if (x <= 1) return 1; var xl = x * ln(x); return Math.abs(xl) < 1e-9 ? 1 : 1 / (xl * xl); }
+  function conductance(i, j, gain) { return i === j ? 0 : gain * element(Math.abs(i - j) + 2); }
+  function boltzmann(s, t) { t = Math.max(t, 1e-6); var m = Math.max.apply(null, s), ex = s.map(function (v) { return Math.exp((v - m) / t); }), z = ksum(ex); return ex.map(function (e) { return e / z; }); }
+  function argmax(s) { var b = 0; s.forEach(function (v, i) { if (v > s[b]) b = i; }); return b; }
+  /* 回路を作る。opts: { gate: "argmax" | "boltzmann", seed, t0, dt, gain, baseline, lr } */
+  function Circuit(n, opts) {
+    opts = opts || {}; var t0 = opts.t0 == null ? 1.5 : opts.t0, dt = opts.dt == null ? 0.2 : opts.dt, gain = opts.gain == null ? 0.5 : opts.gain, baseline = opts.baseline == null ? 0.3 : opts.baseline, lr = opts.lr == null ? 0.2 : opts.lr;
+    var rng = opts.gate === "boltzmann" ? new Y.Random(opts.seed == null ? 1 : opts.seed) : null, w1 = [], w2 = [], da = baseline, value = 0, step = 0, trace = null, self = this; for (var i = 0; i < n; i++) { w1.push(1); w2.push(1); }
+    this.n = n; this.level = baseline; this.last = {};
+    this.diffuse = function (v) { return v.map(function (x, i) { var flux = 0; for (var j = 0; j < v.length; j++) flux += conductance(i, j, gain) * (v[j] - x); return x + dt * flux; }); };
+    this.temperature = function () { return t0 / Math.log(step + Math.E); };
+    this.evaluate = function (sal) {
+      if (sal.length !== n) throw new Error(n + " 個の数が要ります");
+      var c = self.diffuse(sal), d1 = c.map(function (x, i) { return relu((1 + da) * w1[i] * x); }), d2 = c.map(function (x, i) { return relu((1 - da) * w2[i] * x); }), stn = c.length ? relu(ksum(c) / c.length) : 0;
+      var gpe = d2.map(function (x) { return relu(1 + 0.5 * stn - x); }), gpi = d1.map(function (x, i) { return relu(1 + 0.5 * stn - x - 0.5 * gpe[i]); }), thal = gpi.map(function (g) { return relu(1 - g); });
+      return (self.last = { cortex: c, d1: d1, d2: d2, stn: stn, gpe: gpe, gpi: gpi, thalamus: thal });
+    };
+    this.select = function (sal) {
+      var thal = self.evaluate(sal).thalamus, idx; step++;
+      if (rng) { var p = boltzmann(thal, self.temperature()), r = rng.rand(), acc = 0; idx = p.length - 1; for (var k = 0; k < p.length; k++) { acc += p[k]; if (r <= acc) { idx = k; break; } } self.last.p = p; } else idx = argmax(thal);
+      trace = self.last.d1; self.last.selected = idx; self.last.temperature = self.temperature(); return idx;
+    };
+    this.reward = function (r) { var rpe = r - value; value += lr * rpe; self.level = da = Math.min(1, Math.max(0, baseline + rpe)); if (trace) trace.forEach(function (x, i) { w1[i] += 0.1 * rpe * x; w2[i] += 0.1 * (-rpe) * x; }); return rpe; };
+    this.weights = function () { return { go: w1.slice(), nogo: w2.slice() }; };
+  }
+  function salience(c, question) { var prox = 1 / (1 + Math.abs(Y.invariant(String(question)).invariant - Y.invariant(c.statement).invariant)); return prox + ({ sum_identity: 0.6, divisibility: 0.6, open: 0.1 }[c.kind] || 0.3); }
+  /* 命題を想像し、回路が選んだ順に証明し、結果を報酬にして学習する → { order: [{ conjecture, proof, reward, index, temperature }], circuit, saliences } */
+  function deliberate(question, opts) {
+    opts = opts || {}; var cs = imagine(question, opts.count), n = cs.length, bg = new Circuit(n, { gate: "boltzmann", seed: opts.seed == null ? 42 : opts.seed }), base = cs.map(function (c) { return salience(c, question); }), log = [], chosen = [];
+    for (var round = 0; round < n && chosen.length < n; round++) {
+      var idx = bg.select(base.map(function (b, i) { return chosen.indexOf(i) >= 0 ? 0 : b; }));
+      if (chosen.indexOf(idx) >= 0) { idx = -1; for (var i = 0; i < n; i++) if (chosen.indexOf(i) < 0 && (idx < 0 || base[i] > base[idx])) idx = i; }
+      var p = cs[idx].prove(), reward = p.status === "proved" ? 1.0 : p.status === "disproved" ? 0.5 : -0.2; bg.reward(reward);
+      log.push({ conjecture: cs[idx], proof: p, reward: reward, index: idx, temperature: bg.last.temperature }); chosen.push(idx);
+    }
+    return { question: question, order: log, circuit: bg, saliences: base };
+  }
+  function f1(x) { return x === Math.round(x) ? x.toFixed(1) : String(x); }
+  function deliberateRender(question, opts) {
+    var r = deliberate(question, opts), out = ["── 未知事前エンジン (体内神経システム / 大脳基底核ゲーティング) ──", "質問から命題を想像し、大脳基底核の熱ネットワークが取り組む順序を選択する。", ""];
+    r.order.forEach(function (e, k) { out.push("選択" + (k + 1) + ": 【" + e.conjecture.title + "】  → " + e.proof.symbol + "  (報酬 " + f1(e.reward) + ")", "  主張: " + e.conjecture.statement, "  手法: " + e.proof.method); });
+    out.push("", "ドーパミン水準（学習後）: " + r.circuit.level.toFixed(3), "※ 証明は健全な手法のみ。未解決は経験的証拠であり証明ではない。"); return out.join("\n");
+  }
+  // 数の並びから、いちばん強いものを 1 つ選ぶ (原本の Basal.select: 温度なし)
+  function select(sal) { return new Circuit(sal.length, { gate: "argmax" }).select(sal.map(Number)); }
+  var api = { Q: Q, poly: { make: P, add: padd, sub: psub, mul: pmul, value: pval, shift: pshift, interpolate: interpolate, text: pstr, latex: platex, equal: peq }, closedForm: closedForm, proveIdentity: proveIdentity, proveDivisibility: proveDivisibility, empirical: empirical, inspect: inspect, seedOf: seedOf, imagine: imagine, discover: discover, render: render, paper: paper,
+    Circuit: Circuit, conductance: conductance, boltzmann: boltzmann, salience: salience, deliberate: deliberate, deliberateRender: deliberateRender, select: select };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else global.BadaMostikProver = api;
+})(typeof window !== "undefined" ? window : typeof globalThis !== "undefined" ? globalThis : this);
+
+/* Bada Penrose Studio — 計算のつなぎ (画面は ui.html)
+ *
+ * bada_ruby の、Bada 言語で書いた PenroseStudio (bada/lib/engines.bada・core.bada・manifold.bada と bada/app/unknown_engine.bada) を、
+ * 原本のまま読んで、Bada 言語の処理系 (bada_mostik/src/badalang.js) で実行する。
+ * ネイティブの部品は、JavaScript に移したものをつなぐ (どれも、bada_mostik/src のもの。写しは持たず、ビルドのときに取り込む):
+ *   Penrose → penrose.js   Manifold・Entropy・Special・Info → yamaguchi.js   Prover・Basal → prover.js
+ * 通信・保存はしない。
+ */
+(function (global) {
+  "use strict";
+  function req(g, p) { return global[g] || (typeof require === "function" ? require(p) : null); }
+  var M = "../../bada_mostik/src/", Penrose = req("BadaMostikPenrose", M + "penrose.js"), Y = req("BadaMostikYamaguchi", M + "yamaguchi.js"), Studio = req("BadaMostikStudio", M + "studio.js"), BadaLang = req("BadaMostikBadaLang", M + "badalang.js"), Prover = req("BadaMostikProver", M + "prover.js");
+  var VERSION = "1.0.0";
+  var FILES = { "lib/core.bada": "bada_core", "lib/manifold.bada": "bada_manifold", "lib/engines.bada": "bada_engines", "app/unknown_engine.bada": "bada_app" };
+  function source(path) { return FILES[path] ? Y.source(FILES[path]) : null; }
+  var IMPORTS = 'import "lib/core.bada"\nimport "lib/manifold.bada"\nimport "lib/engines.bada"\n';
+  // 原本のアプリ本体から、def 名(…) … end を、そのまま取り出す
+  function def(name) { var m = Y.source("bada_app").match(new RegExp("^def " + name + "\\([^)]*\\)\\n[\\s\\S]*?^end$", "m")); return m ? m[0] : ""; }
+  /* Bada のプログラムを実行する → { ok, out: [行], imported, libraries, steps, error }。opts: { seed (情報生成エンジンの種。既定 1), maxSteps } */
+  function run(program, opts) {
+    opts = opts || {}; var seed = opts.seed == null ? 1 : opts.seed, r = { ok: false, out: [], program: String(program) };
+    function xlx(x) { return x <= 0 ? 0 : x * Math.log(x); }
+    function int(n) { return n == null ? 5 : Math.trunc(n); }
+    var modules = {
+      Penrose: { compute: function (d) { return Penrose.evaluate(Penrose.parse(String(d), {})).einsum; } },
+      Manifold: { xi: function (t) { return Y.invariant(String(t)).invariant; }, entropy: function (t) { return Y.entropy(String(t)); }, perelman: function (t) { return Y.invariant(String(t)).manifold_integral; } },
+      Entropy: { of: function (t) { return Y.entropy(String(t)); } },
+      Special: { gamma: function (x) { return Y.gamma(x); }, beta: function (p, q) { return Y.beta(p, q); }, zeta_gauge: function (p, q, x) { var lx = Math.log(x); return Math.abs(lx) < 1e-15 ? Infinity : Y.beta(p, q) / lx; } },
+      Info: { render: function (q) { return Y.infoRender(String(q), { seed: seed }); } },
+      Prover: { render: function (q, n) { return Prover.render(String(q), int(n)); }, count: function (q, n) { return Prover.imagine(String(q), int(n)).length; } },
+      Basal: { deliberate: function (q, n) { return Prover.deliberateRender(String(q), { seed: 42, count: int(n) }); }, select: function () { return Prover.select([].slice.call(arguments)); } }
+    };
+    try { var x = BadaLang.run(r.program, { load: source, modules: modules, natives: { right_act: function (a, b) { return Math.exp(-xlx(Math.abs(Number(b)) + 1e-6)); } }, maxSteps: opts.maxSteps || 500000 }); r.out = x.out; r.imported = x.imported; r.libraries = x.libraries; r.steps = x.steps; r.ok = true; }
+    catch (e) { r.error = e.message; }
+    return r;
+  }
+  // 絵記号を Engines.penrose に渡す、Bada のプログラム
+  function penroseProgram(drawing) { return IMPORTS + 'print Core.rule("ペンローズ絵記号 自動計算")\nprint Engines.penrose(' + JSON.stringify(String(drawing)) + ")"; }
+  function demoProgram() { return IMPORTS + def("demo_penrose") + "\ndemo_penrose()"; }
+  // アプリ本体 (未知事前エンジン)。質問が無ければ、原本をそのまま
+  function appProgram(question) { return question ? IMPORTS + def("analyze") + "\n" + def("demo_penrose") + "\nanalyze(" + JSON.stringify(String(question)) + ')\nprint ""\ndemo_penrose()' : Y.source("bada_app"); }
+  /* 箱の値を読む。1 行に 1 つ、A=[[1,2],[3,4]] の形 → { values, error } */
+  function parseValues(text) {
+    var values = {}, error = null;
+    String(text || "").split(/\n|\s+(?=\S=)/).forEach(function (line) { line = line.trim(); if (!line || error) return; var m = line.match(/^(\S)\s*=\s*([\s\S]+)$/); if (!m) { error = "「" + line + "」を読めません。A=[[1,2],[3,4]] のように書いてください。"; return; } try { values[m[1]] = JSON.parse(m[2]); } catch (e) { error = "箱 " + m[1] + " の値を読めません。数の並びを [ ] で囲んで書いてください。"; } });
+    return { values: values, error: error };
+  }
+  /* 絵記号と値から、図式を作って計算する → { ok, diagram, einsum, output, result, notes, render, error } */
+  function compute(drawing, valuesText) {
+    var pv = parseValues(valuesText); if (pv.error) return { ok: false, error: pv.error };
+    try { var d = Penrose.parse(String(drawing).replace(/\s+$/, ""), pv.values); if (!d.nodes.size) return { ok: false, error: "箱 [X] が見つかりません。例: i-[A]-[B]-j" }; var e = Penrose.evaluate(d); return { ok: true, diagram: d, einsum: e.einsum, output: e.output, result: e.result, notes: e.notes, render: Penrose.render(d), drawing: String(drawing).replace(/\s+$/, "") }; }
+    catch (err) { return { ok: false, error: "計算できません: " + err.message }; }
+  }
+  function computeText(drawing, valuesText) { var c = compute(drawing, valuesText); if (!c.ok) return c.error; return [c.render, "添字の式: " + c.einsum, "結果: " + (c.result == null ? "(記号式だけ。箱の値を書くと、数値を計算します)" : JSON.stringify(c.result))].concat(c.notes.map(function (n) { return "注: " + n; })).join("\n"); }
+  // 論文・Ruby のプログラム・単独で動く Ruby の関数・自動解答
+  function document(kind, drawing, valuesText, question) {
+    var c = compute(drawing, valuesText); if (!c.ok) return c.error;
+    try { return kind === "paper" ? Studio.paper(c.diagram, { question: question || null }) : kind === "code" ? Studio.code(c.diagram, c.drawing) : kind === "standalone" ? Studio.standalone(c.diagram) : Studio.ask(c.diagram, question || "これは何を計算している？"); }
+    catch (err) { return "作れません: " + err.message; }
+  }
+  /* 図式を、画面に描くための配置 → { boxes: [{ name, x, y }], wires: [{ a, b, label }], frees: [{ box, label, side }] } */
+  function layout(d) {
+    var names = Array.from(d.nodes.keys()), boxes = names.map(function (n, i) { return { name: n, x: 90 + i * 110, y: 70, legs: d.nodes.get(n).legs }; }), at = {}; boxes.forEach(function (b) { at[b.name] = b; });
+    var count = {}, wires = d.wires.map(function (w, k) { return { a: w.a[0], b: w.b[0], label: "k" + (k + 1) }; }), frees = d.frees.map(function (f) { var n = f.slot[0]; count[n] = (count[n] || 0) + 1; return { box: n, label: f.label, k: count[n] - 1 }; });
+    return { boxes: boxes, wires: wires, frees: frees, width: 180 + Math.max(0, names.length - 1) * 110, height: 140 };
+  }
+  var EXAMPLES = [
+    { name: "行列の積", drawing: "i-[A]-[B]-j", values: "A=[[1,2],[3,4]]\nB=[[5,6],[7,8]]" },
+    { name: "内積", drawing: "[A]-[B]", values: "A=[1,2,3]\nB=[4,5,6]" },
+    { name: "3 つの行列の積", drawing: "i-[A]-[B]-[C]-j", values: "A=[[1,2],[3,4]]\nB=[[0,1],[1,0]]\nC=[[2,0],[0,2]]" },
+    { name: "縦の線でつなぐ", drawing: "i-[A]\n   |\n  [B]-j", values: "A=[[1,2],[3,4]]\nB=[[5,6],[7,8]]" },
+    { name: "記号式だけ (値なし)", drawing: "i-[A]-[B]-j", values: "" }
+  ];
+  var LIMITS = [
+    "Bada 版 (Engines.penrose) が出すのは、添字の式までです。原本がそうなっています。数値・論文・プログラムは、同じ図式を、JavaScript に移した PenroseStudio で計算しています。",
+    "Bada 言語の処理系は、原本の 4 つのファイルで使う文法だけの、小さなものです。指令オブジェクト (<- -< >- の方言)・配列と辞書・loop・外部の言語の import は使えません。",
+    "論文は、図式と数値を、原本の雛形に埋めたものです。新しい定理や証明は含みません。",
+    "アプリ本体の「証明」は、質問の文字の統計から作る、型どおりの命題です。本物の未解決問題を解くものではありません。「大脳基底核」は、数個の式の模型で、本物の脳の再現ではありません。",
+    "情報生成エンジンは、種を決めて動かします。原本は、実行のたびに違う乱数を使うので、その部分の文は、原本と同じにはなりません。",
+    "このアプリは、通信をしません。入力した内容は、どこにも送られず、保存もされません。"
+  ];
+  var api = { VERSION: VERSION, FILES: FILES, source: source, IMPORTS: IMPORTS, def: def, run: run, penroseProgram: penroseProgram, demoProgram: demoProgram, appProgram: appProgram, parseValues: parseValues, compute: compute, computeText: computeText, document: document, layout: layout, palette: function () { return Studio.palette(); }, GLYPHS: Studio.GLYPHS, EXAMPLES: EXAMPLES, LIMITS: LIMITS };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else global.BadaPenroseStudio = api;
+})(typeof window !== "undefined" ? window : typeof globalThis !== "undefined" ? globalThis : this);
+
+</script>
+<script>
+(function () {
+  "use strict";
+  var A = BadaPenroseStudio, $ = function (id) { return document.getElementById(id); };
+  $("ver").textContent = " v" + A.VERSION;
+  // 画面の切り替え
+  var tabs = ["studio", "bada", "app", "src", "about"];
+  function show(name) { tabs.forEach(function (t) { var on = t === name; $("p-" + t).hidden = !on; $("tab-" + t).setAttribute("aria-selected", on ? "true" : "false"); }); }
+  tabs.forEach(function (t) { $("tab-" + t).onclick = function () { show(t); }; });
+  // 図式を描く
+  function draw() {
+    var c = A.compute($("drawing").value, ""), box = $("diagram"); box.textContent = "";
+    if (!c.ok) { var p = document.createElement("p"); p.className = "note"; p.textContent = c.error; box.appendChild(p); return; }
+    var L = A.layout(c.diagram), NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), at = {};
+    function el(name, attrs, text) { var e = document.createElementNS(NS, name); Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); }); if (text != null) e.textContent = text; svg.appendChild(e); return e; }
+    svg.setAttribute("viewBox", "0 0 " + L.width + " " + L.height); svg.setAttribute("width", L.width); svg.setAttribute("height", L.height);
+    L.boxes.forEach(function (b) { at[b.name] = b; });
+    L.wires.forEach(function (w, k) { var a = at[w.a], b = at[w.b], near = Math.abs(a.x - b.x) <= 110; if (near) { el("line", { x1: a.x + 22, y1: a.y, x2: b.x - 22, y2: b.y, "class": "wire" }); el("text", { x: (a.x + b.x) / 2, y: a.y - 8, "text-anchor": "middle", "class": "lab" }, w.label); } else { var h = 34 + (k % 3) * 10; el("path", { d: "M" + a.x + " " + (a.y + 18) + " C" + a.x + " " + (a.y + h + 30) + " " + b.x + " " + (b.y + h + 30) + " " + b.x + " " + (b.y + 18), "class": "wire" }); el("text", { x: (a.x + b.x) / 2, y: a.y + h + 26, "text-anchor": "middle", "class": "lab" }, w.label); } });
+    L.frees.forEach(function (f) { var b = at[f.box], first = L.boxes[0].name === f.box && f.k === 0, last = L.boxes[L.boxes.length - 1].name === f.box, side = first ? -1 : last ? 1 : 0;
+      if (side) { el("line", { x1: b.x + side * 22, y1: b.y, x2: b.x + side * 62, y2: b.y, "class": "free" }); el("text", { x: b.x + side * 72, y: b.y + 5, "text-anchor": "middle" }, f.label); }
+      else { var dx = (f.k - 0.5) * 16; el("line", { x1: b.x + dx, y1: b.y - 18, x2: b.x + dx, y2: b.y - 46, "class": "free" }); el("text", { x: b.x + dx, y: b.y - 52, "text-anchor": "middle" }, f.label); } });
+    L.boxes.forEach(function (b) { el("rect", { x: b.x - 22, y: b.y - 18, width: 44, height: 36, rx: 6, "class": "box" }); el("text", { x: b.x, y: b.y + 5, "text-anchor": "middle" }, b.name); });
+    box.appendChild(svg); box.setAttribute("aria-label", "図式: " + c.einsum);
+  }
+  function out(title, text, bad) { $("out-title").textContent = title; $("out").textContent = text; $("out").className = bad ? "err" : ""; $("copied").textContent = ""; }
+  function badaCompute() {
+    var prog = A.penroseProgram($("drawing").value.replace(/\s+$/, "")), r = A.run(prog);
+    if (!r.ok) return out("Bada で計算", "実行できません: " + r.error, true);
+    out("Bada で計算 (Engines.penrose)", r.out.join("\n") + "\n\n実行した Bada のプログラム:\n" + prog.split("\n").map(function (l) { return "  " + l; }).join("\n"));
+    $("prog").value = prog;
+  }
+  $("go-bada").onclick = function () { draw(); badaCompute(); };
+  $("go-num").onclick = function () { draw(); var c = A.compute($("drawing").value, $("values").value); out("数値を計算", A.computeText($("drawing").value, $("values").value), !c.ok); };
+  [["go-paper", "paper", "論文 (Markdown + LaTeX)"], ["go-code", "code", "Ruby のプログラム (bada_ruby が要ります)"], ["go-alone", "standalone", "単独で動く Ruby の関数"], ["go-ask", "ask", "自動解答"]].forEach(function (x) {
+    $(x[0]).onclick = function () { draw(); var c = A.compute($("drawing").value, $("values").value); out(x[2], A.document(x[1], $("drawing").value, $("values").value), !c.ok); };
+  });
+  $("go-pal").onclick = function () { out("絵記号の一覧 (" + A.GLYPHS.length + " 個)", A.palette() + "\n\n(この一覧は、絵記号の説明です。計算で使えるのは、箱・線・縮約・(D)∇・(d)∂・(I)∫・S{}・A{} です。)"); };
+  $("copy").onclick = function () { var t = $("out").textContent; function done(ok) { $("copied").textContent = ok ? "コピーしました" : "コピーできませんでした。結果を長押し (ドラッグ) して、選んでコピーしてください"; }
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { done(true); }, function () { done(false); }); else done(false); } catch (e) { done(false); } };
+  A.EXAMPLES.forEach(function (e, i) { var o = document.createElement("option"); o.value = i; o.textContent = e.name; $("example").appendChild(o); });
+  function load(i) { var e = A.EXAMPLES[i]; $("drawing").value = e.drawing; $("values").value = e.values; draw(); badaCompute(); }
+  $("example").onchange = function () { load(Number(this.value)); };
+  var timer = null; $("drawing").oninput = function () { clearTimeout(timer); timer = setTimeout(draw, 250); };
+  // Bada のプログラム
+  function runProg() { var t0 = Date.now(), r = A.run($("prog").value); $("progout").textContent = r.ok ? r.out.join("\n") : "実行できません: " + r.error; $("progout").className = r.ok ? "" : "err"; $("runinfo").textContent = r.ok ? r.out.length + " 回の print · " + r.steps + " 手順 · " + (Date.now() - t0) + " ミリ秒" : ""; }
+  $("run").onclick = runProg;
+  $("reset").onclick = function () { $("prog").value = A.demoProgram(); runProg(); };
+  // アプリ本体
+  $("runapp").onclick = function () { var r = A.run(A.appProgram($("q").value.trim()), { seed: Number($("seed").value) || 0 }); $("appout").textContent = r.ok ? r.out.join("\n") : "実行できません: " + r.error; $("appout").className = r.ok ? "" : "err"; };
+  // 原本のソース
+  Object.keys(A.FILES).forEach(function (f) { var o = document.createElement("option"); o.value = f; o.textContent = "bada/" + f; $("file").appendChild(o); });
+  function showFile() { var f = $("file").value; $("src-title").textContent = "bada_ruby/bada/" + f; $("srcout").textContent = A.source(f); }
+  $("file").onchange = showFile; $("file").value = "lib/engines.bada"; showFile();
+  A.LIMITS.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; $("limits").appendChild(li); });
+  load(0); $("prog").value = A.demoProgram();
+  window.BadaPenroseStudioApp = { show: show };
+})();
+</script>
+</body>
+</html>
