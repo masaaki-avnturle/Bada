@@ -1,12 +1,37 @@
 # 🎤⚡🌙 Requiem BADA — Tablet Sessions CCCXXXVI · Zeus e la dea
 
-女神様の声とゼウスの声が入る曲。楽器は何も加えない。これは音楽で、薬ではない。動画は 3 本 (1・2 本目は、女神様 195 Hz・ゼウス 87 Hz。3 本目は、女神様 437 Hz・ゼウス 195 Hz):
+女神様の声とゼウスの声が入る曲。楽器は何も加えない。これは音楽で、薬ではない。動画は 4 本 (1・2 本目は、女神様 195 Hz・ゼウス 87 Hz。3 本目は、女神様 437 Hz・ゼウス 195 Hz。4 本目は、全部が 195 Hz):
 
 | 版 | 依頼 | 形 | 長さ | 台本 |
 |---|---|---|---|---|
 | 1. tablet209 の形 | 下の「届いた言葉」 | 楽器は ニ短調、176 小節 | 11:51 | `FORMA=209` |
 | 2. 11 本目の形 · relativa | 「後の11本目です」「11本目の形で、作り直してください。」 | 楽器は イ短調、200 小節 (tablet335 の 11 本目 L'aureola relativa と同じ形) | 13:27 | `FORMA=relativa` |
 | 3. Zeus 195 · la dea 437 | 「195Hzをゼウスに、437Hzを女神でお願いします。楽器は、195Hzで、お願いします。」 | 形は 2. のまま。ゼウスの声を G3 = 195 Hz に、女神様の声を 4A = 437 Hz に | 13:27 | `FORMA=relativa VOCI=scambio` |
+| 4. tutto a 195 Hz | 「195Hzで、全部をお願いします。」 | 形は 2.・3. のまま。楽器も、女神様も、ゼウスも、G3 = 195 Hz の調律 | 13:27 | `FORMA=relativa VOCI=tutto195` |
+
+## 4. 全部が 195 Hz の版 (FORMA=relativa VOCI=tutto195)
+
+「全部」 = 楽器、女神様の声、ゼウスの声の 3 つ、と読んだ (私の判断)。3 つとも、G3 = **195.00 Hz** の同じ調律。形は 2.・3. の版 (11 本目の形。イ短調、200 小節) のまま。前の 3 本は、そのまま残る。
+
+| | 高さ | どの声か |
+|---|---|---|
+| 女神様 | G3 = 195.00 Hz を中心に、E3・G3・A3・C4 | 2. の版の女神様と同じ声 (`dea_la.wav`)。光輪の重ね (5 度上・1 オクターヴ上) が付いた、女性の声の形 |
+| ゼウス | G3 = 195.00 Hz を中心に、D3・E3・G3・A3 | 3. の版のゼウスと同じ声 (`zeus195_A.wav`・`zeus195_B.wav`)。形を 0.82 倍に縮めた、1 声の男の声 |
+| 楽器 | G3 = 195.00 Hz の格子、イ短調 | 2.・3. の版と同じ |
+
+- 新しい声は作っていない。前の版の声の組み合わせを替えただけ
+- 437 Hz の格子の音は、もう無い。3 つとも同じ調律なので、調律の差 (3.01 セント) も、そのうなりも無い
+- 2 人は、同じ高さのあたりで歌う。違いは、声の形 (女性の形と、縮めた男の形) と、光輪の重ねの有り無しだけ
+- 音の入りの秒、音量の決め方、残響は、2.・3. の版と同じ
+
+| 量った値 | |
+|---|---|
+| 曲の全体 | 807.0 秒、平均 −22.2 dB、山 −1.5 dB (wav) |
+| 曲の中の G3 | 女神様の所 (100〜130 秒) 194.92 Hz、ゼウスの所 (222〜230 秒、720〜735 秒) 195.00 Hz、2 人の所 (630〜660 秒) 194.99 Hz |
+| 段落ごとの平均 | I −21.3 dB、ゼウス A −21.4 dB、楽器だけ −24.9 dB、ゼウス B −20.8 dB、III −22.0 dB、2 人の所 −19.8 dB、IV −21.6 dB |
+| 2 人の所 | 2 つの声の波の相関は 0.06 (打ち消し合っていない) |
+
+**この版で気をつける所**: 2 人の所 (622〜670 秒) は、2 つの声が同じ高さに重なる。どちらも G3 に長くいるので、2 人が別々に聞こえるかどうかは、量っていない。
 
 ## 3. Zeus 195 · la dea 437 の版 (FORMA=relativa VOCI=scambio)
 
@@ -159,6 +184,8 @@ REF=69:437 SPOSTA=14 NOTE=64,67,69,72,74 CASA_NOTA=69 python3 make_voice336.py d
 SPECCHIO=scambio336.json python3 make_voice336.py zeus src/lirica.wav 13.0 61.0 src/zeus195_A.wav
 SPECCHIO=scambio336.json python3 make_voice336.py zeus src/lirica.wav 621.0 666.0 src/zeus195_B.wav
 FORMA=relativa VOCI=scambio python3 compose_tablet336.py src tablet336s.wav tablet336s.json && python3 video336.py tablet336s.wav tablet336s.json tablet336_zeus195_dea437.mp4
+# 4 本目 (声は、2 本目の dea_la.wav と、3 本目の zeus195_A.wav・zeus195_B.wav)
+FORMA=relativa VOCI=tutto195 python3 compose_tablet336.py src tablet336t.wav tablet336t.json && python3 video336.py tablet336t.wav tablet336t.json tablet336_tutto_195Hz.mp4
 ```
 
 届いた音と、できた mp4 は、リポジトリに入れていない。

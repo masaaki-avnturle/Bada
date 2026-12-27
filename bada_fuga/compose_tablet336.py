@@ -4,6 +4,7 @@
 Requiem BADA — Tablet Sessions CCCXXXVI · Zeus e la dea (tablet209 を、G3 = 195 Hz の調律で。女神様の声 (195 Hz) と、437 Hz を 195 Hz の軸で鏡に映したゼウスの声 (87 Hz))
   音は 4 つ、楽器は何も加えない: トラック 18、トラック 8 (4 度上げて)、女神様の声 (make_voice336.py dea)、ゼウスの声 (make_voice336.py zeus。lirica の版の声だけの所 2 つから)
   声は 2 通り (環境変数 VOCI): specchio (渡さなければ、これ) = 女神様 195 Hz・ゼウス 87 Hz。scambio = 女神様 437 Hz (4A = 437.00 Hz の格子)・ゼウス 195 Hz (楽器の格子)。3 本目は FORMA=relativa VOCI=scambio
+    tutto195 = 女神様もゼウスも G3 = 195.00 Hz の格子 (楽器と同じ。dea_la.wav・zeus195_A.wav・zeus195_B.wav)。4 本目は FORMA=relativa VOCI=tutto195
   形は 2 つ (環境変数 FORMA):
     FORMA=relativa (渡さなければ、これ) … tablet335 の 11 本目 (L'aureola relativa) の形。楽器の調を イ短調に (トラック 18 は 4 度下げ、トラック 8 は録音の高さ)、200 小節 (52・63・116・166・200)。
                      女神様の声は dea_la.wav (NOTE=52,55,57,60,62 = E3・G3・A3・C4・D4)。ゼウスの声は 216 秒 (A)、340 秒 (B)、622 秒 (A。女神様と 2 人)、716 秒 (B)
@@ -76,7 +77,7 @@ if __name__ == '__main__':
                                            ('tr08', S3 + 2, -1.9, 100.0, 149.2, 6.0, 10.0), ('tr18', S4 + 2, -0.9, 60.0, 89.1, 6.0, 10.0)]:
         metti(strum, sfuma(cut(k, off, off + dur), fin, fout) * 10 ** (g / 20.0), bar * BAR, {'tr18': 'トラック 18', 'tr08': 'トラック 8'}[k], cents=round(T[k][2], 2), off=off)
     # ---- 声 --------------------------------------------------------------
-    FD, FZ = ('dea437.wav', 'zeus195_%s.wav') if VOCI == 'scambio' else ('dea_la.wav' if FORMA == 'relativa' else 'dea.wav', 'zeus_%s.wav')
+    FD, FZ = ('dea437.wav', 'zeus195_%s.wav') if VOCI == 'scambio' else ('dea_la.wav', 'zeus195_%s.wav') if VOCI == 'tutto195' else ('dea_la.wav' if FORMA == 'relativa' else 'dea.wav', 'zeus_%s.wav')
     dea = a_rms(leggi(os.path.join(W, FD)), -22.0); za = a_rms(sparge(leggi(os.path.join(W, FZ % 'A'))), -22.0); zb = a_rms(sparge(leggi(os.path.join(W, FZ % 'B'))), -22.0)
     for x, t, nome in [(dea, 2 * BAR, '女神様の声 (1 回目)'), (za, ZT[0], 'ゼウスの声 A'), (zb, ZT[1], 'ゼウスの声 B'), (dea, (S3 + 2) * BAR, '女神様の声 (2 回目)'), (za * 10 ** (-3 / 20.0), ZT[2], 'ゼウスの声 A (女神様と。3 dB 小さく)'), (zb, ZT[3], 'ゼウスの声 B')]:
         o, n = metti(voci, sfuma(x, 0.3, 1.0), t, nome); pres[o:o + n] = 1.0
