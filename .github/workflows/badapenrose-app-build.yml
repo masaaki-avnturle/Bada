@@ -41,8 +41,27 @@ permissions:
 jobs:
   test-core:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      # 公開する版の名前を決める: 手動の実行で書いた名前、タグの push、または、この push で
+      # bada_penrose_studio/release.txt が変わったときの、その中身。どれでもなければ、公開しない (アーティファクトだけ)。
+      - name: Decide the release tag
+        id: plan
+        env:
+          INPUT_TAG: ${{ github.event.inputs.release_tag }}
+        run: |
+          TAG="$INPUT_TAG"
+          if [ -z "$TAG" ] && [ "$GITHUB_REF_TYPE" = "tag" ]; then TAG="$GITHUB_REF_NAME"; fi
+          if [ -z "$TAG" ] && [ "$GITHUB_EVENT_NAME" = "push" ] && git diff --name-only HEAD~1 HEAD | grep -qx 'bada_penrose_studio/release.txt'; then
+            TAG=$(head -1 bada_penrose_studio/release.txt | tr -d '[:space:]')
+          fi
+          case "$TAG" in ''|badapenrosestudio-v[0-9]*) ;; *) echo "::error::版の名前は badapenrosestudio-v… の形にしてください: $TAG"; exit 1;; esac
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "release tag: ${TAG:-(none)}"
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -124,10 +143,12 @@ jobs:
           name: badapenrose-android
           path: out/*
       - name: Attach APK to Release
-        if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
+        if: needs.test-core.outputs.tag != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          tag_name: ${{ needs.test-core.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Bada Penrose Studio ${{ needs.test-core.outputs.tag }}
           files: out/*
 
   windows-exe:
@@ -164,10 +185,12 @@ jobs:
             bada_penrose_studio/app/electron/dist/*.exe
             bada_penrose_studio/app/electron/dist/*.sha256
       - name: Attach EXE to Release
-        if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
+        if: needs.test-core.outputs.tag != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          tag_name: ${{ needs.test-core.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Bada Penrose Studio ${{ needs.test-core.outputs.tag }}
           files: |
             bada_penrose_studio/app/electron/dist/*.exe
             bada_penrose_studio/app/electron/dist/*.sha256
@@ -207,10 +230,12 @@ jobs:
             bada_penrose_studio/app/electron/dist/*.deb
             bada_penrose_studio/app/electron/dist/*.sha256
       - name: Attach Linux builds to Release
-        if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
+        if: needs.test-core.outputs.tag != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          tag_name: ${{ needs.test-core.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Bada Penrose Studio ${{ needs.test-core.outputs.tag }}
           files: |
             bada_penrose_studio/app/electron/dist/*.AppImage
             bada_penrose_studio/app/electron/dist/*.deb

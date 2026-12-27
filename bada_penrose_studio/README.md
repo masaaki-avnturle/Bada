@@ -72,4 +72,6 @@ node bada_penrose_studio/tools/test.js
 node bada_penrose_studio/tools/e2e-test.js
 ```
 
+公開する (Releases に置く) ときは、[`release.txt`](release.txt) に版の名前 (`badapenrosestudio-v1.0.0` の形) を書いて push します。
+
 APK・EXE・AppImage / deb は、[`.github/workflows/badapenrose-app-build.yml`](../.github/workflows/badapenrose-app-build.yml) が作ります。
