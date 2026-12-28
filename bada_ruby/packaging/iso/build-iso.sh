@@ -53,6 +53,11 @@ cp "$ISO_SRC/system-commander-xp/scxp.sh" "$STAGE/tools/system-commander-xp/"
 chmod +x "$STAGE/tools/system-commander-xp/scxp.sh"
 cp "$ISO_SRC/system-commander-xp/scxp-boot.cfg" "$STAGE/boot/grub/scxp-boot.cfg"
 
+# --- Bada 9W OS installer --------------------------------------------
+install -d "$STAGE/tools/installer"
+cp "$ISO_SRC/installer/bada9w-install.sh" "$STAGE/tools/installer/"
+chmod +x "$STAGE/tools/installer/bada9w-install.sh"
+
 # --- Bada 9W desktop payload (so the media literally carries bada9w) ---
 install -d "$STAGE/bada9w"
 if command -v ruby >/dev/null 2>&1 && [ -f "$ROOT/packaging/android/gen-asset.rb" ]; then

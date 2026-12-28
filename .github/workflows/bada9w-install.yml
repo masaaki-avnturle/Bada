@@ -1,0 +1,68 @@
+name: Bada 9W OS install (bootable image)
+
+# Install Bada 9W as a real operating system into a disk image with
+# bada9w-install.sh (debootstrap Ubuntu + kernel + Ruby + the Bada 9W desktop +
+# GRUB), then BOOT that image in QEMU to prove it comes up into the Bada 9W
+# session. Publishes the bootable image as the downloadable artifact
+# `bada9w-os-image` (qcow2 — run it with QEMU/VirtualBox).
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'bada_ruby/packaging/iso/installer/**'
+      - 'bada_ruby/packaging/linux/**'
+      - 'bada_ruby/lib/**'
+      - '.github/workflows/bada9w-install.yml'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: bada_ruby
+
+      - name: Install toolchain (debootstrap, GRUB, QEMU)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            debootstrap gdisk dosfstools grub-pc-bin grub2-common \
+            qemu-system-x86 qemu-utils ruby util-linux
+
+      - name: Build the Bada 9W .deb
+        run: bash bada_ruby/packaging/linux/build-deb.sh 0.1.0
+
+      - name: Install Bada 9W into a bootable disk image
+        run: |
+          sudo BADA9W_ASSUME_YES=1 bash bada_ruby/packaging/iso/installer/bada9w-install.sh \
+            --image "$RUNNER_TEMP/bada9w.img" --size 6G --serial --firmware bios \
+            --deb "$(readlink -f bada_ruby/dist/bada9w_0.1.0_all.deb)"
+
+      - name: Boot the installed image in QEMU and verify the Bada 9W session
+        run: |
+          sudo chmod a+rw "$RUNNER_TEMP/bada9w.img"
+          # Boots the image, waits for the Bada 9W auto-login session, then fetches
+          # the w9wm desktop from inside the running OS and asserts HTTP 200.
+          python3 bada_ruby/packaging/iso/installer/selftest-boot.py \
+            "$RUNNER_TEMP/bada9w.img" "$RUNNER_TEMP/serial.log"
+          echo "===== serial console (tail) ====="
+          sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' "$RUNNER_TEMP/serial.log" | tail -30 || true
+
+      - name: Compress the bootable image
+        run: |
+          qemu-img convert -O qcow2 -c "$RUNNER_TEMP/bada9w.img" "$RUNNER_TEMP/bada9w-os.qcow2"
+          ls -la "$RUNNER_TEMP/bada9w-os.qcow2"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bada9w-os-image
+          path: ${{ runner.temp }}/bada9w-os.qcow2
+          if-no-files-found: error

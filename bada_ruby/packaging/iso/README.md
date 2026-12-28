@@ -18,7 +18,22 @@ packaging/iso/
   system-commander-xp/         System Commander XP — auto-detecting multiboot
     scxp.sh                     scan/build/install/hide/unhide/activate
     scxp-boot.cfg               boot-time OS chooser (loaded from the ISO menu)
+  installer/bada9w-install.sh   install Bada 9W as a bootable operating system
 ```
+
+### Install Bada 9W as an operating system
+
+Beyond booting other OSes, Bada 9W installs as a **real, bootable OS** of its
+own — a minimal Ubuntu base + Linux kernel + Ruby + the w9wm desktop, booted by
+GRUB straight into the Bada 9W control panel. From a live/installed Linux:
+
+```bash
+sudo bash installer/bada9w-install.sh --disk /dev/sdX        # onto a disk (GPT)
+sudo bash installer/bada9w-install.sh --image bada9w.img --size 6G   # VM image
+```
+
+See `installer/README.md` for the full guide (coexisting with Windows/Ubuntu,
+UEFI vs BIOS, options).
 
 ### System Commander XP
 
