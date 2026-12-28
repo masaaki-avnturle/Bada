@@ -1,0 +1,49 @@
+# Bada 9W — GRUB theme
+# A dark, quantum-blue boot menu matching the w9wm desktop.
+
+title-text: "Bada 9W  ·  multiboot  ·  Windows 10 / Ubuntu / GPT"
+title-color: "#9fd0ff"
+title-font: "Unifont Regular 16"
+message-color: "#8ea0c8"
+desktop-color: "#060a16"
+terminal-font: "Unifont Regular 16"
+
+# No highlight-bar pixmap is bundled, so the selected entry is distinguished
+# by a bright gold colour and a "> " marker rather than a background bar.
++ boot_menu {
+  left   = 12%
+  top    = 30%
+  width  = 76%
+  height = 52%
+  item_font        = "Unifont Regular 16"
+  item_color       = "#cfe0ff"
+  selected_item_color = "#ffcf5a"
+  item_height      = 28
+  item_padding     = 6
+  item_spacing     = 6
+  scrollbar        = true
+}
+
++ label {
+  top   = 86%
+  left  = 0
+  width = 100%
+  align = "center"
+  color = "#4a80d0"
+  font  = "Unifont Regular 16"
+  text  = "↑/↓ select · Enter boot · E edit · C console · GPT = 6+ partitions"
+}
+
++ progress_bar {
+  id       = "__timeout__"
+  left     = 12%
+  top      = 82%
+  width    = 76%
+  height   = 14
+  show_text = true
+  text_color = "#8ea0c8"
+  fg_color   = "#40b8c0"
+  bg_color   = "#101b2e"
+  border_color = "#23314f"
+  text     = "Booting the highlighted entry in %d s"
+}

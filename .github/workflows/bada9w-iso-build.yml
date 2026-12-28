@@ -1,0 +1,110 @@
+name: Bada 9W ISO (multiboot GRUB)
+
+# Build the Bada 9W multiboot ISO — a hybrid BIOS+UEFI bootable image whose
+# GRUB menu coexists with Windows 10 and Ubuntu, carrying the GPT partitioning
+# toolkit (6+ partitions). Published as the downloadable Actions artifact
+# `bada9w-iso`.
+#
+# Following this repo's convention, it runs on every branch push (so the ISO
+# appears as a downloadable artifact without needing a tag). Pushing a
+# `bada9w-v*` tag — or running it manually with a `release_tag` — also attaches
+# the ISO to a GitHub Release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Tag to attach the ISO to as a GitHub Release (e.g. bada9w-v1.0.0). Leave blank for Actions artifacts only.'
+        required: false
+        default: ''
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'bada_ruby/packaging/iso/**'
+      - 'bada_ruby/lib/**'
+      - '.github/workflows/bada9w-iso-build.yml'
+    tags:
+      - 'bada9w-v*'
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  iso:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: bada_ruby
+
+      - name: Install GRUB / ISO toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            grub-common grub-pc-bin grub-efi-amd64-bin xorriso mtools gdisk
+
+      - name: Resolve version
+        id: v
+        run: echo "version=$(bash bada_ruby/packaging/version.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Build the Bada 9W .deb (bundled into the ISO)
+        run: bash bada_ruby/packaging/linux/build-deb.sh "${{ steps.v.outputs.version }}" || true
+
+      - name: Validate the GRUB config
+        run: grub-script-check bada_ruby/packaging/iso/grub/grub.cfg
+
+      - name: Build the multiboot ISO (hybrid BIOS + UEFI)
+        run: bash bada_ruby/packaging/iso/build-iso.sh "${{ steps.v.outputs.version }}"
+
+      - name: Verify the ISO is bootable on BIOS and UEFI
+        run: |
+          ISO=$(ls bada_ruby/dist/bada9w-*.iso | head -1)
+          echo "built: $ISO"
+          test -s "$ISO"
+          # the El Torito catalog must carry both a BIOS and a UEFI boot image
+          cat="$(xorriso -indev "$ISO" -report_el_torito plain 2>/dev/null)"
+          echo "$cat" | grep -qi 'BIOS' || { echo "no BIOS boot image"; exit 1; }
+          echo "$cat" | grep -qi 'UEFI' || { echo "no UEFI boot image"; exit 1; }
+          echo "OK: hybrid BIOS + UEFI boot catalog present"
+
+      - name: Smoke-test bada9w-gpt.sh on a loopback disk (MBR → GPT → 6 partitions)
+        run: |
+          sudo apt-get install -y --no-install-recommends fdisk util-linux
+          IMG="$RUNNER_TEMP/disk.img"; truncate -s 2G "$IMG"
+          LOOP=$(sudo losetup --find --show -P "$IMG")
+          printf 'label: dos\nstart=2048, size=400M, type=7\nstart=821248, size=400M, type=83\nstart=1640448, size=400M, type=83\nstart=2459648, size=400M, type=83\n' | sudo sfdisk "$LOOP"
+          sudo partprobe "$LOOP" || true; sleep 1
+          T="bada_ruby/packaging/iso/tools/bada9w-gpt.sh"
+          sudo BADA9W_ASSUME_YES=1 BADA9W_BACKUP_DIR="$RUNNER_TEMP/bk" bash "$T" convert "$LOOP"
+          sudo BADA9W_ASSUME_YES=1 BADA9W_BACKUP_DIR="$RUNNER_TEMP/bk" bash "$T" add "$LOOP" 200M fifth
+          sudo BADA9W_ASSUME_YES=1 BADA9W_BACKUP_DIR="$RUNNER_TEMP/bk" bash "$T" add "$LOOP" 200M sixth
+          type=$(sudo blkid -o value -s PTTYPE "$LOOP")
+          n=$(lsblk -nro NAME "$LOOP" | tail -n +2 | wc -l)
+          echo "table=$type partitions=$n"
+          [ "$type" = gpt ] || { echo "convert did not produce GPT"; exit 1; }
+          [ "$n" -ge 6 ] || { echo "expected 6+ partitions, got $n"; exit 1; }
+          sudo losetup -d "$LOOP" || true
+          echo "OK: MBR→GPT conversion yields $n partitions (6+)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bada9w-iso
+          path: |
+            bada_ruby/dist/bada9w-*.iso
+            bada_ruby/dist/bada9w-*.iso.sha256
+          if-no-files-found: error
+
+      - name: Attach to Release
+        if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          name: Bada 9W ${{ github.event.inputs.release_tag || github.ref_name }}
+          files: |
+            bada_ruby/dist/bada9w-*.iso
+            bada_ruby/dist/bada9w-*.iso.sha256
