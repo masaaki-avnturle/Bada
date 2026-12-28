@@ -47,6 +47,12 @@ install -d "$STAGE/tools"
 cp "$ISO_SRC/tools/"*.sh "$STAGE/tools/"
 chmod +x "$STAGE/tools/"*.sh
 
+# --- System Commander XP (auto-detecting multiboot manager) -----------
+install -d "$STAGE/tools/system-commander-xp"
+cp "$ISO_SRC/system-commander-xp/scxp.sh" "$STAGE/tools/system-commander-xp/"
+chmod +x "$STAGE/tools/system-commander-xp/scxp.sh"
+cp "$ISO_SRC/system-commander-xp/scxp-boot.cfg" "$STAGE/boot/grub/scxp-boot.cfg"
+
 # --- Bada 9W desktop payload (so the media literally carries bada9w) ---
 install -d "$STAGE/bada9w"
 if command -v ruby >/dev/null 2>&1 && [ -f "$ROOT/packaging/android/gen-asset.rb" ]; then

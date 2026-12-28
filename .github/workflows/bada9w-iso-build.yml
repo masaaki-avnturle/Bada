@@ -46,7 +46,8 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
-            grub-common grub-pc-bin grub-efi-amd64-bin xorriso mtools gdisk
+            grub-common grub-pc-bin grub-efi-amd64-bin xorriso mtools gdisk \
+            fdisk ntfs-3g dosfstools util-linux
 
       - name: Resolve version
         id: v
@@ -55,8 +56,10 @@ jobs:
       - name: Build the Bada 9W .deb (bundled into the ISO)
         run: bash bada_ruby/packaging/linux/build-deb.sh "${{ steps.v.outputs.version }}" || true
 
-      - name: Validate the GRUB config
-        run: grub-script-check bada_ruby/packaging/iso/grub/grub.cfg
+      - name: Validate the GRUB configs
+        run: |
+          grub-script-check bada_ruby/packaging/iso/grub/grub.cfg
+          grub-script-check bada_ruby/packaging/iso/system-commander-xp/scxp-boot.cfg
 
       - name: Build the multiboot ISO (hybrid BIOS + UEFI)
         run: bash bada_ruby/packaging/iso/build-iso.sh "${{ steps.v.outputs.version }}"
@@ -90,6 +93,35 @@ jobs:
           [ "$n" -ge 6 ] || { echo "expected 6+ partitions, got $n"; exit 1; }
           sudo losetup -d "$LOOP" || true
           echo "OK: MBR→GPT conversion yields $n partitions (6+)"
+
+      - name: Smoke-test System Commander XP OS detection (NTFS Windows + ext4 Linux)
+        run: |
+          IMG="$RUNNER_TEMP/os.img"; truncate -s 600M "$IMG"
+          LOOP=$(sudo losetup --find --show -P "$IMG")
+          printf 'label: dos\nstart=2048, size=180M, type=7\nstart=372736, size=180M, type=7\nstart=743424, size=180M, type=83\n' | sudo sfdisk "$LOOP"
+          sudo partprobe "$LOOP" || true; sleep 1
+          sudo mkfs.ntfs -Q -F "${LOOP}p1" >/dev/null
+          sudo mkfs.ntfs -Q -F "${LOOP}p2" >/dev/null
+          sudo mkfs.ext4 -q -F "${LOOP}p3" >/dev/null
+          M=$(mktemp -d)
+          sudo mount "${LOOP}p1" "$M"; sudo mkdir -p "$M/WINDOWS/system32"; echo x | sudo tee "$M/ntldr" >/dev/null; sudo umount "$M"
+          sudo mount "${LOOP}p2" "$M"; sudo mkdir -p "$M/Windows/System32"; echo x | sudo tee "$M/bootmgr" >/dev/null; echo x | sudo tee "$M/Windows/System32/winload.efi" >/dev/null; sudo umount "$M"
+          sudo mount "${LOOP}p3" "$M"; sudo mkdir -p "$M/etc"; printf 'PRETTY_NAME="Ubuntu 24.04 LTS"\n' | sudo tee "$M/etc/os-release" >/dev/null; sudo umount "$M"
+          rmdir "$M"
+          OUT=$(sudo bash bada_ruby/packaging/iso/system-commander-xp/scxp.sh scan)
+          echo "$OUT"
+          echo "$OUT" | grep -qi "Windows XP"   || { echo "FAIL: XP not detected"; exit 1; }
+          echo "$OUT" | grep -qi "Windows 10"   || { echo "FAIL: Win10/11 not detected"; exit 1; }
+          echo "$OUT" | grep -qi "Ubuntu"       || { echo "FAIL: Ubuntu not detected"; exit 1; }
+          # menu generation must validate as GRUB script
+          sudo bash bada_ruby/packaging/iso/system-commander-xp/scxp.sh build "$RUNNER_TEMP/scxp.cfg" >/dev/null
+          grub-script-check "$RUNNER_TEMP/scxp.cfg"
+          # hide / unhide round-trip (MBR type byte)
+          sudo bash bada_ruby/packaging/iso/system-commander-xp/scxp.sh hide   "${LOOP}p2"
+          [ "$(sudo sfdisk --part-type "$LOOP" 2 | tr -dc '0-9A-Fa-f')" = 17 ] || { echo "FAIL: hide"; exit 1; }
+          sudo bash bada_ruby/packaging/iso/system-commander-xp/scxp.sh unhide "${LOOP}p2"
+          sudo losetup -d "$LOOP" || true
+          echo "OK: System Commander XP detects Windows XP + 10/11 + Ubuntu, builds a valid menu, hide/unhide works"
 
       - uses: actions/upload-artifact@v4
         with:

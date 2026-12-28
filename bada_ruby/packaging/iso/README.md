@@ -15,7 +15,26 @@ packaging/iso/
   tools/bada9w-gpt.sh          MBR → GPT conversion + add 6+ partitions
   tools/install-multiboot.sh   make Bada 9W GRUB the system boot manager
   tools/bada9w-live-setup.sh   install the Bada 9W w9wm desktop onto Linux
+  system-commander-xp/         System Commander XP — auto-detecting multiboot
+    scxp.sh                     scan/build/install/hide/unhide/activate
+    scxp-boot.cfg               boot-time OS chooser (loaded from the ISO menu)
 ```
+
+### System Commander XP
+
+A free, GRUB-based work-alike of the commercial **System Commander** boot
+manager. It **auto-detects every OS** on every disk — Windows XP…11 on NTFS and
+Linux — builds a boot menu from them, and can **hide/unhide/activate**
+partitions so several primary Windows installs coexist. Boot the
+**"System Commander XP"** entry on the ISO, or from Linux:
+
+```bash
+sudo bash /tools/system-commander-xp/scxp.sh scan      # detect every OS
+sudo bash /tools/system-commander-xp/scxp.sh build     # menu from detected OSes
+sudo bash /tools/system-commander-xp/scxp.sh install   # set it as boot manager
+```
+
+See `system-commander-xp/README.md` for the full guide.
 
 ---
 
