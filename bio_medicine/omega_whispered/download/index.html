@@ -64,7 +64,7 @@
     <h2>① いちばん簡単 — 単一ファイル版（推奨）</h2>
     <a class="dl" href="omega-whispered.html" download="omega-whispered.html">
       ⬇ omega-whispered.html をダウンロード
-      <small>約 658 KB · 1 ファイル · インストール不要 · オフライン動作 · 外部通信ゼロ · 電子音つき</small>
+      <small>約 659 KB · 1 ファイル · インストール不要 · オフライン動作 · 外部通信ゼロ · 電子音つき</small>
     </a>
     <p style="font-size:13px;margin:12px 0 0">
       ダウンロードした <code>omega-whispered.html</code> を<b>ダブルクリックしてブラウザで開くだけ</b>で動きます。
@@ -167,8 +167,8 @@ git sparse-checkout set bio_medicine/omega_whispered</pre>
       （偽のバイナリはリポジトリに置いていません）。
     </p>
     <div class="row">
-      <a class="btn" href="https://github.com/masaaki-avnturle/Bada/releases/tag/apps-v1.7.0">
-        <b>📦 Releases 1.7.0（ログイン不要・推奨）</b><span>APK・EXE・deb・AppImage・単一HTML を直リンクで配布</span></a>
+      <a class="btn" href="https://github.com/masaaki-avnturle/Bada/releases/tag/apps-v1.7.1">
+        <b>📦 Releases 1.7.1（ログイン不要・推奨）</b><span>APK・EXE・deb・AppImage・単一HTML を直リンクで配布</span></a>
       <a class="btn" href="https://github.com/masaaki-avnturle/Bada/actions/workflows/omega-apps-build.yml">
         <b>⚙ Actions で今すぐビルド</b><span>Run workflow → 成果物をダウンロード</span></a>
     </div>
@@ -176,19 +176,28 @@ git sparse-checkout set bio_medicine/omega_whispered</pre>
     <table>
       <tr><th>プラットフォーム</th><th>ファイル</th><th>直リンク</th></tr>
       <tr><td><b>Android</b></td><td class="m">omega_whispered-debug.apk<br/>3.6 MB</td>
-          <td><a href="https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.0/omega_whispered-debug.apk" style="color:#40b8c0">ダウンロード</a></td></tr>
-      <tr><td><b>Windows 10 / 11</b></td><td class="m">Omega-Whispered-1.7.0-win-x64.exe<br/>78 MB</td>
-          <td><a href="https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.0/Omega-Whispered-1.7.0-win-x64.exe" style="color:#40b8c0">ダウンロード</a></td></tr>
-      <tr><td><b>Ubuntu (.deb)</b></td><td class="m">Omega-Whispered-1.7.0-linux-amd64.deb<br/>75 MB</td>
-          <td><a href="https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.0/Omega-Whispered-1.7.0-linux-amd64.deb" style="color:#40b8c0">ダウンロード</a></td></tr>
-      <tr><td><b>Ubuntu (AppImage)</b></td><td class="m">Omega-Whispered-1.7.0-linux-x86_64.AppImage<br/>108 MB</td>
-          <td><a href="https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.0/Omega-Whispered-1.7.0-linux-x86_64.AppImage" style="color:#40b8c0">ダウンロード</a></td></tr>
+          <td><a href="https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.1/omega_whispered-debug.apk" style="color:#40b8c0">ダウンロード</a></td></tr>
+      <tr><td><b>Windows 10 / 11</b></td><td class="m">Omega-Whispered-1.7.1-win-x64.exe<br/>78 MB</td>
+          <td><a href="https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.1/Omega-Whispered-1.7.1-win-x64.exe" style="color:#40b8c0">ダウンロード</a></td></tr>
+      <tr><td><b>Ubuntu (.deb)</b></td><td class="m">Omega-Whispered-1.7.1-linux-amd64.deb<br/>75 MB</td>
+          <td><a href="https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.1/Omega-Whispered-1.7.1-linux-amd64.deb" style="color:#40b8c0">ダウンロード</a></td></tr>
+      <tr><td><b>Ubuntu (AppImage)</b></td><td class="m">Omega-Whispered-1.7.1-linux-x86_64.AppImage<br/>108 MB</td>
+          <td><a href="https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.1/Omega-Whispered-1.7.1-linux-x86_64.AppImage" style="color:#40b8c0">ダウンロード</a></td></tr>
       <tr><td>任意のOS</td><td class="m">omega-whispered.html<br/>556 KB</td>
-          <td><a href="https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.0/omega-whispered.html" style="color:#40b8c0">ダウンロード</a></td></tr>
+          <td><a href="https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.1/omega-whispered.html" style="color:#40b8c0">ダウンロード</a></td></tr>
     </table>
+    <div class="note" style="margin-top:14px">🔏 <b>署名と照合</b>:
+      ビルドのたびに <code>SHA256SUMS</code>（各ファイルのハッシュ）と
+      <code>SHA256SUMS.cosign.bundle</code>（<b>Sigstore のキーレス署名</b>）が自動で作られ、
+      成果物 <code>omega_whispered-signatures</code> に入ります。
+      秘密鍵もパスワードも保管しない方式で、<code>sha256sum -c SHA256SUMS</code> と
+      <code>cosign verify-blob</code> で誰でも検証できます。<br/>
+      Android の APK は固定鍵で署名されるので、版が上がっても上書き更新できます。
+      BadaMostik 名義のリリース鍵に切り替える手順は README を参照してください。</div>
+
     <p style="font-size:12.5px;color:#8794a8;margin:8px 0 0">
       このリポジトリには他のアプリの Release も置かれているため、<code>releases/latest</code> は
-      別のアプリを指すことがあります。タグ <code>apps-v1.7.0</code> を指定した上のリンクが確実です。
+      別のアプリを指すことがあります。タグ <code>apps-v1.7.1</code> を指定した上のリンクが確実です。
     </p>
 
     <p style="font-size:13px;margin:16px 0 0"><b>Actions の Artifacts から取る場合</b>（要ログイン・ZIP で届きます）:</p>
@@ -196,7 +205,7 @@ git sparse-checkout set bio_medicine/omega_whispered</pre>
       <tr><th>プラットフォーム</th><th>成果物</th><th>導入方法</th></tr>
       <tr><td><b>Android</b></td><td class="m">omega_whispered-android<br/>omega_whispered-debug.apk</td>
           <td>端末に転送して開く（「提供元不明のアプリ」の許可が必要）</td></tr>
-      <tr><td><b>Windows 10 / 11</b></td><td class="m">omega_whispered-windows<br/>Omega-Whispered-1.7.0-win-x64.exe</td>
+      <tr><td><b>Windows 10 / 11</b></td><td class="m">omega_whispered-windows<br/>Omega-Whispered-1.7.1-win-x64.exe</td>
           <td>NSIS インストーラ（インストール先を選択可）と、インストール不要の portable 版</td></tr>
       <tr><td><b>Linux (Ubuntu)</b></td><td class="m">omega_whispered-linux<br/>…-linux-amd64.deb / …-linux-x86_64.AppImage</td>
           <td><code>sudo apt install ./…deb</code> または AppImage を <code>chmod +x</code> して実行</td></tr>
@@ -213,7 +222,7 @@ git sparse-checkout set bio_medicine/omega_whispered</pre>
 
     <p style="font-size:13px;margin:16px 0 0"><b>Ubuntu — .deb でインストール</b>:</p>
     <div class="cmd">
-      <pre id="c5">sudo apt install ./Omega-Whispered-1.7.0-linux-amd64.deb
+      <pre id="c5">sudo apt install ./Omega-Whispered-1.7.1-linux-amd64.deb
 omega-whispered            # またはアプリ一覧から「Omega-Whispered」
 
 sudo apt remove omega-whispered   # アンインストール</pre>
@@ -221,8 +230,8 @@ sudo apt remove omega-whispered   # アンインストール</pre>
     </div>
     <p style="font-size:13px;margin:14px 0 0"><b>Ubuntu — AppImage（インストール不要）</b>:</p>
     <div class="cmd">
-      <pre id="c6">chmod +x Omega-Whispered-1.7.0-linux-x86_64.AppImage
-./Omega-Whispered-1.7.0-linux-x86_64.AppImage</pre>
+      <pre id="c6">chmod +x Omega-Whispered-1.7.1-linux-x86_64.AppImage
+./Omega-Whispered-1.7.1-linux-x86_64.AppImage</pre>
       <button data-copy="c6">コピー</button>
     </div>
     <p style="font-size:12.5px;color:#8794a8;margin:10px 0 0">

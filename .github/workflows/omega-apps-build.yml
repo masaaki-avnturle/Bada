@@ -34,7 +34,7 @@ on:
       release_tag:
         description: 'Release のタグ名 (publish_release を有効にした場合)'
         type: string
-        default: apps-v1.7.0
+        default: apps-v1.7.1
   workflow_call:
     inputs:
       apps:
@@ -54,6 +54,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write    # Sigstore のキーレス署名(鍵もパスワードも保存しない)に使う
 
 jobs:
   # ------------------------------------------------------------------
@@ -153,12 +154,37 @@ jobs:
       # ランナーには ~/.android/debug.keystore が無く、AGP がビルドごとにランダムな鍵を
       # 生成してしまう。署名証明書が毎回変わると、同じパッケージ名でも端末の旧版へ
       # 上書きインストールできない(署名不一致)。固定の鍵を配置して常に同じ署名にする。
-      - name: Install fixed signing key (so updates can be installed over old builds)
+      # 署名鍵の用意。Secrets に BadaMostik のリリース鍵があればそれを使い、
+      # 無ければリポジトリ同梱の固定デバッグ鍵にそのまま戻る(どちらも手作業なしで進む)。
+      #   ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD
+      #   ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD
+      - name: Install signing key (release key from secrets, else the fixed debug key)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -e
           mkdir -p "$HOME/.android"
-          cp .github/keystore/omega-debug.keystore "$HOME/.android/debug.keystore"
-          ls -la "$HOME/.android/debug.keystore"
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] && [ -n "$KS_ALIAS" ]; then
+            echo "$KS_B64" | base64 -d > "$HOME/.android/release.keystore"
+            python3 - "$HOME/.android/release.keystore" > "$HOME/.android/release-signing.json" <<'PYEOF'
+          import json, os, sys
+          print(json.dumps({"android": {"release": {
+              "keystore": sys.argv[1],
+              "storePassword": os.environ["KS_PASS"],
+              "alias": os.environ["KS_ALIAS"],
+              "password": os.environ.get("KEY_PASS") or os.environ["KS_PASS"],
+              "keystoreType": "jks"}}}))
+          PYEOF
+            echo "SIGNING_MODE=release" >> "$GITHUB_ENV"
+            echo "::notice::Secrets のリリース鍵で署名します(パスワードはログに出しません)"
+          else
+            cp .github/keystore/omega-debug.keystore "$HOME/.android/debug.keystore"
+            echo "SIGNING_MODE=debug" >> "$GITHUB_ENV"
+            echo "::notice::Secrets が無いので、リポジトリ同梱の固定デバッグ鍵で署名します"
+          fi
       - name: Build debug APK (Cordova, pinned versions)
         run: |
           set -e
@@ -172,19 +198,44 @@ jobs:
           if [ -f "$APP/build/icons/512x512.png" ]; then cp "$APP/build/icons/512x512.png" cordova-build/icon.png; fi
           cd cordova-build
           cordova platform add android@12.0.1
-          cordova build android --verbose
+          if [ "$SIGNING_MODE" = "release" ]; then
+            cordova build android --release --verbose \
+              --buildConfig="$HOME/.android/release-signing.json"
+          else
+            cordova build android --verbose
+          fi
       - name: Collect APK
         run: |
+          set -e
           mkdir -p out
-          cp cordova-build/platforms/android/app/build/outputs/apk/debug/*.apk "out/${{ matrix.app }}-debug.apk"
+          if [ "$SIGNING_MODE" = "release" ]; then
+            cp cordova-build/platforms/android/app/build/outputs/apk/release/*.apk "out/${{ matrix.app }}-release.apk"
+          else
+            cp cordova-build/platforms/android/app/build/outputs/apk/debug/*.apk "out/${{ matrix.app }}-debug.apk"
+          fi
           ls -la out
       # 署名が固定鍵のものであることを確認する(ずれていたら上書き更新できなくなるので落とす)
-      - name: Verify APK signature is the fixed key
+      - name: Verify APK signature
         run: |
           set -e
+          APK=$(ls out/*.apk | head -1)
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | head -1)
           echo "apksigner: $APKSIGNER"
-          "$APKSIGNER" verify --print-certs "out/${{ matrix.app }}-debug.apk" | tee /tmp/certs.txt
+          "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/certs.txt
+          if [ "$SIGNING_MODE" = "release" ]; then
+            RGOT=$(grep -i "certificate SHA-256 digest" /tmp/certs.txt | head -1 | awk '{print $NF}' | tr 'A-Z' 'a-z')
+            RSUBJ=$(grep -i "certificate DN" /tmp/certs.txt | head -1 | cut -d: -f2-)
+            {
+              echo "### Android 署名（リリース鍵）"
+              echo ""
+              echo "- 署名者:$RSUBJ"
+              echo "- 証明書 SHA-256: \`$RGOT\`"
+              echo ""
+              echo "この指紋を控えてください。次回以降も同じ指紋なら上書き更新できます。"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "✓ リリース鍵で署名されています"
+            exit 0
+          fi
           GOT=$(grep -i "certificate SHA-256 digest" /tmp/certs.txt | head -1 | awk '{print $NF}' | tr 'A-Z' 'a-z')
           WANT=$(tr -d '[:space:]' < .github/keystore/FINGERPRINT.txt | tr 'A-Z' 'a-z')
           echo "signer SHA-256: $GOT"
@@ -282,6 +333,99 @@ jobs:
           retention-days: 90
 
   # ------------------------------------------------------------------
+  # すべての成果物に、改ざん検出のための署名を付ける
+  #   1. SHA256SUMS … 各ファイルのハッシュ一覧
+  #   2. Sigstore のキーレス署名 … 鍵もパスワードも保存せず、GitHub の OIDC
+  #      トークンだけで署名する。誰がどのワークフローで作ったかが証明書に残り、
+  #      公開台帳(Rekor)に記録される。保管すべき秘密が存在しないので、
+  #      鍵の管理もパスワードの入力も要らない。
+  # ------------------------------------------------------------------
+  sign:
+    needs: [windows-exe, android-apk, linux-app, whispered-bundle]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+        continue-on-error: true
+      - name: Collect files and write SHA256SUMS
+        id: sums
+        run: |
+          set -e
+          mkdir -p signed
+          find artifacts -type f -exec cp {} signed/ \; 2>/dev/null || true
+          cd signed
+          if [ -z "$(ls -A 2>/dev/null)" ]; then
+            echo "no files"; echo "has=0" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+          echo "has=1" >> "$GITHUB_OUTPUT"
+      - name: Install cosign
+        if: steps.sums.outputs.has == '1'
+        uses: sigstore/cosign-installer@v3
+      - name: Sign SHA256SUMS without a key (Sigstore keyless)
+        id: cosign
+        if: steps.sums.outputs.has == '1'
+        continue-on-error: true
+        run: |
+          set -e
+          cd signed
+          COSIGN_EXPERIMENTAL=1 cosign sign-blob --yes \
+            --bundle SHA256SUMS.cosign.bundle SHA256SUMS
+          echo "signed=1" >> "$GITHUB_OUTPUT"
+      - name: Upload checksums and signature
+        if: steps.sums.outputs.has == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: omega_whispered-signatures
+          path: |
+            signed/SHA256SUMS
+            signed/SHA256SUMS.cosign.bundle
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Write signing summary
+        if: always()
+        run: |
+          {
+            echo "## 🔏 署名と照合"
+            echo ""
+            if [ "${{ steps.sums.outputs.has }}" != "1" ]; then
+              echo "成果物がないため、署名は作成していません。"
+            else
+              echo "成果物 \`omega_whispered-signatures\` に次の 2 つが入っています。"
+              echo ""
+              echo "| ファイル | 内容 |"
+              echo "|:--|:--|"
+              echo "| \`SHA256SUMS\` | 各ファイルの SHA-256 ハッシュ一覧 |"
+              if [ "${{ steps.cosign.outputs.signed }}" = "1" ]; then
+                echo "| \`SHA256SUMS.cosign.bundle\` | Sigstore のキーレス署名（鍵・パスワードの保管なし） |"
+              else
+                echo "| （署名なし） | Sigstore への接続ができず、ハッシュ一覧のみ |"
+              fi
+              echo ""
+              echo "### 受け取った側での照合"
+              echo ""
+              echo '```bash'
+              echo "# ハッシュの照合（全ファイルを同じ場所に置いて実行）"
+              echo "sha256sum -c SHA256SUMS"
+              echo ""
+              if [ "${{ steps.cosign.outputs.signed }}" = "1" ]; then
+                echo "# 署名の検証（cosign が要ります。鍵は不要）"
+                echo "cosign verify-blob SHA256SUMS \\"
+                echo "  --bundle SHA256SUMS.cosign.bundle \\"
+                echo "  --certificate-identity-regexp '^https://github.com/${{ github.repository }}/' \\"
+                echo "  --certificate-oidc-issuer https://token.actions.githubusercontent.com"
+              fi
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ------------------------------------------------------------------
   # 成果物の一覧を Actions の実行ページ(Summary)に表示する
   # ------------------------------------------------------------------
   summary:
@@ -358,7 +502,7 @@ jobs:
   # ------------------------------------------------------------------
   publish-release:
     if: inputs.publish_release
-    needs: [windows-exe, android-apk, linux-app, whispered-bundle]
+    needs: [windows-exe, android-apk, linux-app, whispered-bundle, sign]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

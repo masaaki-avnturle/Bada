@@ -524,14 +524,14 @@ cd Bada && git sparse-checkout set bio_medicine/omega_whispered
 | プラットフォーム | 成果物 | 形式 |
 |:--|:--|:--|
 | **Android** | `omega_whispered-android` | `omega_whispered-debug.apk`（Cordova 12 / minSdk 24 / AndroidX） |
-| **Windows 10 / 11** | `omega_whispered-windows` | `Omega-Whispered-1.7.0-win-x64.exe`（NSIS インストーラ + portable） |
+| **Windows 10 / 11** | `omega_whispered-windows` | `Omega-Whispered-1.7.1-win-x64.exe`（NSIS インストーラ + portable） |
 | **Linux (Ubuntu)** | `omega_whispered-linux` | `…-linux-amd64.deb` + `…-linux-x86_64.AppImage` |
 | 任意のOS | `omega-whispered.html` | 単一ファイル版 |
 | 任意のOS | `omega_whispered-app.zip` | `www/` 一式 + 単一ファイル + README + ビルドスクリプト |
 
 #### いちばん簡単: Releases からダウンロードする（ログイン不要）
 
-[**→ Ω apps 1.7.0 のダウンロードページ**](https://github.com/masaaki-avnturle/Bada/releases/tag/apps-v1.7.0)
+[**→ Ω apps 1.7.1 のダウンロードページ**](https://github.com/masaaki-avnturle/Bada/releases/tag/apps-v1.7.1)
 
 Release の添付ファイルは **ログイン不要・ZIP なしの直リンク**です。
 スマートフォンに APK を入れるときは、端末のブラウザでこのページを開いて
@@ -539,21 +539,85 @@ Release の添付ファイルは **ログイン不要・ZIP なしの直リン�
 
 | プラットフォーム | ファイル | 直リンク |
 |:--|:--|:--|
-| Android | `omega_whispered-debug.apk` (3.6 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.0/omega_whispered-debug.apk) |
-| Windows 10/11 | `Omega-Whispered-1.7.0-win-x64.exe` (78 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.0/Omega-Whispered-1.7.0-win-x64.exe) |
-| Ubuntu (.deb) | `Omega-Whispered-1.7.0-linux-amd64.deb` (75 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.0/Omega-Whispered-1.7.0-linux-amd64.deb) |
-| Ubuntu (AppImage) | `Omega-Whispered-1.7.0-linux-x86_64.AppImage` (108 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.0/Omega-Whispered-1.7.0-linux-x86_64.AppImage) |
-| 任意のOS | `omega-whispered.html` (556 KB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.0/omega-whispered.html) |
+| Android | `omega_whispered-debug.apk` (3.6 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.1/omega_whispered-debug.apk) |
+| Windows 10/11 | `Omega-Whispered-1.7.1-win-x64.exe` (78 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.1/Omega-Whispered-1.7.1-win-x64.exe) |
+| Ubuntu (.deb) | `Omega-Whispered-1.7.1-linux-amd64.deb` (75 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.1/Omega-Whispered-1.7.1-linux-amd64.deb) |
+| Ubuntu (AppImage) | `Omega-Whispered-1.7.1-linux-x86_64.AppImage` (108 MB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.1/Omega-Whispered-1.7.1-linux-x86_64.AppImage) |
+| 任意のOS | `omega-whispered.html` (556 KB) | [ダウンロード](https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.1/omega-whispered.html) |
 
 ```bash
 # コマンドで取得する例
-curl -LO https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.0/omega_whispered-debug.apk
-curl -LO https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.0/omega-whispered.html
+curl -LO https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.1/omega_whispered-debug.apk
+curl -LO https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.1/omega-whispered.html
 ```
 
 > このリポジトリには他のアプリの Release も置かれているため、
 > `releases/latest` は別のアプリを指すことがあります。
-> **タグ `apps-v1.7.0` を指定したうえのリンクが確実です。**
+> **タグ `apps-v1.7.1` を指定したうえのリンクが確実です。**
+
+#### 署名と改ざん検出（鍵もパスワードも保管しない）
+
+ビルドのたびに、**すべての成果物に対して自動で**次の 2 つが作られます（成果物
+`omega_whispered-signatures`）。手作業も、保管すべきパスワードもありません。
+
+| ファイル | 内容 |
+|:--|:--|
+| `SHA256SUMS` | 各ファイルの SHA-256 ハッシュ一覧 |
+| `SHA256SUMS.cosign.bundle` | **Sigstore のキーレス署名**。GitHub の OIDC トークンだけで署名し、どのリポジトリのどのワークフローが作ったかが証明書に残り、公開台帳 (Rekor) に記録されます |
+
+受け取った側での照合:
+
+```bash
+# ハッシュの照合（全ファイルを同じ場所に置いて実行）
+sha256sum -c SHA256SUMS
+
+# 署名の検証（cosign が要ります。鍵は不要）
+cosign verify-blob SHA256SUMS \
+  --bundle SHA256SUMS.cosign.bundle \
+  --certificate-identity-regexp '^https://github.com/masaaki-avnturle/Bada/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+キーレス署名は**秘密鍵を一切保管しません**。したがって鍵を失う心配も、パスワードを
+どこかに書いておく必要もありません。その代わり「誰が作ったか」を保証するのは
+GitHub のワークフロー ID であり、第三者の認証局 (CA) による身元証明ではありません。
+
+#### Android のリリース署名（BadaMostik 名義・全自動）
+
+APK は既定で、リポジトリ同梱の**固定デバッグ鍵**で署名されます（SHA-256
+`fc3547e2…0d55`）。同じ鍵なので、版が上がっても**上書き更新**できます。
+
+**BadaMostik 名義のリリース鍵**に切り替える場合は、鍵を一度だけ作って GitHub の
+Secrets に登録します。以降のビルドは全自動でその鍵で署名されます。
+
+```bash
+bash bio_medicine/omega_whispered/tools/make-release-key.sh
+# → 4096bit RSA・有効期限 30 年・CN=BadaMostik の鍵を手元に作り、
+#   Secrets に貼る 4 つの値をそのまま出力します
+```
+
+出力された次の 4 つを **Settings → Secrets and variables → Actions** に登録します。
+
+| Secret 名 | 中身 |
+|:--|:--|
+| `ANDROID_KEYSTORE_BASE64` | キーストアを base64 にしたもの |
+| `ANDROID_KEYSTORE_PASSWORD` | キーストアのパスワード |
+| `ANDROID_KEY_ALIAS` | `badamostik` |
+| `ANDROID_KEY_PASSWORD` | 鍵のパスワード |
+
+- **秘密鍵とパスワードは手元の端末の中だけで作られます。** リポジトリにも、
+  やり取りの記録にも残りません。スクリプトはパスワードを自動生成するので、
+  考える必要も入力する必要もありません。
+- Secrets を登録すると CI は自動でリリース署名に切り替わり、登録しなければ
+  これまでどおり固定デバッグ鍵で署名を続けます（どちらでもビルドは止まりません）。
+- 鍵ファイルは**失わないでください**。別の鍵で署名した APK は、Android が
+  別アプリとして扱い、既存の端末へ上書き更新できなくなります。
+
+> ⚠ 自分で作った鍵（自己署名証明書）は、**Windows の SmartScreen 警告や
+> Android の「提供元不明のアプリ」の確認を消すものではありません。**
+> それらを消すには、認証局から有料のコード署名証明書 (OV/EV) を取得するか、
+> 各ストアで配布する必要があります。自己署名でできるのは「同じ作者が作った
+> 同じアプリの続き」であることの保証までです。
 
 #### Actions からダウンロードする
 
@@ -570,7 +634,7 @@ curl -LO https://github.com/masaaki-avnturle/Bada/releases/download/apps-v1.7.0/
 |:--|:--|:--|
 | `apps` | `omega_whispered` | `all` にすると bio_medicine の 4 アプリすべてをビルド |
 | `publish_release` | `false` | `true` にすると成果物を **Release** として公開（ログイン不要でDL可） |
-| `release_tag` | `apps-v1.7.0` | 公開時のタグ名 |
+| `release_tag` | `apps-v1.7.1` | 公開時のタグ名 |
 
 - Artifacts の**ダウンロードには GitHub ログインが必要**で、ファイルは **ZIP に包まれて**届きます（保持 90 日）。
   ログイン不要・ZIP なしで配布したい場合は、手動実行で `publish_release` を有効にするか、
@@ -590,13 +654,13 @@ gh run download -R masaaki-avnturle/Bada -n omega_whispered-android
 
 ```bash
 # .deb（/opt/Omega-Whispered にインストールし、デスクトップエントリとアイコンを登録）
-sudo apt install ./Omega-Whispered-1.7.0-linux-amd64.deb
+sudo apt install ./Omega-Whispered-1.7.1-linux-amd64.deb
 omega-whispered                    # またはアプリ一覧から起動
 sudo apt remove omega-whispered    # アンインストール
 
 # AppImage（インストール不要・単体実行）
-chmod +x Omega-Whispered-1.7.0-linux-x86_64.AppImage
-./Omega-Whispered-1.7.0-linux-x86_64.AppImage
+chmod +x Omega-Whispered-1.7.1-linux-x86_64.AppImage
+./Omega-Whispered-1.7.1-linux-x86_64.AppImage
 # FUSE の無い環境では: ./Omega-…AppImage --appimage-extract-and-run
 ```
 
@@ -653,7 +717,7 @@ Windows 版（NSIS）と Ubuntu 版（`.deb`）はもともと署名鍵の問題
 |:--|:--|
 | Android | 一度アンインストールが必要（1.1.0 以降は不要） |
 | Windows 10/11 | インストーラを実行するだけで上書き更新 |
-| Ubuntu (.deb) | `sudo apt install ./Omega-Whispered-1.7.0-linux-amd64.deb` で更新 |
+| Ubuntu (.deb) | `sudo apt install ./Omega-Whispered-1.7.1-linux-amd64.deb` で更新 |
 | AppImage / 単一 HTML | ファイルを置き換えるだけ |
 
 #### 自分でビルドする
