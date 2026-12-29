@@ -187,7 +187,7 @@ SEC = [['I 拡大のカノン', T1, E1], ['II 同じ高さのカノン', T2, E2]
 META = {'style': 'recsampler', 'bank': BANKP, 'legend': [], 'vname': {}, 'reverb': [E('RVL', '3.6'), E('RVD', '0.6'), E('RVW', '0.4')], 'linear_master': True, 'fixed_peak': E('FIXPEAK', '2.95'), 'fps': 15,
         'rec_tags': [[round(a, 2), round(b, 2), t] for a, b, t in REC_TAGS],
         'title': 'Requiem BADA — CCCXLI · Sei studi',
-        'subtitle': 'ギターの 6 つの録音を、現代音楽の 6 つの手法で。♩=60',
+        'subtitle': 'ギターの 6 つの録音を、現代音楽の 6 つの手法で。♩=60、響き 約 %.0f 秒' % (E('RVD', '0.6') * 6.9),   # 響きの長さ = 時定数 × 6.9 (60 dB 下がるまで)
         'footer': ['ギターの 6 つの録音 (12/29 21:41〜21:51) を、カノン、逆回し、点描、くじの順番で組んだ。下に、トラック 8・18・14 と tablet340 を、遅いテープにして小さく敷いた。',
                    '録音の雑音と、約 1.6 kHz より上の音は、取り除いた。遅い写しは、テープのように、速さと高さが一緒に下がる。楽器は何も加えない。これは音楽で、薬ではない。'],
         'dose': {'end': END, 'sections': SEC, 'marks': {'t': [T1, T2, T3, T4, T5, T6], 'e': [E1, E2, E3, E4, E5, E6], 'ord6': ORD6, 'pt4': [[round(a, 3), round(b, 3), r, s] for a, b, r, s in PT4], 'fr6': [[round(a, 3), round(b, 3), i, s0, s1] for a, b, i, s0, s1 in FR6]}}}
