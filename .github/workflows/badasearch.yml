@@ -5,7 +5,8 @@ name: BadaSearch (bundle + Android APK + Windows EXE + Ubuntu)
 #   - badasearch-android  Android 向け APK
 #   - badasearch-windows  Windows 10/11 向け EXE (NSIS インストーラ + ポータブル)
 #   - badasearch-linux    Ubuntu 向け deb / AppImage
-# アプリには Bada と tuplenetwork の両方の索引を同梱するので、オフラインで横断検索できる。
+# アプリには Bada・tuplenetwork・アカシックレコード (方程式 2111 組) の索引を同梱するので、
+# オフラインで横断検索できる (アカシックの結果から動画へ飛ぶのは公開サイトを使う)。
 # アプリ本体は badasearch/index.html で、これを www として各ラッパー
 # (badasearch/app/cordova, badasearch/app/electron) に同梱する。
 # Actions のアーティファクトとしてアップロードし、release_tag を指定したとき
@@ -63,10 +64,20 @@ jobs:
           python3 badasearch/badasearch.py build --root _tuplenetwork \
             --config _tuplenetwork/badasearch/config.json --out dist/index-tuplenetwork
 
+      # アカシックレコード (方程式 2111 組) の索引を作り直して同梱する。
+      # package が badasearch/akashic-index を見つけて自動で取り込み、
+      # アプリ内の検索結果から動画のその秒 (公開サイト) へ飛べるようにする。
+      - name: Rebuild the Akashic Record index
+        run: |
+          if [ -f akashic/tuple2111.json ]; then
+            python3 akashic/badasearch_index.py akashic/tuple2111.json badasearch/akashic-index
+          fi
+
       - name: Package
         run: |
           python3 badasearch/badasearch.py package --out dist --with tuplenetwork=dist/index-tuplenetwork
           ls -la dist dist/badasearch
+          test -f dist/badasearch/akashic-index/meta.json
 
       - name: Upload Actions artifact
         uses: actions/upload-artifact@v4
@@ -128,7 +139,7 @@ jobs:
         run: |
           cd badasearch/app/www
           rm -f badasearch.py README.md START.txt
-          test -f index.html && test -f index/meta.json && test -f index-tuplenetwork/meta.json
+          test -f index.html && test -f index/meta.json && test -f index-tuplenetwork/meta.json && test -f akashic-index/meta.json
       - name: Build debug APK (Cordova, pinned versions)
         run: |
           set -e
@@ -179,7 +190,7 @@ jobs:
         run: |
           cd badasearch/app/www
           rm -f badasearch.py README.md START.txt
-          test -f index.html && test -f index/meta.json && test -f index-tuplenetwork/meta.json
+          test -f index.html && test -f index/meta.json && test -f index-tuplenetwork/meta.json && test -f akashic-index/meta.json
       - name: Build Windows EXE (Electron)
         working-directory: badasearch/app/electron
         run: |
@@ -216,7 +227,7 @@ jobs:
         run: |
           cd badasearch/app/www
           rm -f badasearch.py README.md START.txt
-          test -f index.html && test -f index/meta.json && test -f index-tuplenetwork/meta.json
+          test -f index.html && test -f index/meta.json && test -f index-tuplenetwork/meta.json && test -f akashic-index/meta.json
       - name: Build Ubuntu deb + AppImage (Electron)
         working-directory: badasearch/app/electron
         run: |
