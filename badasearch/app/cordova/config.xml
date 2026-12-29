@@ -4,7 +4,7 @@
      この config.xml と ../www (検索ページ + 索引) を差し込みます。
      cordova-android 12 は www を https://localhost/ として配信するので、
      検索ページは索引 (index/*.json) を fetch でそのまま読めます。 -->
-<widget id="io.github.masaaki_avnturle.badasearch" version="1.0.0"
+<widget id="io.github.masaaki_avnturle.badasearch" version="1.1.0"
         xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0">
   <name>BadaSearch</name>
   <description>BadaSearch — Bada / tuplenetwork の論文 PDF・TeX・ソースコードを横断する全文検索エンジン (BM25 + かな漢字 2-gram)。索引を同梱しているのでオフラインで検索できます</description>

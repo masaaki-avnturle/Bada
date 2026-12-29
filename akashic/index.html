@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AKASHIC RECORD — タプル型百科事典の動画の検索</title>
+<style>
+  :root { --bg:#08091a; --panel:#10122a; --line:#2a2d4a; --ink:#ececf0; --dim:#8c90a5; --gold:#e8c878; --blue:#78a5ff; --cream:#faf4e1; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 "Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif; }
+  header { padding:18px 24px 10px; border-bottom:1px solid var(--line); }
+  h1 { margin:0; font-size:22px; font-weight:600; color:var(--gold); letter-spacing:.04em; }
+  h1 small { color:var(--dim); font-size:14px; font-weight:400; margin-left:12px; letter-spacing:0; }
+  main { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:20px; padding:16px 24px 40px; max-width:1500px; margin:0 auto; }
+  @media (max-width: 980px) { main { grid-template-columns:1fr; } }
+  .stage { position:sticky; top:12px; align-self:start; }
+  video { width:100%; aspect-ratio:16/9; background:#000; border:1px solid var(--line); border-radius:6px; display:block; }
+  .now { margin-top:10px; padding:10px 14px; background:var(--panel); border:1px solid var(--line); border-radius:6px; min-height:64px; }
+  .now b { color:var(--gold); font-family:ui-monospace,Menlo,Consolas,monospace; }
+  .mono { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:13px; color:var(--dim); word-break:break-all; }
+  .facts { margin-top:10px; color:var(--dim); font-size:13px; }
+  .facts span { display:inline-block; margin-right:14px; }
+  form { display:flex; gap:8px; }
+  input[type=search] { flex:1; padding:11px 14px; font-size:16px; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px; outline:none; }
+  input[type=search]:focus { border-color:var(--gold); }
+  button { font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 12px; cursor:pointer; }
+  button:hover, button:focus-visible { border-color:var(--gold); }
+  .hint { color:var(--dim); font-size:13px; margin:8px 0 10px; }
+  .hint code { color:var(--ink); background:var(--panel); padding:1px 5px; border-radius:3px; cursor:pointer; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
+  .chip { font-size:13px; padding:3px 10px; border-radius:999px; }
+  .chip[aria-pressed=true] { background:var(--gold); color:#1a1608; border-color:var(--gold); }
+  .chip i { font-style:normal; color:var(--dim); margin-left:5px; }
+  .chip[aria-pressed=true] i { color:#5a4a18; }
+  #count { color:var(--dim); font-size:13px; margin:8px 0; }
+  .hit { border:1px solid var(--line); border-radius:6px; background:var(--panel); padding:10px 14px; margin-bottom:10px; }
+  .hit.cur { border-color:var(--gold); }
+  .hit .top { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  .hit .id { color:var(--gold); font-family:ui-monospace,Menlo,Consolas,monospace; font-size:16px; }
+  .hit .cap { color:var(--dim); font-size:13px; }
+  .hit .go { margin-left:auto; color:var(--gold); }
+  .eq { margin:8px 0; overflow-x:auto; }
+  .eq img { filter:invert(1) sepia(.15); mix-blend-mode:screen; max-width:100%; height:auto; max-height:120px; display:block; }
+  .eq pre { margin:0; white-space:pre-wrap; word-break:break-all; color:var(--cream); font:13px ui-monospace,Menlo,Consolas,monospace; }
+  details { color:var(--dim); font-size:13px; }
+  details summary { cursor:pointer; }
+  mark { background:#5a4a18; color:var(--cream); padding:0 1px; border-radius:2px; }
+  footer { color:var(--dim); font-size:12px; padding:0 24px 30px; max-width:1500px; margin:0 auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AKASHIC RECORD<small>タプル型百科事典の動画の検索 — tuplenetwork の方程式 <span id="n"></span> 組</small></h1>
+</header>
+<main>
+  <section class="stage">
+    <video id="v" controls preload="metadata"></video>
+    <div class="now" id="now" aria-live="polite"></div>
+    <div class="facts" id="facts"></div>
+  </section>
+  <section>
+    <form id="f" role="search">
+      <input type="search" id="q" placeholder="言葉・TeX の命令・論文の名前・番号で探す" autocomplete="off" aria-label="検索">
+      <button type="submit">探す</button>
+    </form>
+    <div class="hint">例: <code>zeta</code> <code>\Gamma \int</code> <code>e^{i \theta}</code> <code>#42</code> <code>quantum_computer4</code> <code>結び目:s1 s2</code>（空白で区切ると、全部を含む式だけ）</div>
+    <div class="chips" id="chips" aria-label="章で絞る"></div>
+    <div class="hint" id="near"></div>
+    <div id="count"></div>
+    <div id="hits"></div>
+    <button id="more" hidden>続きを見る</button>
+  </section>
+</main>
+<footer id="foot"></footer>
+<script src="dati.js"></script>
+<script>
+(function () {
+  var A = window.AKASHIC, V = A.voci, byT = V.slice().sort(function (a, b) { return a.t - b.t; });
+  var $ = function (id) { return document.getElementById(id); };
+  var v = $('v'); v.src = A.video;
+  $('n').textContent = V.length;
+  var mmss = function (t) { t = Math.floor(t); return Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2); };
+  var esc = function (s) { return s.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var bits = function (n) { return ('000000000000' + n.toString(2)).slice(-12); };
+
+  // 検索の対象: 式 (TeX。\ を外した形でも当たる)、概念と章の名前、論文の名前、結び目の言葉
+  V.forEach(function (e) {
+    var k = A.nodi[e.k];
+    e._tex = e.tex.toLowerCase(); e._bare = e._tex.replace(/\\/g, '');
+    e._con = e.cc.concat([e.c]).map(function (c) { return c + ' ' + (A.nomi[c] || ''); }).join(' ').toLowerCase();
+    e._pap = e.p.join(' ').toLowerCase(); e._knot = k.p;
+  });
+  var N = V.length;
+  function hitsOf(term) {                                   // 1 つの言葉が当たる式と、その重さ (式 3、概念 2、論文 1)
+    var out = new Map(), m;
+    if ((m = /^#?(\d{1,4})$/.exec(term))) { var id = +m[1]; if (id >= 1 && id <= N) out.set(id, 10); if (term[0] === '#') return out; }
+    if ((m = /^(?:結び目|knot|nodo)[:：](.*)$/.exec(term))) { var w = m[1].replace(/[,、]/g, ' ').trim(); V.forEach(function (e) { if (e._knot === w) out.set(e.id, 3); }); return out; }
+    var t = term.toLowerCase(), tb = t.replace(/\\/g, '');
+    V.forEach(function (e) {
+      var s = 0;
+      if (e._tex.indexOf(t) >= 0 || (tb && e._bare.indexOf(tb) >= 0)) s += 3;
+      if (e._con.indexOf(t) >= 0) s += 2;
+      if (e._pap.indexOf(t) >= 0) s += 1;
+      if (s) out.set(e.id, (out.get(e.id) || 0) + s);
+    });
+    return out;
+  }
+  function search(q, cap) {
+    var terms = [], m, re = /(?:結び目|knot|nodo)[:：]\s*[s\d' ,、]+|\S+/g;
+    while ((m = re.exec(q))) terms.push(m[0].trim());
+    var sc = null;
+    terms.forEach(function (t) {                            // 全部の言葉を含む式だけ。珍しい言葉ほど重い (idf)
+      var h = hitsOf(t), idf = Math.log(1 + (N - h.size + 0.5) / (h.size + 0.5)), nx = new Map();
+      h.forEach(function (w, id) { if (sc === null || sc.has(id)) nx.set(id, (sc ? sc.get(id) : 0) + w * idf); });
+      sc = nx;
+    });
+    var res = V.filter(function (e) { return (!cap || e.c === cap) && (sc === null || sc.has(e.id)); });
+    res.sort(function (a, b) { return sc ? (sc.get(b.id) - sc.get(a.id)) || (a.id - b.id) : a.t - b.t; });
+    return { res: res, terms: terms };
+  }
+
+  var state = { q: '', cap: '', shown: 0, res: [], terms: [] }, STEP = 40;
+  function mark(s, terms) {
+    var out = esc(s);
+    terms.forEach(function (t) { if (t.length < 2 || /[:：#]/.test(t)) return; var p = esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); out = out.replace(new RegExp(p, 'gi'), function (x) { return '<mark>' + x + '</mark>'; }); });
+    return out;
+  }
+  function card(e) {
+    var k = A.nodi[e.k], d = document.createElement('article'); d.className = 'hit'; d.dataset.id = e.id;
+    d.innerHTML = '<div class="top"><span class="id">#' + ('000' + e.id).slice(-4) + '</span><span class="cap">' + esc(A.nomi[e.c]) + ' · 論文 ' + e.p.length + '</span>' +
+      '<button class="go" data-t="' + e.t + '" aria-label="動画の ' + mmss(e.t) + ' へ">▶ ' + mmss(e.t) + '</button></div>' +
+      '<div class="eq">' + (e.img ? '<img loading="lazy" alt="" src="eq/' + ('000' + e.id).slice(-4) + '.png">' : '') + '</div>' +
+      '<details' + (e.img ? '' : ' open') + '><summary>TeX とタプル</summary><div class="eq"><pre>' + mark(e.tex, state.terms) + '</pre></div>' +
+      '<div class="mono">( ' + e.id + ' , ' + e.c + ' , 論文 ' + e.p.length + ' , 結び目 ' + esc(k.p) + ' , f = ' + k.f.toFixed(4) + ' , |' + bits(e.id) + '&gt; )</div>' +
+      '<div>出てくる論文: ' + mark(e.p.join('、'), state.terms) + '</div></details>';
+    return d;
+  }
+  function more() {
+    var box = $('hits'), end = Math.min(state.shown + STEP, state.res.length);
+    for (var i = state.shown; i < end; i++) box.appendChild(card(state.res[i]));
+    state.shown = end; $('more').hidden = end >= state.res.length;
+  }
+  function run() {
+    var r = search(state.q, state.cap); state.res = r.res; state.terms = r.terms; state.shown = 0;
+    $('hits').textContent = ''; $('count').textContent = r.res.length ? r.res.length + ' 組' + (state.q ? '（当たりの強い順）' : '（動画の順）') : '当たる式がありません。言葉を減らすか、章の絞り込みを外してください。';
+    var near = A.vicini[state.cap];
+    $('near').innerHTML = near ? '近い章（Penrose Studio の計算）: ' + near.map(function (c) { return '<code data-cap="' + c + '">' + esc(A.nomi[c]) + '</code>'; }).join(' ') : '';
+    more(); sync();
+  }
+  A.capitoli.forEach(function (c) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.cap = c.k; b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = esc(c.nome) + '<i>' + c.n + '</i>'; $('chips').appendChild(b);
+  });
+  function setCap(k) {
+    state.cap = state.cap === k ? '' : k;
+    Array.prototype.forEach.call($('chips').children, function (b) { b.setAttribute('aria-pressed', b.dataset.cap === state.cap ? 'true' : 'false'); });
+    run();
+  }
+  $('chips').addEventListener('click', function (ev) { var b = ev.target.closest('.chip'); if (b) setCap(b.dataset.cap); });
+  $('near').addEventListener('click', function (ev) { var c = ev.target.closest('code'); if (c) setCap(c.dataset.cap); });
+  document.querySelector('.hint').addEventListener('click', function (ev) { if (ev.target.tagName === 'CODE') { $('q').value = ev.target.textContent; state.q = $('q').value; run(); } });
+  $('f').addEventListener('submit', function (ev) { ev.preventDefault(); state.q = $('q').value.trim(); run(); });
+  var timer; $('q').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { state.q = $('q').value.trim(); run(); }, 180); });
+  $('more').addEventListener('click', more);
+  $('hits').addEventListener('click', function (ev) { var b = ev.target.closest('.go'); if (b) { v.currentTime = +b.dataset.t + 0.05; v.play(); } });
+
+  // 動画の今の秒から、今の方程式を出す
+  var curId = 0;
+  function at(t) { var lo = 0, hi = byT.length - 1, r = null; while (lo <= hi) { var m = (lo + hi) >> 1; if (byT[m].t <= t) { r = byT[m]; lo = m + 1; } else hi = m - 1; } return r && t < r.t + 1 ? r : null; }
+  function sync() {
+    var e = at(v.currentTime), id = e ? e.id : 0;
+    Array.prototype.forEach.call(document.querySelectorAll('.hit.cur'), function (x) { x.classList.remove('cur'); });
+    if (e) { var x = document.querySelector('.hit[data-id="' + id + '"]'); if (x) x.classList.add('cur'); }
+    if (id === curId) return; curId = id;
+    $('now').innerHTML = e ? '動画の今の式: <b>#' + ('000' + e.id).slice(-4) + '</b> ' + esc(A.nomi[e.c]) + ' · ' + mmss(e.t) + '<div class="mono">' + esc(e.tex) + '</div>' : '動画の今の所は、題か章の扉です。右の「▶ 時刻」を押すと、その式の所へ進みます。';
+  }
+  v.addEventListener('timeupdate', sync); v.addEventListener('seeked', sync);
+  var B = A.bada;
+  $('facts').innerHTML = '<span>動画 ' + mmss(A.durata) + '・' + A.capitoli.length + ' 章</span><span>結び目 ' + B.parole + ' 通り</span><span>番地 12 量子ビット（' + B.indirizzi_giusti + ' 個）</span><span>タプル空間 ' + B.tuple_scritte + ' 個</span>';
+  $('foot').textContent = '方程式は、tuplenetwork の論文の PDF と同じ名前の TeX の原稿（Bada のリポジトリ）から取り出したもの。重複なし ' + A.trovate + ' 個のうち、多くの論文に出る順に ' + V.length + ' 個。結び目・番地は、式の形に付けた目印で、式の意味を表すものではありません。';
+  curId = -1; run();
+
+  // BadaSearch など外からの ?id=N: その式へ動画を進めて、検索も絞る
+  var want = new URLSearchParams(location.search).get('id');
+  if (want && /^\d+$/.test(want)) {
+    var e = V.find(function (x) { return x.id === +want; });
+    if (e) {
+      $('q').value = '#' + e.id; state.q = $('q').value; run();
+      var seek = function () { try { v.currentTime = e.t + 0.05; } catch (x) {} sync(); };
+      if (v.readyState >= 1) seek(); else v.addEventListener('loadedmetadata', seek, { once: true });
+      v.scrollIntoView({ block: 'start' });
+    }
+  }
+})();
+</script>
+</body>
+</html>

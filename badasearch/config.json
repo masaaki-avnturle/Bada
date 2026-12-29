@@ -6,6 +6,10 @@
   "exclude": ["badasearch/"],
   "remotes": [
     {
+      "name": "アカシックレコード",
+      "index": "akashic-index/"
+    },
+    {
       "name": "tuplenetwork",
       "index": "https://masaaki-avnturle.github.io/tuplenetwork/badasearch/index/"
     }

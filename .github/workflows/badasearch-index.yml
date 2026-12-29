@@ -13,6 +13,7 @@ on:
       - main
     paths-ignore:
       - 'badasearch/index/**'
+      - 'badasearch/akashic-index/**'
 
 permissions:
   contents: write
@@ -38,10 +39,16 @@ jobs:
       - name: Rebuild index
         run: python3 badasearch/badasearch.py build
 
+      - name: Rebuild the Akashic Record index (tuplenetwork の方程式 2111 組)
+        run: |
+          if [ -f akashic/tuple2111.json ]; then
+            python3 akashic/badasearch_index.py akashic/tuple2111.json badasearch/akashic-index
+          fi
+
       - name: Commit the index if it changed
         run: |
           set -e
-          git add -A badasearch/index
+          git add -A badasearch/index badasearch/akashic-index
           if git diff --cached --quiet; then
             echo "index is up to date"
             exit 0

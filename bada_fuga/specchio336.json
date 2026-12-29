@@ -1,0 +1,113 @@
+{
+  "programma": "specchio336.rb (Bada::Penrose::Studio)",
+  "asse_hz": 195.0,
+  "la_voce_hz": 437.0,
+  "einsum": {
+    "specchio": "V_{n k1} E_{k1 i} → R_{n i}",
+    "invariante": "v_{k} E_{k l} v_{l}",
+    "due_volte": "E_{i k} E_{k j}"
+  },
+  "zeus_centro_hz": 87.01372997711674,
+  "rapporto": 2.241025641025641,
+  "intervallo_cents": 1396.9909869011854,
+  "griglia_la4_hz": 437.76019884065545,
+  "cents_relativi": 3.009013098814898,
+  "due_volte": [
+    [
+      1.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0
+    ]
+  ],
+  "errore_max_hz": 7.105427357601002e-14,
+  "errore_invariante": 0.0,
+  "note": [
+    {
+      "voce_midi": 64,
+      "voce_nome": "E4",
+      "hz_voce": 327.3800962975549,
+      "hz_zeus": 116.14939463344527,
+      "zeus_nome": "A#2",
+      "zeus_midi": 46,
+      "hz_griglia": 115.9476937127653,
+      "cents": 3.009013098815666,
+      "battito_hz": 0.20170092067996848,
+      "battito_s": 4.957835574715416,
+      "invariante_prima": 57.312729481256284,
+      "invariante_dopo": 57.312729481256284
+    },
+    {
+      "voce_midi": 67,
+      "voce_nome": "G4",
+      "hz_voce": 389.32273982732823,
+      "hz_zeus": 97.66960958115315,
+      "zeus_nome": "G2",
+      "zeus_midi": 43,
+      "hz_griglia": 97.5,
+      "cents": 3.009013098815666,
+      "battito_hz": 0.1696095811531535,
+      "battito_s": 5.8958933404653795,
+      "invariante_prima": 56.87648323671413,
+      "invariante_dopo": 56.87648323671413
+    },
+    {
+      "voce_midi": 69,
+      "voce_nome": "A4",
+      "hz_voce": 437.0,
+      "hz_zeus": 87.01372997711674,
+      "zeus_nome": "F2",
+      "zeus_midi": 41,
+      "hz_griglia": 86.86262501868308,
+      "cents": 3.009013098815666,
+      "battito_hz": 0.15110495843366323,
+      "battito_s": 6.617916515552408,
+      "invariante_prima": 56.51620796257491,
+      "invariante_dopo": 56.51620796257491
+    },
+    {
+      "voce_midi": 72,
+      "voce_nome": "C5",
+      "hz_voce": 519.683509256189,
+      "hz_zeus": 73.16953361561214,
+      "zeus_nome": "D2",
+      "zeus_midi": 38,
+      "hz_griglia": 73.04246999773822,
+      "cents": 3.009013098815282,
+      "battito_hz": 0.1270636178739153,
+      "battito_s": 7.8700734067897855,
+      "invariante_prima": 55.87162838469941,
+      "invariante_dopo": 55.87162838469941
+    },
+    {
+      "voce_midi": 74,
+      "voce_nome": "D5",
+      "hz_voce": 583.325016272305,
+      "hz_zeus": 65.18664370507535,
+      "zeus_nome": "C2",
+      "zeus_midi": 36,
+      "hz_griglia": 65.07344289078918,
+      "cents": 3.009013098816049,
+      "battito_hz": 0.11320081428617357,
+      "battito_s": 8.833858716528162,
+      "invariante_prima": 55.37246422167131,
+      "invariante_dopo": 55.37246422167131
+    },
+    {
+      "voce_midi": 76,
+      "voce_nome": "E5",
+      "hz_voce": 654.7601925951099,
+      "hz_zeus": 58.074697316722634,
+      "zeus_nome": "A#1",
+      "zeus_midi": 34,
+      "hz_griglia": 57.97384685638265,
+      "cents": 3.009013098815666,
+      "battito_hz": 0.10085046033998424,
+      "battito_s": 9.915671149430832,
+      "invariante_prima": 54.817744503087646,
+      "invariante_dopo": 54.817744503087646
+    }
+  ]
+}

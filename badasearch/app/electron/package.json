@@ -1,7 +1,7 @@
 {
   "name": "badasearch",
   "productName": "BadaSearch",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "BadaSearch — offline full-text search engine over the Bada and tuplenetwork repositories (papers, TeX, source code): BM25 ranking with kana/kanji bigram indexing, bundled index",
   "author": "Masaaki Yamaguchi",
   "license": "MIT",

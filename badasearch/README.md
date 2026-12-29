@@ -12,6 +12,20 @@ python3 badasearch/badasearch.py package            # 配布用の zip を dist/
 python3 -m unittest badasearch/test_badasearch.py   # テスト
 ```
 
+## アカシックレコード（タプル型百科事典）との結合
+
+`akashic/` のアカシックレコード（tuplenetwork の方程式 2111 組を集めた動画）を、BadaSearch の
+**もう 1 つの検索対象**として結合しています。索引は BadaSearch と同じ形式・同じ字句解析・同じ BM25 で
+作るので（`akashic/badasearch_index.py`）、ブラウザ版とコマンド版の両方がそのまま検索できます。
+
+- ブラウザ版では「アカシック式」のチップで式だけに絞れます。各結果には数式の画像が出て、
+  **「▶ 動画 M:SS へ」**を押すと、アカシックの動画をその方程式の秒へ進めて開きます。
+- コマンド版: `python3 badasearch/badasearch.py search --index badasearch/akashic-index "zeta"`
+- 索引を作り直す: `python3 akashic/badasearch_index.py akashic/tuple2111.json badasearch/akashic-index`
+  （`config.json` に remote `アカシックレコード` として登録済み。`main` への push ごとに Actions が作り直します）
+
+結び目・番地は式の形に付けた目印で、式の意味を表すものではありません（`akashic/README.md` 参照）。
+
 ## Web 上の検索エンジン
 
 - <https://masaaki-avnturle.github.io/tuplenetwork/badasearch/> — tuplenetwork と Bada を横断検索
