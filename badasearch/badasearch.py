@@ -567,6 +567,24 @@ def package(out_dir, src=HERE, extra=None):
     shutil.copytree(os.path.join(src, "index"), os.path.join(dest, "index"))
     cfg = load_config(os.path.join(src, "config.json"))
     cfg["standalone"] = True
+    # アカシックレコードの索引が隣にあれば同梱する。配布版は手元に動画が無いので、
+    # 結果のリンク先 (動画のその秒) は公開サイトのアカシックのページに向ける。
+    ak_src = os.path.join(src, "akashic-index")
+    if os.path.exists(os.path.join(ak_src, "meta.json")):
+        shutil.copytree(ak_src, os.path.join(dest, "akashic-index"))
+        repo = cfg.get("repo", "")
+        if repo and "/" in repo:
+            user, name = repo.split("/", 1)
+            base = (cfg.get("site") or f"https://{user}.github.io/{name}/").rstrip("/") + "/akashic/"
+            mp = os.path.join(dest, "akashic-index", "meta.json")
+            m = json.load(open(mp, encoding="utf-8"))
+            if m.get("akashic"):
+                m["akashic"]["page"] = base + "index.html"
+                m["akashic"]["video"] = base + "akashic_record.mp4"
+                with open(mp, "w", encoding="utf-8") as f:
+                    f.write(json.dumps(m, ensure_ascii=False, separators=(",", ":")))
+        cfg["remotes"] = [r for r in cfg.get("remotes", []) if r.get("name") != "アカシックレコード"] \
+            + [{"name": "アカシックレコード", "index": "akashic-index/"}]
     # 他リポジトリの索引を同梱する (--with 名前=索引ディレクトリ)。
     # 同名の remote があれば、ネット越しではなく同梱した索引を読むように差し替える。
     for name, index_dir in (extra or {}).items():

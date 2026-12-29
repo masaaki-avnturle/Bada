@@ -179,6 +179,18 @@
   $('facts').innerHTML = '<span>動画 ' + mmss(A.durata) + '・' + A.capitoli.length + ' 章</span><span>結び目 ' + B.parole + ' 通り</span><span>番地 12 量子ビット（' + B.indirizzi_giusti + ' 個）</span><span>タプル空間 ' + B.tuple_scritte + ' 個</span>';
   $('foot').textContent = '方程式は、tuplenetwork の論文の PDF と同じ名前の TeX の原稿（Bada のリポジトリ）から取り出したもの。重複なし ' + A.trovate + ' 個のうち、多くの論文に出る順に ' + V.length + ' 個。結び目・番地は、式の形に付けた目印で、式の意味を表すものではありません。';
   curId = -1; run();
+
+  // BadaSearch など外からの ?id=N: その式へ動画を進めて、検索も絞る
+  var want = new URLSearchParams(location.search).get('id');
+  if (want && /^\d+$/.test(want)) {
+    var e = V.find(function (x) { return x.id === +want; });
+    if (e) {
+      $('q').value = '#' + e.id; state.q = $('q').value; run();
+      var seek = function () { try { v.currentTime = e.t + 0.05; } catch (x) {} sync(); };
+      if (v.readyState >= 1) seek(); else v.addEventListener('loadedmetadata', seek, { once: true });
+      v.scrollIntoView({ block: 'start' });
+    }
+  }
 })();
 </script>
 </body>

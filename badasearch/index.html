@@ -76,6 +76,10 @@ body.searching #clear{display:block}
 .badge{font:10.5px var(--mono);padding:1px 7px;border-radius:4px;border:1px solid currentColor;text-transform:uppercase;letter-spacing:.4px;flex:none}
 .k-pdf{color:var(--red)} .k-tex{color:var(--purple)} .k-code{color:var(--teal)}
 .k-doc{color:var(--gold)} .k-media{color:var(--text2)} .k-other{color:var(--text3)}
+.k-akashic{color:var(--gold);border-color:var(--gold)}
+.res.ak h3 a{color:var(--gold)}
+.res .play{display:inline-flex;align-items:center;gap:4px;color:var(--gold);font:600 12px var(--mono)}
+.res .eq{display:block;margin:4px 0;max-height:70px;filter:invert(1) sepia(.15);mix-blend-mode:screen}
 .res h3{font:600 18px/1.4 var(--sans);margin:3px 0 4px;overflow-wrap:anywhere}
 .res h3 a{color:var(--blue2)}
 .res h3 a:hover{text-decoration:underline}
@@ -309,12 +313,13 @@ function extOf(path) {
   return i < 0 ? "" : name.slice(i + 1).toLowerCase().replace(/~+$/, "");
 }
 const CATS = [
-  ["all", "すべて"], ["pdf", "論文 PDF"], ["tex", "TeX"], ["code", "コード"], ["doc", "文書"], ["media", "メディア"],
+  ["all", "すべて"], ["akashic", "アカシック式"], ["pdf", "論文 PDF"], ["tex", "TeX"], ["code", "コード"], ["doc", "文書"], ["media", "メディア"],
 ];
 const DOC_EXT = new Set(["md", "txt", "docx", "html", "htm", "org", "rst"]);
 const MEDIA_EXT = new Set(["mp4", "mp3", "wav", "aac", "m4a", "png", "jpg", "jpeg", "gif", "svg", "pgm", "webp", "apk", "iso", "zip", "jar"]);
 const DATA_EXT = new Set(["csv", "tsv", "json", "jsonl", "xml", "yml", "yaml", "toml", "conf", "ini", "cfg", "bib"]);
 function catOf(ext, kind) {
+  if (kind === "akashic") return "akashic";
   if (ext === "pdf") return "pdf";
   if (ext === "tex" || ext === "sty" || ext === "cls") return "tex";
   if (DOC_EXT.has(ext)) return "doc";
@@ -325,6 +330,24 @@ function catOf(ext, kind) {
 
 /* ════════════ 表示 ════════════ */
 const $ = id => document.getElementById(id);
+const mmss = t => Math.floor(t / 60) + ":" + ("0" + Math.floor(t % 60)).slice(-2);
+/* アカシックレコードの式は、ファイルではなく動画の 1 こま。結果から動画のその秒へ飛ぶ */
+function akashicCard(r, i, seq, re, row, title) {
+  const ak = r.src.meta.akashic, id = ak.id[r.d], t = ak.t[r.d];
+  const page = new URL(ak.page + "?id=" + id, document.baseURI).href;
+  const dir = new URL(ak.page, document.baseURI).href.replace(/[^/]*$/, "");
+  const video = new URL(ak.video, document.baseURI).href + "#t=" + Math.floor(t);
+  const img = ak.img[r.d] ? `<img class="eq" loading="lazy" alt="" src="${esc(dir + "eq/" + ("000" + id).slice(-4) + ".png")}">` : "";
+  return `<article class="res ak" data-i="${i}">
+    <div class="crumb"><span class="badge k-akashic">式</span>
+      <span><span class="repo">${esc(r.src.name)}</span> / ${highlight(title, re)}</span></div>
+    <h3><a href="${esc(page)}" target="_blank" rel="noopener">${highlight(title, re)}</a></h3>
+    ${img}
+    <p class="code" id="sn-${seq}-${i}"></p>
+    <div class="foot"><a class="play" href="${esc(page)}" target="_blank" rel="noopener">▶ 動画 ${mmss(t)} へ</a>
+      <a href="${esc(video)}" target="_blank" rel="noopener">動画だけ ↗</a>
+      <span>結び目 ${esc(ak.nodo[r.d] || "·")}</span><span>論文 ${ak.nc[r.d]}</span></div></article>`;
+}
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmtN = n => n.toLocaleString("ja-JP");
 const fmtSize = b => b < 1024 ? b + " B" : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + " KB" : (b / 1048576).toFixed(1) + " MB";
@@ -419,6 +442,7 @@ function renderResults() {
     const row = r.src.meta.docs[r.d], path = row[0], title = row[1];
     const file = path.slice(path.lastIndexOf("/") + 1), dir = path.slice(0, path.lastIndexOf("/") + 1);
     const ext = r.ext || "file", dups = row[5] || [];
+    if (r.cat === "akashic") return akashicCard(r, i, seq, re, row, title);
     const blob = r.src.blob(path);
     return `<article class="res" data-i="${i}">
       <div class="crumb"><span class="badge k-${r.cat}">${esc(ext)}</span>

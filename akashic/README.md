@@ -8,6 +8,7 @@
 | `akashic_record.mp4` | 動画。1280×720、5 コマ/秒、音なし、28 MB。題 6 秒 → 17 章 (章の扉 4 秒 + 方程式 1 つ 1 秒) |
 | `index.html` | 検索エンジン。言葉・TeX の命令・論文の名前・番号・結び目で探し、「▶ 時刻」で動画のその式へ進む。章で絞れる |
 | `cerca.py` | 同じ検索のコマンド版 (`python cerca.py zeta '\Gamma'`) |
+| `badasearch_index.py` | 2111 式を BadaSearch の索引の形にして、BadaSearch アプリに結合する (下記) |
 | `tuple2111.json` / `dati.js` | 2111 組のタプルの全部 (式の TeX、章、概念、論文、結び目、動画の秒) |
 | `eq/0001.png` … | 方程式の絵 (LaTeX で組んだもの) |
 | `bada/akashic_*.bada`、`bada/akashic.out` | 量子プログラミング言語 Bada のプログラム 5 本と、その出力 |
@@ -47,6 +48,22 @@
 - 方程式は、原稿に書かれているとおりに載せている。数学として正しいかは、確かめていない。
 - 動画に音は無い。動画は、できたファイルの長さ・コマの大きさを量り、何コマかを目で見て確かめた。全部の 2111 コマを 1 つずつ見てはいない。
 - 検索ページは、ヘッドレスの Chromium で動かして確かめた (探す・章で絞る・「▶」で動画が進む)。ほかのブラウザでは試していない。
+
+## BadaSearch アプリとの結合
+
+このアカシックレコードは、リポジトリの全文検索エンジン **BadaSearch** (`badasearch/`) に結合してあります。
+2111 式を BadaSearch と同じ索引の形 (同じ字句解析・同じ BM25) にするので、BadaSearch のブラウザ版・コマンド版が
+そのまま検索でき、結果から動画のその秒へ飛べます。
+
+```sh
+python akashic/badasearch_index.py akashic/tuple2111.json badasearch/akashic-index   # 索引を作る
+python badasearch/badasearch.py search --index badasearch/akashic-index "zeta"        # コマンド版で検索
+python badasearch/badasearch.py serve                                                 # ブラウザ版 (「アカシック式」で絞る)
+```
+
+`badasearch/config.json` に remote `アカシックレコード` として登録済みで、`main` への push ごとに
+Actions (`badasearch-index.yml`) が索引を作り直します。ブラウザ版の結果の「▶ 動画 M:SS へ」は
+このページを `?id=番号` 付きで開き、動画をその式の秒へ進めます。
 
 ## 作り直し方
 
