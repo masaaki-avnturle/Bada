@@ -797,8 +797,8 @@ def sampler_tone(midi, dur, vel, rid, rel=0.35, sr=SR):
     return y * vel
 
 _SAMPLES = {}
-def sample_clip(path, off, dur, sr=SR, fin=0.03, fout=None, lo=60.0):
-    """録音の抜粋: 60 Hz 以下と 8 kHz 以上を落とし、入りと終わりをフェード (lo で、落とし始める低い方の端を変えられる。楽譜の録音の段の lo)"""
+def sample_clip(path, off, dur, sr=SR, fin=0.03, fout=None, lo=60.0, rev=False):
+    """録音の抜粋: 60 Hz 以下と 8 kHz 以上を落とし、入りと終わりをフェード (lo で、落とし始める低い方の端を変えられる。楽譜の録音の段の lo)。rev = 抜粋を逆回しにする (テープを逆に回す。フェードは、逆にした後の入りと終わりに掛ける)"""
     key = path if lo == 60.0 else (path, float(lo))
     if key not in _SAMPLES:
         y, fs = sf.read(path, dtype='float32')
@@ -810,11 +810,12 @@ def sample_clip(path, off, dur, sr=SR, fin=0.03, fout=None, lo=60.0):
         y = sosfilt(butter(2, [float(lo), 8000.0], btype='bandpass', fs=sr, output='sos'), y).astype(np.float32)
         _SAMPLES[key] = y / (np.sqrt((y ** 2).mean()) + 1e-9) * 0.1
     y = _SAMPLES[key][int(off * sr):int((off + dur) * sr)].copy()
+    if rev: y = y[::-1].copy()
     fi, fo = int(min(fin, dur / 3) * sr), int((min(1.5, dur / 4) if fout is None else min(fout, dur / 2)) * sr)
     y[:fi] *= np.linspace(0, 1, fi); y[-fo:] *= np.linspace(1, 0, fo)
     return y
 
-def sample_clip_faithful(path, off, dur, sr=SR, fin=0.03, fout=None):
+def sample_clip_faithful(path, off, dur, sr=SR, fin=0.03, fout=None, rev=False):
     """録音の抜粋を忠実に: 帯域を削らず (60 Hz〜8 kHz の帯域通過をしない)、ステレオはステレオのまま (モノラルは左右同じ)。
     音量は録音全体の rms を 0.1 に揃えるだけ、入りと終わりのフェードだけ。返り値は (n, 2)"""
     key = ('faithful', path)
@@ -827,6 +828,7 @@ def sample_clip_faithful(path, off, dur, sr=SR, fin=0.03, fout=None):
             y = resample_poly(y, sr, fs, axis=0).astype(np.float32)
         _SAMPLES[key] = y / (np.sqrt((y ** 2).mean()) + 1e-9) * 0.1
     y = _SAMPLES[key][int(off * sr):int((off + dur) * sr)].copy()
+    if rev: y = y[::-1].copy()                                   # 逆回し (テープを逆に回す)。フェードは、逆にした後の入りと終わりに掛ける
     fi, fo = int(min(fin, dur / 3) * sr), int((min(1.5, dur / 4) if fout is None else min(fout, dur / 2)) * sr)
     if fi > 0: y[:fi] *= np.linspace(0, 1, fi, dtype=np.float32)[:, None]
     if fo > 0: y[-fo:] *= np.linspace(1, 0, fo, dtype=np.float32)[:, None]
@@ -1151,13 +1153,15 @@ def main(score='score.json', out='fuga.wav'):
             continue
         if ex['v'] == 'TB': continue                  # 採譜した録音の音 (表示用・無音)
         if ex['v'] == 'REC' and ex.get('faithful'):         # 音を忠実に: 移調も帯域制限もせず、ステレオのまま、残響も左右の遅れも足さない
-            y2 = sample_clip_faithful(os.path.join(base_dir, ex['src']), ex['off'], ex['d'], fin=ex.get('fin', 0.03), fout=ex.get('fout')) * (ex.get('gain', 1.0) * 0.707)
+            y2 = sample_clip_faithful(os.path.join(base_dir, ex['src']), ex['off'], ex['d'], fin=ex.get('fin', 0.03), fout=ex.get('fout'), rev=bool(ex.get('rev'))) * (ex.get('gain', 1.0) * 0.707)
+            if ex.get('pan') is not None:                   # 左右の置き場所 (−1 = 左、0 = 真ん中、+1 = 右。強さを保つ置き方。0 の時は、置かない時と同じ音)
+                pn = max(-1.0, min(1.0, float(ex['pan']))); y2 = y2 * np.array([math.sqrt(2.0) * math.cos((pn + 1) * math.pi / 4), math.sqrt(2.0) * math.sin((pn + 1) * math.pi / 4)], dtype=np.float32)
             i0 = int(ex['t'] * SR); i1 = min(i0 + len(y2), N)
             HL[i0:i1] += y2[:i1 - i0, 0]; HR[i0:i1] += y2[:i1 - i0, 1]
             continue
         if ex['v'] == 'REC':
             ratio = 2 ** (ex.get('semis', 0) / 12.0)            # 移調はテープのように速さごと変える
-            y = sample_clip(os.path.join(base_dir, ex['src']), ex['off'], ex['d'] * ratio, fin=ex.get('fin', 0.03), fout=ex.get('fout'), lo=ex.get('lo', 60.0)) * ex.get('gain', 1.0)
+            y = sample_clip(os.path.join(base_dir, ex['src']), ex['off'], ex['d'] * ratio, fin=ex.get('fin', 0.03), fout=ex.get('fout'), lo=ex.get('lo', 60.0), rev=bool(ex.get('rev'))) * ex.get('gain', 1.0)
             if ratio != 1.0: y = np.interp(np.arange(int(len(y) / ratio)) * ratio, np.arange(len(y)), y).astype(np.float32)
             if ex.get('pshift'):                            # 速さを変えない移調 (歌声)
                 import librosa
