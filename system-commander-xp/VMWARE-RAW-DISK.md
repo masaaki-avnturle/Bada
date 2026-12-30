@@ -144,6 +144,33 @@ VMのEFIファームウェアが自動でローダーを見つけられない場
 - **ESP を渡し忘れ** → VM設定でディスクを編集し ESP を追加、または作り直す。
 - **Secure Boot が邪魔** → VM の Firmware 設定で Secure Boot を無効化。
 
+### ★ 共有ESP(sda1)を渡すと「Ubuntuが起動せずハングする」場合（あなたの症状）
+
+**原因**: `sda1` には **Windows Boot Manager と Ubuntu の GRUB が同居**しています。
+VM を起動すると、UEFI は既定で **Windows Boot Manager（または `\EFI\BOOT\bootx64.efi`）を先に起動**しようとします。
+ところが VM には **Windows 本体(sda3)を渡していない**ため、実機用の Windows を仮想環境で起動しようとして
+**ハング／ブルースクリーン（INACCESSIBLE_BOOT_DEVICE 等）**になり、Ubuntu まで到達しません。
+
+> つまり「チェックしたパーティションが悪い」より、**“同居ESPが先に Windows を起動してしまう”**のが主因です。
+> また、もし **Windowsの本体(NTFS sda3)にチェックを入れている**なら、それも誤り（Ubuntuは起動しません）。
+
+**応急対処（sda1 のまま GRUB を直接起動させる）**:
+1. VM設定 → Options → Advanced → **Firmware type = UEFI**、**Secure Boot をオフ**。
+2. 「Use individual partitions」で渡すのは **✅`sda1`(ESP) ＋ ✅`sda4`(Ubuntu root)** の2つ。
+   **Windows系(sda2/sda3/sda5)はチェックしない**（sda3 を入れるとWindows起動を試みてハングの元）。
+3. 電源ON直後に画面内をクリックし **Esc**（機種により F2）連打 → **Boot Manager** に入る。
+4. **Boot From File** → `FS0:`（渡したESP）→ `EFI` → `ubuntu` → **`shimx64.efi`**（無ければ `grubx64.efi`）を選んで Enter。
+   → Windows Boot Manager を飛ばして **GRUB→Ubuntu** を直接起動できます。
+5. それでも GRUB で止まる: Ubuntu の `/boot` が別パーティションなら**それも**チェックに追加。
+
+**根本解決（推奨・ハングを完全に無くす）**: **Ubuntu 専用ESPに分離**する。
+専用ESPには GRUB だけが入り Windows Boot Manager が居ないので、VMは迷わず Ubuntu を起動し、
+**二度とハングしません**。かつ Windows の sda1 に一切触れないので安全。
+→ 手順は `RUNBOOK-your-machine.md` / `CREATE-UBUNTU-ESP.md` / 複数Linuxは `MULTI-LINUX.md`。
+
+> ⚠️ 共有ESPのまま運用して VM 内でうっかり Windows を起動させると、Windows が修復処理で
+> sda1 の BCD/ブート情報を書き換え、**実機の起動が壊れる**恐れがあります。これも分離を勧める理由です。
+
 ---
 
 ## 4. 起動後にやること（任意だが推奨）
