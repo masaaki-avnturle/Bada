@@ -1,0 +1,36 @@
+{
+  "name": "bada-boot-center",
+  "productName": "BadaBootCenter",
+  "version": "1.0.0",
+  "description": "Bada Boot Center (Bifröst) — one launcher that combines three self-contained Bada apps for turning a real-disk Ubuntu into a VM: bada://sysco (quantum-superposition generator), bada://penrose (Penrose-notation tensor contraction generator) and bada://patchguarde (VMware-17 real-disk fault guard with Jones-key AEAD + Bell/QKD sealing). Each runs in an isolated Blob iframe. Single self-contained HTML, offline.",
+  "author": "Masaaki Yamaguchi",
+  "license": "MIT",
+  "homepage": "https://github.com/masaaki-avnturle/Bada",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64",
+    "dist:linux": "electron-builder --linux --x64"
+  },
+  "devDependencies": { "electron": "^31.0.0", "electron-builder": "^24.13.3" },
+  "build": {
+    "appId": "io.github.masaaki_avnturle.badabootcenter",
+    "productName": "BadaBootCenter",
+    "publish": null,
+    "files": ["main.js", "preload.js", "package.json"],
+    "extraResources": [{ "from": "../www", "to": "www" }],
+    "directories": { "output": "dist" },
+    "win": {
+      "target": ["nsis", "portable"],
+      "artifactName": "BadaBootCenter-${version}-${arch}.${ext}"
+    },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
+    "portable": { "artifactName": "BadaBootCenter-${version}-portable.${ext}" },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "System",
+      "artifactName": "BadaBootCenter-${version}-${arch}.${ext}",
+      "maintainer": "masaaki-avnturle"
+    }
+  }
+}

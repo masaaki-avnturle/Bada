@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Cordova config for the Android APK of Bada Boot Center.
+     ワークフロー (badabootcenter-app-build.yml) が cordova プロジェクトを作成し、
+     この config.xml と ../www (自己完結ランチャー = bada-boot-center.html) を差し込みます。 -->
+<widget id="io.github.masaaki_avnturle.badabootcenter" version="1.0.0"
+        xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0"
+        xmlns:android="http://schemas.android.com/apk/res/android">
+  <name>BadaBootCenter</name>
+  <description>Bada Boot Center (Bifröst) — 実ディスクの Ubuntu を VM 起動するスクリプトを生成する 3 つの Bada アプリ (bada://sysco 量子重ね合わせ / bada://penrose ペンローズ図式 / bada://patchguarde 実ディスク不具合ガード + 量子封緘) を一本に結合したランチャー。各アプリは Blob の iframe で隔離起動。依存ゼロ・単一 HTML・オフライン</description>
+  <author email="masaaki.tabu4@gmail.com" href="https://github.com/masaaki-avnturle/Bada">Masaaki Yamaguchi</author>
+  <content src="index.html" />
+  <allow-intent href="http://*/*" />
+  <allow-intent href="https://*/*" />
+  <preference name="BackgroundColor" value="0xff04060a" />
+  <preference name="android-minSdkVersion" value="24" />
+  <preference name="AndroidWindowSplashScreenBackgroundColor" value="#04060a" />
+  <platform name="android">
+    <preference name="AndroidXEnabled" value="true" />
+    <!-- 合い言葉の音声モード (Web Speech API) 用 — WebView が対応する端末でのみ有効 -->
+    <config-file target="AndroidManifest.xml" parent="/*">
+      <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    </config-file>
+  </platform>
+</widget>
