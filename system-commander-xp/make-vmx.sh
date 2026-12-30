@@ -41,9 +41,14 @@ NAME="$(printf '%s' "$NAME" | tr -cd 'A-Za-z0-9 ._-')"; [ -n "$NAME" ] || NAME="
 
 # ---- ディスク自動検出（boot→root の順を優先） ----
 if [ "${#DISKS[@]}" -eq 0 ]; then
-  for pref in ubuntu-boot.vmdk ubuntu-root.vmdk; do
-    [ -f "$OUTDIR/$pref" ] && DISKS+=("$pref")
-  done
+  # フルディスク版（パーティションテーブルごと登録）を最優先＝1台で全区画が見える
+  if [ -f "$OUTDIR/ubuntu-fulldisk.vmdk" ]; then
+    DISKS+=("ubuntu-fulldisk.vmdk")
+  else
+    for pref in ubuntu-boot.vmdk ubuntu-root.vmdk; do
+      [ -f "$OUTDIR/$pref" ] && DISKS+=("$pref")
+    done
+  fi
   if [ "${#DISKS[@]}" -eq 0 ]; then
     while IFS= read -r f; do DISKS+=("$(basename "$f")"); done < <(ls -1 "$OUTDIR"/*.vmdk 2>/dev/null)
   fi

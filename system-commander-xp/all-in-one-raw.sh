@@ -37,7 +37,7 @@ die(){ printf '%s\n' "$(C '1;31' "中断: $*")" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || die "root で実行してください（sudo bash $0 ...）"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-for s in diagnose.sh make-vmboot-fat.sh vmware-rawmap.sh build-vmboot-iso.sh make-vmx.sh; do
+for s in diagnose.sh make-vmboot-fat.sh make-raw-fulldisk.sh build-vmboot-iso.sh make-vmx.sh; do
   [ -f "$HERE/$s" ] || die "同じフォルダに $s がありません。配布zipを丸ごと展開してから実行してください。"
 done
 OUT="${OUT:-$HERE/sysco-out}"; mkdir -p "$OUT"
@@ -69,19 +69,18 @@ fi
 BOOT_DEV="$(find_boot)"
 echo "  → ブート区画: ${BOOT_DEV:-（--apply時に作成されます）}"
 
-# 3) VMware raw .vmdk 生成
-STEP "3) VMware用 raw .vmdk を生成（各区画の範囲だけ＝Windows領域に触れない）"
-if [ -n "$ROOT_DEV" ]; then
-  bash "$HERE/vmware-rawmap.sh" --part "$ROOT_DEV" --name ubuntu-root --phys "$PHYS" --access "$ACC" --out "$OUT" \
-    $([ $APPLY -eq 1 ] && echo --nofail --apply) || echo "  root の .vmdk 生成で警告"
+# 3) VMware raw .vmdk 生成（パーティションテーブルごと登録＝ゲストで区画一覧が見える）
+STEP "3) VMware用 raw .vmdk を生成（実ディスクのGPTごと登録・Ubuntu区画のみ公開）"
+if [ "$APPLY" -eq 1 ] && [ -n "$ROOT_DEV" ]; then
+  PARTARGS=(--part "$ROOT_DEV")
+  [ -n "$BOOT_DEV" ] && PARTARGS+=(--part "$BOOT_DEV")
+  bash "$HERE/make-raw-fulldisk.sh" "${PARTARGS[@]}" --phys "$PHYS" --access "$ACC" --out "$OUT" --name ubuntu-fulldisk \
+    || echo "  フルディスク .vmdk 生成で警告"
+  # fstabの efi/swap に nofail（ESP無しVMで起動を止めない）
+  bash "$HERE/vmware-rawmap.sh" --part "$ROOT_DEV" --name _tmp_root --access "$ACC" --out "$OUT" --nofail --apply >/dev/null 2>&1 || true
+  rm -f "$OUT/_tmp_root.vmdk"
 else
-  echo "  root デバイス不明のためスキップ"
-fi
-if [ -n "$BOOT_DEV" ]; then
-  bash "$HERE/vmware-rawmap.sh" --part "$BOOT_DEV" --name ubuntu-boot --phys "$PHYS" --access "$ACC" --out "$OUT" \
-    || echo "  boot の .vmdk 生成で警告"
-else
-  echo "  $(C '1;33' 'FAT32ブート区画が未作成のため ubuntu-boot.vmdk は未生成（--apply で作成後に生成されます）')"
+  echo "  $(C '1;33' 'ドライランのため未生成。--apply で make-raw-fulldisk.sh が実ディスクのGPTごと登録します。')"
 fi
 
 # 4) 起動ヘルパーISO
@@ -100,18 +99,15 @@ ls -1 "$OUT" 2>/dev/null | sed 's/^/    /'
 cat <<NEXT
 
 $(C '1;36' 'VMware 側（管理者として実行）:')
-  ★最短: $OUT の Ubuntu-RealDisk.vmx / *.vmdk / vmboot-helper.iso を
-         Windows の同じフォルダに置き、VMware(管理者)で Ubuntu-RealDisk.vmx を開く → 起動。
+  ★最短: $OUT の Ubuntu-RealDisk.vmx / ubuntu-fulldisk.vmdk / ubuntu-fulldisk-pt.vmdk /
+         vmboot-helper.iso を Windows の同じフォルダに置き（-pt.vmdk も必須）、
+         VMware(管理者)で Ubuntu-RealDisk.vmx を開く → 起動。
   （手作りする場合）
   A) 新規VM(Linux/Ubuntu 64bit) → Firmware=UEFI, Secure Boot オフ。
-  B) 方法① ウィザードで raw:
-       Use a physical disk → individual partitions →
-       【ext4 root】と【FAT32 VMBOOT_${ID}】だけチェック（ESP/efi は選ばない）。
-     方法② ウィザードが弾くなら 既存ディスク:
-       Add Hard Disk → Use an existing virtual disk →
-       $OUT/ubuntu-boot.vmdk（先）と ubuntu-root.vmdk（後）を追加。
+  B) Add Hard Disk → Use an existing virtual disk → $OUT/ubuntu-fulldisk.vmdk を1台追加。
+     （これは実ディスクのGPTごと登録＝ゲストで (hd0,gpt1..) が一覧表示される）
   C) CD/DVD に $OUT/vmboot-helper.iso を接続（起動順CD優先）。
-  D) 起動 → GRUB → Ubuntu（ライブ）。
+  D) 起動 → GRUBで ls すると区画が見える → 「1) 自動検出」で Ubuntu が起動。
 
 $(C '1;33' 'ヒント:') まず既定の RDONLY で起動確認 → OKなら  --apply --rw  で作り直してライブ運用。
 もし VMware がディスク自体を開けない（Windowsのロック）場合は、export-ubuntu-vmdk.sh（コピー）か
