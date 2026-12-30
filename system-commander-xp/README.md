@@ -28,7 +28,11 @@ Windows と Ubuntu を **Windows 先頭・Ubuntu 後方**、かつ **それぞ�
    これで**ゲスト(GRUB)で区画一覧 (hd0,gpt1..) が表示され**、Ubuntuが認識・起動できる（1区画だけでは不可）。
 → ⭐ **VMware定義ファイル(.vmx)を生成**: `make-vmx.sh`。raw .vmdk とヘルパーISOを参照し、
    UEFI・SecureBootオフ・CD優先済みの `Ubuntu-RealDisk.vmx` を出力。VMware(管理者)で開くだけ。
-→ ✅ **クラッシュしない一発（コピー方式・推奨）**: `all-in-one-copy.sh`。
+→ 🚀 **総合一発ランチャー**: `setup-vm.sh`。`--mode raw|copy|vbox` を選ぶだけ。
+   **実ディスクをライブで使うなら `--mode vbox`**（VirtualBox。VMwareは生きたシステムディスクでクラッシュ）。
+→ 🚀 **実ディスク・ライブ（VirtualBox raw）一式を生成**: `make-vbox-rawdisk.sh`。公開パーティション番号を自動検出し、
+   Windowsで実行する `vbox-create-rawdisk.bat` と手順を出力。Windows/ESPは自動保護、同じUbuntuを実ディスクのまま両用。
+→ ✅ **クラッシュしない一発（コピー方式）**: `all-in-one-copy.sh`。
    起動中Windowsのシステムディスクを raw で触るとクラッシュするため、root区画を vmdk にコピーして
    VM化（実ディスク非接触＝安全）。`--apply --force`。※コピーなので非ライブ。
 → ⭐⭐⭐ **一発（Win10方式＋VMware raw を一気通貫／※生きた1台ディスクはクラッシュ注意）**: `all-in-one-raw.sh`。
