@@ -33,7 +33,7 @@ Windows と Ubuntu を **Windows 先頭・Ubuntu 後方**、かつ **それぞ�
 → 🪢 **Bada Penrose Studio（単一HTML・オフライン）**: `bada-penrose-studio.html`（bada://penrose）。
    区画と方式を **ペンローズ図式（テンソルネットワーク）** で結線→「縮約」すると方式が収束し、実ディスク起動スクリプトを生成。`Bada::Penrose` の系統（描画→計算→コード生成）。
 → 🌈 **Bada Boot Center / Bifröst ランチャー（単一HTML・オフライン）**: `bada-boot-center.html`（bada://）。
-   上記2アプリ（sysco・penrose）を**一本に結合**。`bada://` アドレスバー・タブ・タイル・合い言葉で切替。各アプリは Blob の iframe で隔離起動（JS衝突なし・完全オフライン）。
+   上記3アプリ（sysco・penrose・patchguarde）を**一本に結合**。`bada://` アドレスバー・タブ・タイル・合い言葉で切替。各アプリは Blob の iframe で隔離起動（JS衝突なし・完全オフライン）。
 → 🛡 **BadaPatchGuarde（単一HTML・オフライン）**: `bada-patchguarde.html`（bada://patchguarde）。
    VMware17「パラメータが無効」の**原因条件を自動除去**（ESP除外・ドライブ文字解除・高速スタートアップ無効・管理者・SATA・非マウント）し、生成束を**量子暗号（Jones鍵AEAD+Bell/QKD, zone.bada の実体）で封緘・検証**（改ざんガード）。VMware/Windows は無改変。
 → 🛡 **全自動セットアップ**: `bada-patchguarde-setup.sh`。区画自動検出→`bada-winprep.ps1`（Windows自動準備）＋方式別スクリプト＋ヘルパーISOを生成し、束を同じJones鍵で封緘（`bundle.sealed.json`）。`--apply` で fstab nofail も付与（バックアップ有）。`--mode auto|vbox|vmware|copy`。
