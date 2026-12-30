@@ -32,6 +32,8 @@ Windows と Ubuntu を **Windows 先頭・Ubuntu 後方**、かつ **それぞ�
    実ディスクVM化の各方式を「量子重ね合わせ」で評価→あなたの区画に合わせた **スクリプトを自動生成**。合い言葉「バダ、起動」対応。
 → 🪢 **Bada Penrose Studio（単一HTML・オフライン）**: `bada-penrose-studio.html`（bada://penrose）。
    区画と方式を **ペンローズ図式（テンソルネットワーク）** で結線→「縮約」すると方式が収束し、実ディスク起動スクリプトを生成。`Bada::Penrose` の系統（描画→計算→コード生成）。
+→ 🌈 **Bada Boot Center / Bifröst ランチャー（単一HTML・オフライン）**: `bada-boot-center.html`（bada://）。
+   上記2アプリ（sysco・penrose）を**一本に結合**。`bada://` アドレスバー・タブ・タイル・合い言葉で切替。各アプリは Blob の iframe で隔離起動（JS衝突なし・完全オフライン）。
 → 🚀 **総合一発ランチャー**: `setup-vm.sh`。`--mode vmware|raw|copy|vbox` を選ぶだけ。
    **VMware Pro 17 で実ディスク起動は `--mode vmware`**（純正 individual partitions＝クラッシュ回避。詳細 `VMWARE-PRO17-REALDISK.md`）。
 → 🟢 **VMware Pro 17 実ディスク準備一発**: `setup-vmware-realdisk.sh`。ISO作成＋fstab nofail＋選ぶ区画の提示。

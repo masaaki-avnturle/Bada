@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<!--
+  Bada Boot Center — Bifröst ランチャー (bada://)
+  masaaki-avnturle / Bada — 依存ゼロ・単一HTML・オフライン動作
+  bada://sysco (量子重ね合わせ) と bada://penrose (ペンローズ図式) を一本に結合。
+  各アプリは Blob URL の iframe で隔離起動（JS は衝突しない・完全オフライン）。
+-->
+<html lang="ja"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bada Boot Center — Bifröst ランチャー</title>
+<style>
+  :root{--bg:#04060a;--panel:#0a0f18;--line:#1b2740;--fg:#dbe6ff;--dim:#5e7aa8;--gold:#d8b24a;--cyan:#45c6c0;--green:#58d49a;--violet:#9f7be0;
+        --mono:'IBM Plex Mono','DejaVu Sans Mono',ui-monospace,Menlo,Consolas,monospace;}
+  *{box-sizing:border-box} html,body{height:100%}
+  body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,rgba(159,123,224,.12),transparent 60%),
+        radial-gradient(900px 500px at -10% 110%,rgba(69,198,192,.12),transparent 60%),var(--bg);
+        color:var(--fg);font-family:var(--mono);display:flex;flex-direction:column}
+  .bar{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:#060a12cc;backdrop-filter:blur(6px)}
+  .brand{color:var(--gold);font-weight:700;white-space:nowrap}
+  .brand small{color:var(--dim);font-weight:400}
+  .addr{flex:1;display:flex;gap:6px;align-items:center;background:#070b14;border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+  .addr span{color:var(--dim);font-size:12px}
+  .addr input{flex:1;background:transparent;border:0;color:var(--fg);font-family:var(--mono);font-size:13px;outline:none}
+  button{background:#111b2e;border:1px solid var(--line);color:var(--fg);font-family:var(--mono);font-size:13px;padding:7px 12px;border-radius:7px;cursor:pointer}
+  button:hover{border-color:var(--cyan);color:#fff}
+  .tabs{display:flex;gap:6px}
+  .tab{padding:6px 12px;border:1px solid var(--line);border-radius:7px;cursor:pointer;font-size:13px;color:var(--dim)}
+  .tab.on{color:#fff}
+  .tab.sysco.on{border-color:var(--cyan);color:var(--cyan)}
+  .tab.penrose.on{border-color:var(--violet);color:var(--violet)}
+  main{flex:1;position:relative}
+  iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#04060a}
+  #home{position:absolute;inset:0;overflow:auto;padding:36px 20px}
+  .home-wrap{max-width:900px;margin:0 auto}
+  h1{color:var(--gold);margin:0 0 4px}
+  .lead{color:var(--dim);margin:0 0 24px;font-size:13px}
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:720px){.tiles{grid-template-columns:1fr}}
+  .tile{background:linear-gradient(180deg,var(--panel),#0d1422);border:1px solid var(--line);border-radius:14px;padding:20px;cursor:pointer;transition:.2s}
+  .tile:hover{transform:translateY(-3px)}
+  .tile.sysco:hover{border-color:var(--cyan);box-shadow:0 8px 30px rgba(69,198,192,.15)}
+  .tile.penrose:hover{border-color:var(--violet);box-shadow:0 8px 30px rgba(159,123,224,.15)}
+  .tile .ic{font-size:34px}
+  .tile h3{margin:8px 0 4px;font-size:17px}
+  .tile.sysco h3{color:var(--cyan)} .tile.penrose h3{color:var(--violet)}
+  .tile p{color:var(--dim);font-size:12.5px;margin:0;line-height:1.6}
+  .url{color:var(--green);font-size:12px;margin-top:10px}
+  .foot{color:var(--dim);font-size:11px;margin-top:26px;line-height:1.7}
+  .voice{display:flex;gap:8px;align-items:center;margin-top:22px}
+  .voice input{flex:1;background:#070b14;border:1px solid var(--line);border-radius:8px;color:var(--fg);font-family:var(--mono);padding:9px}
+</style></head>
+<body>
+  <div class="bar">
+    <div class="brand">🌈 Bada Boot Center <small>· Bifröst</small></div>
+    <div class="addr"><span>bada://</span><input id="addr" placeholder="sysco / penrose / home" onkeydown="if(event.key==='Enter')go(this.value)"></div>
+    <div class="tabs">
+      <div class="tab" id="t-home" onclick="route('home')">🏛 home</div>
+      <div class="tab sysco" id="t-sysco" onclick="route('sysco')">⚛ sysco</div>
+      <div class="tab penrose" id="t-penrose" onclick="route('penrose')">🪢 penrose</div>
+    </div>
+  </div>
+  <main>
+    <div id="home">
+      <div class="home-wrap">
+        <h1>🌈 Bada Boot Center</h1>
+        <p class="lead">実ディスクの Ubuntu を VM 起動するスクリプトを生成する 2 つの Bada アプリを、ひとつに結合。依存ゼロ・単一HTML・オフライン。</p>
+        <div class="tiles">
+          <div class="tile sysco" onclick="route('sysco')">
+            <div class="ic">⚛</div><h3>Bada System Commander XP</h3>
+            <p>lsblk を貼ると区画を自動検出し、実ディスク VM 化の各方式を<b>量子重ね合わせ</b>で評価→収束→スクリプト自動生成。</p>
+            <div class="url">bada://sysco</div>
+          </div>
+          <div class="tile penrose" onclick="route('penrose')">
+            <div class="ic">🪢</div><h3>Bada Penrose Studio</h3>
+            <p>区画と方式を<b>ペンローズ図式（テンソルネットワーク）</b>で結線→縮約→方式が収束→同じスクリプトを生成。</p>
+            <div class="url">bada://penrose</div>
+          </div>
+        </div>
+        <div class="voice">
+          <span class="brand" style="font-size:13px">バダ、起動</span>
+          <input id="voice" placeholder="合い言葉: バダ、起動 sysco / penrose / ホーム" onkeydown="if(event.key==='Enter')voice()">
+          <button onclick="voice()">🎙 実行</button>
+        </div>
+        <div class="foot">
+          どちらのアプリも同じ結論（あなたの区画 → setup-vbox.sh / setup-copy.sh / setup-vmware.sh）に到達します。<br>
+          タブかタイル、アドレスバー（bada://sysco など）、合い言葉のどれからでも切替可。アプリは Blob の iframe で隔離起動します。
+        </div>
+      </div>
+    </div>
+    <iframe id="frame" style="display:none"></iframe>
+  </main>
+<script id="app-sysco" type="text/plain"><!DOCTYPE html>
+<!--
+  Bada System Commander XP — 量子ブート司令塔 (bada://sysco)
+  masaaki-avnturle / Bada — 依存ゼロ・単一HTML・オフライン動作
+  実ディスクの Ubuntu を VMware / VirtualBox で動かすスクリプトを、
+  あなたの区画レイアウトから「量子重ね合わせ」で評価し自動生成します。
+  ※ 自分の PC の自分の OS をVM起動する正規の用途向け。量子はメタファーの教育的シミュレーション。
+-->
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bada System Commander XP — 量子ブート司令塔</title>
+<style>
+  :root{
+    --bg:#04060a; --panel:#0a0f18; --panel2:#0d1422; --line:#1b2740;
+    --fg:#cfe3ff; --dim:#5e7aa8; --gold:#c8a44a; --cyan:#40b8c0;
+    --green:#49d08b; --red:#e2556a; --purple:#9060d0; --amber:#e2b24a;
+    --mono:'IBM Plex Mono','DejaVu Sans Mono',ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:
+       radial-gradient(1200px 600px at 80% -10%,rgba(144,96,208,.10),transparent 60%),
+       radial-gradient(900px 500px at -10% 110%,rgba(64,184,192,.10),transparent 60%),
+       var(--bg);
+       color:var(--fg);font-family:var(--mono);font-size:14px;line-height:1.55}
+  a{color:var(--cyan)}
+  header{padding:22px 20px 10px;border-bottom:1px solid var(--line)}
+  h1{margin:0;font-size:20px;letter-spacing:.5px;color:var(--gold)}
+  h1 small{color:var(--dim);font-size:12px;font-weight:400;letter-spacing:0}
+  .sub{color:var(--dim);font-size:12px;margin-top:4px}
+  .wrap{max-width:1040px;margin:0 auto;padding:16px 20px 80px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,var(--panel),var(--panel2));
+        border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .card h2{margin:0 0 8px;font-size:13px;color:var(--cyan);letter-spacing:.5px;text-transform:uppercase}
+  label{display:block;color:var(--dim);font-size:12px;margin:8px 0 3px}
+  textarea,input,select{width:100%;background:#060a12;border:1px solid var(--line);
+        color:var(--fg);font-family:var(--mono);font-size:13px;border-radius:7px;padding:9px}
+  textarea{min-height:110px;resize:vertical;white-space:pre}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .row>div{flex:1;min-width:120px}
+  button{background:#111b2e;border:1px solid var(--line);color:var(--fg);
+        font-family:var(--mono);font-size:13px;padding:9px 13px;border-radius:7px;cursor:pointer}
+  button:hover{border-color:var(--cyan);color:#fff}
+  button.primary{background:linear-gradient(180deg,#1a2b1e,#102416);border-color:#2a6b45;color:#bdf5d4}
+  button.primary:hover{border-color:var(--green)}
+  .pill{display:inline-block;padding:2px 8px;border:1px solid var(--line);border-radius:999px;
+        font-size:11px;color:var(--dim);margin:2px 4px 2px 0}
+  .q{margin:10px 0}
+  .qbar{height:12px;background:#0a1120;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .qfill{height:100%;width:0;transition:width .5s cubic-bezier(.4,0,.2,1)}
+  .q .top{display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px}
+  .q .amp{color:var(--gold)}
+  .tag{font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid var(--line)}
+  .tag.ok{color:var(--green);border-color:#2a6b45}
+  .tag.warn{color:var(--amber);border-color:#6b5a2a}
+  .tag.bad{color:var(--red);border-color:#6b2a35}
+  pre{background:#05080e;border:1px solid var(--line);border-radius:8px;padding:12px;
+      overflow:auto;font-size:12.5px;max-height:360px;margin:8px 0 0}
+  .muted{color:var(--dim);font-size:12px}
+  .parsed span{display:inline-block;margin:2px 6px 2px 0}
+  .ok{color:var(--green)} .warn{color:var(--amber)} .bad{color:var(--red)}
+  .cmd{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .cmd code{flex:1;background:#05080e;border:1px solid var(--line);border-radius:7px;padding:8px;overflow:auto}
+  footer{position:fixed;bottom:0;left:0;right:0;background:#060a12cc;backdrop-filter:blur(6px);
+         border-top:1px solid var(--line);padding:8px 14px;display:flex;gap:8px;align-items:center}
+  footer input{flex:1}
+  .collapsed{color:var(--gold);font-weight:700}
+  .note{font-size:11px;color:var(--dim);margin-top:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🜁 Bada System Commander XP <small>— 量子ブート司令塔 · bada://sysco</small></h1>
+  <div class="sub">実ディスクの Ubuntu を VMware / VirtualBox で起動するスクリプトを、区画レイアウトから量子的に評価して自動生成。依存ゼロ・単一HTML・オフライン。</div>
+</header>
+
+<div class="wrap">
+  <div class="grid">
+    <!-- 入力 -->
+    <div class="card">
+      <h2>① 区画レイアウト入力</h2>
+      <label>Ubuntuで <code>lsblk -o NAME,SIZE,FSTYPE,PARTTYPENAME,MOUNTPOINT,LABEL</code> の出力を貼る</label>
+      <textarea id="lsblk" placeholder="例:
+NAME   SIZE FSTYPE PARTTYPENAME            MOUNTPOINT
+sda    476G
+├─sda1 260M  vfat   EFI System             /boot/efi
+├─sda2  16M        Microsoft reserved
+├─sda3 300G  ntfs   Microsoft basic data
+├─sda5 512M  vfat   Microsoft basic data
+├─sda9 120G  ext4   Linux filesystem       /
+└─sda6 800M  ntfs   Windows recovery"></textarea>
+      <div class="row" style="margin-top:8px">
+        <div><button class="primary" onclick="parseLsblk()">⚛ 解析して重ね合わせ</button></div>
+        <div><button onclick="demo()">デモを入れる</button></div>
+      </div>
+      <div class="parsed" id="parsed" style="margin-top:10px"></div>
+    </div>
+
+    <!-- 目的 -->
+    <div class="card">
+      <h2>② 目的を選ぶ（観測の設定）</h2>
+      <label>何を優先しますか</label>
+      <select id="goal" onchange="collapse()">
+        <option value="live">実ディスクを“ライブ”で使いたい（ネイティブと同期）</option>
+        <option value="safe">とにかくクラッシュせず確実に動けばよい</option>
+        <option value="vmware">払った VMware をどうしても使いたい</option>
+      </select>
+      <div class="row" style="margin-top:8px">
+        <div><label>Windows の物理ディスク番号</label>
+          <input id="phys" value="0" oninput="collapse()"></div>
+        <div><label>VM メモリ(MB)</label><input id="mem" value="4096"></div>
+        <div><label>vCPU</label><input id="cpus" value="2"></div>
+      </div>
+      <div class="note">VMware Pro 17 は「individual partitions」が“指定したパラメータが無効”で失敗する既知の不具合報告あり。量子評価はこれを織り込みます。</div>
+    </div>
+  </div>
+
+  <!-- 重ね合わせ -->
+  <div class="card">
+    <h2>③ 方式の量子重ね合わせ |Ψ⟩（観測で崩壊）</h2>
+    <div id="qstates"></div>
+    <div class="muted" id="collapseMsg" style="margin-top:8px"></div>
+  </div>
+
+  <!-- 生成 -->
+  <div class="card">
+    <h2>④ 自動生成されたソース／手順</h2>
+    <div class="row">
+      <div><button class="primary" onclick="gen()">⚙ スクリプト生成</button></div>
+      <div><button onclick="copyOut()">📋 コピー</button></div>
+      <div><button onclick="dl()">⬇ .sh/.bat を保存</button></div>
+    </div>
+    <div id="steps"></div>
+    <pre id="out">（③で方式が確定し、④「スクリプト生成」で出力されます）</pre>
+  </div>
+</div>
+
+<footer>
+  <span class="collapsed">バダ、起動</span>
+  <input id="voice" placeholder="合い言葉:  バダ、起動 解析 / 生成 / コピー / デモ" onkeydown="if(event.key==='Enter')voice()">
+  <button onclick="voice()">🎙 実行</button>
+</footer>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let D={esp:null,root:null,boot:null,ntfs:[],recovery:[],total:null,gpt:true}; // detected
+let CHOICE=null, FILES={};
+
+function demo(){
+  $('lsblk').value=
+`NAME   SIZE FSTYPE PARTTYPENAME            MOUNTPOINT
+sda    476G
+sda1   260M vfat   EFI System              /boot/efi
+sda2    16M        Microsoft reserved
+sda3   300G ntfs   Microsoft basic data
+sda5   512M vfat   Microsoft basic data
+sda9   120G ext4   Linux filesystem        /
+sda6   800M ntfs   Windows recovery`;
+  parseLsblk();
+}
+
+function parseLsblk(){
+  const txt=$('lsblk').value, lines=txt.split(/\n/);
+  D={esp:null,root:null,boot:null,ntfs:[],recovery:[],total:null,gpt:true};
+  for(const ln of lines){
+    const m=ln.replace(/[│├└─]/g,' ').trim();
+    if(!m||/^NAME\b/i.test(m))continue;
+    const parts=m.split(/\s+/);
+    const name=parts[0];
+    const dev='/dev/'+name;
+    const low=m.toLowerCase();
+    const num=(name.match(/\d+$/)||[''])[0];
+    if(!/\d/.test(name)){ // whole disk line
+      const sz=parts[1]; if(sz) D.total=sz; continue;
+    }
+    if(/efi system/.test(low) || (/vfat/.test(low) && /\/boot\/efi/.test(low))) D.esp=dev;
+    else if(/ext4|btrfs|xfs/.test(low) && (/\s\/\s*$/.test(' '+m) || /\s\/$/.test(m) || /\s\/\b/.test(m) || /filesystem/.test(low))){
+      if(/\s\/$/.test(m)||/\s\/\s/.test(m)||D.root===null) D.root=dev;
+    }
+    else if(/vfat/.test(low) && !/efi system/.test(low)) D.boot=dev; // 非ESPのFAT32
+    else if(/recovery/.test(low)) D.recovery.push(dev);
+    else if(/ntfs/.test(low)) D.ntfs.push(dev);
+  }
+  // rootが拾えない時は ext4 行を最後の手段で
+  if(!D.root){ for(const ln of lines){ if(/ext4/.test(ln)){ const n=(ln.replace(/[│├└─]/g,' ').trim().split(/\s+/)[0]); D.root='/dev/'+n; break; } } }
+  renderParsed(); buildStates(); collapse();
+}
+
+function renderParsed(){
+  const p=$('parsed');
+  const row=(label,val,cls)=>`<span class="pill">${label}: <b class="${cls||''}">${val||'—'}</b></span>`;
+  p.innerHTML =
+    row('ESP(EFI)',D.esp,'bad')+row('root(ext4)',D.root,'ok')+
+    row('FAT32ブート(非ESP)',D.boot,'ok')+
+    row('NTFS',D.ntfs.join(' ')||'—','warn')+
+    row('回復',D.recovery.join(' ')||'—','warn')+
+    `<div class="note">★VMwareで選ぶ: <b class="ok">${D.root||'root(ext4)'}</b>${D.boot?` と <b class="ok">${D.boot}</b>`:''} ／ ★絶対に外す: <b class="bad">${D.esp||'ESP'}</b>・NTFS・回復</div>`;
+}
+
+const METHODS=[
+  {key:'vbox', name:'VirtualBox raw（実ディスク・ライブ）', color:'--green'},
+  {key:'vmware_native', name:'VMware 純正 individual partitions', color:'--amber'},
+  {key:'copy', name:'VMware コピー方式（非ライブ・確実）', color:'--cyan'},
+  {key:'fulldisk', name:'VMware fulldisk raw（全体）', color:'--red'},
+];
+
+function amplitudes(){
+  // 疑似「振幅」= 成功見込み。目的と検出で重み付け。
+  const goal=$('goal').value;
+  let a={vbox:.5,vmware_native:.35,copy:.6,fulldisk:.05};
+  if(goal==='live'){ a.vbox=.92; a.vmware_native=.25; a.copy=.15; a.fulldisk=.05; }
+  if(goal==='safe'){ a.copy=.95; a.vbox=.55; a.vmware_native=.2; a.fulldisk=.02; }
+  if(goal==='vmware'){ a.vmware_native=.55; a.copy=.8; a.vbox=.2; a.fulldisk=.05; }
+  // fulldisk は生きたシステムディスクでクラッシュ → 常に抑制
+  a.fulldisk=Math.min(a.fulldisk,.08);
+  // ESP未検出なら vmware_native はさらに不安定
+  if(!D.esp) a.vmware_native*=.8;
+  // 正規化（確率として）
+  const s=Object.values(a).reduce((x,y)=>x+y*y,0)||1, n=Math.sqrt(s);
+  for(const k in a) a[k]=a[k]/n;
+  return a;
+}
+
+function buildStates(){
+  const box=$('qstates'); box.innerHTML='';
+  for(const m of METHODS){
+    const tag = m.key==='fulldisk'?'<span class="tag bad">クラッシュ</span>':
+                m.key==='vmware_native'?'<span class="tag warn">17で不具合報告</span>':
+                '<span class="tag ok">安定</span>';
+    box.insertAdjacentHTML('beforeend',
+     `<div class="q" data-k="${m.key}">
+        <div class="top"><span>${m.name} ${tag}</span><span class="amp" id="amp-${m.key}">|α|²=—</span></div>
+        <div class="qbar"><div class="qfill" id="fill-${m.key}" style="background:var(${m.color})"></div></div>
+      </div>`);
+  }
+}
+
+function collapse(){
+  if(!$('qstates').children.length) buildStates();
+  const a=amplitudes();
+  let best=null,bp=-1;
+  for(const m of METHODS){
+    const p=a[m.key]*a[m.key]; // 観測確率
+    $('fill-'+m.key).style.width=(p*100).toFixed(0)+'%';
+    $('amp-'+m.key).textContent='|α|²='+p.toFixed(2);
+    if(p>bp){bp=p;best=m;}
+  }
+  CHOICE=best.key;
+  $('collapseMsg').innerHTML=`観測により状態は <span class="collapsed">${best.name}</span> に収束（|α|²=${bp.toFixed(2)}）。`+
+    (CHOICE==='vmware_native'?' ※17の不具合に当たったら copy か vbox へ。':'');
+}
+
+/* ---------- スクリプト生成 ---------- */
+function shHeader(t){return `#!/usr/bin/env bash\n# ${t}\n# Bada System Commander XP が自動生成 (bada://sysco)\nset -uo pipefail\n[ "$(id -u)" -eq 0 ] || { echo "sudo で実行してください"; exit 1; }\n`;}
+
+function genVbox(){
+  const parts=[D.root,D.boot].filter(Boolean);
+  const partArgs=parts.map(p=>`--part ${p}`).join(' ');
+  FILES['setup-vbox.sh']= shHeader('VirtualBox 実ディスク(ライブ) — Windows用 .bat とISOを生成')+
+`OUT="\${1:-$HOME/sysco-out}"; mkdir -p "$OUT"
+# 公開パーティション番号を自動検出
+NUMS=""
+for p in ${parts.join(' ')}; do n=$(cat /sys/class/block/$(basename $p)/partition); NUMS="\${NUMS:+$NUMS,}$n"; done
+echo "公開パーティション番号: $NUMS"
+cat > "$OUT/vbox-create-rawdisk.bat" <<BAT
+@echo off
+set VBOX="C:\\\\Program Files\\\\Oracle\\\\VirtualBox\\\\VBoxManage.exe"
+if not exist "%USERPROFILE%\\\\VMs" mkdir "%USERPROFILE%\\\\VMs"
+echo [1] Ubuntuの入ったディスク番号を確認:
+wmic diskdrive get Index,Model,Size
+echo [2] raw vmdk 作成 (Partitions=$NUMS だけ公開):
+%VBOX% createmedium disk --filename "%USERPROFILE%\\\\VMs\\\\ubuntu-raw.vmdk" --format=VMDK --variant RawDisk --property RawDrive=\\\\\\\\.\\\\PhysicalDrive${$('phys').value} --property Partitions=$NUMS
+pause
+BAT
+echo "生成: $OUT/vbox-create-rawdisk.bat"
+echo "次: VirtualBox(管理者)で新規VM(Ubuntu,EFI有効)→ ubuntu-raw.vmdk を既存ディスクで追加→起動"`;
+  stepsHTML([
+    'Ubuntuで <code>sudo bash setup-vbox.sh</code> を実行（.bat生成）',
+    'Windowsで <code>vbox-create-rawdisk.bat</code> を<b>管理者</b>で実行',
+    'VirtualBox(管理者)→新規VM(Ubuntu,EFI ON)→ ubuntu-raw.vmdk を追加→起動',
+    '初回起動後 /etc/fstab の /boot/efi・swap に nofail を追加'
+  ]);
+}
+
+function genCopy(){
+  FILES['setup-copy.sh']= shHeader('VMware コピー方式 — 実ディスクに触れずクラッシュしない')+
+`OUT="\${1:-$HOME/sysco-out}"; mkdir -p "$OUT"
+command -v qemu-img >/dev/null || apt-get install -y qemu-utils
+echo "root ${D.root||'(自動)'} を vmdk にコピー（別ドライブ推奨・使用量ぶんの空き）"
+qemu-img convert -p -O vmdk ${D.root||'$(findmnt -no SOURCE /)'} "$OUT/ubuntu-root.vmdk"
+echo "完了: $OUT/ubuntu-root.vmdk  → VMwareで既存ディスクとして開く(管理者不要)"`;
+  stepsHTML([
+    '別ドライブの空きを確保（root使用量ぶん）',
+    'Ubuntuで <code>sudo bash setup-copy.sh /mnt/別ドライブ/vm</code>',
+    'VMwareで ubuntu-root.vmdk を既存ディスクとして開く → ISOのGRUBで起動',
+    'エラーは出ません（実ディスク非接触）'
+  ]);
+}
+
+function genVmwareNative(){
+  FILES['setup-vmware.sh']= shHeader('VMware 純正 individual partitions 用の準備（ISO＋fstab nofail）')+
+`OUT="\${1:-$HOME/sysco-out}"; mkdir -p "$OUT"
+# fstab の efi/swap に nofail
+cp -a /etc/fstab /root/fstab.bak.$(date +%s)
+awk 'BEGIN{OFS="\\t"} /^[[:space:]]*#/{print;next} ($2=="/boot/efi")||($3=="swap")||($2=="none"&&$3=="swap"){if($4!~/(^|,)nofail(,|$)/)$4=$4",nofail";print;next}{print}' /etc/fstab > /etc/fstab.new && mv /etc/fstab.new /etc/fstab
+echo "fstab に nofail を付与しました"
+echo
+echo "VMware(管理者) 手順:"
+echo " 1) 新規VM→Custom→Ubuntu64→UEFI/SecureBootオフ"
+echo " 2) Use a physical disk → Use individual partitions"
+echo " 3) チェック: ${D.root||'ext4 root'}${D.boot?(' と '+D.boot):''}   ← これだけ"
+echo "    外す: ${D.esp||'ESP'} / ${D.ntfs.join(' ')||'NTFS'} / ${D.recovery.join(' ')||'回復'}"
+echo " 4) バスは SATA か IDE（SCSI不可）"
+echo " 5) 事前に Windows: powercfg /h off → 再起動 / 対象区画のドライブ文字削除"`;
+  stepsHTML([
+    'Windows: <code>powercfg /h off</code> → 再起動、対象区画のドライブ文字削除、VMwareは管理者',
+    'Ubuntu: <code>sudo bash setup-vmware.sh</code>（fstab調整）',
+    `VMware: individual partitions で <b class="ok">${D.root||'root'}</b>${D.boot?` と <b class="ok">${D.boot}</b>`:''} だけ、<b class="bad">${D.esp||'ESP'} は外す</b>`,
+    'ISO(vmboot-helper.iso)をCDに → 起動。※17の不具合で失敗したら copy/vbox へ'
+  ]);
+}
+
+function genFulldisk(){
+  stepsHTML(['⚠ この方式は生きたWindowsシステムディスクでクラッシュします。選ばないでください。']);
+  FILES={}; $('out').textContent='// fulldisk は非推奨（クラッシュ）。目的を変えて再評価してください。';
+}
+
+function stepsHTML(arr){
+  $('steps').innerHTML='<ol style="margin:10px 0 0;padding-left:20px">'+arr.map(s=>`<li style="margin:4px 0">${s}</li>`).join('')+'</ol>';
+}
+
+function gen(){
+  if(!D.root && CHOICE!=='copy'){ parseLsblk(); }
+  FILES={};
+  if(CHOICE==='vbox') genVbox();
+  else if(CHOICE==='copy') genCopy();
+  else if(CHOICE==='vmware_native') genVmwareNative();
+  else genFulldisk();
+  const names=Object.keys(FILES);
+  $('out').textContent = names.length? names.map(n=>`===== ${n} =====\n`+FILES[n]).join('\n\n') : $('out').textContent;
+}
+
+function copyOut(){ navigator.clipboard&&navigator.clipboard.writeText($('out').textContent); flash('📋 コピーしました'); }
+function dl(){
+  for(const n in FILES){
+    const b=new Blob([FILES[n]],{type:'text/plain'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();
+  }
+  flash('⬇ 保存しました');
+}
+function flash(t){ $('collapseMsg').innerHTML='<span class="collapsed">'+t+'</span>'; }
+
+/* 合い言葉 */
+function voice(){
+  const v=$('voice').value;
+  if(/解析|かいせき|parse/.test(v)) parseLsblk();
+  else if(/生成|せいせい|gen/.test(v)) gen();
+  else if(/コピー|copy/.test(v)) copyOut();
+  else if(/デモ|demo/.test(v)) demo();
+  else if(/vbox|バーチャル/.test(v)){ $('goal').value='live'; collapse(); }
+  else if(/コピー方式|安全|safe/.test(v)){ $('goal').value='safe'; collapse(); }
+  else flash('合い言葉: 解析 / 生成 / コピー / デモ');
+  $('voice').value='';
+}
+
+buildStates(); collapse();
+__BADA_CLS__
+</body>
+</html>
+</script>
+<script id="app-penrose" type="text/plain"><!DOCTYPE html>
+<!--
+  Bada Penrose Studio — ペンローズ図式ブート (bada://penrose)
+  masaaki-avnturle / Bada — 依存ゼロ・単一HTML・オフライン動作
+  ペンローズのグラフ記法(テンソルネットワーク)で区画と方式を結線し、
+  「縮約」すると、実ディスクの Ubuntu を起動するスクリプトを自動生成する。
+  Bada::Penrose の系統: 描画 → 自動計算(テンソル縮約) → コード生成。
+  ※ 自分の PC の自分の OS を VM 起動する正規用途。量子/テンソルは教育的メタファー。
+-->
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bada Penrose Studio — ペンローズ図式ブート</title>
+<style>
+  :root{
+    --bg:#05060b; --panel:#0b0e18; --panel2:#0e1322; --line:#20263f;
+    --fg:#e8ecff; --dim:#6b78a8; --gold:#d8b24a; --cyan:#45c6c0;
+    --green:#58d49a; --red:#e2607a; --violet:#9f7be0; --amber:#e6bd58;
+    --mono:'IBM Plex Mono','DejaVu Sans Mono',ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:14px;line-height:1.55;position:relative;overflow-x:hidden}
+  #tiles{position:fixed;inset:0;z-index:0;opacity:.14;pointer-events:none}
+  .z{position:relative;z-index:1}
+  a{color:var(--cyan)}
+  header{padding:22px 20px 10px;border-bottom:1px solid var(--line)}
+  h1{margin:0;font-size:20px;letter-spacing:.5px;color:var(--gold)}
+  h1 small{color:var(--dim);font-size:12px;font-weight:400;letter-spacing:0}
+  .sub{color:var(--dim);font-size:12px;margin-top:4px}
+  .wrap{max-width:1060px;margin:0 auto;padding:16px 20px 86px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .card h2{margin:0 0 8px;font-size:13px;color:var(--cyan);letter-spacing:.5px;text-transform:uppercase}
+  label{display:block;color:var(--dim);font-size:12px;margin:8px 0 3px}
+  textarea,input,select{width:100%;background:#070a12;border:1px solid var(--line);color:var(--fg);font-family:var(--mono);font-size:13px;border-radius:7px;padding:9px}
+  textarea{min-height:120px;resize:vertical;white-space:pre}
+  .row{display:flex;gap:8px;flex-wrap:wrap}.row>div{flex:1;min-width:120px}
+  button{background:#121a2e;border:1px solid var(--line);color:var(--fg);font-family:var(--mono);font-size:13px;padding:9px 13px;border-radius:7px;cursor:pointer}
+  button:hover{border-color:var(--cyan);color:#fff}
+  button.primary{background:linear-gradient(180deg,#1b2b3e,#122235);border-color:#2a5a8b;color:#bfe3ff}
+  button.primary:hover{border-color:var(--cyan)}
+  button.go{background:linear-gradient(180deg,#2a2040,#1c1630);border-color:#5a3a8b;color:#dcc8ff}
+  .pill{display:inline-block;padding:2px 8px;border:1px solid var(--line);border-radius:999px;font-size:11px;color:var(--dim);margin:2px 4px 2px 0}
+  .ok{color:var(--green)}.warn{color:var(--amber)}.bad{color:var(--red)}
+  .parsed .note{font-size:11px;color:var(--dim);margin-top:6px}
+  svg#net{width:100%;height:320px;background:#060910;border:1px solid var(--line);border-radius:10px}
+  .einsum{font-size:12px;color:var(--gold);margin-top:8px;word-break:break-all}
+  pre{background:#05080e;border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;font-size:12.5px;max-height:360px;margin:8px 0 0}
+  .muted{color:var(--dim);font-size:12px}
+  .scalar{font-size:12px;margin:3px 0}
+  .scalar b{color:var(--gold)}
+  .bar{height:10px;background:#0a1120;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-top:2px}
+  .bar>i{display:block;height:100%;width:0;transition:width .6s cubic-bezier(.4,0,.2,1)}
+  footer{position:fixed;bottom:0;left:0;right:0;background:#070a12d9;backdrop-filter:blur(6px);border-top:1px solid var(--line);padding:8px 14px;display:flex;gap:8px;align-items:center;z-index:2}
+  footer input{flex:1}
+  .collapsed{color:var(--gold);font-weight:700}
+  .tagw{font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<svg id="tiles" preserveAspectRatio="xMidYMid slice" viewBox="0 0 800 600"></svg>
+<div class="z">
+<header>
+  <h1>🪢 Bada Penrose Studio <small>— ペンローズ図式ブート · bada://penrose</small></h1>
+  <div class="sub">区画と方式をテンソルネットワークで結線 → <b>縮約</b>すると、実ディスクの Ubuntu を起動するスクリプトを自動生成。描画→計算→コード生成。依存ゼロ・単一HTML・オフライン。</div>
+</header>
+
+<div class="wrap">
+  <div class="grid">
+    <div class="card">
+      <h2>① 区画テンソルの入力</h2>
+      <label>Ubuntuで <code>lsblk -o NAME,SIZE,FSTYPE,PARTTYPENAME,MOUNTPOINT,LABEL</code> の出力を貼る</label>
+      <textarea id="lsblk" placeholder="lsblk の出力を貼り付け…"></textarea>
+      <div class="row" style="margin-top:8px">
+        <div><button class="primary" onclick="parseLsblk()">⟲ テンソル化</button></div>
+        <div><button onclick="demo()">デモ</button></div>
+      </div>
+      <div class="parsed" id="parsed" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
+      <h2>② 観測指標（縮約の外部脚）</h2>
+      <label>優先する脚（出力インデックス）</label>
+      <select id="goal" onchange="contract()">
+        <option value="live">実ディスクを“ライブ”で使う（ネイティブ同期）</option>
+        <option value="safe">クラッシュ皆無・確実に動く</option>
+        <option value="vmware">払った VMware をどうしても使う</option>
+      </select>
+      <div class="row" style="margin-top:8px">
+        <div><label>物理ディスク番号</label><input id="phys" value="0" oninput="contract()"></div>
+        <div><label>メモリ(MB)</label><input id="mem" value="4096"></div>
+        <div><label>vCPU</label><input id="cpus" value="2"></div>
+      </div>
+      <div class="muted" style="margin-top:8px">ペンローズ図式: 各区画は脚を持つテンソル。方式テンソルと縮約し、スカラー「起動可能度」を得る。VMware17の individual partitions 不具合は結合定数に織込済み。</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>③ ペンローズ図式 ⟨disk|method|vm⟩ と縮約</h2>
+    <svg id="net" viewBox="0 0 1020 320" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="einsum" id="einsum"></div>
+    <div class="row" style="margin-top:8px">
+      <div><button class="go" onclick="contract(true)">∑ 縮約して収束</button></div>
+    </div>
+    <div id="scalars" style="margin-top:10px"></div>
+    <div class="muted" id="collapseMsg" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card">
+    <h2>④ 生成ソース（縮約結果 → コード）</h2>
+    <div class="row">
+      <div><button class="primary" onclick="gen()">⚙ スクリプト生成</button></div>
+      <div><button onclick="copyOut()">📋 コピー</button></div>
+      <div><button onclick="dl()">⬇ 保存</button></div>
+    </div>
+    <div id="steps"></div>
+    <pre id="out">（③で縮約し方式が収束 → ④で生成）</pre>
+  </div>
+</div>
+</div>
+
+<footer>
+  <span class="collapsed">バダ、起動</span>
+  <input id="voice" placeholder="合い言葉: バダ、起動 テンソル化 / 縮約 / 生成 / コピー / デモ" onkeydown="if(event.key==='Enter')voice()">
+  <button onclick="voice()">🎙 実行</button>
+</footer>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let D={esp:null,root:null,boot:null,ntfs:[],recovery:[],total:null};
+let CHOICE=null, FILES={};
+
+/* ---- ペンローズ・タイル背景(簡易) ---- */
+(function tiles(){
+  const svg=$('tiles'); const g=36, PHI=1.61803, cols=['#d8b24a','#9f7be0','#45c6c0'];
+  let s='';
+  for(let y=0;y<600;y+=g){ for(let x=0;x<800;x+=g){
+    const fat=((x/g+y/g)%2)===0;
+    const w=fat?g*1.0:g*0.62, h=fat?g*0.62:g*1.0;
+    const rot=((x*7+y*13)%180);
+    const c=cols[(x/g+y/g)%3|0];
+    s+=`<g transform="translate(${x+g/2},${y+g/2}) rotate(${rot})">`+
+       `<path d="M0,${-h/2} L${w/2},0 L0,${h/2} L${-w/2},0 Z" fill="none" stroke="${c}" stroke-width="1"/></g>`;
+  }}
+  svg.innerHTML=s;
+})();
+
+function demo(){
+  $('lsblk').value=
+`NAME   SIZE FSTYPE PARTTYPENAME            MOUNTPOINT
+sda    476G
+sda1   260M vfat   EFI System              /boot/efi
+sda2    16M        Microsoft reserved
+sda3   300G ntfs   Microsoft basic data
+sda5   512M vfat   Microsoft basic data
+sda9   120G ext4   Linux filesystem        /
+sda6   800M ntfs   Windows recovery`;
+  parseLsblk();
+}
+
+function parseLsblk(){
+  const lines=$('lsblk').value.split(/\n/);
+  D={esp:null,root:null,boot:null,ntfs:[],recovery:[],total:null};
+  for(const ln of lines){
+    const m=ln.replace(/[│├└─]/g,' ').trim();
+    if(!m||/^NAME\b/i.test(m))continue;
+    const parts=m.split(/\s+/), name=parts[0], dev='/dev/'+name, low=m.toLowerCase();
+    if(!/\d/.test(name)){ if(parts[1])D.total=parts[1]; continue; }
+    if(/efi system/.test(low)||(/vfat/.test(low)&&/\/boot\/efi/.test(low))) D.esp=dev;
+    else if(/(ext4|btrfs|xfs)/.test(low)&&(/\s\/$/.test(m)||/\s\/\s/.test(m)||/filesystem/.test(low))){ if(!D.root)D.root=dev; }
+    else if(/vfat/.test(low)&&!/efi system/.test(low)) D.boot=dev;
+    else if(/recovery/.test(low)) D.recovery.push(dev);
+    else if(/ntfs/.test(low)) D.ntfs.push(dev);
+  }
+  if(!D.root){ for(const ln of lines){ if(/ext4/.test(ln)){ D.root='/dev/'+ln.replace(/[│├└─]/g,' ').trim().split(/\s+/)[0]; break; } } }
+  renderParsed(); drawNet(); contract();
+}
+
+function renderParsed(){
+  const row=(l,v,c)=>`<span class="pill">${l}: <b class="${c||''}">${v||'—'}</b></span>`;
+  $('parsed').innerHTML=row('ESP',D.esp,'bad')+row('root(ext4)',D.root,'ok')+row('FAT32ブート',D.boot,'ok')+
+    row('NTFS',D.ntfs.join(' ')||'—','warn')+row('回復',D.recovery.join(' ')||'—','warn')+
+    `<div class="note">縮約に載せる脚: <b class="ok">${D.root||'root'}</b>${D.boot?` ⊗ <b class="ok">${D.boot}</b>`:''} ／ 切る脚: <b class="bad">${D.esp||'ESP'}</b>・NTFS・回復</div>`;
+}
+
+const METHODS=[
+  {key:'vbox', name:'VirtualBox raw（ライブ）', col:'--green'},
+  {key:'vmware_native', name:'VMware individual partitions', col:'--amber', warn:'17で不具合'},
+  {key:'copy', name:'VMware コピー（確実）', col:'--cyan'},
+  {key:'fulldisk', name:'VMware fulldisk（全体）', col:'--red', warn:'クラッシュ'},
+];
+
+function amps(){
+  const goal=$('goal').value;
+  let a={vbox:.5,vmware_native:.35,copy:.6,fulldisk:.05};
+  if(goal==='live'){a={vbox:.92,vmware_native:.25,copy:.15,fulldisk:.05};}
+  if(goal==='safe'){a={vbox:.55,vmware_native:.2,copy:.95,fulldisk:.02};}
+  if(goal==='vmware'){a={vbox:.2,vmware_native:.55,copy:.8,fulldisk:.05};}
+  a.fulldisk=Math.min(a.fulldisk,.08);
+  if(!D.esp)a.vmware_native*=.8;
+  const n=Math.sqrt(Object.values(a).reduce((x,y)=>x+y*y,0)||1);
+  for(const k in a)a[k]/=n; return a;
+}
+
+function drawNet(){
+  const svg=$('net'); const parts=[['ESP',D.esp,'--red'],['root',D.root,'--green'],['FAT32',D.boot,'--green']].filter(p=>p[1]||p[0]==='ESP'||p[0]==='root');
+  let s='';
+  // nodes: disk (left), partition tensors (mid-left), method (mid-right), vm (right)
+  const nd=(x,y,r,fill,txt,sub)=>`<g><circle cx="${x}" cy="${y}" r="${r}" fill="#0a1020" stroke="var(${fill})" stroke-width="2"/>`+
+     `<text x="${x}" y="${y+4}" fill="var(${fill})" font-size="12" text-anchor="middle" font-family="monospace">${txt}</text>`+
+     (sub?`<text x="${x}" y="${y+r+14}" fill="#6b78a8" font-size="10" text-anchor="middle" font-family="monospace">${sub}</text>`:'')+`</g>`;
+  const wire=(x1,y1,x2,y2,c)=>`<path d="M${x1},${y1} C${(x1+x2)/2},${y1} ${(x1+x2)/2},${y2} ${x2},${y2}" fill="none" stroke="var(${c})" stroke-width="2" opacity=".7"/>`;
+  const diskX=90, pX=330, mX=680, vmX=930, midY=160;
+  // partition ys
+  const pys=parts.map((_,i)=>80+i*(170/Math.max(1,parts.length-1||1)));
+  // disk->partitions
+  parts.forEach((p,i)=>{ s+=wire(diskX+34,midY,pX-34,pys[i], p[2]); });
+  // partitions->method hub
+  parts.forEach((p,i)=>{ s+=wire(pX+34,pys[i],mX-40,midY, p[0]==='ESP'?'--red':'--cyan'); });
+  // method->vm
+  s+=wire(mX+40,midY,vmX-30,midY,'--violet');
+  // nodes
+  s+=nd(diskX,midY,34,'--gold','disk', D.total||'');
+  parts.forEach((p,i)=>{ s+=nd(pX,pys[i],30,p[2], p[0], p[1]||''); });
+  s+=nd(mX,midY,40,'--violet','Û(θ)','method');
+  s+=nd(vmX,midY,30,'--cyan','VM','boot');
+  svg.innerHTML=s;
+  $('einsum').textContent='einsum:  disk_d · ESP_d^(cut) · root_d · FAT_d · Û_{θ,method} · VM_method  →  起動可能度(method)';
+}
+
+function contract(animate){
+  if(!$('net').innerHTML) drawNet();
+  const a=amps();
+  let best=null,bp=-1, box=$('scalars'); box.innerHTML='';
+  for(const m of METHODS){
+    const p=a[m.key]*a[m.key];
+    const tag=m.warn?`<span class="tagw ${m.key==='fulldisk'?'bad':'warn'}" style="color:var(${m.key==='fulldisk'?'--red':'--amber'})">${m.warn}</span>`:'';
+    box.insertAdjacentHTML('beforeend',
+     `<div class="scalar"><span>${m.name} ${tag}</span> <b style="float:right">⟨${p.toFixed(2)}⟩</b>`+
+     `<div class="bar"><i id="b-${m.key}" style="background:var(${m.col})"></i></div></div>`);
+    if(p>bp){bp=p;best=m;}
+  }
+  requestAnimationFrame(()=>{ for(const m of METHODS){ const p=a[m.key]*a[m.key]; const el=$('b-'+m.key); if(el)el.style.width=(p*100).toFixed(0)+'%'; } });
+  CHOICE=best.key;
+  $('collapseMsg').innerHTML=`縮約の最大スカラーは <span class="collapsed">${best.name}</span> ⟨${bp.toFixed(2)}⟩。図式はこの方式へ収束。`+
+    (CHOICE==='vmware_native'?' ※17不具合に当たれば copy / vbox へ。':'');
+}
+
+/* ---------- 生成（bada://sysco と同系の検証済みテンプレ） ---------- */
+function shHeader(t){return `#!/usr/bin/env bash\n# ${t}\n# Bada Penrose Studio が自動生成 (bada://penrose)\nset -uo pipefail\n[ "$(id -u)" -eq 0 ] || { echo "sudo で実行してください"; exit 1; }\n`;}
+
+function genVbox(){
+  const parts=[D.root,D.boot].filter(Boolean);
+  FILES['setup-vbox.sh']= shHeader('VirtualBox 実ディスク(ライブ) — Windows用 .bat を生成')+
+`OUT="\${1:-$HOME/penrose-out}"; mkdir -p "$OUT"
+NUMS=""
+for p in ${parts.join(' ')}; do n=$(cat /sys/class/block/$(basename $p)/partition); NUMS="\${NUMS:+$NUMS,}$n"; done
+echo "公開パーティション番号: $NUMS"
+cat > "$OUT/vbox-create-rawdisk.bat" <<BAT
+@echo off
+set VBOX="C:\\\\Program Files\\\\Oracle\\\\VirtualBox\\\\VBoxManage.exe"
+if not exist "%USERPROFILE%\\\\VMs" mkdir "%USERPROFILE%\\\\VMs"
+echo [1] Ubuntuディスク番号を確認:
+wmic diskdrive get Index,Model,Size
+echo [2] raw vmdk 作成 (Partitions=$NUMS のみ公開):
+%VBOX% createmedium disk --filename "%USERPROFILE%\\\\VMs\\\\ubuntu-raw.vmdk" --format=VMDK --variant RawDisk --property RawDrive=\\\\\\\\.\\\\PhysicalDrive${$('phys').value} --property Partitions=$NUMS
+pause
+BAT
+echo "生成: $OUT/vbox-create-rawdisk.bat"`;
+  stepsHTML(['Ubuntuで <code>sudo bash setup-vbox.sh</code>','Windowsで <code>vbox-create-rawdisk.bat</code> を<b>管理者</b>実行',
+    'VirtualBox(管理者)→新規VM(Ubuntu,EFI ON)→ ubuntu-raw.vmdk を追加→起動','起動後 fstab の /boot/efi・swap に nofail']);
+}
+function genCopy(){
+  FILES['setup-copy.sh']= shHeader('VMware コピー方式 — 実ディスク非接触でクラッシュ皆無')+
+`OUT="\${1:-$HOME/penrose-out}"; mkdir -p "$OUT"
+command -v qemu-img >/dev/null || apt-get install -y qemu-utils
+qemu-img convert -p -O vmdk ${D.root||'$(findmnt -no SOURCE /)'} "$OUT/ubuntu-root.vmdk"
+echo "完了: $OUT/ubuntu-root.vmdk → VMwareで既存ディスクとして開く(管理者不要)"`;
+  stepsHTML(['別ドライブに root 使用量ぶんの空きを確保','Ubuntuで <code>sudo bash setup-copy.sh /mnt/別ドライブ/vm</code>',
+    'VMwareで ubuntu-root.vmdk を既存ディスクで開く → ISOのGRUBで起動','エラーは出ません']);
+}
+function genVmwareNative(){
+  FILES['setup-vmware.sh']= shHeader('VMware individual partitions 準備（fstab nofail）')+
+`cp -a /etc/fstab /root/fstab.bak.$(date +%s)
+awk 'BEGIN{OFS="\\t"} /^[[:space:]]*#/{print;next} ($2=="/boot/efi")||($3=="swap"){if($4!~/(^|,)nofail(,|$)/)$4=$4",nofail";print;next}{print}' /etc/fstab > /etc/fstab.new && mv /etc/fstab.new /etc/fstab
+echo "VMware(管理者): individual partitions で ${D.root||'root'}${D.boot?(' と '+D.boot):''} だけ選ぶ"
+echo "外す: ${D.esp||'ESP'} / ${D.ntfs.join(' ')||'NTFS'} / 回復 ／ バスは SATA か IDE"
+echo "Windows側: powercfg /h off → 再起動 / 対象区画のドライブ文字削除"`;
+  stepsHTML(['Windows: <code>powercfg /h off</code>→再起動・ドライブ文字削除・VMwareは管理者',
+    'Ubuntu: <code>sudo bash setup-vmware.sh</code>',
+    `VMware individual partitions で <b class="ok">${D.root||'root'}</b>${D.boot?` と <b class="ok">${D.boot}</b>`:''}、<b class="bad">${D.esp||'ESP'}は外す</b>`,
+    'ISOで起動。17不具合なら copy/vbox へ']);
+}
+function genFulldisk(){ FILES={}; $('out').textContent='// fulldisk は非推奨（ライブのシステムディスクでクラッシュ）。脚を変えて再縮約を。'; stepsHTML(['⚠ この方式はクラッシュします。選ばないでください。']); }
+
+function stepsHTML(a){ $('steps').innerHTML='<ol style="margin:10px 0 0;padding-left:20px">'+a.map(s=>`<li style="margin:4px 0">${s}</li>`).join('')+'</ol>'; }
+
+function gen(){
+  if(!D.root && CHOICE!=='copy') parseLsblk();
+  FILES={};
+  if(CHOICE==='vbox')genVbox(); else if(CHOICE==='copy')genCopy();
+  else if(CHOICE==='vmware_native')genVmwareNative(); else genFulldisk();
+  const n=Object.keys(FILES);
+  $('out').textContent=n.length? n.map(f=>`===== ${f} =====\n`+FILES[f]).join('\n\n') : $('out').textContent;
+}
+function copyOut(){ navigator.clipboard&&navigator.clipboard.writeText($('out').textContent); flash('📋 コピーしました'); }
+function dl(){ for(const n in FILES){ const b=new Blob([FILES[n]],{type:'text/plain'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=n; a.click(); } flash('⬇ 保存しました'); }
+function flash(t){ $('collapseMsg').innerHTML='<span class="collapsed">'+t+'</span>'; }
+
+function voice(){
+  const v=$('voice').value;
+  if(/テンソル|解析|parse/.test(v))parseLsblk();
+  else if(/縮約|しゅくやく|contract/.test(v))contract(true);
+  else if(/生成|gen/.test(v))gen();
+  else if(/コピー|copy/.test(v))copyOut();
+  else if(/デモ|demo/.test(v))demo();
+  else if(/ライブ|live|vbox/.test(v)){$('goal').value='live';contract();}
+  else if(/安全|確実|safe/.test(v)){$('goal').value='safe';contract();}
+  else flash('合い言葉: テンソル化 / 縮約 / 生成 / コピー / デモ');
+  $('voice').value='';
+}
+
+drawNet(); contract();
+__BADA_CLS__
+</body>
+</html>
+</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const BLOB={};
+function blobFor(zone){
+  if(BLOB[zone]) return BLOB[zone];
+  const src=$('app-'+zone).textContent.split('__BADA_CLS__').join('<'+'/script>');
+  const url=URL.createObjectURL(new Blob([src],{type:'text/html'}));
+  return BLOB[zone]=url;
+}
+let CUR='home';
+function route(zone){
+  CUR=zone;
+  for(const z of ['home','sysco','penrose']) $('t-'+z).classList.toggle('on', z===zone);
+  if(zone==='home'){ $('home').style.display='block'; $('frame').style.display='none'; $('addr').value=''; return; }
+  $('home').style.display='none';
+  const f=$('frame'); f.style.display='block';
+  const u=blobFor(zone);
+  if(f.getAttribute('data-zone')!==zone){ f.src=u; f.setAttribute('data-zone',zone); }
+  $('addr').value=zone;
+}
+function go(v){
+  v=(v||'').trim().toLowerCase().replace(/^bada:\/\//,'').replace(/\/.*$/,'');
+  if(v==='sysco'||v==='penrose'||v==='home') route(v);
+  else $('addr').value='';
+}
+function voice(){
+  const v=$('voice').value.toLowerCase();
+  if(/sysco|量子|重ね/.test(v)) route('sysco');
+  else if(/penrose|ペンローズ|縮約/.test(v)) route('penrose');
+  else if(/ホーム|home|戻/.test(v)) route('home');
+  $('voice').value='';
+}
+route('home');
+</script>
+</body></html>
