@@ -63,6 +63,13 @@ TIP
     echo
     bash "$HERE/all-in-one-copy.sh" "${PASS[@]}"
     ;;
+  vmware)
+    [ -f "$HERE/setup-vmware-realdisk.sh" ] || die "setup-vmware-realdisk.sh がありません（zipを丸ごと展開）。"
+    echo "  → vmware方式: VMware Pro 17 純正の individual partitions で実ディスク起動（クラッシュ回避）。"
+    echo "     自作vmdkは使わず、ESPを外し、ISOで起動。Ubuntu側はISO作成とfstab nofailのみ。"
+    echo
+    bash "$HERE/setup-vmware-realdisk.sh" "${PASS[@]}"
+    ;;
   vbox)
     [ -f "$HERE/make-vbox-rawdisk.sh" ] || die "make-vbox-rawdisk.sh がありません（zipを丸ごと展開）。"
     echo "  → vbox方式: 実ディスクを【ライブ】で使う（VirtualBox raw）。Windows領域は自動保護。"
@@ -70,5 +77,5 @@ TIP
     echo
     bash "$HERE/make-vbox-rawdisk.sh" "${PASS[@]}"
     ;;
-  *) die "--mode は raw / copy / vbox";;
+  *) die "--mode は vmware / raw / copy / vbox";;
 esac

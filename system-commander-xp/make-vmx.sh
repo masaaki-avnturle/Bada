@@ -74,37 +74,36 @@ echo "memsize = \"$MEM\""
 echo "numvcpus = \"$CPUS\""
 echo 'cpuid.coresPerSocket = "1"'
 echo ''
-echo '# --- SCSI(lsilogic) に raw ディスクを接続（.vmdk の ddb.adapterType=lsilogic に一致）---'
-echo 'scsi0.present = "TRUE"'
-echo 'scsi0.virtualDev = "lsilogic"'
+echo '# --- SATA に raw ディスクを接続（VMware公式: SCSIでの物理起動は非対応のためSATA）---'
+echo 'sata0.present = "TRUE"'
 i=0
 for d in "${NDISKS[@]}"; do
-  echo "scsi0:${i}.present = \"TRUE\""
+  echo "sata0:${i}.present = \"TRUE\""
   # raw(.vmdkがPhysicalDriveを参照)なら rawDisk、コピー(ファイル実体)なら通常ディスク
   if grep -q 'PhysicalDrive' "$OUTDIR/$d" 2>/dev/null; then
-    echo "scsi0:${i}.deviceType = \"rawDisk\""
+    echo "sata0:${i}.deviceType = \"rawDisk\""
   fi
-  echo "scsi0:${i}.fileName = \"$d\""
+  echo "sata0:${i}.fileName = \"$d\""
   i=$((i+1))
 done
 echo ''
-echo '# --- 起動ヘルパーISO（SATA CD）---'
-echo 'sata0.present = "TRUE"'
+echo '# --- 起動ヘルパーISO（SATA CD, ディスクの後ろに接続）---'
+CDIDX=$i
 if [ -n "$ISO" ]; then
-  echo 'sata0:0.present = "TRUE"'
-  echo 'sata0:0.deviceType = "cdrom-image"'
-  echo "sata0:0.fileName = \"$ISO\""
-  echo 'sata0:0.startConnected = "TRUE"'
+  echo "sata0:${CDIDX}.present = \"TRUE\""
+  echo "sata0:${CDIDX}.deviceType = \"cdrom-image\""
+  echo "sata0:${CDIDX}.fileName = \"$ISO\""
+  echo "sata0:${CDIDX}.startConnected = \"TRUE\""
 else
-  echo 'sata0:0.present = "TRUE"'
-  echo 'sata0:0.deviceType = "cdrom-raw"'
-  echo 'sata0:0.fileName = "auto detect"'
-  echo 'sata0:0.startConnected = "FALSE"'
+  echo "sata0:${CDIDX}.present = \"TRUE\""
+  echo "sata0:${CDIDX}.deviceType = \"cdrom-raw\""
+  echo "sata0:${CDIDX}.fileName = \"auto detect\""
+  echo "sata0:${CDIDX}.startConnected = \"FALSE\""
 fi
 echo ''
 echo '# --- 起動順: まず CD(ISOのGRUB) → ディスク。EFIメニューは起動時 ESC ---'
 echo 'bios.bootOrder = "cdrom,hdd"'
-echo 'bios.hddOrder = "scsi0:0"'
+echo 'bios.hddOrder = "sata0:0"'
 echo 'bios.bootDelay = "3000"'
 echo ''
 echo '# --- ネットワーク/その他 ---'
