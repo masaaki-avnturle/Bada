@@ -358,5 +358,13 @@
   "name": "Bada Penrose Studio",
   "group": "開発",
   "desc": "ペンローズ図式の縮約で実ディスク VM 起動スクリプトを生成"
+ },
+ {
+  "id": "patchguarde",
+  "path": "system-commander-xp/bada-patchguarde.html",
+  "icon": "🛡",
+  "name": "BadaPatchGuarde",
+  "group": "開発",
+  "desc": "実ディスク不具合ガード: VMware17 の原因条件を自動除去し束を量子暗号で封緘・検証"
  }
 ]
