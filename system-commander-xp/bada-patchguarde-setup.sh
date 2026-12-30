@@ -74,10 +74,14 @@ PARTS=""; for p in "$ROOT" "$BOOTF"; do [ -n "$p" ] && PARTS="$PARTS $p"; done
 
 # ---------------------------------------------------------------- 3. 生成物
 PS1="$OUT/bada-winprep.ps1"
-cat > "$PS1" <<PS
+# UTF-8 BOM を先頭に書き、Windows PowerShell が日本語を文字化けせず読めるようにする
+printf '\xEF\xBB\xBF' > "$PS1"
+cat >> "$PS1" <<PS
 # bada-winprep.ps1 — BadaPatchGuarde 自動ホスト準備 (管理者 PowerShell)
 # VMware Pro 17「パラメータが無効」原因を除去。VMware/Windows は改変しない。
-if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrator')) { Write-Error '管理者で実行してください'; exit 1 }
+# 文字化け対策: コンソール出力を UTF-8 に
+try { chcp 65001 > \$null; [Console]::OutputEncoding = [Text.UTF8Encoding]::new() } catch {}
+if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrator')) { Write-Error '管理者で実行してください (bada-winprep.cmd をダブルクリックすると自動で昇格します)'; exit 1 }
 Write-Host '[1] 高速スタートアップ/休止を無効化'
 powercfg /h off
 Write-Host '[2] Ubuntu 区画(Linux/Basic data)のドライブ文字を解除'
@@ -90,6 +94,16 @@ Get-Partition | Where-Object { \$_.DriveLetter } | ForEach-Object {
 }
 Write-Host '[3] 完了。必ず「再起動」してから VMware を管理者で開いてください。'
 PS
+
+# ダブルクリックで管理者昇格(UAC)＋実行ポリシーBypassで .ps1 を実行するランチャー (ASCIIのみ)
+CMD="$OUT/bada-winprep.cmd"
+cat > "$CMD" <<'CMDEOF'
+@echo off
+rem BadaPatchGuarde launcher: run bada-winprep.ps1 as Administrator, bypassing the execution policy.
+rem Double-click this file. A UAC prompt will ask for elevation.
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','\"%~dp0bada-winprep.ps1\"'"
+CMDEOF
+say "  生成: $CMD  (ダブルクリックで管理者昇格＋Bypass実行)"
 
 SETUP="$OUT/setup-$MODE.sh"
 case "$MODE" in
@@ -173,7 +187,7 @@ fi
 
 # ---------------------------------------------------------------- 5. 量子封緘
 BUNDLE="$OUT/.bundle.txt"
-{ for f in "$PS1" "$SETUP"; do echo "===== $(basename "$f") ====="; cat "$f"; echo; done; } > "$BUNDLE"
+{ for f in "$PS1" "$CMD" "$SETUP"; do echo "===== $(basename "$f") ====="; cat "$f"; echo; done; } > "$BUNDLE"
 
 SEALED_JSON="$OUT/bundle.sealed.json"
 python3 - "$BUNDLE" "$SEALED_JSON" <<'PY'
@@ -275,7 +289,8 @@ hr
 
 # ---------------------------------------------------------------- 7. 次の手順
 say "次の手順 ($MNAME):"
-say "  1) Windows(管理者PowerShell)で  $PS1  を実行 → 【再起動】"
+say "  1) Windows: $CMD を【ダブルクリック】(UACで昇格→Bypass実行) → 【再起動】"
+say "     手動なら: powershell -ExecutionPolicy Bypass -File $PS1  (.ps1はUTF-8 BOM付きで文字化けしません)"
 say "  2) VMware/VirtualBox を【管理者】で実行"
 case "$MODE" in
   vbox)   say "  3) Ubuntuで  sudo bash $SETUP  → vbox-create-rawdisk.bat を Windows 管理者で実行";
