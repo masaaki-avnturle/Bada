@@ -28,7 +28,10 @@ Windows と Ubuntu を **Windows 先頭・Ubuntu 後方**、かつ **それぞ�
    これで**ゲスト(GRUB)で区画一覧 (hd0,gpt1..) が表示され**、Ubuntuが認識・起動できる（1区画だけでは不可）。
 → ⭐ **VMware定義ファイル(.vmx)を生成**: `make-vmx.sh`。raw .vmdk とヘルパーISOを参照し、
    UEFI・SecureBootオフ・CD優先済みの `Ubuntu-RealDisk.vmx` を出力。VMware(管理者)で開くだけ。
-→ ⭐⭐⭐ **一発（Win10方式＋VMware raw を一気通貫）**: `all-in-one-raw.sh`。
+→ ✅ **クラッシュしない一発（コピー方式・推奨）**: `all-in-one-copy.sh`。
+   起動中Windowsのシステムディスクを raw で触るとクラッシュするため、root区画を vmdk にコピーして
+   VM化（実ディスク非接触＝安全）。`--apply --force`。※コピーなので非ライブ。
+→ ⭐⭐⭐ **一発（Win10方式＋VMware raw を一気通貫／※生きた1台ディスクはクラッシュ注意）**: `all-in-one-raw.sh`。
    `sudo bash all-in-one-raw.sh`（ドライラン）→ `--apply`（実行）→ `--apply --rw`（ライブ）。
    診断→非ESP FAT32作成→raw .vmdk生成→ISO→fstab調整→VMware手順表示、を1コマンドで。
 → ⭐⭐ **Windows10方式（非ESPのFAT32）＋VMware raw** の決定版は **`WIN10-STYLE-RAW.md`**。

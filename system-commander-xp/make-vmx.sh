@@ -80,7 +80,10 @@ echo 'scsi0.virtualDev = "lsilogic"'
 i=0
 for d in "${NDISKS[@]}"; do
   echo "scsi0:${i}.present = \"TRUE\""
-  echo "scsi0:${i}.deviceType = \"rawDisk\""
+  # raw(.vmdkがPhysicalDriveを参照)なら rawDisk、コピー(ファイル実体)なら通常ディスク
+  if grep -q 'PhysicalDrive' "$OUTDIR/$d" 2>/dev/null; then
+    echo "scsi0:${i}.deviceType = \"rawDisk\""
+  fi
   echo "scsi0:${i}.fileName = \"$d\""
   i=$((i+1))
 done
