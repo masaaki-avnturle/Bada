@@ -8,8 +8,11 @@ Windows と Ubuntu を **Windows 先頭・Ubuntu 後方**、かつ **それぞ�
 → 共有ESP(sda1)から **Ubuntu 専用ESPを作って分離する完全手順**は別紙 **`CREATE-UBUNTU-ESP.md`** を参照。
 → あなたの実機向けの**コピペ実行用ランブック**は **`RUNBOOK-your-machine.md`**（UEFI確定・ESP=sda1）。
 → **複数の Linux** をそれぞれ分離＋VMware独立起動する一般手順は **`MULTI-LINUX.md`**。
-→ ⭐ **一連の分離作業を自動化するスクリプト**は **`split-esp.sh`**（既定ドライラン / `--apply`で実行 / 自動バックアップ・取り消し付き）。
+→ ⭐ **実機のネイティブ起動でローダーを分離するスクリプト**は **`split-esp.sh`**（専用ESPを作成）。
    使い方: `sudo bash split-esp.sh`（まず確認）→ `sudo bash split-esp.sh --apply`（実行）。複数Linuxは各distroで実行。
+→ ⭐ **VMware で使うための Win10式 FAT32(非ESP)ブート区画を作るスクリプト**は **`make-vmboot-fat.sh`**。
+   ESPはWindowsがロックして渡せないため、VMwareにはこのFAT32区画＋Linux rootを渡します。
+   使い方: `sudo bash make-vmboot-fat.sh`（確認）→ `--apply`（実行）。追加のみで既存は無変更。
 
 設計シミュレータ（安全・実機を変更しない）はこちら:
 **https://claude.ai/artifact/UjoLYaAN1fe69gzNm2adQF**

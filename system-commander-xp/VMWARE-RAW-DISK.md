@@ -221,6 +221,21 @@ VM を起動すると、UEFI は既定で **Windows Boot Manager（または `\E
 > （VMは仮想ESPで起動するため）。物理ESPの分離は「**実機のネイティブ起動**でローダーを分けたい」
 > 場合にだけ行えばOK。VMwareだけが目的なら、方法B→方法A が近道です。
 
+- **方法C（Win10式・おすすめ）: FAT32だが“ESPではない”ブート区画を作る**
+  Win10 時代に「別パーティション・FAT32」で動いていたのはこれ。**種別を EFIシステムではなく
+  Microsoft基本データ(FAT32)**にすると、Windows はロックせず（VMwareで「efi」ではなく「FAT32」と表示）、
+  **物理区画のまま VM に渡せます**。そこへ GRUB を**リムーバブル配置(`\EFI\BOOT\BOOTX64.EFI`)**で入れ、
+  Linuxの / を自動検出して起動します。
+  - **自動化スクリプト**: `make-vmboot-fat.sh`（既定ドライラン / `--apply`で実行 / 追加のみ・既存は無変更）
+    ```bash
+    sudo apt install -y gdisk
+    sudo bash make-vmboot-fat.sh            # まず確認
+    sudo bash make-vmboot-fat.sh --apply    # 実行
+    ```
+  - 実行後: Windowsの「ディスクの管理」でその区画の**ドライブ文字を削除** → VMで
+    **✅ Linux root(sda4) ＋ ✅ 作ったFAT32区画** だけチェック（ESP・Windowsは外す）→ UEFIで起動。
+  - 取り消し: その区画を消すだけ（ネイティブ起動・既存ESPは無変更）。
+
 ---
 
 ## 4. 起動後にやること（任意だが推奨）
