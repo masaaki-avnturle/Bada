@@ -206,6 +206,26 @@ VM を起動すると、UEFI は既定で **Windows Boot Manager（または `\E
 > システムディスク（Windowsが今起動しているディスク）は**オフラインにできない**ため、
 > その上の ESP は必ずロックされます。これが「ESPを渡すと必ずエラー」になる根本理由です。
 
+> 🔴 **最優先**: 「One of the parameters supplied is invalid / パラメータが無効」の**第1原因は非管理者実行**。
+> VMwareを一度**完全に終了** → ショートカットを**右クリック →「管理者として実行」** → それからパーティションを追加。
+> これだけで直ることが非常に多いです。
+
+**どうしても raw パーティションが掴めないとき（＝1台のシステムディスク構成の限界）の確実手段**:
+
+- **手段X: Ubuntuパーティションを一度 .vmdk に“書き出して”そのVMを動かす**（rawマッピング不要＝エラーが出ない）
+  Ubuntu(または別PC/Live)で、物理パーティションを仮想ディスク化します:
+  ```bash
+  sudo apt install -y qemu-utils
+  # sda4(Ubuntuルート) を vmdk に書き出す（空き容量が必要。別ドライブへ）
+  sudo qemu-img convert -p -O vmdk /dev/sda4 /path/to/ubuntu-root.vmdk
+  ```
+  これを**データ用の2台目ディスク**としてVMに付け、VMには別途 ISO(本書の方法B)か仮想ESPで起動させて
+  `root=` をこの vmdk に向ける。※これは**コピー**なので、以後 VM とネイティブは別物（同期しません）。
+- **手段Y: Ubuntu を2台目の物理ディスク/USB-SSD に置く** → そのディスクは**オフラインにできる** →
+  VMwareで **Use entire disk** が最も確実（partition単位の制約もロックも回避）。
+- いずれも難しければ、**ネイティブ起動はそのまま**にして、VM用途は Super GRUB2 ISO(本書同梱)で
+  root(ext4)のみ渡す構成を、管理者実行＋ドライブ文字削除で再挑戦してください。
+
 **解決策: ESP を渡さず、Linux の root(ext4) だけ渡して起動する**
 （ext4 は Windows がロックしないので raw で掴めます）
 
