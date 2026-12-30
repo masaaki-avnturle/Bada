@@ -13,6 +13,8 @@ Windows と Ubuntu を **Windows 先頭・Ubuntu 後方**、かつ **それぞ�
 → ⭐ **VMware で使うための Win10式 FAT32(非ESP)ブート区画を作るスクリプト**は **`make-vmboot-fat.sh`**。
    ESPはWindowsがロックして渡せないため、VMwareにはこのFAT32区画＋Linux rootを渡します。
    使い方: `sudo bash make-vmboot-fat.sh`（確認）→ `--apply`（実行）。追加のみで既存は無変更。
+→ ⭐ **VM起動ヘルパー ISO（Super GRUB2 相当）**: `vmboot-iso/`（GRUBメニュー）＋ `build-vmboot-iso.sh`（ビルド）。
+   VMに CD として接続し、渡した Linux root(ext4) を自動検出して起動（ESP不要・BIOS/UEFI両対応）。
 
 設計シミュレータ（安全・実機を変更しない）はこちら:
 **https://claude.ai/artifact/UjoLYaAN1fe69gzNm2adQF**
