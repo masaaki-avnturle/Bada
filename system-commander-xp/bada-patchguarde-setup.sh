@@ -79,15 +79,31 @@ cat > "$PS1" <<PS
 # bada-winprep.ps1 - BadaPatchGuarde host prep (run as Administrator).
 # Removes the host-side causes of VMware 17 "parameter invalid". Does NOT modify VMware/Windows.
 # ASCII-only on purpose: no mojibake / parse errors on any codepage or PowerShell version.
-if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrator')) { Write-Error 'Please run as Administrator. (Double-click bada-winprep.cmd to auto-elevate.)'; exit 1 }
-Write-Host '[1] Disabling Fast Startup / hibernation'
-powercfg /h off
+\$ErrorActionPreference = 'Continue'
+try { if (\$PSCommandPath) { Unblock-File -LiteralPath \$PSCommandPath -ErrorAction SilentlyContinue } } catch {}
+\$admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltinRole]::Administrator)
+if (-not \$admin) {
+  Write-Warning 'Not elevated. Re-launching as Administrator (approve the UAC prompt)...'
+  if (\$PSCommandPath) { try { Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList '-NoProfile','-NoExit','-ExecutionPolicy','Bypass','-File',('"'+\$PSCommandPath+'"') } catch { Write-Warning 'Please double-click bada-winprep.cmd instead.' } }
+  exit 1
+}
+Write-Host '[1] Disabling Fast Startup (the setting that keeps the shared disk in use)'
+\$pc = & powercfg /h off 2>&1
+if (\$LASTEXITCODE -ne 0) { Write-Warning ('  powercfg /h off failed: ' + (\$pc -join ' ') + ' -- falling back to registry.') } else { Write-Host '  hibernation disabled.' }
+try {
+  \$rk = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power'
+  if (-not (Test-Path \$rk)) { New-Item -Path \$rk -Force | Out-Null }
+  Set-ItemProperty -Path \$rk -Name 'HiberbootEnabled' -Value 0 -Type DWord -ErrorAction Stop
+  Write-Host '  Fast Startup disabled (HiberbootEnabled=0).'
+} catch { Write-Warning ('  could not set HiberbootEnabled: ' + \$_.Exception.Message) }
 Write-Host '[2] Removing drive letters from Ubuntu partitions (Linux / Basic data only)'
 Get-Partition | Where-Object { \$_.DriveLetter } | ForEach-Object {
-  \$gt = \$_.GptType
-  if (\$gt -eq '{0fc63daf-8483-4772-8e79-3d69d8477de4}' -or \$gt -eq '{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}') {
-    Write-Host ('  remove: ' + \$_.DriveLetter + ':')
-    Remove-PartitionAccessPath -DiskNumber \$_.DiskNumber -PartitionNumber \$_.PartitionNumber -AccessPath (\$_.DriveLetter + ':\')
+  \$p = \$_
+  if (\$p.GptType -eq '{0fc63daf-8483-4772-8e79-3d69d8477de4}' -or \$p.GptType -eq '{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}') {
+    try {
+      Write-Host ('  remove: ' + \$p.DriveLetter + ':')
+      Remove-PartitionAccessPath -DiskNumber \$p.DiskNumber -PartitionNumber \$p.PartitionNumber -AccessPath (\$p.DriveLetter + ':\') -ErrorAction Stop
+    } catch { Write-Warning ('  could not remove ' + \$p.DriveLetter + ': ' + \$_.Exception.Message) }
   }
 }
 Write-Host '[3] Done. REBOOT (not shutdown), then open VMware as Administrator.'
@@ -97,9 +113,11 @@ PS
 CMD="$OUT/bada-winprep.cmd"
 cat > "$CMD" <<'CMDEOF'
 @echo off
-rem BadaPatchGuarde launcher: run bada-winprep.ps1 as Administrator, bypassing the execution policy.
-rem Double-click this file. A UAC prompt will ask for elevation.
-powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','\"%~dp0bada-winprep.ps1\"'"
+rem BadaPatchGuarde launcher: unblock + run bada-winprep.ps1 as Administrator (policy bypass).
+rem Double-click this file, then approve the UAC prompt. The admin window stays open (-NoExit).
+cd /d "%~dp0"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Unblock-File -LiteralPath '%~dp0bada-winprep.ps1' -ErrorAction SilentlyContinue"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList '-NoProfile','-NoExit','-ExecutionPolicy','Bypass','-File','\"%~dp0bada-winprep.ps1\"'"
 CMDEOF
 say "  生成: $CMD  (ダブルクリックで管理者昇格＋Bypass実行)"
 
