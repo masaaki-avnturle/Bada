@@ -20,7 +20,9 @@ Windows と Ubuntu を **Windows 先頭・Ubuntu 後方**、かつ **それぞ�
 → ⭐ **VM起動ヘルパー ISO（Super GRUB2 相当）**: `vmboot-iso/`（GRUBメニュー）＋ `build-vmboot-iso.sh`（ビルド）。
    VMに CD として接続し、渡した Linux root(ext4) を自動検出して起動（ESP不要・BIOS/UEFI両対応）。
 → ⭐ **「指定したパラメータの1つが無効です」で raw が全部ダメなとき**: `export-ubuntu-vmdk.sh`。
-   root を vmdk に書き出して VM で起動（rawマッピング不要＝エラーが出ない）。1台ディスク構成の確実な代替。
+   root を vmdk に書き出して VM で起動（rawマッピング不要＝エラーが出ない）。1台ディスク構成の確実な代替（ただしコピー）。
+→ ⭐⭐ **1台のディスクのまま、同じ Ubuntu をネイティブ＋VM 両方でライブ運用**する方法は **`VIRTUALBOX-SAME-DISK.md`**。
+   VMwareではなく **VirtualBox** の raw ディスク（システムディスク上の特定パーティションにアクセス可）を使います。
 
 設計シミュレータ（安全・実機を変更しない）はこちら:
 **https://claude.ai/artifact/UjoLYaAN1fe69gzNm2adQF**
