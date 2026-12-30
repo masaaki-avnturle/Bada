@@ -334,5 +334,29 @@
   "name": "Ω-Telomere Forge",
   "group": "Ω シリーズ (シミュレーション)",
   "desc": "テロメアのシミュレーション"
+ },
+ {
+  "id": "boot_center",
+  "path": "system-commander-xp/bada-boot-center.html",
+  "icon": "🌈",
+  "name": "Bada Boot Center",
+  "group": "開発",
+  "desc": "実ディスク VM 起動スクリプト生成アプリ 2 本を結合した Bifröst ランチャー"
+ },
+ {
+  "id": "sysco_commander",
+  "path": "system-commander-xp/bada-sysco.html",
+  "icon": "🧭",
+  "name": "Bada System Commander XP",
+  "group": "開発",
+  "desc": "lsblk から実ディスク VM 起動スクリプトを量子重ね合わせで自動生成"
+ },
+ {
+  "id": "penrose_studio",
+  "path": "system-commander-xp/bada-penrose-studio.html",
+  "icon": "🪢",
+  "name": "Bada Penrose Studio",
+  "group": "開発",
+  "desc": "ペンローズ図式の縮約で実ディスク VM 起動スクリプトを生成"
  }
 ]
