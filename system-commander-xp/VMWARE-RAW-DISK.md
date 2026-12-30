@@ -159,8 +159,11 @@ VM を起動すると、UEFI は既定で **Windows Boot Manager（または `\E
 2. 「Use individual partitions」で渡すのは **✅`sda1`(ESP) ＋ ✅`sda4`(Ubuntu root)** の2つ。
    **Windows系(sda2/sda3/sda5)はチェックしない**（sda3 を入れるとWindows起動を試みてハングの元）。
 3. 電源ON直後に画面内をクリックし **Esc**（機種により F2）連打 → **Boot Manager** に入る。
-4. **Boot From File** → `FS0:`（渡したESP）→ `EFI` → `ubuntu` → **`shimx64.efi`**（無ければ `grubx64.efi`）を選んで Enter。
+4. **Boot From File** → 渡したESPのボリューム → `EFI` → `ubuntu` → **`shimx64.efi`**（無ければ `grubx64.efi`）を選んで Enter。
    → Windows Boot Manager を飛ばして **GRUB→Ubuntu** を直接起動できます。
+   - ※ **`FS0:` とは**: UEFI/EFIシェルが FAT(ESP) ボリュームに付ける“ドライブ名”（C: のEFI版）。FS0,FS1… と番号付け。
+     EFI Internal Shell なら `map` で一覧 → `FS0:` → `ls EFI` で `ubuntu` がある方を探す → `EFI\ubuntu\shimx64.efi` を実行。
+     `Microsoft` しか無いボリュームは Windows のESPビューなので別の番号を選ぶ。
 5. それでも GRUB で止まる: Ubuntu の `/boot` が別パーティションなら**それも**チェックに追加。
 
 **根本解決（推奨・ハングを完全に無くす）**: **Ubuntu 専用ESPに分離**する。
