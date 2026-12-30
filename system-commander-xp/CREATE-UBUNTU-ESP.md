@@ -14,30 +14,33 @@ Ubuntu を独立したブートローダーで起動できるようにする。�
 
 ## ★ あなたの構成（今回のケース）と対応表
 
-いただいた情報に基づく現状:
+いただいた情報に基づく現状（**sda2 は NTFS と判明＝ESPではない**ため要確認）:
 
-| パーティション | 用途 | この手順での扱い |
+| パーティション | 用途（要確認） | この手順での扱い |
 |---|---|---|
-| `sda1` | Windows が使用（予約/回復） | **触らない** |
-| `sda2` | **共有ESP**（Windows+Ubuntu のローダー） | **触らない**（Windowsの起動用に残す） |
-| `sda3` | Windows 11 本体（C:） | ここを Windows 側で少し縮小して空きを作る候補 |
-| `sda4` | **Ubuntu /（ルート）** | VMware で渡す／GRUB更新元 |
+| `sda1` | Windows が使用。★**UEFIならここがESP(FAT32)の可能性** | 診断で確定 |
+| `sda2` | **NTFS**（ESPではない）。System Reserved / 回復 / データ等 | **触らない** |
+| `sda3` | Windows 11 本体（C: 相当） | 空き作成の候補 |
+| `sda4` | **Ubuntu /（ルート, ext4）** | VMware で渡す／GRUB更新元 |
 | `sda5` | 回復パーティション | **触らない** |
-| `sda6`（新規） | **Ubuntu 専用ESP**（これから作る） | 新ESP。VMware で渡す |
+| `sda6`（新規予定） | Ubuntu 専用ESP（**UEFIの場合のみ**） | 診断後に判断 |
 
-- **物理の並びは既に「Windows(sda1〜3) → Ubuntu(sda4)」** なので、ご希望の「Windows先頭・Ubuntu後方」は
-  **すでに満たしています**。残る目的は (A) ブートローダーの分離と (B) VMware 起動の2点。
-- このケースでの具体値: **Ubuntu root = `/dev/sda4`**、**新ESP = `/dev/sda6`（作成後に確認）**、
-  触らないのは `sda1 / sda2 / sda3本体 / sda5`。
-- 空き領域は **フェーズ1・方法1（Windowsで sda3=C: を約600MB縮小）** が安全。
+- **物理の並びは既に「Windows(sda1〜3) → Ubuntu(sda4)」** なので、「Windows先頭・Ubuntu後方」は**達成済み**。
+  残る目的は (A) ブートローダーの分離と (B) VMware 起動の2点。
+- ⛔ **重要**: `sda2` が NTFS なので ESP ではありません。いまは
+  **(a) UEFIで ESP が別の場所（例 sda1）** か **(b) レガシーBIOS/MBR で ESP が無い** かが未確定です。
+  **この違いで分離手順が全く変わる**ため、この文書（＝UEFIで専用ESPを作る手順）を使えるのは **(a) UEFI の場合だけ**です。
 
-> ⚠️ 1点だけ確認: `sda2` が ESP（FAT32）であることの最終確認に、Ubuntu で1行だけ（読み取り）:
+> ⚠️ 先に必ず確定（Ubuntu で実行・読み取りのみ）:
 > ```bash
-> lsblk -f /dev/sda2 /dev/sda3 /dev/sda4
+> ls /sys/firmware/efi >/dev/null 2>&1 && echo "UEFI起動です" || echo "レガシーBIOS起動です"
+> lsblk -f            # 各パーティションの FSTYPE（vfat=ESP候補 / ntfs=Windows / ext4=Ubuntu）
+> sudo efibootmgr -v  # UEFIなら各OSのブートエントリ
 > ```
-> `sda2` が **vfat**、`sda4` が **ext4** と出れば上表どおりです。違っていたら教えてください。
+> - 「UEFI起動です」＋ どこかに **vfat** のESP → この文書の手順でOK（`sdaX`=新ESP、Ubuntu root=`sda4`）。
+> - 「レガシーBIOS起動です」 → **この文書は使わない**。BIOS/MBR用の分離手順（GRUBをMBR/PBRに置く）に差し替えます。
 
-以下の一般手順の `sdaX`（新ESP）は **`sda6`**、Ubuntu root は **`sda4`** と読み替えてください。
+確定後、本文の `sdaX`（新ESP）と Ubuntu root（=`sda4`）を実番号で読み替えてください。
 
 ---
 
