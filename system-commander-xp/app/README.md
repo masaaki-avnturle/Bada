@@ -19,7 +19,7 @@
 ネイティブ版は [`badabootcenter-app-build.yml`](../../.github/workflows/badabootcenter-app-build.yml) が
 ビルドします。
 
-- **タグで Release へ**: `badabootcenter-v*`（例 `badabootcenter-v1.0.0`）を push → APK/EXE/AppImage/deb が Release に添付。
+- **タグで Release へ**: `badabootcenter-v*`（例 `badabootcenter-v1.0.2`）を push → APK/EXE/AppImage/deb が Release に添付。成果物名は `package.json` の `version`（現在 1.0.2）を反映して `BadaBootCenter-1.0.2-*` になります。
 - **手動**: Actions の `workflow_dispatch` で `release_tag` を指定（空欄なら Actions アーティファクトのみ）。
 
 ワークフローは本体 `../bada-boot-center.html` を `app/www/index.html` として各ラッパーに同梱します

@@ -2,7 +2,7 @@
 <!-- Cordova config for the Android APK of Bada Boot Center.
      ワークフロー (badabootcenter-app-build.yml) が cordova プロジェクトを作成し、
      この config.xml と ../www (自己完結ランチャー = bada-boot-center.html) を差し込みます。 -->
-<widget id="io.github.masaaki_avnturle.badabootcenter" version="1.0.0"
+<widget id="io.github.masaaki_avnturle.badabootcenter" version="1.0.2"
         xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0"
         xmlns:android="http://schemas.android.com/apk/res/android">
   <name>BadaBootCenter</name>

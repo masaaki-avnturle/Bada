@@ -1,7 +1,7 @@
 {
   "name": "bada-boot-center",
   "productName": "BadaBootCenter",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "Bada Boot Center (Bifröst) — one launcher that combines three self-contained Bada apps for turning a real-disk Ubuntu into a VM: bada://sysco (quantum-superposition generator), bada://penrose (Penrose-notation tensor contraction generator) and bada://patchguarde (VMware-17 real-disk fault guard with Jones-key AEAD + Bell/QKD sealing). Each runs in an isolated Blob iframe. Single self-contained HTML, offline.",
   "author": "Masaaki Yamaguchi",
   "license": "MIT",
