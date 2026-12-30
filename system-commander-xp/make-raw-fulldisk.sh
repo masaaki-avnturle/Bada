@@ -27,6 +27,8 @@
 #    --total N --range START:SIZE   （検証用: /sysが読めない時の手動指定, 512Bセクタ）
 # =====================================================================
 set -uo pipefail
+# ※警告: ディスク全体を見せる方式。生きたWindowsシステムディスクでは競合して【クラッシュ】します。
+#   VMwareで実ディスク起動するなら setup-vmware-realdisk.sh（純正 individual partitions）を使ってください。
 DISK=""; PHYS=0; ACCESS="RDONLY"; OUT=""; NAME="ubuntu-fulldisk"; TOTAL_OV=""
 PARTS=(); RANGES=()
 while [ $# -gt 0 ]; do

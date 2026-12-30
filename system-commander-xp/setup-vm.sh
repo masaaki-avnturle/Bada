@@ -18,15 +18,15 @@
 #  既定は RDONLY（クラッシュ回避）。ダメなら --mode copy（実ディスク非接触）へ。
 #
 #  使い方:
-#    sudo bash setup-vm.sh                       # raw/RDONLY でドライラン
-#    sudo bash setup-vm.sh --apply               # 実行（準備＋raw生成, RDONLY）
-#    sudo bash setup-vm.sh --apply --rw          # ライブ(書込可)で raw
-#    sudo bash setup-vm.sh --mode vbox           # 実ディスク・ライブ（VirtualBox, クラッシュしない）
+#    sudo bash setup-vm.sh                       # 既定=vmware（純正 individual partitions, クラッシュ回避）
+#    sudo bash setup-vm.sh --mode vmware --apply # VMware実ディスク準備（ISO＋fstab nofail＋手順）
+#    sudo bash setup-vm.sh --mode vbox           # 実ディスク・ライブ（VirtualBox）
 #    sudo bash setup-vm.sh --mode copy --apply --force   # コピー方式（VMware, 非ライブ）
-#  オプション: --mode raw|copy|vbox(既定 raw)  --out DIR  --phys N  --part DEV  --mem MB  --cpus N  --yes --force
+#    sudo bash setup-vm.sh --mode raw            # ※非推奨: fulldisk raw はクラッシュします
+#  オプション: --mode vmware|vbox|copy|raw(既定 vmware)  --out DIR  --phys N  --part DEV  --mem MB --cpus N --yes --force
 # =====================================================================
 set -uo pipefail
-MODE="raw"; PASS=()
+MODE="vmware"; PASS=()   # 既定: VMware純正 individual partitions（fulldiskは使わない＝クラッシュ回避）
 # 先に --mode を抜き取り、残りは下位スクリプトへ素通し
 ARGS=("$@")
 i=0; while [ $i -lt ${#ARGS[@]} ]; do
@@ -46,6 +46,8 @@ echo "  mode = $MODE"
 case "$MODE" in
   raw)
     [ -f "$HERE/all-in-one-raw.sh" ] || die "all-in-one-raw.sh がありません（zipを丸ごと展開）。"
+    echo "$(C '1;31' '  ※非推奨: この方式は fulldisk vmdk を使うため、生きたWindowsシステムディスクでは')"
+    echo "$(C '1;31' '    クラッシュします。実ディスク起動は --mode vmware（純正 individual partitions）を使ってください。')"
     echo "  → raw方式: 非ESP FAT32作成→実ディスクのGPTごと登録vmdk→ISO→vmx"
     echo "     ②VMwareの individual partitions には【ext4 root】と【FAT32 VMBOOT_*】が出ます（ESPは選ばない）。"
     echo
