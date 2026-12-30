@@ -5,6 +5,7 @@ Windows と Ubuntu を **Windows 先頭・Ubuntu 後方**、かつ **それぞ�
 さらに、**Windows 上の VMware Pro から実機の Ubuntu パーティションを VM として起動**する方法
 （物理ディスクVM。複数 Linux 対応）も後半に収録しています。
 → VMware 物理ディスクVMの**詳細手順**は別紙 **`VMWARE-RAW-DISK.md`** を参照。
+→ 共有ESP(sda2)から **Ubuntu 専用ESPを作って分離する完全手順**は別紙 **`CREATE-UBUNTU-ESP.md`** を参照。
 
 設計シミュレータ（安全・実機を変更しない）はこちら:
 **https://claude.ai/artifact/UjoLYaAN1fe69gzNm2adQF**
