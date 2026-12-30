@@ -158,6 +158,8 @@ VM を起動すると、UEFI は既定で **Windows Boot Manager（または `\E
 1. VM設定 → Options → Advanced → **Firmware type = UEFI**、**Secure Boot をオフ**。
 2. 「Use individual partitions」で渡すのは **✅`sda1`(ESP) ＋ ✅`sda4`(Ubuntu root)** の2つ。
    **Windows系(sda2/sda3/sda5)はチェックしない**（sda3 を入れるとWindows起動を試みてハングの元）。
+   - ※ **ESP(sda1)にチェックして「パラメーターが…」エラーが出る場合**は、Windowsがロックしています。
+     下の「★★ ESP(EFI)にチェックするとエラー…」の節へ（ESPは渡さず root だけ＋仮想ESP/Super GRUB2 で起動）。
 3. 電源ON直後に画面内をクリックし **Esc**（機種により F2）連打 → **Boot Manager** に入る。
 4. **Boot From File** → 渡したESPのボリューム → `EFI` → `ubuntu` → **`shimx64.efi`**（無ければ `grubx64.efi`）を選んで Enter。
    → Windows Boot Manager を飛ばして **GRUB→Ubuntu** を直接起動できます。
@@ -173,6 +175,51 @@ VM を起動すると、UEFI は既定で **Windows Boot Manager（または `\E
 
 > ⚠️ 共有ESPのまま運用して VM 内でうっかり Windows を起動させると、Windows が修復処理で
 > sda1 の BCD/ブート情報を書き換え、**実機の起動が壊れる**恐れがあります。これも分離を勧める理由です。
+
+### ★★ ESP(EFI)にチェックすると「パラメーターが…」エラーで完了できない場合
+
+**これは VMware 17 でよくある症状で、原因は Windows 側のロックです。**
+実行中の Windows は、**ディスク上のすべての EFIシステムパーティション(ESP)をロック**します
+（自分が起動に使わないESPでも）。そのため VMware が ESP を raw パーティションとして掴めず、
+**ESP（＝ブートローダーの場所）にチェックした瞬間**に「パラメーターが無効/多すぎる」系の
+エラーになり完了できません。VMware 17 のドキュメントも「既存パーティションからのOS起動は非サポート」です。
+
+> ⚠️ **重要な結論**: だから **物理ESPはVMに渡せません**。共有ESP(sda1)はもちろん、
+> **新しく作った専用ESP(sda6)でも、GPT種別が EFI である限り Windows がロック**します。
+> → VMware では **物理ESPを渡すのをやめ、ESPは“仮想”で用意**します。
+
+**まず確認（これだけで直ることも）**:
+- VMware を**管理者として実行**しているか。
+- **アンチウイルス / 制御されたフォルダーアクセス**が raw デバイスアクセスを阻んでいないか（一時的に除外）。
+
+**解決策: ESP を渡さず、Linux の root(ext4) だけ渡して起動する**
+（ext4 は Windows がロックしないので raw で掴めます）
+
+- **方法B（手軽・まず試す）: Super GRUB2 Disk の ISO で起動**
+  1. 「Super GRUB2 Disk」の ISO をダウンロード。
+  2. VM設定 → CD/DVD にその ISO を接続、起動順をCD優先に。
+  3. 「Use individual partitions」で **Ubuntuルート(sda4)だけ**チェック（**ESPはチェックしない**）。
+  4. VM起動 → Super GRUB2 のメニュー →「Detect and boot any OS」で Ubuntu が起動。
+  → まず**動作確認**にこれが一番簡単。これで起動すれば、raw構成自体は正しいと分かります。
+
+- **方法A（恒久化）: 小さな“仮想EFIディスク”をVMに足す**
+  1. 「Use individual partitions」で **Ubuntuルート(sda4)だけ**割当（ESPは渡さない）。
+  2. VMに新規の**仮想ディスク(約200MB)**を1つ追加。
+  3. **Ubuntu Live ISO でVMを起動** → その仮想ディスクを GPT＋ESP(FAT32,espフラグ) にする。
+  4. raw の Ubuntuルートをマウントして chroot し、GRUB を**仮想ESP**へ導入:
+     ```bash
+     # VM内(Live), 例: rawルート=/dev/sdb? , 仮想ESP=/dev/sda1
+     sudo mount /dev/sdbX /mnt
+     sudo mkfs.fat -F32 /dev/sda1 && sudo mount /dev/sda1 /mnt/boot/efi
+     for d in dev proc sys run; do sudo mount --bind /$d /mnt/$d; done
+     sudo chroot /mnt grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu
+     sudo chroot /mnt update-grub
+     ```
+  5. 以後、VMは**仮想ESPのGRUB**から raw の Ubuntu を起動（物理ESP不要・Windows非干渉）。
+
+> 💡 この方式なら、実機側の **`split-esp.sh`（物理ESP分離）は VMware のためには不要**です
+> （VMは仮想ESPで起動するため）。物理ESPの分離は「**実機のネイティブ起動**でローダーを分けたい」
+> 場合にだけ行えばOK。VMwareだけが目的なら、方法B→方法A が近道です。
 
 ---
 
