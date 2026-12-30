@@ -1,10 +1,10 @@
 # Ubuntu 専用 ESP を作る 完全手順
-### — 共有ESP(`sda2`) から Ubuntu のブートローダーを分離する
+### — 共有ESP(`sda1`) から Ubuntu のブートローダーを分離する
 
-**目的**: いま `sda2` に Windows と同居している Ubuntu の GRUB を、**Ubuntu 専用の新しい ESP** に移し、
+**目的**: いま `sda1` に Windows と同居している Ubuntu の GRUB を、**Ubuntu 専用の新しい ESP** に移し、
 Ubuntu を独立したブートローダーで起動できるようにする。これにより
 (1) 実機のデュアルブートでローダーが分離し、
-(2) VMware 物理ディスクVMで **Windows の `sda2` に一切触れずに** Ubuntu を VM 起動できる。
+(2) VMware 物理ディスクVMで **Windows の `sda1`(共有ESP) に一切触れずに** Ubuntu を VM 起動できる。
 
 > 🔴 = データを壊し得る操作。該当行は、バックアップ後・デバイス名を確認してからのみ実行。
 > ✅ = 次へ進む前の確認ポイント。
@@ -14,33 +14,22 @@ Ubuntu を独立したブートローダーで起動できるようにする。�
 
 ## ★ あなたの構成（今回のケース）と対応表
 
-いただいた情報に基づく現状（**sda2 は NTFS と判明＝ESPではない**ため要確認）:
+確定した現状（**UEFI**、efibootmgr の `Windows Boot Manager … HD(1,GPT,…)` により **ESP=sda1**）:
 
-| パーティション | 用途（要確認） | この手順での扱い |
+| パーティション | 用途 | この手順での扱い |
 |---|---|---|
-| `sda1` | Windows が使用。★**UEFIならここがESP(FAT32)の可能性** | 診断で確定 |
-| `sda2` | **NTFS**（ESPではない）。System Reserved / 回復 / データ等 | **触らない** |
-| `sda3` | Windows 11 本体（C: 相当） | 空き作成の候補 |
+| `sda1` | **共有ESP (FAT32)**: Windows Boot Manager + GRUB | **触らない**（Windows起動用に残す） |
+| `sda2` | **NTFS**（Windows 回復/予約） | **触らない** |
+| `sda3` | Windows 11 本体（C:） | Windows 側で少し縮小して空きを作る候補 |
 | `sda4` | **Ubuntu /（ルート, ext4）** | VMware で渡す／GRUB更新元 |
 | `sda5` | 回復パーティション | **触らない** |
-| `sda6`（新規予定） | Ubuntu 専用ESP（**UEFIの場合のみ**） | 診断後に判断 |
+| `sda6`（新規） | **Ubuntu 専用ESP**（これから作る） | 新ESP。VMware で渡す |
 
+- 起動方式は **UEFI 確定**、現在の共有ESPは **`sda1`**。この文書の手順がそのまま使えます。
+- 本文の `sdaX`（新ESP）は **`sda6`**、Ubuntu root は **`sda4`**、
+  「3-2 の現在の /boot/efi」は **`sda1`** と読み替えてください。
 - **物理の並びは既に「Windows(sda1〜3) → Ubuntu(sda4)」** なので、「Windows先頭・Ubuntu後方」は**達成済み**。
   残る目的は (A) ブートローダーの分離と (B) VMware 起動の2点。
-- ⛔ **重要**: `sda2` が NTFS なので ESP ではありません。いまは
-  **(a) UEFIで ESP が別の場所（例 sda1）** か **(b) レガシーBIOS/MBR で ESP が無い** かが未確定です。
-  **この違いで分離手順が全く変わる**ため、この文書（＝UEFIで専用ESPを作る手順）を使えるのは **(a) UEFI の場合だけ**です。
-
-> ⚠️ 先に必ず確定（Ubuntu で実行・読み取りのみ）:
-> ```bash
-> ls /sys/firmware/efi >/dev/null 2>&1 && echo "UEFI起動です" || echo "レガシーBIOS起動です"
-> lsblk -f            # 各パーティションの FSTYPE（vfat=ESP候補 / ntfs=Windows / ext4=Ubuntu）
-> sudo efibootmgr -v  # UEFIなら各OSのブートエントリ
-> ```
-> - 「UEFI起動です」＋ どこかに **vfat** のESP → この文書の手順でOK（`sdaX`=新ESP、Ubuntu root=`sda4`）。
-> - 「レガシーBIOS起動です」 → **この文書は使わない**。BIOS/MBR用の分離手順（GRUBをMBR/PBRに置く）に差し替えます。
-
-確定後、本文の `sdaX`（新ESP）と Ubuntu root（=`sda4`）を実番号で読み替えてください。
 
 ---
 

@@ -1,28 +1,28 @@
-# あなたのマシン専用ランブック（⚠️ 確認待ち・まだ🔴を実行しない）
+# あなたのマシン専用ランブック（UEFI確定・ESP=sda1）
 
-> ## ⛔ 先に確定が必要（sda2 が NTFS と判明したため）
-> **sda2 は NTFS → ESP ではありません**（ESP は必ず FAT32）。当初の「sda2＝共有ESP」は誤りでした。
-> いまの時点では **(a) UEFI で ESP が別の場所（例 sda1）にある** のか、
-> **(b) レガシーBIOS/MBR で ESP が無く、sda2(NTFS) が Windows の System Reserved** なのかが未確定です。
-> この違いで**分離の手順が全く変わる**ため、下の🔴手順は**まだ実行しないでください**。
-> まず **フェーズ0の診断**を実行し、結果を共有 → 正しい版に確定します。
+> ## ✅ 確定事項
+> - 起動方式: **UEFI**。
+> - **現在の ESP = `sda1`**（FAT32）。`efibootmgr` の `Windows Boot Manager … HD(1,GPT,…)` が根拠。
+>   Windows の `\EFI\Microsoft` と Ubuntu の `\EFI\ubuntu` が**同じ sda1 に同居（共有ESP）**。
+> - `sda2` は **NTFS**（ESPではない。Windows の回復/予約）。← 触りません。
 
-暫定の構成（sda2 の訂正済み。★は要確認）:
+確定した構成:
 
-| | 用途（要確認） | 扱い |
+| | 用途 | 扱い |
 |---|---|---|
-| `sda1` | Windows 予約/回復 … ★**UEFIならここがESP(FAT32)の可能性** | 診断で確定 |
-| `sda2` | **NTFS**（ESPではない）。System Reserved / 回復 / もしくはデータ | 触らない |
-| `sda3` | Windows 11 本体 (C: 相当) | 触らない（空き作成候補） |
-| `sda4` | **Ubuntu /（ルート, ext4）** | 残す。VMwareで渡す |
-| `sda5` | 回復 | 触らない |
-| `sda6`（新規予定） | Ubuntu 専用ESP（**UEFIの場合のみ**） | 診断後に判断 |
+| `sda1` | **共有ESP (FAT32)**: Windows Boot Manager + GRUB | **触らない**（Windows起動用に残す） |
+| `sda2` | **NTFS**（Windows 回復/予約） | **触らない** |
+| `sda3` | **Windows 11 本体 (C:)** | ここを約600MB縮小して空きを作る |
+| `sda4` | **Ubuntu /（ルート, ext4）** | 残す。GRUB更新元 / VMwareで渡す |
+| `sda5` | 回復 | **触らない** |
+| `sda6`（新規） | **Ubuntu 専用ESP** | これから作る |
 
-**ゴール**: Ubuntu のブートローダーを分離（実機デュアルブート継続）＋ VMware で Windows に触れず Ubuntu をVM起動。
-物理の並びは既に Windows→Ubuntu なので「Windows先頭・Ubuntu後方」は達成済み。
+**ゴール**: Ubuntu の GRUB を `sda1`(共有) から **`sda6`(専用)** に移して分離（実機デュアルブート継続）＋
+VMware で **Windows の sda1 に触れず** Ubuntu をVM起動。
+物理の並びは既に Windows(sda1〜3)→Ubuntu(sda4) なので「Windows先頭・Ubuntu後方」は達成済み。
 
-> 🔴 = 破壊的。**フェーズ0の診断で UEFI/BIOS と ESP位置を確定するまで、🔴 は実行しない。**
-> 詳しい解説は `CREATE-UBUNTU-ESP.md`。以下フェーズ1〜5は **UEFI だった場合の手順**です（BIOSなら別手順に差し替えます）。
+> 🔴 = 破壊的。実行前に必ずバックアップとデバイス名確認。詳しい解説は `CREATE-UBUNTU-ESP.md`。
+> まずフェーズ0（読み取り中心）を実行し、`lsblk -f` の出力を一度共有してもらえると、sda6作成後の番号・UUIDまで最終確認できます。
 
 ---
 
@@ -35,9 +35,9 @@ Ubuntu のターミナルで:
 sudo apt install -y gdisk
 sudo sgdisk --backup="$HOME/sda-gpt-before.bin" /dev/sda
 
-# 現在のESP(/boot/efi, 実体は診断で確定)の中身を保存 ※UEFIの場合
+# 現在の共有ESP(=sda1, /boot/efi にマウント)の中身を保存
 mkdir -p "$HOME/esp-backup"
-sudo cp -a /boot/efi/EFI "$HOME/esp-backup/" 2>/dev/null || echo "（/boot/efi 無し→BIOS起動かも。診断を参照）"
+sudo cp -a /boot/efi/EFI "$HOME/esp-backup/"
 
 # 現状の記録
 lsblk -f | tee "$HOME/lsblk-before.txt"
@@ -91,7 +91,7 @@ sudo blkid /dev/sda6           # 例: UUID="1234-ABCD" を控える（←これ�
 
 ### 3-2. 現在の /boot/efi の UUID を確認
 ```bash
-findmnt /boot/efi              # 現在のESP(=実際のSOURCE。sda2ではない)とUUIDを確認
+findmnt /boot/efi              # ✅ SOURCE が /dev/sda1（現在の共有ESP）になっているはず
 grep -n 'boot/efi' /etc/fstab  # fstab の該当行を確認
 ```
 
@@ -152,9 +152,9 @@ Firmware **UEFI** → ディスクで **Use a physical disk** → `/dev/sda` 相
 **Use individual partitions** で:
 
 - ✅ `sda4`（Ubuntu root）
-- ✅ `sda6`（新ESP。UEFIで分離した場合）
-- ⬜ 現在のESP（Windowsが使う FAT32。診断で特定）… **外す**
-- ⬜ `sda1 / sda2 / sda3 / sda5`（Windows系・NTFS・回復）… **外す**
+- ✅ `sda6`（新ESP）
+- ⬜ `sda1`（共有ESP＝Windowsが使う）… **外す**
+- ⬜ `sda2 / sda3 / sda5`（Windows系・NTFS・回復）… **外す**
 
 起動しなければ VM の Secure Boot をオフ。詳細は `VMWARE-RAW-DISK.md`。
 

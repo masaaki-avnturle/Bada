@@ -10,17 +10,17 @@ VMware Workstation Pro から **そのまま VM として起動**する手順で
 
 ---
 
-## ★ あなたの現状: `sda2` に Windows11 と Ubuntu のブートローダーが同居（共有ESP）
+## ★ あなたの現状（確定）: UEFI / 共有ESP = `sda1`
 
-- ディスクは `/dev/sda`、**`sda2` が EFIシステムパーティション(ESP)** で、
-  中に `\EFI\Microsoft\`（Windows）と `\EFI\ubuntu\`（GRUB）が**両方**入っている状態＝**共有ESP**。
-- これは UEFI の正しい動作で故障ではありませんが、**この sda2 は Windows の起動にも使う生きたESP**です。
-- そのため VMware 物理ディスクVMでは、下表の判断になります:
+- 起動方式は **UEFI**。efibootmgr の `Windows Boot Manager … HD(1,GPT,…)` により **ESP = `sda1`**（FAT32）。
+- `sda1` の中に `\EFI\Microsoft\`（Windows）と `\EFI\ubuntu\`（GRUB）が**両方**入った**共有ESP**。
+- `sda2` は **NTFS**（Windows 回復/予約）で ESP ではありません。
+- **この `sda1` は Windows の起動にも使う生きたESP**なので、VMware では下表の判断になります:
 
 | 進め方 | 安全度 | 内容 |
 |---|---|---|
-| **推奨: 先に Ubuntu 専用ESPを作る** | ◎ | 新しい小さなESPを作って Ubuntu のGRUBをそこへ。VMには *Ubuntu root + 新ESP* だけ渡し、**sda2 には触れない**。実機の「分離」目的も同時に達成。 |
-| 急ぎの検証: sda2 のまま渡す | △ | VMに *Ubuntu root + sda2* を渡す。動くが、**VM内で `grub-install`/`update-grub` を実行しない**こと（共有ESPに書くと Windows 起動を壊す恐れ）。 |
+| **推奨: 先に Ubuntu 専用ESP(sda6)を作る** | ◎ | 新しい小さなESPを作って Ubuntu のGRUBをそこへ。VMには *Ubuntu root(sda4) + 新ESP(sda6)* だけ渡し、**sda1 には触れない**。実機の「分離」目的も同時に達成。→ `RUNBOOK-your-machine.md` |
+| 急ぎの検証: sda1 のまま渡す | △ | VMに *sda4 + sda1* を渡す。動くが、**VM内で `grub-install`/`update-grub` を実行しない**こと（共有ESPに書くと Windows 起動を壊す恐れ）。 |
 
 → **結論: まず「Ubuntu 専用ESPの分離」をしてから VMware 運用に進むのが安全**です。
 手順は下の『付録: Ubuntu 専用ESPを作る』と `README.md`【方法B】を参照。
@@ -185,10 +185,12 @@ VMのEFIファームウェアが自動でローダーを見つけられない場
 
 ---
 
-## 付録: Ubuntu 専用ESPを作る（共有ESP sda2 を分離する）
+## 付録: Ubuntu 専用ESPを作る（共有ESP sda1 を分離する）
 
-共有ESP(`sda2`)を VM に渡さずに済むよう、**Ubuntu 専用の小さなESP**を作ります。
-これで (1) 実機のブートローダーが分離し、(2) VMware でも Windows の sda2 に触れずに済みます。
+> 詳細・あなたの実番号版は **`RUNBOOK-your-machine.md`** / **`CREATE-UBUNTU-ESP.md`** を参照。
+
+共有ESP(`sda1`)を VM に渡さずに済むよう、**Ubuntu 専用の小さなESP(sda6)**を作ります。
+これで (1) 実機のブートローダーが分離し、(2) VMware でも Windows の sda1 に触れずに済みます。
 
 > 🔴 以下はパーティションを触る作業です。**必ず全バックアップ＋Windows/Ubuntuの回復USB**を用意。
 > デバイス名(`/dev/sdaX`)は `lsblk` で**一文字も間違えない**こと。不安なら出力を貼って確認してから。
@@ -212,10 +214,10 @@ VMのEFIファームウェアが自動でローダーを見つけられない場
    ```bash
    sudo efibootmgr -o <Windows>,<ubuntu>          # 例: Windowsを先頭、次にubuntu
    ```
-5. これで Ubuntu は**自分のESP(sda6)から独立起動**。元の sda2 内の ubuntu フォルダは残しても消してもよい
+5. これで Ubuntu は**自分のESP(sda6)から独立起動**。元の sda1 内の ubuntu フォルダは残しても消してもよい
    （消すのは不安なら後回しで可）。
-6. **VMware では**: ステップ13 で ✅`Ubuntu root` と ✅`sda6(新ESP)` だけにチェック。
-   **sda2 と Windows 系は全部外す** → Windows を一切触らずに Ubuntu を VM 起動できる。
+6. **VMware では**: ステップ13 で ✅`Ubuntu root(sda4)` と ✅`sda6(新ESP)` だけにチェック。
+   **sda1 と Windows 系(sda2/sda3/sda5)は全部外す** → Windows を一切触らずに Ubuntu を VM 起動できる。
 
 ---
 
