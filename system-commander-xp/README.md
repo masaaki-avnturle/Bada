@@ -23,6 +23,8 @@ Windows と Ubuntu を **Windows 先頭・Ubuntu 後方**、かつ **それぞ�
    root を vmdk に書き出して VM で起動（rawマッピング不要＝エラーが出ない）。1台ディスク構成の確実な代替（ただしコピー）。
 → ⭐⭐ **1台のディスクのまま、同じ Ubuntu をネイティブ＋VM 両方でライブ運用**する方法は **`VIRTUALBOX-SAME-DISK.md`**。
    VMwareではなく **VirtualBox** の raw ディスク（システムディスク上の特定パーティションにアクセス可）を使います。
+→ ⭐ **VMware定義ファイル(.vmx)を生成**: `make-vmx.sh`。raw .vmdk とヘルパーISOを参照し、
+   UEFI・SecureBootオフ・CD優先済みの `Ubuntu-RealDisk.vmx` を出力。VMware(管理者)で開くだけ。
 → ⭐⭐⭐ **一発（Win10方式＋VMware raw を一気通貫）**: `all-in-one-raw.sh`。
    `sudo bash all-in-one-raw.sh`（ドライラン）→ `--apply`（実行）→ `--apply --rw`（ライブ）。
    診断→非ESP FAT32作成→raw .vmdk生成→ISO→fstab調整→VMware手順表示、を1コマンドで。

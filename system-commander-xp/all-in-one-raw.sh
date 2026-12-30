@@ -37,7 +37,7 @@ die(){ printf '%s\n' "$(C '1;31' "中断: $*")" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || die "root で実行してください（sudo bash $0 ...）"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-for s in diagnose.sh make-vmboot-fat.sh vmware-rawmap.sh build-vmboot-iso.sh; do
+for s in diagnose.sh make-vmboot-fat.sh vmware-rawmap.sh build-vmboot-iso.sh make-vmx.sh; do
   [ -f "$HERE/$s" ] || die "同じフォルダに $s がありません。配布zipを丸ごと展開してから実行してください。"
 done
 OUT="${OUT:-$HERE/sysco-out}"; mkdir -p "$OUT"
@@ -88,13 +88,21 @@ fi
 STEP "4) 起動ヘルパーISO をビルド"
 bash "$HERE/build-vmboot-iso.sh" "$OUT/vmboot-helper.iso" || echo "  ISOビルドで警告（build-vmboot-iso.sh を確認）"
 
-# 5) まとめ
+# 4.5) VMware 定義ファイル(.vmx) を生成
+STEP "5) VMware 定義ファイル(.vmx) を生成"
+bash "$HERE/make-vmx.sh" --out "$OUT" --name "Ubuntu-RealDisk" 2>&1 | sed -n '1,6p' \
+  || echo "  .vmx 生成は .vmdk 作成後（--apply）に実行されます"
+
+# 6) まとめ
 STEP "完了まとめ"
 echo "  出力フォルダ: $(C '1;32' "$OUT")"
 ls -1 "$OUT" 2>/dev/null | sed 's/^/    /'
 cat <<NEXT
 
 $(C '1;36' 'VMware 側（管理者として実行）:')
+  ★最短: $OUT の Ubuntu-RealDisk.vmx / *.vmdk / vmboot-helper.iso を
+         Windows の同じフォルダに置き、VMware(管理者)で Ubuntu-RealDisk.vmx を開く → 起動。
+  （手作りする場合）
   A) 新規VM(Linux/Ubuntu 64bit) → Firmware=UEFI, Secure Boot オフ。
   B) 方法① ウィザードで raw:
        Use a physical disk → individual partitions →
