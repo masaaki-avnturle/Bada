@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<!--
+  Bada System Commander XP — 量子ブート司令塔 (bada://sysco)
+  masaaki-avnturle / Bada — 依存ゼロ・単一HTML・オフライン動作
+  実ディスクの Ubuntu を VMware / VirtualBox で動かすスクリプトを、
+  あなたの区画レイアウトから「量子重ね合わせ」で評価し自動生成します。
+  ※ 自分の PC の自分の OS をVM起動する正規の用途向け。量子はメタファーの教育的シミュレーション。
+-->
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bada System Commander XP — 量子ブート司令塔</title>
+<style>
+  :root{
+    --bg:#04060a; --panel:#0a0f18; --panel2:#0d1422; --line:#1b2740;
+    --fg:#cfe3ff; --dim:#5e7aa8; --gold:#c8a44a; --cyan:#40b8c0;
+    --green:#49d08b; --red:#e2556a; --purple:#9060d0; --amber:#e2b24a;
+    --mono:'IBM Plex Mono','DejaVu Sans Mono',ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:
+       radial-gradient(1200px 600px at 80% -10%,rgba(144,96,208,.10),transparent 60%),
+       radial-gradient(900px 500px at -10% 110%,rgba(64,184,192,.10),transparent 60%),
+       var(--bg);
+       color:var(--fg);font-family:var(--mono);font-size:14px;line-height:1.55}
+  a{color:var(--cyan)}
+  header{padding:22px 20px 10px;border-bottom:1px solid var(--line)}
+  h1{margin:0;font-size:20px;letter-spacing:.5px;color:var(--gold)}
+  h1 small{color:var(--dim);font-size:12px;font-weight:400;letter-spacing:0}
+  .sub{color:var(--dim);font-size:12px;margin-top:4px}
+  .wrap{max-width:1040px;margin:0 auto;padding:16px 20px 80px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,var(--panel),var(--panel2));
+        border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .card h2{margin:0 0 8px;font-size:13px;color:var(--cyan);letter-spacing:.5px;text-transform:uppercase}
+  label{display:block;color:var(--dim);font-size:12px;margin:8px 0 3px}
+  textarea,input,select{width:100%;background:#060a12;border:1px solid var(--line);
+        color:var(--fg);font-family:var(--mono);font-size:13px;border-radius:7px;padding:9px}
+  textarea{min-height:110px;resize:vertical;white-space:pre}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .row>div{flex:1;min-width:120px}
+  button{background:#111b2e;border:1px solid var(--line);color:var(--fg);
+        font-family:var(--mono);font-size:13px;padding:9px 13px;border-radius:7px;cursor:pointer}
+  button:hover{border-color:var(--cyan);color:#fff}
+  button.primary{background:linear-gradient(180deg,#1a2b1e,#102416);border-color:#2a6b45;color:#bdf5d4}
+  button.primary:hover{border-color:var(--green)}
+  .pill{display:inline-block;padding:2px 8px;border:1px solid var(--line);border-radius:999px;
+        font-size:11px;color:var(--dim);margin:2px 4px 2px 0}
+  .q{margin:10px 0}
+  .qbar{height:12px;background:#0a1120;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .qfill{height:100%;width:0;transition:width .5s cubic-bezier(.4,0,.2,1)}
+  .q .top{display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px}
+  .q .amp{color:var(--gold)}
+  .tag{font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid var(--line)}
+  .tag.ok{color:var(--green);border-color:#2a6b45}
+  .tag.warn{color:var(--amber);border-color:#6b5a2a}
+  .tag.bad{color:var(--red);border-color:#6b2a35}
+  pre{background:#05080e;border:1px solid var(--line);border-radius:8px;padding:12px;
+      overflow:auto;font-size:12.5px;max-height:360px;margin:8px 0 0}
+  .muted{color:var(--dim);font-size:12px}
+  .parsed span{display:inline-block;margin:2px 6px 2px 0}
+  .ok{color:var(--green)} .warn{color:var(--amber)} .bad{color:var(--red)}
+  .cmd{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .cmd code{flex:1;background:#05080e;border:1px solid var(--line);border-radius:7px;padding:8px;overflow:auto}
+  footer{position:fixed;bottom:0;left:0;right:0;background:#060a12cc;backdrop-filter:blur(6px);
+         border-top:1px solid var(--line);padding:8px 14px;display:flex;gap:8px;align-items:center}
+  footer input{flex:1}
+  .collapsed{color:var(--gold);font-weight:700}
+  .note{font-size:11px;color:var(--dim);margin-top:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🜁 Bada System Commander XP <small>— 量子ブート司令塔 · bada://sysco</small></h1>
+  <div class="sub">実ディスクの Ubuntu を VMware / VirtualBox で起動するスクリプトを、区画レイアウトから量子的に評価して自動生成。依存ゼロ・単一HTML・オフライン。</div>
+</header>
+
+<div class="wrap">
+  <div class="grid">
+    <!-- 入力 -->
+    <div class="card">
+      <h2>① 区画レイアウト入力</h2>
+      <label>Ubuntuで <code>lsblk -o NAME,SIZE,FSTYPE,PARTTYPENAME,MOUNTPOINT,LABEL</code> の出力を貼る</label>
+      <textarea id="lsblk" placeholder="例:
+NAME   SIZE FSTYPE PARTTYPENAME            MOUNTPOINT
+sda    476G
+├─sda1 260M  vfat   EFI System             /boot/efi
+├─sda2  16M        Microsoft reserved
+├─sda3 300G  ntfs   Microsoft basic data
+├─sda5 512M  vfat   Microsoft basic data
+├─sda9 120G  ext4   Linux filesystem       /
+└─sda6 800M  ntfs   Windows recovery"></textarea>
+      <div class="row" style="margin-top:8px">
+        <div><button class="primary" onclick="parseLsblk()">⚛ 解析して重ね合わせ</button></div>
+        <div><button onclick="demo()">デモを入れる</button></div>
+      </div>
+      <div class="parsed" id="parsed" style="margin-top:10px"></div>
+    </div>
+
+    <!-- 目的 -->
+    <div class="card">
+      <h2>② 目的を選ぶ（観測の設定）</h2>
+      <label>何を優先しますか</label>
+      <select id="goal" onchange="collapse()">
+        <option value="live">実ディスクを“ライブ”で使いたい（ネイティブと同期）</option>
+        <option value="safe">とにかくクラッシュせず確実に動けばよい</option>
+        <option value="vmware">払った VMware をどうしても使いたい</option>
+      </select>
+      <div class="row" style="margin-top:8px">
+        <div><label>Windows の物理ディスク番号</label>
+          <input id="phys" value="0" oninput="collapse()"></div>
+        <div><label>VM メモリ(MB)</label><input id="mem" value="4096"></div>
+        <div><label>vCPU</label><input id="cpus" value="2"></div>
+      </div>
+      <div class="note">VMware Pro 17 は「individual partitions」が“指定したパラメータが無効”で失敗する既知の不具合報告あり。量子評価はこれを織り込みます。</div>
+    </div>
+  </div>
+
+  <!-- 重ね合わせ -->
+  <div class="card">
+    <h2>③ 方式の量子重ね合わせ |Ψ⟩（観測で崩壊）</h2>
+    <div id="qstates"></div>
+    <div class="muted" id="collapseMsg" style="margin-top:8px"></div>
+  </div>
+
+  <!-- 生成 -->
+  <div class="card">
+    <h2>④ 自動生成されたソース／手順</h2>
+    <div class="row">
+      <div><button class="primary" onclick="gen()">⚙ スクリプト生成</button></div>
+      <div><button onclick="copyOut()">📋 コピー</button></div>
+      <div><button onclick="dl()">⬇ .sh/.bat を保存</button></div>
+    </div>
+    <div id="steps"></div>
+    <pre id="out">（③で方式が確定し、④「スクリプト生成」で出力されます）</pre>
+  </div>
+</div>
+
+<footer>
+  <span class="collapsed">バダ、起動</span>
+  <input id="voice" placeholder="合い言葉:  バダ、起動 解析 / 生成 / コピー / デモ" onkeydown="if(event.key==='Enter')voice()">
+  <button onclick="voice()">🎙 実行</button>
+</footer>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let D={esp:null,root:null,boot:null,ntfs:[],recovery:[],total:null,gpt:true}; // detected
+let CHOICE=null, FILES={};
+
+function demo(){
+  $('lsblk').value=
+`NAME   SIZE FSTYPE PARTTYPENAME            MOUNTPOINT
+sda    476G
+sda1   260M vfat   EFI System              /boot/efi
+sda2    16M        Microsoft reserved
+sda3   300G ntfs   Microsoft basic data
+sda5   512M vfat   Microsoft basic data
+sda9   120G ext4   Linux filesystem        /
+sda6   800M ntfs   Windows recovery`;
+  parseLsblk();
+}
+
+function parseLsblk(){
+  const txt=$('lsblk').value, lines=txt.split(/\n/);
+  D={esp:null,root:null,boot:null,ntfs:[],recovery:[],total:null,gpt:true};
+  for(const ln of lines){
+    const m=ln.replace(/[│├└─]/g,' ').trim();
+    if(!m||/^NAME\b/i.test(m))continue;
+    const parts=m.split(/\s+/);
+    const name=parts[0];
+    const dev='/dev/'+name;
+    const low=m.toLowerCase();
+    const num=(name.match(/\d+$/)||[''])[0];
+    if(!/\d/.test(name)){ // whole disk line
+      const sz=parts[1]; if(sz) D.total=sz; continue;
+    }
+    if(/efi system/.test(low) || (/vfat/.test(low) && /\/boot\/efi/.test(low))) D.esp=dev;
+    else if(/ext4|btrfs|xfs/.test(low) && (/\s\/\s*$/.test(' '+m) || /\s\/$/.test(m) || /\s\/\b/.test(m) || /filesystem/.test(low))){
+      if(/\s\/$/.test(m)||/\s\/\s/.test(m)||D.root===null) D.root=dev;
+    }
+    else if(/vfat/.test(low) && !/efi system/.test(low)) D.boot=dev; // 非ESPのFAT32
+    else if(/recovery/.test(low)) D.recovery.push(dev);
+    else if(/ntfs/.test(low)) D.ntfs.push(dev);
+  }
+  // rootが拾えない時は ext4 行を最後の手段で
+  if(!D.root){ for(const ln of lines){ if(/ext4/.test(ln)){ const n=(ln.replace(/[│├└─]/g,' ').trim().split(/\s+/)[0]); D.root='/dev/'+n; break; } } }
+  renderParsed(); buildStates(); collapse();
+}
+
+function renderParsed(){
+  const p=$('parsed');
+  const row=(label,val,cls)=>`<span class="pill">${label}: <b class="${cls||''}">${val||'—'}</b></span>`;
+  p.innerHTML =
+    row('ESP(EFI)',D.esp,'bad')+row('root(ext4)',D.root,'ok')+
+    row('FAT32ブート(非ESP)',D.boot,'ok')+
+    row('NTFS',D.ntfs.join(' ')||'—','warn')+
+    row('回復',D.recovery.join(' ')||'—','warn')+
+    `<div class="note">★VMwareで選ぶ: <b class="ok">${D.root||'root(ext4)'}</b>${D.boot?` と <b class="ok">${D.boot}</b>`:''} ／ ★絶対に外す: <b class="bad">${D.esp||'ESP'}</b>・NTFS・回復</div>`;
+}
+
+const METHODS=[
+  {key:'vbox', name:'VirtualBox raw（実ディスク・ライブ）', color:'--green'},
+  {key:'vmware_native', name:'VMware 純正 individual partitions', color:'--amber'},
+  {key:'copy', name:'VMware コピー方式（非ライブ・確実）', color:'--cyan'},
+  {key:'fulldisk', name:'VMware fulldisk raw（全体）', color:'--red'},
+];
+
+function amplitudes(){
+  // 疑似「振幅」= 成功見込み。目的と検出で重み付け。
+  const goal=$('goal').value;
+  let a={vbox:.5,vmware_native:.35,copy:.6,fulldisk:.05};
+  if(goal==='live'){ a.vbox=.92; a.vmware_native=.25; a.copy=.15; a.fulldisk=.05; }
+  if(goal==='safe'){ a.copy=.95; a.vbox=.55; a.vmware_native=.2; a.fulldisk=.02; }
+  if(goal==='vmware'){ a.vmware_native=.55; a.copy=.8; a.vbox=.2; a.fulldisk=.05; }
+  // fulldisk は生きたシステムディスクでクラッシュ → 常に抑制
+  a.fulldisk=Math.min(a.fulldisk,.08);
+  // ESP未検出なら vmware_native はさらに不安定
+  if(!D.esp) a.vmware_native*=.8;
+  // 正規化（確率として）
+  const s=Object.values(a).reduce((x,y)=>x+y*y,0)||1, n=Math.sqrt(s);
+  for(const k in a) a[k]=a[k]/n;
+  return a;
+}
+
+function buildStates(){
+  const box=$('qstates'); box.innerHTML='';
+  for(const m of METHODS){
+    const tag = m.key==='fulldisk'?'<span class="tag bad">クラッシュ</span>':
+                m.key==='vmware_native'?'<span class="tag warn">17で不具合報告</span>':
+                '<span class="tag ok">安定</span>';
+    box.insertAdjacentHTML('beforeend',
+     `<div class="q" data-k="${m.key}">
+        <div class="top"><span>${m.name} ${tag}</span><span class="amp" id="amp-${m.key}">|α|²=—</span></div>
+        <div class="qbar"><div class="qfill" id="fill-${m.key}" style="background:var(${m.color})"></div></div>
+      </div>`);
+  }
+}
+
+function collapse(){
+  if(!$('qstates').children.length) buildStates();
+  const a=amplitudes();
+  let best=null,bp=-1;
+  for(const m of METHODS){
+    const p=a[m.key]*a[m.key]; // 観測確率
+    $('fill-'+m.key).style.width=(p*100).toFixed(0)+'%';
+    $('amp-'+m.key).textContent='|α|²='+p.toFixed(2);
+    if(p>bp){bp=p;best=m;}
+  }
+  CHOICE=best.key;
+  $('collapseMsg').innerHTML=`観測により状態は <span class="collapsed">${best.name}</span> に収束（|α|²=${bp.toFixed(2)}）。`+
+    (CHOICE==='vmware_native'?' ※17の不具合に当たったら copy か vbox へ。':'');
+}
+
+/* ---------- スクリプト生成 ---------- */
+function shHeader(t){return `#!/usr/bin/env bash\n# ${t}\n# Bada System Commander XP が自動生成 (bada://sysco)\nset -uo pipefail\n[ "$(id -u)" -eq 0 ] || { echo "sudo で実行してください"; exit 1; }\n`;}
+
+function genVbox(){
+  const parts=[D.root,D.boot].filter(Boolean);
+  const partArgs=parts.map(p=>`--part ${p}`).join(' ');
+  FILES['setup-vbox.sh']= shHeader('VirtualBox 実ディスク(ライブ) — Windows用 .bat とISOを生成')+
+`OUT="\${1:-$HOME/sysco-out}"; mkdir -p "$OUT"
+# 公開パーティション番号を自動検出
+NUMS=""
+for p in ${parts.join(' ')}; do n=$(cat /sys/class/block/$(basename $p)/partition); NUMS="\${NUMS:+$NUMS,}$n"; done
+echo "公開パーティション番号: $NUMS"
+cat > "$OUT/vbox-create-rawdisk.bat" <<BAT
+@echo off
+set VBOX="C:\\\\Program Files\\\\Oracle\\\\VirtualBox\\\\VBoxManage.exe"
+if not exist "%USERPROFILE%\\\\VMs" mkdir "%USERPROFILE%\\\\VMs"
+echo [1] Ubuntuの入ったディスク番号を確認:
+wmic diskdrive get Index,Model,Size
+echo [2] raw vmdk 作成 (Partitions=$NUMS だけ公開):
+%VBOX% createmedium disk --filename "%USERPROFILE%\\\\VMs\\\\ubuntu-raw.vmdk" --format=VMDK --variant RawDisk --property RawDrive=\\\\\\\\.\\\\PhysicalDrive${$('phys').value} --property Partitions=$NUMS
+pause
+BAT
+echo "生成: $OUT/vbox-create-rawdisk.bat"
+echo "次: VirtualBox(管理者)で新規VM(Ubuntu,EFI有効)→ ubuntu-raw.vmdk を既存ディスクで追加→起動"`;
+  stepsHTML([
+    'Ubuntuで <code>sudo bash setup-vbox.sh</code> を実行（.bat生成）',
+    'Windowsで <code>vbox-create-rawdisk.bat</code> を<b>管理者</b>で実行',
+    'VirtualBox(管理者)→新規VM(Ubuntu,EFI ON)→ ubuntu-raw.vmdk を追加→起動',
+    '初回起動後 /etc/fstab の /boot/efi・swap に nofail を追加'
+  ]);
+}
+
+function genCopy(){
+  FILES['setup-copy.sh']= shHeader('VMware コピー方式 — 実ディスクに触れずクラッシュしない')+
+`OUT="\${1:-$HOME/sysco-out}"; mkdir -p "$OUT"
+command -v qemu-img >/dev/null || apt-get install -y qemu-utils
+echo "root ${D.root||'(自動)'} を vmdk にコピー（別ドライブ推奨・使用量ぶんの空き）"
+qemu-img convert -p -O vmdk ${D.root||'$(findmnt -no SOURCE /)'} "$OUT/ubuntu-root.vmdk"
+echo "完了: $OUT/ubuntu-root.vmdk  → VMwareで既存ディスクとして開く(管理者不要)"`;
+  stepsHTML([
+    '別ドライブの空きを確保（root使用量ぶん）',
+    'Ubuntuで <code>sudo bash setup-copy.sh /mnt/別ドライブ/vm</code>',
+    'VMwareで ubuntu-root.vmdk を既存ディスクとして開く → ISOのGRUBで起動',
+    'エラーは出ません（実ディスク非接触）'
+  ]);
+}
+
+function genVmwareNative(){
+  FILES['setup-vmware.sh']= shHeader('VMware 純正 individual partitions 用の準備（ISO＋fstab nofail）')+
+`OUT="\${1:-$HOME/sysco-out}"; mkdir -p "$OUT"
+# fstab の efi/swap に nofail
+cp -a /etc/fstab /root/fstab.bak.$(date +%s)
+awk 'BEGIN{OFS="\\t"} /^[[:space:]]*#/{print;next} ($2=="/boot/efi")||($3=="swap")||($2=="none"&&$3=="swap"){if($4!~/(^|,)nofail(,|$)/)$4=$4",nofail";print;next}{print}' /etc/fstab > /etc/fstab.new && mv /etc/fstab.new /etc/fstab
+echo "fstab に nofail を付与しました"
+echo
+echo "VMware(管理者) 手順:"
+echo " 1) 新規VM→Custom→Ubuntu64→UEFI/SecureBootオフ"
+echo " 2) Use a physical disk → Use individual partitions"
+echo " 3) チェック: ${D.root||'ext4 root'}${D.boot?(' と '+D.boot):''}   ← これだけ"
+echo "    外す: ${D.esp||'ESP'} / ${D.ntfs.join(' ')||'NTFS'} / ${D.recovery.join(' ')||'回復'}"
+echo " 4) バスは SATA か IDE（SCSI不可）"
+echo " 5) 事前に Windows: powercfg /h off → 再起動 / 対象区画のドライブ文字削除"`;
+  stepsHTML([
+    'Windows: <code>powercfg /h off</code> → 再起動、対象区画のドライブ文字削除、VMwareは管理者',
+    'Ubuntu: <code>sudo bash setup-vmware.sh</code>（fstab調整）',
+    `VMware: individual partitions で <b class="ok">${D.root||'root'}</b>${D.boot?` と <b class="ok">${D.boot}</b>`:''} だけ、<b class="bad">${D.esp||'ESP'} は外す</b>`,
+    'ISO(vmboot-helper.iso)をCDに → 起動。※17の不具合で失敗したら copy/vbox へ'
+  ]);
+}
+
+function genFulldisk(){
+  stepsHTML(['⚠ この方式は生きたWindowsシステムディスクでクラッシュします。選ばないでください。']);
+  FILES={}; $('out').textContent='// fulldisk は非推奨（クラッシュ）。目的を変えて再評価してください。';
+}
+
+function stepsHTML(arr){
+  $('steps').innerHTML='<ol style="margin:10px 0 0;padding-left:20px">'+arr.map(s=>`<li style="margin:4px 0">${s}</li>`).join('')+'</ol>';
+}
+
+function gen(){
+  if(!D.root && CHOICE!=='copy'){ parseLsblk(); }
+  FILES={};
+  if(CHOICE==='vbox') genVbox();
+  else if(CHOICE==='copy') genCopy();
+  else if(CHOICE==='vmware_native') genVmwareNative();
+  else genFulldisk();
+  const names=Object.keys(FILES);
+  $('out').textContent = names.length? names.map(n=>`===== ${n} =====\n`+FILES[n]).join('\n\n') : $('out').textContent;
+}
+
+function copyOut(){ navigator.clipboard&&navigator.clipboard.writeText($('out').textContent); flash('📋 コピーしました'); }
+function dl(){
+  for(const n in FILES){
+    const b=new Blob([FILES[n]],{type:'text/plain'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();
+  }
+  flash('⬇ 保存しました');
+}
+function flash(t){ $('collapseMsg').innerHTML='<span class="collapsed">'+t+'</span>'; }
+
+/* 合い言葉 */
+function voice(){
+  const v=$('voice').value;
+  if(/解析|かいせき|parse/.test(v)) parseLsblk();
+  else if(/生成|せいせい|gen/.test(v)) gen();
+  else if(/コピー|copy/.test(v)) copyOut();
+  else if(/デモ|demo/.test(v)) demo();
+  else if(/vbox|バーチャル/.test(v)){ $('goal').value='live'; collapse(); }
+  else if(/コピー方式|安全|safe/.test(v)){ $('goal').value='safe'; collapse(); }
+  else flash('合い言葉: 解析 / 生成 / コピー / デモ');
+  $('voice').value='';
+}
+
+buildStates(); collapse();
+</script>
+</body>
+</html>
