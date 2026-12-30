@@ -74,25 +74,23 @@ PARTS=""; for p in "$ROOT" "$BOOTF"; do [ -n "$p" ] && PARTS="$PARTS $p"; done
 
 # ---------------------------------------------------------------- 3. 生成物
 PS1="$OUT/bada-winprep.ps1"
-# UTF-8 BOM を先頭に書き、Windows PowerShell が日本語を文字化けせず読めるようにする
-printf '\xEF\xBB\xBF' > "$PS1"
-cat >> "$PS1" <<PS
-# bada-winprep.ps1 — BadaPatchGuarde 自動ホスト準備 (管理者 PowerShell)
-# VMware Pro 17「パラメータが無効」原因を除去。VMware/Windows は改変しない。
-# 文字化け対策: コンソール出力を UTF-8 に
-try { chcp 65001 > \$null; [Console]::OutputEncoding = [Text.UTF8Encoding]::new() } catch {}
-if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrator')) { Write-Error '管理者で実行してください (bada-winprep.cmd をダブルクリックすると自動で昇格します)'; exit 1 }
-Write-Host '[1] 高速スタートアップ/休止を無効化'
+# .ps1 の中身は ASCII のみ (文字コードに依存せず、文字化けも文法エラーも起きない)
+cat > "$PS1" <<PS
+# bada-winprep.ps1 - BadaPatchGuarde host prep (run as Administrator).
+# Removes the host-side causes of VMware 17 "parameter invalid". Does NOT modify VMware/Windows.
+# ASCII-only on purpose: no mojibake / parse errors on any codepage or PowerShell version.
+if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrator')) { Write-Error 'Please run as Administrator. (Double-click bada-winprep.cmd to auto-elevate.)'; exit 1 }
+Write-Host '[1] Disabling Fast Startup / hibernation'
 powercfg /h off
-Write-Host '[2] Ubuntu 区画(Linux/Basic data)のドライブ文字を解除'
+Write-Host '[2] Removing drive letters from Ubuntu partitions (Linux / Basic data only)'
 Get-Partition | Where-Object { \$_.DriveLetter } | ForEach-Object {
   \$gt = \$_.GptType
   if (\$gt -eq '{0fc63daf-8483-4772-8e79-3d69d8477de4}' -or \$gt -eq '{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}') {
-    Write-Host ('  解除: ' + \$_.DriveLetter + ':')
+    Write-Host ('  remove: ' + \$_.DriveLetter + ':')
     Remove-PartitionAccessPath -DiskNumber \$_.DiskNumber -PartitionNumber \$_.PartitionNumber -AccessPath (\$_.DriveLetter + ':\')
   }
 }
-Write-Host '[3] 完了。必ず「再起動」してから VMware を管理者で開いてください。'
+Write-Host '[3] Done. REBOOT (not shutdown), then open VMware as Administrator.'
 PS
 
 # ダブルクリックで管理者昇格(UAC)＋実行ポリシーBypassで .ps1 を実行するランチャー (ASCIIのみ)

@@ -1025,23 +1025,22 @@ function run(){ parseLsblk(); renderParsed(); chooseMethod(); renderGuards(); }
 /* ============ 生成 ============ */
 function winprep(){
   const targets=[D.root,D.boot].filter(Boolean);
-  return `# bada-winprep.ps1 — BadaPatchGuarde 自動ホスト準備 (管理者 PowerShell で実行)
-# VMware Pro 17 の「パラメータが無効」原因を除去する。VMware/Windows は改変しない。
-# 文字化け対策: コンソール出力を UTF-8 に (スクリプト自体は UTF-8 BOM 付きで保存される)
-try { chcp 65001 > $null; [Console]::OutputEncoding = [Text.UTF8Encoding]::new() } catch {}
-if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrator')) { Write-Error '管理者で実行してください (bada-winprep.cmd をダブルクリックすると自動で昇格します)'; exit 1 }
-Write-Host '[1] 高速スタートアップ/休止を無効化'
+  // 文字化け/文法エラーを根絶するため、.ps1 の中身は ASCII のみ (日本語は使わない)
+  return `# bada-winprep.ps1 - BadaPatchGuarde host prep (run as Administrator).
+# Removes the host-side causes of VMware 17 "parameter invalid". Does NOT modify VMware/Windows.
+# Targets: ${targets.join(', ')||'(none detected)'}
+if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrator')) { Write-Error 'Please run as Administrator. (Double-click bada-winprep.cmd to auto-elevate.)'; exit 1 }
+Write-Host '[1] Disabling Fast Startup / hibernation'
 powercfg /h off
-Write-Host '[2] Ubuntu 区画のドライブ文字を解除 (${targets.join(', ')})'
-# 対象は「ドライブ文字が付いている場合のみ」解除。GPT/Linux 区画は通常文字なし。
+Write-Host '[2] Removing drive letters from Ubuntu partitions (Linux / Basic data only)'
 Get-Partition | Where-Object { $_.DriveLetter } | ForEach-Object {
   $gt = $_.GptType
   if ($gt -eq '{0fc63daf-8483-4772-8e79-3d69d8477de4}' -or $gt -eq '{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}') {
-    Write-Host ('  解除: ' + $_.DriveLetter + ': (type ' + $gt + ')')
+    Write-Host ('  remove: ' + $_.DriveLetter + ':')
     Remove-PartitionAccessPath -DiskNumber $_.DiskNumber -PartitionNumber $_.PartitionNumber -AccessPath ($_.DriveLetter + ':\\')
   }
 }
-Write-Host '[3] 完了。必ず「再起動」してから VMware を管理者で開いてください（シャットダウンでは高速スタートアップが残ります）。'`;
+Write-Host '[3] Done. REBOOT (not shutdown), then open VMware as Administrator.'`;
 }
 function winCmd(){
   // ダブルクリックで管理者昇格(UAC)＋実行ポリシーBypassで .ps1 を実行するランチャー(ASCIIのみ)
@@ -1109,7 +1108,7 @@ function gen(){
   FILES['bundle.sealed.json']=JSON.stringify({envelope:env,sealed:SEALED},null,1);
   stepsHTML([
     'Windows: <code>bada-winprep.cmd</code> を<b>ダブルクリック</b>（UACで昇格→実行ポリシーBypassで .ps1 を自動実行）→ <b>再起動</b>',
-    '手動なら管理者PowerShellで <code>powershell -ExecutionPolicy Bypass -File .\\bada-winprep.ps1</code>（.ps1はUTF-8 BOM付きで文字化けしません）',
+    '手動なら管理者PowerShellで <code>powershell -ExecutionPolicy Bypass -File .\\bada-winprep.ps1</code>（.ps1はASCIIのみで文字化け・文法エラーなし）',
     'VMware を<b>管理者</b>で実行',
     `Ubuntuで <code>sudo bash ${Object.keys(FILES).find(n=>n.startsWith('setup-'))}</code>`,
     '実行前に「🔐封緘を検証」で束の完全性を確認（tag 一致）'
@@ -1130,9 +1129,9 @@ function verify(){
 function stepsHTML(a){ $('steps').innerHTML='<ol style="margin:10px 0 0;padding-left:20px">'+a.map(s=>`<li style="margin:4px 0">${s}</li>`).join('')+'</ol>'; }
 function copyOut(){ navigator.clipboard&&navigator.clipboard.writeText($('out').textContent); flash('📋 コピーしました'); }
 function dl(){ for(const n in FILES){
-    // .ps1 は Windows PowerShell が正しく日本語を読めるよう UTF-8 BOM 付きで保存（文字化け対策）
-    const bom = /\.ps1$/i.test(n) ? '\uFEFF' : '';
-    const b=new Blob([bom+FILES[n]],{type:'text/plain;charset=utf-8'});
+    // .ps1 は ASCII のみ（文字化け・文法エラー対策）。CRLF にして Windows で素直に開けるようにする
+    const body = /\.(ps1|cmd|bat)$/i.test(n) ? FILES[n].replace(/\r?\n/g,'\r\n') : FILES[n];
+    const b=new Blob([body],{type:'text/plain;charset=utf-8'});
     const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=n; a.click();
   } flash('⬇ 保存しました'); }
 function flash(t){ $('methodMsg').innerHTML='<span class="collapsed">'+t+'</span>'; }
