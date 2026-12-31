@@ -13276,6 +13276,79 @@ python3 video.py score_tablet342d.json tablet342d.wav tablet342d.mp4
 ```
 
 
+## 🎻🎼 Requiem BADA — Tablet Sessions CCCXLIII · Orchestra in Sol (6 つの録音をオーケストラの演奏ふうにして、G 短調の 3 つの楽章に。全部を G = 195 Hz の調律で, ト短調, ♩=60, 6 分 11 秒)
+
+依頼は「G195Hz で、オーケストラの演奏された曲に作ってください。」。6 つの録音を添えて。
+
+**材料** (量って、2 組に分かれた):
+
+| 録音 | 長さ | 調 | 中心 | 音の芯 | これは |
+|---|---|---|---|---|---|
+| m08 | 249s | イ短調 | 1047 Hz | 12.7 | 暖かい音楽 |
+| m14 | 224s | 嬰ハ短調 | 700 Hz | 37.3 | 暖かい音楽 (いちばん芯がある) |
+| m18 | 149s | ニ短調 | 1438 Hz | 18.5 | 音楽 (少し明るい) |
+| t0532 | 98s | — | 3472 Hz | 4.9 | 明るいノイズ (空気・気配) |
+| t0541 | 206s | — | 2945 Hz | 6.9 | 明るいノイズ |
+| t0548 | 147s | — | 4656 Hz | 0.9 | ほぼノイズ |
+
+大きい 3 つは音の芯のある暖かい音楽。静かな 3 つは中心が 3〜4.7 kHz で音の芯がなく (harm 0.9〜6.9)、音楽ではなく空気・気配の録音。
+
+**読み方** (どれも、こちらの判断。聞き返さずに進めた):
+
+- **大きい 3 つ = オーケストラの演奏。G 短調の i・iv・v に移調して、3 つの楽章にする** (順番に鳴る)。m08 イ短調 → Gm (i, −2 半音)、m14 嬰ハ短調 → Cm (iv, −1 半音)、m18 ニ短調 → Dm (v, 0 半音)。どれも小さい移調で、性格を保った。和音を読むと、ちょうど Gm・Cm・Dm の進行になっていた
+- **静かな 3 つ = コンサートホールの空気。暗くして、とても小さく、ずっと下に敷く。** 明るいノイズなので、そのままだと金属になる。約 1.1 kHz より上を落として暗くし、鋭い突発音 (クリック) を柔らかく頭打ちして、床を埋める空気にした
+- **「オーケストラの演奏された」= 録音を生演奏のオーケストラの色にする** = 高い所を落として暖かく、左右を広げ、コンサートホールの響きを足す (orch343.py)。楽器は何も加えない。録音の色を変えただけ
+- **「G195」= 全部を、鍵盤の 3 番目の G (G3) = 195.00 Hz の調律に置く** (A440 の格子より 8.84 セント低い。A4 = 437.76 Hz。CCCXXXV・CCCXLII の G195 と同じ)。ト短調のオーケストラが、G = 195 Hz を芯にする
+
+**形** (♩=60、1 小節 = 4 秒。91 小節、消えの 7 秒で 6 分 11 秒):
+
+| 楽章 | 時刻 | 中身 |
+|---|---|---|
+| Movimento I — Sol minore (i) | 0:08 | m08 を Gm に。ホールの空気から立ち上がる |
+| Movimento II — Do minore (iv) | 2:30 | m14 を Cm に |
+| Movimento III — Re minore (v) | 4:26 | m18 を Dm に。終わりにホールの空気が残る |
+
+3 つの楽章は順番に鳴り、短い重なり (3〜4 秒) でつなぐ。つなぎの濁りは低い (0.001〜0.003)。i → iv → v の自然な流れ。
+
+**量った値** (動画の音):
+
+| 量ったもの | 値 |
+|---|---|
+| 全体の平均 | −22.49 dB |
+| 山 | −8.25 dB |
+| 初めの音 | 8.1 秒 (2 小節の無音のあと) |
+| 無音の穴 (本体) | 0 個 (入りの立ち上がりだけ) |
+| きつい音 (鋭さ・当たり・細い山) | きれい 88/88 小節 (100%)。線を超えた小節 0・0・0 |
+| 金属の高い音 | 線 (−20.5 dB) を超える秒 **0** (max −21.8 dB) |
+
+- 大きい 3 つは、前に出すと high track の高い音が金属になった (m08 で 113 秒超過)。楽章ごとに約 1.4〜1.7 kHz より上を落として暗くし、0 にした
+- 静かな 3 つは、鋭い突発音で山が 1.5 まで跳ねた。柔らかく頭打ちして消した。full track の打ち音があるので、仕上げは柔らかい頭打ちの master
+- 耳では確かめていない。上の数字は測定だけ
+
+作り方:
+
+```bash
+# 大きい 3 つ: G 短調 (i/iv/v) へ G195 格子で移調 -> orch343.py で楽章ごとに暗く・広く・ホール響き (柔らかい頭打ち)
+ffmpeg -i m08.wav -af "asetrate=44100*(2^(-212.84/1200)),aresample=44100:resampler=soxr" m08_tr.wav   # Am -> Gm
+ffmpeg -i m14.wav -af "asetrate=44100*(2^(-120.84/1200)),aresample=44100:resampler=soxr" m14_tr.wav   # C#m -> Cm
+ffmpeg -i m18.wav -af "asetrate=44100*(2^(-13.84/1200)),aresample=44100:resampler=soxr"  m18_tr.wav   # Dm -> Dm (格子だけ)
+SOFTCLIP=5 python3 orch343.py m08_tr.wav mov1.wav 1400   # 第 1 楽章
+SOFTCLIP=5 python3 orch343.py m14_tr.wav mov2.wav 1500   # 第 2 楽章
+SOFTCLIP=5 python3 orch343.py m18_tr.wav mov3.wav 1700   # 第 3 楽章
+# 静かな 3 つ: 暗く (lp1100) + 突発音を柔らかく頭打ち (SOFTCLIP=2.5) -> ホールの空気
+SOFTCLIP=2.5 python3 orch343.py t0532.wav air1.wav 1100 0.15
+SOFTCLIP=2.5 python3 orch343.py t0541.wav air2.wav 1100 0.15
+SOFTCLIP=2.5 python3 orch343.py t0548.wav air3.wav 1100 0.15
+
+# 楽章の和音を読んで、組んで、合成して、動画に
+python3 analyze_chords.py chords343.json m08_tr.wav m14_tr.wav m18_tr.wav
+M1=1.0 M2=1.0 M3=1.0 AIRG=0.14 WET=0.0 LINM=1 FIXPEAK=0.84 \
+  python3 compose_tablet343.py <wav のフォルダ> chords343.json score_tablet343.json
+python3 synth.py score_tablet343.json tablet343.wav
+python3 video.py score_tablet343.json tablet343.wav tablet343.mp4
+```
+
+
 ## 作り方 (再現)
 
 ```bash
