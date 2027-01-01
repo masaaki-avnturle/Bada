@@ -13349,6 +13349,93 @@ python3 video.py score_tablet343.json tablet343.wav tablet343.mp4
 ```
 
 
+## ⚗️🎼 Requiem BADA — Tablet Sessions CCCXLIV · Reazione chimica (9 つの録音を化学反応させて、融合した音にする。録音どうしをたたみ込む。変ロ短調, ♩=60, 6 分 11 秒)
+
+依頼は「化学反応してください。」。9 つの録音を添えて。6 つは CCCXLIII と同じ材料 (m08・m14・m18・空気 3 つ)、3 つ (n1639・n1640・n1641) は新しい短い音楽。
+
+**新しい 3 つ** (量った):
+
+| 録音 | 長さ | 調 | 中心 | 音の芯 | これは |
+|---|---|---|---|---|---|
+| n1639 | 65s | ハ長調 | 1058 Hz | 29.6 | 暖かい音楽 |
+| n1640 | 68s | 変ロ短調 | 806 Hz | 50.5 | 暖かい音楽 |
+| n1641 | 82s | 変ロ短調 | 764 Hz | 68.4 | 暖かい音楽 (いちばん芯がある) |
+
+**読み方** (どれも、こちらの判断。聞き返さずに進めた):
+
+- **「化学反応」= 録音どうしを掛け合わせて、新しい音に融合させる。やり方はたたみ込み (convolution)。** 音 A を、音 B の短い切れはし (1.5 秒の響き = IR) でたたみ込む = A の出来事が B の響きで鳴る = 2 つが融合した 1 つの音 (reagire.py)。楽器は何も足さない。録音どうしの掛け算
+- **反応は音楽どうしにする。** 量ってわかった: 音楽 × 音楽 は暗く融合して金属が出ない。音楽 × 空気 は明るく、金属が 85 秒出る。だから空気は反応に使わず、別にした
+- **6 つの音楽を、変ロ短調の仲間にそろえる** (A440 の格子)。m08 イ短調 → +1 半音、m14 嬰ハ短調 → −3、m18 ニ短調 → −4、n1640・n1641 変ロ短調 → そのまま。n1639 ハ長調は、変ロ短調の平行調 **変ニ長調** へ (+1。同じ音の仲間なので濁らない)
+- **静かな 3 つ = ホールの空気。** CCCXLIII と同じく暗くして (lp1100)、突発音を柔らかく頭打ちして、ごく小さい床に
+
+**5 つの反応** (A を B の響きでたたみ込む。どれも暗い融合、金属 0):
+
+| 反応 | 掛け合わせ | 長さ |
+|---|---|---|
+| R1 | m08 × n1640 | 237s |
+| R2 | n1641 × m18 | 84s |
+| R3 | m14 × n1641 | 270s |
+| R4 | n1640 × m08 | 69s |
+| R5 | m18 × n1641 | 190s |
+
+**形** (♩=60、1 小節 = 4 秒。91 小節、消えの 7 秒で 6 分 11 秒) — 反応物が出会い、反応し、融合し、残る:
+
+| 段 | 時刻 | 中身 | 平均 |
+|---|---|---|---|
+| Reagenti — l'incontro | 0:08 | R1 (m08×n1640) が立ち上がる | −24.0 dB |
+| Reazione — la fusione cresce | 1:28 | R5・R2 が重なる | −21.1 dB |
+| Fusione — il composto | 3:18 | R4 の明るめの反応と、長い R3 | −22.3 dB |
+| Residuo — ciò che resta | 4:36 | R3 が残って閉じる。下にホールの空気 | −24.2 dB |
+
+たいてい 2 つの反応が重なる。山は「重なり」(−20.0 dB)、初めと終わりは静か。全部が変ロ短調の仲間なので、重なっても濁らない。
+
+**量った値** (動画の音):
+
+| 量ったもの | 値 |
+|---|---|
+| 長さ・大きさ | 6 分 11 秒・13.63 MiB |
+| 全体の平均 | −22.51 dB |
+| 山 | −6.84 dB |
+| 初めの音 | 8.5 秒 (2 小節の無音のあと) |
+| 無音の穴 (本体) | 0 個 (終わりの消えだけ) |
+| きつい音 (鋭さ・当たり・細い山) | きれい 87/87 小節 (100%)。線を超えた小節 0・0・0 |
+| 金属の高い音 | 線 (−20.5 dB) を超える秒 **0** (max −21.5 dB) |
+
+- たたみ込みは、2 つの音のスペクトルの掛け算。重なる所 (低〜中域) だけが残るので、反応は自然に暗く・柔らかくなる。中心は約 385〜530 Hz。これが金属を 0 にしている
+- 明るい n1639 を相手にした反応だけ金属が 15 秒出たので、相手を暗い n1641 に変えて 0 にした
+- 耳では確かめていない。上の数字は測定だけ
+
+作り方:
+
+```bash
+# 6 つの音楽を変ロ短調の仲間へ (A440 格子)。cent = 半音*100 - 各録音の調律ずれ
+ffmpeg -i m08.mp3   -af "asetrate=44100*(2^(96/1200)),aresample=44100:resampler=soxr"   m08_bb.wav    # Am -> Bbm
+ffmpeg -i m14.mp3   -af "asetrate=44100*(2^(-312/1200)),aresample=44100:resampler=soxr" m14_bb.wav    # C#m -> Bbm
+ffmpeg -i m18.mp3   -af "asetrate=44100*(2^(-405/1200)),aresample=44100:resampler=soxr" m18_bb.wav    # Dm -> Bbm
+ffmpeg -i n1639.mp3 -af "asetrate=44100*(2^(94/1200)),aresample=44100:resampler=soxr"   n1639_bb.wav  # C -> Db (平行調)
+ffmpeg -i n1640.mp3 -af "asetrate=44100*(2^(2/1200)),aresample=44100:resampler=soxr"    n1640_bb.wav  # Bbm (格子だけ)
+ffmpeg -i n1641.mp3 -af "asetrate=44100*(2^(-4/1200)),aresample=44100:resampler=soxr"   n1641_bb.wav  # Bbm (格子だけ)
+
+# 5 つの反応: A を B の短い切れはし (IR) でたたみ込む -> 融合テクスチャ (暗く・左右広げ)
+python3 reagire.py m08_bb.wav   n1640_bb.wav R1.wav 20 1.5 3200 0.12   # 引数: B切出し秒 IR長さ 低域通過Hz 乾いたA
+python3 reagire.py n1641_bb.wav m18_bb.wav   R2.wav 40 1.5 3200 0.12
+python3 reagire.py m14_bb.wav   n1641_bb.wav R3.wav 25 1.5 2800 0.12
+python3 reagire.py n1640_bb.wav m08_bb.wav   R4.wav 60 1.5 3200 0.12
+python3 reagire.py m18_bb.wav   n1641_bb.wav R5.wav 30 1.5 3200 0.12
+# 静かな 3 つ: 暗く + 突発音頭打ち -> ホールの空気
+SOFTCLIP=2.5 python3 orch343.py t0532.wav air1.wav 1100 0.15
+SOFTCLIP=2.5 python3 orch343.py t0541.wav air2.wav 1100 0.15
+SOFTCLIP=2.5 python3 orch343.py t0548.wav air3.wav 1100 0.15
+
+# 画面の和音 (変ロ短調) を読んで、層にして、合成して、動画に
+python3 analyze_chords.py chords344.json n1641_bb.wav n1640_bb.wav
+G1=1.0 G2=0.85 G3=1.0 G4=0.8 G5=0.95 AIRG=0.14 LINM=1 FIXPEAK=1.02 \
+  python3 compose_tablet344.py <wav のフォルダ> chords344.json score_tablet344.json
+python3 synth.py score_tablet344.json tablet344.wav
+python3 video.py score_tablet344.json tablet344.wav tablet344.mp4
+```
+
+
 ## 作り方 (再現)
 
 ```bash
